@@ -4,7 +4,7 @@ enum EngineResources {
     private final class BundleToken {}
 
     static let bundle: Bundle = {
-        let name: String = "ToyStack_Engine.bundle"
+        let name: String = "Saka_Engine.bundle"
         var candidates: [URL] = []
         if let resourceURL = Bundle.main.resourceURL {
             candidates.append(resourceURL.appendingPathComponent(name))

@@ -4,7 +4,7 @@
 
 Both traces in this story were recorded with the same steps: load the browser.engineering home page (113 layout boxes), open a long page (1,587 layout boxes), then drag the window narrower and wider. `browser.trace-bad-resize` comes from `d653b1a`, `browser.trace-good-resize` from `bbee952`.
 
-This story picks up a month after the scrolling story. In between, ToyStack worked through chapter 16 of *Web Browser Engineering*, "Reusing Previous Computation", so that layout keeps its old results and redoes only what changed. The tool for that is `ProtectedField` (`e6984c6`, Oct 25 → `d653b1a`, Oct 30). The resize problem lives inside it, so section 1 explains `ProtectedField` before using it.
+This story picks up a month after the scrolling story. In between, Saka worked through chapter 16 of *Web Browser Engineering*, "Reusing Previous Computation", so that layout keeps its old results and redoes only what changed. The tool for that is `ProtectedField` (`e6984c6`, Oct 25 → `d653b1a`, Oct 30). The resize problem lives inside it, so section 1 explains `ProtectedField` before using it.
 
 ---
 

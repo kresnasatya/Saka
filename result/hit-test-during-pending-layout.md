@@ -2,7 +2,7 @@
 
 ## Symptom
 
-With async layout on (`TOYSTACK_ASYNC_LAYOUT=1`), clicking anywhere in the "Easing functions"
+With async layout on (`SAKA_ASYNC_LAYOUT=1`), clicking anywhere in the "Easing functions"
 section of `www/vita/index.html` crashed in a debug build:
 
 ```
@@ -64,7 +64,7 @@ endless animation.
 - `Sources/Engine/Core/Frame.swift`: the iframe click branch reads
   `absoluteContentOrigin` inside the same scope, because it is the other geometry read on
   the click path.
-- `Tests/ToyStackTests/Layouts/HitTestPendingLayoutTests.swift` (new).
+- `Tests/SakaTests/Layouts/HitTestPendingLayoutTests.swift` (new).
 
 ```diff
 --- a/Sources/Engine/Layouts/LayoutPaintPass.swift
@@ -115,7 +115,7 @@ endless animation.
 
 - `swift test --filter "HitTestPendingLayoutTests|BorderLayoutTests|InlineBoxTests|EmbedBoxModelTests|InlineBoxModelTests|PaddingLayoutTests|ScrollBoxTests"`:
   55 tests passed. These are the new suite plus every existing suite that calls `hitTest`.
-- `TOYSTACK_ASYNC_LAYOUT=1 swift run ToyStackHeadless file://$PWD/www/vita/index.html`
+- `SAKA_ASYNC_LAYOUT=1 swift run SakaHeadless file://$PWD/www/vita/index.html`
   with nine clicks on the nav link, Run and Reset while the keyframe width animation was
   running: no trap. The mid-transition screenshot shows the five boxes at different positions,
   one per easing curve.

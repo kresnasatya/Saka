@@ -66,13 +66,13 @@ Current shape, with anchors:
 Capture visual baselines before A1:
 
 ```sh
-swift run ToyStackHeadless "file://$PWD/www/ch11/index.html" \
+swift run SakaHeadless "file://$PWD/www/ch11/index.html" \
   --trace /tmp/before-frame-paint.trace --frame-limit 5 --screenshot /tmp/before-frame-paint.png
-swift run ToyStackHeadless "file://$PWD/www/ch15/index.html" \
+swift run SakaHeadless "file://$PWD/www/ch15/index.html" \
   --trace /tmp/before-frame-embed.trace --frame-limit 5 --screenshot /tmp/before-frame-embed.png
-swift run ToyStackHeadless "file://$PWD/www/ch16/exercise-16-2-protecting-layout-phases.html" \
+swift run SakaHeadless "file://$PWD/www/ch16/exercise-16-2-protecting-layout-phases.html" \
   --trace /tmp/before-frame-incremental.trace --frame-limit 5 --screenshot /tmp/before-frame-incremental.png
-swift run ToyStackHeadless "file://$PWD/www/ch13/exercise-13-6.html" \
+swift run SakaHeadless "file://$PWD/www/ch13/exercise-13-6.html" \
   --trace /tmp/before-frame-anim.trace --frame-limit 30 --screenshot /tmp/before-frame-anim.png
 ```
 
@@ -560,7 +560,7 @@ Every current stored property has one destination.
 | `Raster/RasterCompositor.swift` | layer construction and reuse |
 | `Raster/RasterDrawList.swift` | draw-list construction |
 | `Raster/RasterEffectCache.swift` | effect bitmap generation |
-| `Tests/ToyStackTests/RasterCompositorTests.swift` | layer composition behavior |
+| `Tests/SakaTests/RasterCompositorTests.swift` | layer composition behavior |
 
 Nested support types may share the owning file (for example `LayerContent` may live in `RasterLayer.swift`); one concept per file still applies to top-level types.
 
@@ -590,7 +590,7 @@ Nested support types may share the owning file (for example `LayerContent` may l
 - `Display/PaintWindow.swift` — remove `@MainActor`.
 - `Platform/BrowserFont.swift` — locked cache.
 - `Raster/*` — value layer pipeline and conformance cleanup.
-- `Tests/ToyStackTests/LayoutTestPage.swift`, `FrameReloadTests.swift`, `PaintCacheTests.swift` — migrated accessors and layer construction.
+- `Tests/SakaTests/LayoutTestPage.swift`, `FrameReloadTests.swift`, `PaintCacheTests.swift` — migrated accessors and layer construction.
 - `plans/refactoring/oop-refactor-order.md` — link this plan.
 
 ## Steps
@@ -952,7 +952,7 @@ for (i, strip) in plan.batch.strips.enumerated() {
 }
 ```
 
-Add `Tests/ToyStackTests/RasterCompositorTests.swift` with synthetic ops:
+Add `Tests/SakaTests/RasterCompositorTests.swift` with synthetic ops:
 
 - adjacent ops in the same effect scope merge into one layer;
 - leaving and re-entering a scope starts a new layer;
@@ -1120,13 +1120,13 @@ swift test
 After A5, B4, C3, and D2:
 
 ```sh
-swift run ToyStackHeadless "file://$PWD/www/ch11/index.html" \
+swift run SakaHeadless "file://$PWD/www/ch11/index.html" \
   --trace /tmp/after-frame-paint.trace --frame-limit 5 --screenshot /tmp/after-frame-paint.png
-swift run ToyStackHeadless "file://$PWD/www/ch15/index.html" \
+swift run SakaHeadless "file://$PWD/www/ch15/index.html" \
   --trace /tmp/after-frame-embed.trace --frame-limit 5 --screenshot /tmp/after-frame-embed.png
-swift run ToyStackHeadless "file://$PWD/www/ch16/exercise-16-2-protecting-layout-phases.html" \
+swift run SakaHeadless "file://$PWD/www/ch16/exercise-16-2-protecting-layout-phases.html" \
   --trace /tmp/after-frame-incremental.trace --frame-limit 5 --screenshot /tmp/after-frame-incremental.png
-swift run ToyStackHeadless "file://$PWD/www/ch13/exercise-13-6.html" \
+swift run SakaHeadless "file://$PWD/www/ch13/exercise-13-6.html" \
   --trace /tmp/after-frame-anim.trace --frame-limit 30 --screenshot /tmp/after-frame-anim.png
 ```
 

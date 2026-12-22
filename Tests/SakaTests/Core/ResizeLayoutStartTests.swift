@@ -9,7 +9,7 @@ import Testing
 struct ResizeLayoutStartTests {
     @Test(
         .enabled(
-            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
+            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
         )
     )
     func resizeStartsThePassWithoutATick() async throws {
@@ -26,7 +26,7 @@ struct ResizeLayoutStartTests {
 
     @Test(
         .enabled(
-            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
+            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
         )
     )
     func resizeDuringAPassLetsItFinish() async throws {

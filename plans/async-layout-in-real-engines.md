@@ -1,21 +1,21 @@
-# Apakah engine nyata memakai async layout seperti ToyStack?
+# Apakah engine nyata memakai async layout seperti Saka?
 
-## Apa yang dimaksud "async layout" di ToyStack
+## Apa yang dimaksud "async layout" di Saka
 
-Saat window di-resize, ToyStack menjalankan layout di thread `browser.layout` ([`Frame.swift:1297`](../Sources/Engine/Core/Frame.swift) `startAsyncLayout`). Selama itu:
+Saat window di-resize, Saka menjalankan layout di thread `browser.layout` ([`Frame.swift:1297`](../Sources/Engine/Core/Frame.swift) `startAsyncLayout`). Selama itu:
 
 - main thread tetap melukis dan melakukan hit-test di pohon layout yang lama;
 - layar menampilkan gambar lama yang diskalakan (preview);
 - hasil layout dipasang begitu selesai ([`Frame.swift:1381`](../Sources/Engine/Core/Frame.swift) `finishAsyncLayout`), walaupun window sudah pindah ke lebar lain.
 
-Jalur ini hanya aktif di app GUI (`usesAsyncLayout = true`, [`ToyStack.swift`](../Sources/ToyStack/ToyStack.swift)). Headless dan test tetap sinkron.
+Jalur ini hanya aktif di app GUI (`usesAsyncLayout = true`, [`Saka.swift`](../Sources/Saka/Saka.swift)). Headless dan test tetap sinkron.
 
 ## Jawaban singkat
 
-Tidak ada engine besar yang membuat layout **berjalan sendiri lepas dari JavaScript** dengan cara ToyStack. Yang mereka lakukan berbeda:
+Tidak ada engine besar yang membuat layout **berjalan sendiri lepas dari JavaScript** dengan cara Saka. Yang mereka lakukan berbeda:
 
 1. **Layout tetap di thread yang sama dengan JavaScript** (Blink, WebKit, Gecko, Servo), atau di thread lain tapi JavaScript **menunggu** hasilnya saat butuh ukuran (Ladybird).
-2. **Selama resize, yang dibuat async adalah tampilannya, bukan layout-nya.** Bagian ini sama dengan ToyStack: layar terus menampilkan gambar lama sampai frame dengan ukuran baru datang.
+2. **Selama resize, yang dibuat async adalah tampilannya, bukan layout-nya.** Bagian ini sama dengan Saka: layar terus menampilkan gambar lama sampai frame dengan ukuran baru datang.
 
 ## Per engine
 
@@ -27,7 +27,7 @@ Tidak ada engine besar yang membuat layout **berjalan sendiri lepas dari JavaScr
 | **Servo** | Thread script (sejak Feb 2024) | Dulu ada thread layout terpisah, tapi dihapus karena "almost always runs synchronously with script" ([PR #31346](https://github.com/servo/servo/pull/31346)) | Tidak diverifikasi di sumber ini |
 | **Ladybird** | Sejak Oktober 2026: thread sendiri untuk style + layout, dan satu lagi untuk paint recording ([newsletter Okt 2026](https://ladybird.org/newsletter/2026-10-31)) | Style, layout, paint, dan `:hover` tetap jalan sementara JavaScript sibuk | Tidak disebut. Tujuan perubahannya adalah script yang lama, bukan resize |
 
-Ladybird adalah yang paling mirip ToyStack. Bedanya, Ladybird punya satu aturan penting: kalau script meminta informasi layout (misalnya ukuran elemen), script itu "waits until pending layout work is finished, so it never gets stale data".
+Ladybird adalah yang paling mirip Saka. Bedanya, Ladybird punya satu aturan penting: kalau script meminta informasi layout (misalnya ukuran elemen), script itu "waits until pending layout work is finished, so it never gets stale data".
 
 ## Kenapa engine nyata tidak bebas menjalankan layout secara async
 
@@ -36,11 +36,11 @@ JavaScript bisa menanyakan hasil layout **saat itu juga**, misalnya `offsetWidth
 - **Layout di thread yang sama dengan script.** Ini model Blink, WebKit, Gecko, dan Servo. Pengalaman Servo menunjukkan bahwa thread terpisah tidak memberi untung kalau script tetap harus menunggu.
 - **Layout di thread lain, tapi script menunggu saat bertanya.** Ini model Ladybird.
 
-ToyStack belum punya API untuk menanyakan ukuran: tidak ada `getBoundingClientRect`, `offsetWidth`, atau `clientWidth` di `Sources/Engine`. Karena itu ToyStack bisa memasang layout untuk lebar yang sudah lewat tanpa masalah kebenaran yang terlihat oleh halaman.
+Saka belum punya API untuk menanyakan ukuran: tidak ada `getBoundingClientRect`, `offsetWidth`, atau `clientWidth` di `Sources/Engine`. Karena itu Saka bisa memasang layout untuk lebar yang sudah lewat tanpa masalah kebenaran yang terlihat oleh halaman.
 
-## Konsekuensi untuk ToyStack
+## Konsekuensi untuk Saka
 
-Begitu ToyStack menambahkan API untuk menanyakan ukuran, pertanyaan itu tidak boleh membaca pohon layout yang sedang tampil selama job layout masih berjalan. Ada dua pilihan:
+Begitu Saka menambahkan API untuk menanyakan ukuran, pertanyaan itu tidak boleh membaca pohon layout yang sedang tampil selama job layout masih berjalan. Ada dua pilihan:
 
 - **Option A — tunggu job selesai.** Script menunggu job yang sedang jalan, lalu layout lebar terbaru dijalankan secara sinkron, dan baru setelah itu ukuran dijawab. Ini model Ladybird. Hasilnya selalu benar. Kekurangannya, script bisa tertahan sepanjang satu layout (~16 ms di halaman besar).
 - **Option B — matikan async layout begitu halaman memakai API ukuran.** Lebih sederhana, tapi halaman seperti itu kehilangan resize yang mulus.

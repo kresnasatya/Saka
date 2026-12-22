@@ -36,7 +36,7 @@ While that loop runs, the main run loop gets no turns: no input is drained, no f
 is presented. That blocking stretch is the "laggy at first" — the same
 `install → then` wait described in `scroll-long-page-slowdown.md`, but sustained.
 
-The crashes are **separate**: ToyStack's `runtime.js` (`Sources/Engine/Resources/runtime.js`)
+The crashes are **separate**: Saka's `runtime.js` (`Sources/Engine/Resources/runtime.js`)
 simply does not implement those globals.
 
 ## Two independent fixes
@@ -70,7 +70,7 @@ Why it is not the long-term design:
   scripts. Adds reentrancy without owning the event loop.
 - `loaded = true` becomes asynchronous — anything assuming a synchronous load
   (including tests) needs review.
-- Leptop / structural gap remains: in ToyStack the app UI thread **is** the engine JS
+- Leptop / structural gap remains: in Saka the app UI thread **is** the engine JS
   thread, so long JS freezes the window.
 
 ## Long-term direction (when revisited)

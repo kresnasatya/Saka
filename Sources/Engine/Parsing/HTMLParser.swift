@@ -142,7 +142,7 @@ class HTMLParser {
 
     private func addComment(_ data: String) {
         // HTML §13.2.6.4.1-2: a comment before <html> belongs to the Document,
-        // which ToyStack does not model, so it is dropped.
+        // which Saka does not model, so it is dropped.
         if unfinished.count == 1, !sawTag { return }
         guard let parent: NodeID = unfinished.last else { return }
         dom.append(dom.createComment(data), to: parent)

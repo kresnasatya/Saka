@@ -276,7 +276,7 @@ stop being isolated. 30 suites, mostly one annotation each.
 
 The floor is the roots in audit §4 plus the boundary that owns them: Engine roots 22
 (`DOMTree`, `LayoutTree`, `StyleCascade`, `Frame` 3, `Browser` 2, `BrowserTab`, `JSRuntime` 5,
-`CanvasBridge` 6, `RasterScheduler` 2) and app shells 15 (`ToyStack` 9, `ToyStackHeadless` 6).
+`CanvasBridge` 6, `RasterScheduler` 2) and app shells 15 (`Saka` 9, `SakaHeadless` 6).
 
 ## What not to do
 

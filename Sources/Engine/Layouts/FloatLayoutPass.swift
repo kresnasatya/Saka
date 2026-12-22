@@ -138,7 +138,7 @@ extension LayoutTree {
     }
 
     /// CSS 2.1 §9.4.1: floats, absolutely positioned boxes, and blocks whose
-    /// overflow is not visible start a new block formatting context. ToyStack
+    /// overflow is not visible start a new block formatting context. Saka
     /// also starts one at the root element.
     func establishesFormattingContext(_ id: LayoutID) -> Bool {
         guard let parent: LayoutID = parentID(of: id), isBlock(parent) else { return true }

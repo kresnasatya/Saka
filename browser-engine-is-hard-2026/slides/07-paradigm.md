@@ -15,7 +15,7 @@
 <blockquote>
   <strong>2. Everything is object.</strong><br />
   The web has Document Object Model (DOM). Swift has Object Oriented Programming. There's correlation between those terms.
-  <cite>— my own ToyStack README</cite>
+  <cite>— my own Saka README</cite>
 </blockquote>
 
 <p class="fragment">That's a <strong class="bad">coincidence of words</strong>, not a design idea.<br /><span class="small">The DOM is a tree with a few kinds of nodes — <strong>data</strong>, not a paradigm.</span></p>
@@ -87,7 +87,7 @@ Before: every layout box is a separate class object pointing to its parent, its 
 </div>
 </div>
 <p class="fragment rule-test"><strong>Protocol or enum?</strong> Can I name all the cases today, <em>and</em> does no one outside the engine add cases? → <code>enum</code>. Otherwise → <code>protocol</code>.</p>
-<p class="tiny muted rule-src">Code simplified from ToyStack.</p>
+<p class="tiny muted rule-src">Code simplified from Saka.</p>
 
 Note:
 Open seam: a place where other people plug in new kinds. Renderer is the example: CoreGraphics, SwiftUI and the test renderer all draw the same DisplayOps, and you can add another without changing the engine. Closed data: the engine owns the full list, like the five layout kinds. An enum lets the compiler check every switch; with classes a missing case was an as? that silently returned nil. This check happens at build time, before any HTML is loaded: the compiler only reads the code. The enum says there are five kinds, the switch handles one, so if an embed ever shows up there is no path for it. Like a restaurant inspector checking that the kitchen has a recipe for every dish on the menu before it opens, without waiting for someone to order it. Before, the restaurant opened anyway and the embed order just never came (nil). Hot pass: code that runs over every node, every frame. Keeping those nodes in one flat array makes them fast to walk and cheap to copy, which is what let layout move to its own thread.
@@ -126,7 +126,7 @@ node.state.width = w        <span class="muted">// change 8 B</span>
 <p class="rule-why muted">Like rewriting a whole form on a new sheet to fix one box, then filing the new sheet in place of the old one.</p>
 </div>
 </div>
-<p class="tiny muted rule-src">Code simplified from ToyStack (410fed0 and the dependency-table fix).</p>
+<p class="tiny muted rule-src">Code simplified from Saka (410fed0 and the dependency-table fix).</p>
 
 Note:
 Surprise one: the dependency table is the list of which box's size waits on which other box, for example a parent's height waits on its children. After the refactor, every layout rebuilt that whole table at the start and again at the end. But a resize only changes the sizes; a parent is still the parent of the same children, so the list itself never changed. That cost about 130 ms of layout per resize, and the content showed only 5.5 new pictures per second. The tests all passed because they check that the result is correct, not how long it takes. Updating only the links that changed brought layout to about 33 ms and the content to 11.5 fps. Don't divide 1000 by the ms: the ms is layout only, the fps is the whole pipeline (style, layout, paint, present). Surprise two: values are copied. A layout node is 413 bytes, and the code read a node into a local variable, changed one field, and wrote it back: two full copies to change 8 bytes. 83% of layout time was memory copying. If asked where 413 comes from: Swift's MemoryLayout<LayoutNode>.size on the code before the fix. More than half of it is the kind field: an enum reserves room for its largest case, and the block case is 232 bytes, so even a text node carries those 232 bytes. The size alone doesn't prove the copying; the CPU sample does, with memmove at 30% just from reading nodes out of the array. Writing in place through the array cut layout time in half. Lesson: changing the shape of data changes where the costs are, so you have to measure again.
@@ -171,4 +171,4 @@ Surprise one: the dependency table is the list of which box's size waits on whic
   </tbody>
 </table>
 
-<p class="tiny muted">Reference: <code>plans/refactoring/oop-findings.md</code> in the ToyStack repo</p>
+<p class="tiny muted">Reference: <code>plans/refactoring/oop-findings.md</code> in the Saka repo</p>

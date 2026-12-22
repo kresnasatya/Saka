@@ -216,7 +216,7 @@ sequenceDiagram
     participant R as Compositor + raster workers
     participant P as Presenter (browser.present)
 
-    UI->>B: onGeometryChange → resize(to:) ToyStack.swift:247
+    UI->>B: onGeometryChange → resize(to:) Saka.swift:247
     B->>T: resize(width,height) Browser.swift:153
     T->>F: frameWidth/Height, setNeedsViewportResize() BrowserTab.swift:210, Frame.swift:1652
     alt media query berubah (breakpoint 800)
@@ -256,7 +256,7 @@ sequenceDiagram
     participant R as Compositor + raster workers
     participant P as Presenter (browser.present)
 
-    UI->>B: onGeometryChange → resize(to:, deferLayout: true) ToyStack.swift:244
+    UI->>B: onGeometryChange → resize(to:, deferLayout: true) Saka.swift:244
     B->>T: resize(width,height) Browser.swift:164
     T->>F: setViewport + setNeedsViewportResize() BrowserTab.swift:253, Frame.swift:2164
     F->>F: viewportGeometryPending, style hanya kalau breakpoint (~10,5 ms), setNeedsLayout kalau tidak ada job

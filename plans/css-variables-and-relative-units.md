@@ -35,7 +35,7 @@
 - Demo: `www/css-variables-units.html`
 
 ```bash
-swift run ToyStackHeadless "file://$PWD/www/css-variables-units.html" \
+swift run SakaHeadless "file://$PWD/www/css-variables-units.html" \
   --screenshot-at 0.3 /tmp/vars-800.png \
   --resize-at 0.5:400:600 --screenshot-at 1.0 /tmp/vars-400.png
 ```

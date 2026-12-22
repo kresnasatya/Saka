@@ -1,4 +1,4 @@
-# ToyStack: OOP Findings and Data-Shape Corrections
+# Saka: OOP Findings and Data-Shape Corrections
 
 Two sources point at the same problem from different directions:
 
@@ -9,7 +9,7 @@ The shared conclusion:
 
 > **Protocols are for open seams. Sum types are for closed data. Flat arrays are for hot passes.**
 
-ToyStack already uses value types in places (`Rect`, `Point`, `BrowserFont`, `LayoutField` bitmasks, paint caches). The six areas below are where the object-oriented shape still dominates.
+Saka already uses value types in places (`Rect`, `Point`, `BrowserFont`, `LayoutField` bitmasks, paint caches). The six areas below are where the object-oriented shape still dominates.
 
 ## The README premise, corrected
 
@@ -32,7 +32,7 @@ Reasons #1 and #3 are unaffected. Reason #2 is the premise that produced most of
 | "There's correlation between those terms." | A word coincidence, not a design argument. The word "object" in DOM and in OOP does not mean the same thing. | Correlate the *shape*: a closed tree calls for a sum type; an open backend calls for a protocol. |
 | "How does the DOM relate to Swift's OOP model?" | The question starts from a language feature and looks for a place to apply it. | Start from the data shape and choose the Swift feature that expresses it. |
 
-The DOM is also language-neutral. It has bindings in JavaScript, Python, Java, and Swift. Nothing about the model requires the engine's internal representation to be a class hierarchy. ToyStack already gets this right in one place: `Element.tag` is a string, so `<div>` and `<span>` are data, not subclasses. The correction is to extend that same instinct to node kinds and layout kinds.
+The DOM is also language-neutral. It has bindings in JavaScript, Python, Java, and Swift. Nothing about the model requires the engine's internal representation to be a class hierarchy. Saka already gets this right in one place: `Element.tag` is a string, so `<div>` and `<span>` are data, not subclasses. The correction is to extend that same instinct to node kinds and layout kinds.
 
 ### What should be
 
@@ -157,7 +157,7 @@ Muratori's stronger form is to invert ownership: the color system owns the color
 
 > "Most of the time what we need to do is create cross-cutting operations that work with a lot of the data that's inside these derived classes."
 
-**In ToyStack:** item 1 (draw commands), item 3 (`LayoutObject` casts in paint and invalidation), item 4 (cross-cutting dirty propagation).
+**In Saka:** item 1 (draw commands), item 3 (`LayoutObject` casts in paint and invalidation), item 4 (cross-cutting dirty propagation).
 
 #### Example 2 — encapsulation makes integration harder
 
@@ -171,7 +171,7 @@ A class exposes only the operations its author predicted. A caller who needs a d
 
 Expose data at the level the operation needs, or keep the data in a system that owns it. A display list of values, a flat array of layout nodes, and side tables keyed by ID are all versions of this. The caller can write a new pass without asking the type author for a new method.
 
-**In ToyStack:** item 1 (`[any DisplayItem]` requires new casts for new passes), item 6 (`Frame` hides document, layout, and display state behind one class).
+**In Saka:** item 1 (`[any DisplayItem]` requires new casts for new passes), item 6 (`Frame` hides document, layout, and display state behind one class).
 
 #### Example 3 — premature abstraction
 
@@ -187,7 +187,7 @@ Write the concrete operation first. Extract a type only after the second real in
 
 > "Make your code usable before you try to make it reusable."
 
-**In ToyStack:** item 4 (dependency edges declared per instance before the real reads), item 1 (protocols for fixed sets).
+**In Saka:** item 4 (dependency edges declared per instance before the real reads), item 1 (protocols for fixed sets).
 
 ---
 
@@ -241,7 +241,7 @@ struct Number: Ordered {
 
 > "We trade dynamic polymorphism for static polymorphism, but, in return for that extra type information we're giving the compiler, it's more optimizable."
 
-**In ToyStack:** item 1 (`as? any DisplayCommand`), item 3 (`as? BlockLayout`), item 4 (`any InvalidatableField`).
+**In Saka:** item 1 (`as? any DisplayCommand`), item 3 (`as? BlockLayout`), item 4 (`any InvalidatableField`).
 
 #### Example 2 — implicit sharing
 
@@ -275,7 +275,7 @@ b.value = 1
 
 > "Swift collections are all value types" — the talk uses this to explain why iterating and mutating a collection no longer alias.
 
-**In ToyStack:** item 6 (`Frame` and `Element` shared mutable graph, `@MainActor`, `@unchecked Sendable`), item 5 (`StyleFields` as a shared class per node).
+**In Saka:** item 6 (`Frame` and `Element` shared mutable graph, `@MainActor`, `@unchecked Sendable`), item 5 (`StyleFields` as a shared class per node).
 
 #### Example 3 — the protocol extension dispatch trap
 
@@ -319,7 +319,7 @@ The second call ignores `TestRenderer.rectangleAt`. A non-requirement method in 
 
 If a method is a customization point, declare it in the protocol. If it is only a convenience, do not let a conformer shadow it. The same rule applies to `LayoutObject`'s extension-only members (`children`, `x`, `hitTest`): a node type that defines its own `x` would be ignored through `any LayoutObject`.
 
-**In ToyStack:** item 1 (extension-only members), item 3 (protocol requirements vs extension helpers).
+**In Saka:** item 1 (extension-only members), item 3 (protocol requirements vs extension helpers).
 
 #### Example 4 — value types and retroactive conformance (the win)
 
@@ -339,9 +339,9 @@ That is genuine openness: you can add a capability to a type you do not own. A c
 
 > "The more we decouple things with protocols, the more testable everything gets."
 
-The caveat: `Drawable` is an open seam (any type may be drawable). ToyStack's `DisplayItem` is a closed internal set. For closed sets, a sum type is the precise Swift expression; for open seams, the protocol is.
+The caveat: `Drawable` is an open seam (any type may be drawable). Saka's `DisplayItem` is a closed internal set. For closed sets, a sum type is the precise Swift expression; for open seams, the protocol is.
 
-**In ToyStack:** keep `Renderer` as the open seam; use `DisplayOp` and `LayoutKind` for closed sets.
+**In Saka:** keep `Renderer` as the open seam; use `DisplayOp` and `LayoutKind` for closed sets.
 
 #### Sources for both arguments
 
@@ -475,7 +475,7 @@ If **yes** and **no**, it is a closed set → enum. Otherwise it is an open seam
 
 ## 2. Paint builds a tree of existentials, then flattens it with copies
 
-**The problem in one line:** paint builds a tree of effects with child arrays, then raster immediately flattens that tree back into a list. ToyStack pays for both representations.
+**The problem in one line:** paint builds a tree of effects with child arrays, then raster immediately flattens that tree back into a list. Saka pays for both representations.
 
 ### Step 1 — Choose one representation
 

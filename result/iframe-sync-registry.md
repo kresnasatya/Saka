@@ -7,7 +7,7 @@ A page whose script appends 20,000 elements to one parent spent about 27.7 s in
 
 ## Root cause
 
-A `sample` profile of `ToyStackHeadless` during the script put 99% of the `_appendChild` callback
+A `sample` profile of `SakaHeadless` during the script put 99% of the `_appendChild` callback
 (`Sources/Engine/Platform/JSRuntime.swift:280-310`) in `Frame.syncIframes()`, and 77% in
 `treeToList(nodes)` alone.
 
@@ -78,7 +78,7 @@ side-table pattern: rare data kept outside the node, listing only the nodes that
 
 ## Tests
 
-`Tests/ToyStackTests/Core/IframeSyncTests.swift` (new). Each test loads a page through
+`Tests/SakaTests/Core/IframeSyncTests.swift` (new). Each test loads a page through
 `PageSourceOverride` and drives it from JS.
 
 - `appendingNodeExaminesOnlyIframes`: a page with 50 paragraphs and one iframe appends a `<p>`.
@@ -106,7 +106,7 @@ the creation hook, and load order.
 
 ## Measurement
 
-`ToyStackHeadless` release build. The baseline was built from `0f2f0b1` and measured first; then
+`SakaHeadless` release build. The baseline was built from `0f2f0b1` and measured first; then
 the change was applied, rebuilt, and measured the same way. Each page got one warm-up run.
 `wide-js` and `large` got three runs each and the table shows medians in ms. The iframe pages
 got one run each, for screenshots.

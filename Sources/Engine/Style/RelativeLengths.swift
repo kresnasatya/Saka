@@ -7,7 +7,7 @@ import CoreText
 /// measures the root element's font, so a length in those units becomes px
 /// once the font-size is known.
 /// CSS Values 4 §6.1.2: vw and vh are 1% of the viewport's width and height.
-/// ToyStack uses the frame's viewport for every viewport size.
+/// Saka uses the frame's viewport for every viewport size.
 struct RelativeLengths {
     let font: TextStyle.Font
     let document: DocumentMetrics

@@ -1,6 +1,6 @@
 import Testing
 
-@testable import ToyStackHeadless
+@testable import SakaHeadless
 
 @Suite
 struct StopConditionTests {

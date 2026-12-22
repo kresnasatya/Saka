@@ -57,7 +57,7 @@ in place would hit Swift's runtime exclusivity check.
 ## Files changed
 
 - `Sources/Engine/Parsing/DOMTree.swift`: `mutate` edits in place.
-- `Tests/ToyStackTests/Parsing/DOMTreeTests.swift`: new `// MARK: - Mutation in place` section.
+- `Tests/SakaTests/Parsing/DOMTreeTests.swift`: new `// MARK: - Mutation in place` section.
 
 ## Tests
 
@@ -83,7 +83,7 @@ The last two passed before the fix too. They guard the in-place rewrite.
 
 ## Measurement
 
-`ToyStackHeadless` release build, `--frame-limit 5`, one warm-up run, then three runs per
+`SakaHeadless` release build, `--frame-limit 5`, one warm-up run, then three runs per
 page. The baseline was built and measured first with the old `mutate`; then the fix was applied,
 rebuilt, and measured the same way. Values are medians in ms.
 

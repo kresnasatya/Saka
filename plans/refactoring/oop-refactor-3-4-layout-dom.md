@@ -58,11 +58,11 @@ Verified before writing this plan:
 Capture visual baselines before the first code step:
 
 ```sh
-swift run ToyStackHeadless "file://$PWD/www/ch11/index.html" \
+swift run SakaHeadless "file://$PWD/www/ch11/index.html" \
   --trace /tmp/before-layout-paint.trace --frame-limit 5 --screenshot /tmp/before-layout-paint.png
-swift run ToyStackHeadless "file://$PWD/www/ch15/index.html" \
+swift run SakaHeadless "file://$PWD/www/ch15/index.html" \
   --trace /tmp/before-layout-embed.trace --frame-limit 5 --screenshot /tmp/before-layout-embed.png
-swift run ToyStackHeadless "file://$PWD/www/ch16/exercise-16-2-protecting-layout-phases.html" \
+swift run SakaHeadless "file://$PWD/www/ch16/exercise-16-2-protecting-layout-phases.html" \
   --trace /tmp/before-layout-incremental.trace --frame-limit 5 --screenshot /tmp/before-layout-incremental.png
 ```
 
@@ -1958,11 +1958,11 @@ Run after every step, and the full set after B2, C2, and D2:
 ```sh
 swift build
 swift test
-swift run ToyStackHeadless "file://$PWD/www/ch11/index.html" \
+swift run SakaHeadless "file://$PWD/www/ch11/index.html" \
   --trace /tmp/after-layout-paint.trace --frame-limit 5 --screenshot /tmp/after-layout-paint.png
-swift run ToyStackHeadless "file://$PWD/www/ch15/index.html" \
+swift run SakaHeadless "file://$PWD/www/ch15/index.html" \
   --trace /tmp/after-layout-embed.trace --frame-limit 5 --screenshot /tmp/after-layout-embed.png
-swift run ToyStackHeadless "file://$PWD/www/ch16/exercise-16-2-protecting-layout-phases.html" \
+swift run SakaHeadless "file://$PWD/www/ch16/exercise-16-2-protecting-layout-phases.html" \
   --trace /tmp/after-layout-incremental.trace --frame-limit 5 --screenshot /tmp/after-layout-incremental.png
 ```
 
@@ -1990,7 +1990,7 @@ Trace counters that must not regress:
 For animation/transition pages, use the existing video check as in the style plan:
 
 ```sh
-swift run ToyStackHeadless "file://$PWD/www/ch13/exercise-13-6.html" \
+swift run SakaHeadless "file://$PWD/www/ch13/exercise-13-6.html" \
   --trace /tmp/after-layout-anim.trace --frame-limit 30 --screenshot /tmp/after-layout-anim.png
 ```
 

@@ -4,7 +4,7 @@ Prioritas 1 dari analisa `browser.trace` (14-11, 09:13): frame yang lambat karen
 
 Data:
 - `browser.trace` (GUI, build `38f55bc`, drag resize 19,6 detik, sekitar 1.060 frame).
-- `ToyStackHeadless` (release) di `https://browser.engineering/reflow.html`: 1440×900, 382 resize dengan langkah 6 px per tick (1440 → 300 → 1440).
+- `SakaHeadless` (release) di `https://browser.engineering/reflow.html`: 1440×900, 382 resize dengan langkah 6 px per tick (1440 → 300 → 1440).
 - Profil CPU dengan `sample` (macOS) selama resize di headless yang sama.
 
 Tidak ada kode di repo yang diubah. Diff di §4 diterapkan **apa adanya** (teks diff dari dokumen ini, dicocokkan persis ke file) di salinan sementara (`/tmp/ts-plan`, hasil `rsync` dari `38f55bc`), langkah demi langkah. Hasilnya ada di §3.
@@ -93,7 +93,7 @@ Diff dari §4 diterapkan apa adanya di `/tmp/ts-plan`, dengan urutan langkah yan
 | Sesudah Langkah 1a saja: `swift build --build-tests` | **gagal compile**: `cannot find type 'ProfileSpan' in scope`, `value of type 'Profiler' has no member 'end'` |
 | Sesudah Langkah 1b: `swift test --filter ProfilerTests` | 5 tes lolos |
 | Sesudah Langkah 2: `swift test` | 420 tes lolos |
-| Sesudah Langkah 3–4: `TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel` | 420 tes lolos |
+| Sesudah Langkah 3–4: `SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel` | 420 tes lolos |
 | Sesudah Langkah 3–4: `swift test` (paralel), 6 kali | `syncLayoutResizeWaitsForTheTick` kadang gagal. **HEAD tanpa perubahan juga gagal 4 dari 6 kali** dengan tes yang sama, jadi ini bukan dari rencana ini |
 | Screenshot headless di t = 4,2 s dan di akhir drag | sama persis dengan HEAD (`cmp`) |
 
@@ -122,7 +122,7 @@ Jadi langkah ini **tidak cukup sendirian** untuk mencapai 60 fps. Tetapi ini per
 
 | File | Langkah | Kenapa |
 |---|---|---|
-| `Tests/ToyStackTests/Diagnostic/ProfilerTests.swift` | 1a | Tes untuk cara ukur baru |
+| `Tests/SakaTests/Diagnostic/ProfilerTests.swift` | 1a | Tes untuk cara ukur baru |
 | `Sources/Engine/Diagnostic/Profiler.swift` | 1b | `ProfileSpan`, `begin`, `end`: mengukur tanpa blok kode |
 | `Sources/Engine/Layouts/BlockLayoutPass.swift` | 2 | `layoutBlock` tanpa blok kode; isi geometry dan tinggi pindah ke fungsi sendiri |
 | `Sources/Engine/Layouts/LineLayoutPass.swift` | 3 | `layoutLine` tanpa blok kode |
@@ -146,7 +146,7 @@ Rencana ini memakai **A**, ditambah dua fungsi dari C (`placeBlockFrame`, `place
 
 #### 1a. Tes
 
-`Tests/ToyStackTests/Diagnostic/ProfilerTests.swift:42-50`:
+`Tests/SakaTests/Diagnostic/ProfilerTests.swift:42-50`:
 
 ```diff
      @Test func literalAndRuntimeNamesMergeInTheSnapshot() {
@@ -757,7 +757,7 @@ Tidak ada nama metrik yang berubah, jadi tabel metrik di `profiling.md` tetap sa
 Build release:
 
 ```bash
-swift build -c release --product ToyStackHeadless
+swift build -c release --product SakaHeadless
 ```
 
 Buat daftar resize (1440 → 300 → 1440, 6 px per tick 60 Hz):
@@ -773,7 +773,7 @@ done
 Jalankan 3 kali sebelum dan 3 kali sesudah perubahan:
 
 ```bash
-.build/release/ToyStackHeadless https://browser.engineering/reflow.html \
+.build/release/SakaHeadless https://browser.engineering/reflow.html \
   --width 1440 --height 900 --run-for 8.8 --no-profile \
   --trace /tmp/resize.trace $args
 ```
@@ -811,7 +811,7 @@ Tes `spanRecordsTheTimeBetweenBeginAndEnd` dari Langkah 1a tetap lolos dengan bu
 
 #### 7.1a Tes: span tidak boleh mencatat lebih dari waktu yang dicakupnya
 
-`Tests/ToyStackTests/Diagnostic/ProfilerTests.swift:60-63`:
+`Tests/SakaTests/Diagnostic/ProfilerTests.swift:60-63`:
 
 ```diff
          let metric: ProfileMetric? = profiler.snapshot()["test.span"]

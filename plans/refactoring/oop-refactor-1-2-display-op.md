@@ -34,9 +34,9 @@ Verified before writing this plan:
 Capture visual baselines before the first code step:
 
 ```sh
-swift run ToyStackHeadless "file://$PWD/www/ch11/index.html" \
+swift run SakaHeadless "file://$PWD/www/ch11/index.html" \
   --trace /tmp/before-effects.trace --frame-limit 5 --screenshot /tmp/before-effects.png
-swift run ToyStackHeadless "file://$PWD/www/ch11/exercise-11-3.html" \
+swift run SakaHeadless "file://$PWD/www/ch11/exercise-11-3.html" \
   --trace /tmp/before-scroll.trace --frame-limit 5 --screenshot /tmp/before-scroll.png
 ```
 
@@ -129,7 +129,7 @@ Phase A makes the list a single enum while effects are still an object tree. Pha
 
 ### D2. `DisplayOp` becomes public
 
-`Browser.drawList` is public and `Chrome.paint()` returns the display type to the `ToyStack` target. `DisplayOp` must be public, so its payload types must be public too:
+`Browser.drawList` is public and `Chrome.paint()` returns the display type to the `Saka` target. `DisplayOp` must be public, so its payload types must be public too:
 
 - `CompositedLayer` (internal class used by `.compositedLayer`)
 - `ClipShape`, `EffectKind`, `EffectScope`, `EffectPlacement`, `EffectScopeID`, `NodeKey`
@@ -200,9 +200,9 @@ Every call site passes `scroll: 0` (`ScrollbarBar.swift:16`, all `execute(scroll
 | `Core/BrowserTab.swift`, `Frame.swift`, `FrameDisplay.swift`, `FrameDisplayOutput.swift`, `FrameRender.swift` | list types |
 | `Core/TreeTraversal.swift` | delete the `DisplayItem` overload after the walker replaces it |
 | `Raster/CompositedLayer.swift`, `TileStrip.swift`, `TileStripRasterizer.swift`, `RasterScene.swift`, `RasterOutput.swift` | list types, `canMerge(scope:)` |
-| `ToyStack/Chrome.swift`, `ToyStack.swift` | chrome draw list |
-| `ToyStackHeadless/ScreenshotCapture.swift` | no casts |
-| `Tests/ToyStackTests/PaintCacheTests.swift`, `PaddingLayoutTests.swift`, `PaintCullingTests.swift`, `LayoutOracleTests.swift` | pattern-match cases |
+| `Saka/Chrome.swift`, `Saka.swift` | chrome draw list |
+| `SakaHeadless/ScreenshotCapture.swift` | no casts |
+| `Tests/SakaTests/PaintCacheTests.swift`, `PaddingLayoutTests.swift`, `PaintCullingTests.swift`, `LayoutOracleTests.swift` | pattern-match cases |
 | `profiling.md` | remove `paint.range.copy`, `raster.composite.flatten` |
 | `README.md:38` | replace the `Draw*` / effect-class description with `DisplayOp` / scopes |
 
@@ -223,7 +223,7 @@ Every call site passes `scroll: 0` (`ScrollbarBar.swift:16`, all `execute(scroll
 | `Core/Browser.swift` | flat composition, layer strategy, composited draw stream |
 | `Raster/CompositedLayer.swift`, `LayerID.swift`, `TileStrip.swift` | scope chains and first command index |
 | `Raster/LayerEffect.swift` | `key: NodeKey?` |
-| `ToyStack/Chrome.swift`, `ToyStackHeadless/ScreenshotCapture.swift` | `renderDisplayList` |
+| `Saka/Chrome.swift`, `SakaHeadless/ScreenshotCapture.swift` | `renderDisplayList` |
 | `profiling.md`, `README.md` (architecture note if the display list is described) | metric names |
 
 ---
@@ -764,7 +764,7 @@ func walkDisplayItems(
 +                                }
 ```
 
-`ScreenshotCapture.swift:29-35` and `ToyStack.swift:69-71` become the same one-line loop.
+`ScreenshotCapture.swift:29-35` and `Saka.swift:69-71` become the same one-line loop.
 
 **2f. Signatures and tests.**
 
@@ -812,7 +812,7 @@ Gate A2:
 ```sh
 swift build
 swift test
-swift run ToyStackHeadless "file://$PWD/www/ch11/index.html" --trace /tmp/a2.trace --frame-limit 5 --screenshot /tmp/a2.png
+swift run SakaHeadless "file://$PWD/www/ch11/index.html" --trace /tmp/a2.trace --frame-limit 5 --screenshot /tmp/a2.png
 ```
 
 Compare `/tmp/a2.png` with `/tmp/before-effects.png`. They must match pixel-for-pixel; if they do not, stop before A3.
@@ -1426,7 +1426,7 @@ Replace the three manual loops:
 
 - `Browser.swift:514-519` → `renderDisplayList(drawList, renderer: r)`
 - `ScreenshotCapture.swift:29-35` → `renderDisplayList(browser.drawList, renderer: renderer)`
-- `ToyStack.swift:69-71` → `renderDisplayList(chrome.paint(), renderer: chromeRenderer)`
+- `Saka.swift:69-71` → `renderDisplayList(chrome.paint(), renderer: chromeRenderer)`
 - `CompositedLayer.raster` loops leaves; they contain no markers by construction. Keep `op.execute(renderer:)`.
 
 `Frame.paint`:
@@ -1541,7 +1541,7 @@ This preserves the old shared-prefix behavior: a scope is emitted once, and ever
 
 Delete from `Browser.swift`: the effect-clone loop (`newEffects`, `mergedIntoExisting`, `getLatest`), `treeToList(DisplayItem)`, `addParentPointers`, `maxRectBottom`. Delete `walkDisplayItems` if nothing else uses it.
 
-Test update in B4: `Tests/ToyStackTests/TileKeyTests.swift:21-23` replaces the `NSObject` identities with `EffectScopeID(paint: 0, ordinal: 0)` / `ordinal: 1` / `paint: 1`. The assertion shape stays the same.
+Test update in B4: `Tests/SakaTests/TileKeyTests.swift:21-23` replaces the `NSObject` identities with `EffectScopeID(paint: 0, ordinal: 0)` / `ordinal: 1` / `paint: 1`. The assertion shape stays the same.
 
 Update `profiling.md`: `raster.composite.copy`+`.flatten` merge into `raster.composite.scan`.
 
@@ -1552,9 +1552,9 @@ Gate B4:
 ```sh
 swift build
 swift test
-swift run ToyStackHeadless "file://$PWD/www/ch11/index.html" --trace /tmp/b4-effects.trace --frame-limit 5 --screenshot /tmp/b4-effects.png
-swift run ToyStackHeadless "file://$PWD/www/ch11/exercise-11-3.html" --trace /tmp/b4-scroll.trace --frame-limit 5 --screenshot /tmp/b4-scroll.png
-swift run -c release ToyStackHeadless "file://$PWD/www/bench/large-animated.html" --trace /tmp/b4-bench.trace --frame-limit 600 --no-profile
+swift run SakaHeadless "file://$PWD/www/ch11/index.html" --trace /tmp/b4-effects.trace --frame-limit 5 --screenshot /tmp/b4-effects.png
+swift run SakaHeadless "file://$PWD/www/ch11/exercise-11-3.html" --trace /tmp/b4-scroll.trace --frame-limit 5 --screenshot /tmp/b4-scroll.png
+swift run -c release SakaHeadless "file://$PWD/www/bench/large-animated.html" --trace /tmp/b4-bench.trace --frame-limit 600 --no-profile
 ```
 
 Compare both screenshots with the baselines. Confirm the release run finishes and `isRenderIdle` is reached (the scenario runner exits 0).

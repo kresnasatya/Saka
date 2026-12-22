@@ -8,12 +8,12 @@ does that cost while typing?
 
 ## Method
 
-`ToyStackHeadless` (release build) clicks the chapter's own `contenteditable` box and
+`SakaHeadless` (release build) clicks the chapter's own `contenteditable` box and
 types 60 characters, one per tick, so each keystroke renders on its own:
 
 ```bash
 TEXT=$(python3 -c "print('abcdefghij'*6)")
-.build/release/ToyStackHeadless https://browser.engineering/invalidation.html \
+.build/release/SakaHeadless https://browser.engineering/invalidation.html \
   --width 1300 --height 1800 --scale 1 \
   --click-at 1:300:1296 --type-at 1.5:$TEXT \
   --frame-limit 180 --trace /tmp/typing/head-1300-1.trace

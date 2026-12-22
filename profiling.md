@@ -1,6 +1,6 @@
 # Profiling
 
-How ToyStack measures itself. The output is a Chrome Trace Event Format file
+How Saka measures itself. The output is a Chrome Trace Event Format file
 (`{"traceEvents": [...]}`, events in microseconds) written while the browser
 runs.
 
@@ -18,12 +18,12 @@ one window per thread and records without a lock; see
 
 ## Deterministic runs
 
-`ToyStackHeadless` drives the engine from an animation clock instead of a
+`SakaHeadless` drives the engine from an animation clock instead of a
 `Timer`. Use it for anything you intend to compare:
 
 ```bash
 swift build -c release
-.build/release/ToyStackHeadless <url> \
+.build/release/SakaHeadless <url> \
   --trace /tmp/run.trace \
   --frame-limit 600 \
   --screenshot /tmp/run.png
@@ -60,14 +60,14 @@ for `Browser.isRenderIdle`. Time is animation time, not wall time:
 `--force-full-layout` is not only a debug switch. Run the same page twice, once
 incremental and once with the flag, and require byte-identical screenshots: an
 incremental layout that diverges from a full rebuild is an under-invalidated
-field. `Tests/ToyStackTests/Support/LayoutOracle.swift` does the same comparison over
+field. `Tests/SakaTests/Support/LayoutOracle.swift` does the same comparison over
 geometry and paint commands, so a failing trace can be reproduced as a unit
 test without a screenshot.
 
 ```bash
-.build/release/ToyStackHeadless "file://$PWD/www/ch16/granular-style.html" \
+.build/release/SakaHeadless "file://$PWD/www/ch16/granular-style.html" \
   --trace /tmp/inc.trace --frame-limit 120 --screenshot /tmp/inc.png
-.build/release/ToyStackHeadless "file://$PWD/www/ch16/granular-style.html" \
+.build/release/SakaHeadless "file://$PWD/www/ch16/granular-style.html" \
   --trace /tmp/full.trace --frame-limit 120 --force-full-layout \
   --screenshot /tmp/full.png
 cmp /tmp/inc.png /tmp/full.png
@@ -103,7 +103,7 @@ Counts and pixels are reproducible. Timings are not: a single large-page run can
 vary by 50%. Compare medians of at least three runs, and never compare a run
 made just after a build with one made on an idle machine.
 
-`ToyStackHeadless` does not create `ContentPresenter`, so it emits no `view.*`
+`SakaHeadless` does not create `ContentPresenter`, so it emits no `view.*`
 or presenter `present` counters. Those require a GUI run.
 
 ## Trace file

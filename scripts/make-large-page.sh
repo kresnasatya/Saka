@@ -24,7 +24,7 @@ mkdir -p "$(dirname "$out")"
 <html>
 <head>
 <meta charset="utf-8">
-<title>ToyStack bench: 1000 blocks</title>
+<title>Saka bench: 1000 blocks</title>
 <style>
   body { margin: 0; font-family: monospace; font-size: 12px; line-height: 16px; }
   .row { margin: 0; padding: 2px 0; }

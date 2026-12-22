@@ -9,7 +9,7 @@ import Testing
 struct BackgroundLayoutProfileTests {
     @Test(
         .enabled(
-            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
+            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
         )
     )
     func backgroundLayoutWritesItsOwnLayoutProfile() async throws {

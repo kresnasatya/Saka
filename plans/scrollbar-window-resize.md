@@ -22,7 +22,7 @@ window. Measured with synthetic mouse events on a 600 px wide window (macOS 24.6
 The page's scrollbar hit area is the last 12 px of the page (`ScrollbarGeometry.gutterContains`,
 `Sources/Engine/Display/Scrollbar.swift:65-68`), 588 – 600. So 597 – 600 belong to both.
 
-The left-mouse monitor (`Sources/ToyStack/ToyStack.swift:186-209`) runs *before* the window
+The left-mouse monitor (`Sources/Saka/Saka.swift:186-209`) runs *before* the window
 handles the press. It called `Browser.pressScrollbar` for every press in the bar, and returned
 `nil` (swallow) when it hit. The window never saw the mouse-down, so it never started resizing;
 the page scrolled instead.
@@ -40,10 +40,10 @@ hard-coded strip width.
 | File | Why |
 |---|---|
 | `Sources/Engine/Platform/NSWindow+ContentPress.swift` (new) | `contentReceivesPress(at:)`: does this press go to the page or to the window frame? |
-| `Sources/ToyStack/ToyStack.swift` | the mouse-down monitor only presses the scrollbar when the page owns the press |
-| `Tests/ToyStackTests/Platform/WindowEdgePressTests.swift` (new) | resize edge, corner, inside the bar, fixed-size window, outside the window |
+| `Sources/Saka/Saka.swift` | the mouse-down monitor only presses the scrollbar when the page owns the press |
+| `Tests/SakaTests/Platform/WindowEdgePressTests.swift` (new) | resize edge, corner, inside the bar, fixed-size window, outside the window |
 
-### `Sources/ToyStack/ToyStack.swift`
+### `Sources/Saka/Saka.swift`
 
 ```diff
                  handler: { [weak app] event in

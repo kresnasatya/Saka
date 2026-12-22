@@ -85,7 +85,7 @@ keep counting across the scrolled children.
   scroll box against the shifted window.
 - `Sources/Engine/Display/PaintPass.swift`: the scroll-box branch of `paintChildren` paints
   its children with a session whose window is shifted.
-- `Tests/ToyStackTests/Display/PaintCullingTests.swift`: two new tests.
+- `Tests/SakaTests/Display/PaintCullingTests.swift`: two new tests.
   - `textScrolledIntoABoxFromBelowTheWindowPaints`: a 100 px scroll box holds a 5000 px
     filler, then a paragraph. Scrolled to the end, the paragraph's text must be in the
     display list.
@@ -98,7 +98,7 @@ keep counting across the scrolled children.
 
 - `swift test --filter "PaintCullingTests|ScrollLayerTilesTests|ScrollBoxTests|ScrollRepaintPresentTests"`:
   35 tests passed.
-- `TOYSTACK_ASYNC_LAYOUT=1 swift run ToyStackHeadless file://$PWD/www/vita/index.html`
+- `SAKA_ASYNC_LAYOUT=1 swift run SakaHeadless file://$PWD/www/vita/index.html`
   with clicks on the "Set interval timing test" link, "Start" at 1.0 s and "Stop" at 4.5 s.
   The screenshot at 4.0 s shows the log scrolled to its newest rows. Fast rows are green and
   slow rows red, which matches the `.interval-fast` and `.interval-slow` rules.

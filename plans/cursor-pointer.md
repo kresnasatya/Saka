@@ -27,9 +27,9 @@ flowchart LR
 | `Sources/Engine/Core/BrowserTab.swift` | stores the tab's `cursor`, tells the browser only when it changes |
 | `Sources/Engine/Core/Browser.swift` | publishes `cursor`; follows the active tab when tabs switch |
 | `Sources/Engine/Resources/browser.css` | `a[href] { cursor: pointer }` |
-| `Sources/ToyStack/PageCursor.swift` (new) | turns `CursorKind` into a SwiftUI `pointerStyle` on the page view |
-| `Sources/ToyStack/ToyStack.swift` | applies `PageCursor(kind: app.cursor)` to the page view |
-| `Tests/ToyStackTests/Core/HoverCursorTests.swift` (new) | behavior tests |
+| `Sources/Saka/PageCursor.swift` (new) | turns `CursorKind` into a SwiftUI `pointerStyle` on the page view |
+| `Sources/Saka/Saka.swift` | applies `PageCursor(kind: app.cursor)` to the page view |
+| `Tests/SakaTests/Core/HoverCursorTests.swift` (new) | behavior tests |
 | `www/cursor-pointer.html` (new) | manual demo page |
 
 ## Design decision

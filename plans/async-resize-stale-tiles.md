@@ -84,7 +84,7 @@ mengurangi biaya itu, bukan melewatinya.
 
 ### 1. Tes dulu
 
-File baru: `Tests/ToyStackTests/Core/AsyncResizeCompositeTests.swift`.
+File baru: `Tests/SakaTests/Core/AsyncResizeCompositeTests.swift`.
 Domainnya `Core/`, karena yang bekerja adalah `Frame` (`finishAsyncLayout`,
 `makeSnapshot`).
 
@@ -112,7 +112,7 @@ import Testing
 struct AsyncResizeCompositeTests {
     @Test(
         .enabled(
-            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
+            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
         )
     )
     func finishedPassReachesTheTiles() async throws {
@@ -137,7 +137,7 @@ struct AsyncResizeCompositeTests {
 
     @Test(
         .enabled(
-            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
+            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
         )
     )
     func passSupersededByADragReachesTheTiles() async throws {
@@ -226,7 +226,7 @@ tree, jadi hapus dulu sementara (`git stash -- Sources/Engine/Core/Frame.swift`)
 lalu jalankan:
 
 ```sh
-TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --filter AsyncResizeCompositeTests
+SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --filter AsyncResizeCompositeTests
 ```
 
 Hasil yang saya dapat di salinan repo:
@@ -261,8 +261,8 @@ Hasilnya: `makeSnapshot` mengirim `updates = nil`, `Browser.commit` memanggil
 
 | Perintah | Tanpa perbaikan | Dengan perbaikan |
 |---|---|---|
-| `TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --filter AsyncResizeCompositeTests` | 2 gagal | 2 lulus |
-| `TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel` | – | 422 lulus |
+| `SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --filter AsyncResizeCompositeTests` | 2 gagal | 2 lulus |
+| `SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel` | – | 422 lulus |
 | `swift test` | 1 gagal di 2 dari 3 run | 1 gagal di 2 dari 2 run |
 
 Kegagalan di `swift test` biasa adalah

@@ -3,11 +3,11 @@
 ## What the errors are
 
 The console shows **five different problems**, each fixed separately. Reproduced with
-`ToyStackHeadless https://theodorusclarence.com/ --run-for 3` on `main` (0d32d62):
+`SakaHeadless https://theodorusclarence.com/ --run-for 3` on `main` (0d32d62):
 
 | Error | Count | Script | Cause |
 |---|---|---|---|
-| `SyntaxError: Unexpected token ':'` | 1 | inline `<script id="__NEXT_DATA__" type="application/json">` | ToyStack runs **every** `<script>`, even data blocks. The JSON `{"props":…}` is read as JavaScript |
+| `SyntaxError: Unexpected token ':'` | 1 | inline `<script id="__NEXT_DATA__" type="application/json">` | Saka runs **every** `<script>`, even data blocks. The JSON `{"props":…}` is read as JavaScript |
 | `TypeError: … 'document.scripts.length'` | 1 | Cloudflare `email-decode.min.js` | `document.currentScript` and `document.scripts` do not exist |
 | `TypeError: … 'd.classList'` | 1 | inline theme script (next-themes) | `document.documentElement` does not exist (and after that, `classList`) |
 | `ReferenceError: Can't find variable: URL` | 1 | `turbopack-….js` | The global `URL` class does not exist. Turbopack reads `URL.prototype` on its first line |
@@ -26,7 +26,7 @@ is a JavaScript MIME type (or empty/missing). Anything else (`application/json`,
 `application/ld+json`, `text/plain`, templates) is data that the page reads itself, and the
 browser must not run it.
 
-ToyStack only checks the tag name:
+Saka only checks the tag name:
 
 - `Sources/Engine/Core/Frame.swift:389`: external scripts, `$0.tag == "script" && $0.attributes["src"] != nil`
 - `Frame.swift:499`: inline scripts, `$0.tag == "script" && $0.attributes["src"] == nil`
@@ -43,9 +43,9 @@ e.parentNode.removeChild(e);
 
 Neither exists in `runtime.js` (`document` is at `Sources/Engine/Resources/runtime.js:9-35`).
 
-Adding only `document.scripts` would be **wrong** for ToyStack. Real browsers run this script
+Adding only `document.scripts` would be **wrong** for Saka. Real browsers run this script
 while the page is still being read, so the "last script so far" is the decoder itself.
-ToyStack runs scripts after the whole page is read, so the last script is the
+Saka runs scripts after the whole page is read, so the last script is the
 `__NEXT_DATA__` block, and the decoder would delete the page's data instead of itself.
 `document.currentScript` has to really point at the running script.
 
@@ -55,7 +55,7 @@ chunk it got. Without it, the runtime throws `chunk path empty but not in a work
 
 HTML §4.12.1.1 ("execute the script element"): `currentScript` is set to the script element
 just before it runs, and set **back to the old value** right after. The "back to the old
-value" part matters in ToyStack: a script that does `appendChild(<script src>)` runs the new
+value" part matters in Saka: a script that does `appendChild(<script src>)` runs the new
 script immediately inside that call (`JSRuntime.swift` `_appendChild` → `Frame.runNewScripts`,
 `Frame.swift:769`), so scripts nest.
 
@@ -76,7 +76,7 @@ DOM §7.1 has two details worth copying:
 
 - `add("")` throws `SyntaxError`, `add("a b")` throws `InvalidCharacterError`.
 - `remove()` on an element with no `class` attribute must **not** create an empty
-  `class=""` (the "update steps" return early). That needs `hasAttribute`, which ToyStack
+  `class=""` (the "update steps" return early). That needs `hasAttribute`, which Saka
   also lacks: `getAttribute` returns `""` for a missing attribute
   (`JSRuntime.swift:118`), so "missing" and "empty" look the same.
 
@@ -112,7 +112,7 @@ and reads it back through `childNodes`. Without it the e-mail link stays broken,
 resolves with `WebURL.resolve` (`Sources/Engine/Networking/WebURL.swift:342`) and splits the
 result into `href`, `protocol`, `host`, `hostname`, `port`, `pathname`, `search`, `hash`,
 `origin`.
-Good: `new URL(x, location.href)`, `<a>.href`, and the address ToyStack actually fetches or
+Good: `new URL(x, location.href)`, `<a>.href`, and the address Saka actually fetches or
 navigates to all agree, because they use the same code.
 Trade-off: `WebURL` only knows `http`, `https`, `file`, `data`, `about`, `view-source`, so
 `new URL("mailto:me@x.com")` throws `TypeError` where a real browser would accept it.
@@ -139,13 +139,13 @@ The steps below use **Option A**.
 | `Sources/Engine/Platform/JSRuntime.swift` | `currentScript` save/restore; new Swift callbacks |
 | `Sources/Engine/Platform/URLParts.swift` (new) | Splits a resolved `WebURL` into the fields a `URL` object has |
 | `Sources/Engine/Resources/runtime.js` | `document.currentScript/scripts/documentElement`, `hasAttribute`, `classList`, `URL`, `href`, `childNodes` |
-| `Tests/ToyStackTests/Core/ScriptTypeTests.swift` (new) | Type rules, including odd cases |
-| `Tests/ToyStackTests/Core/PageScriptTests.swift` (new) | Full page load: data blocks skipped; each script sees itself as `currentScript`, also when nested |
-| `Tests/ToyStackTests/Platform/JSRuntimeTests.swift` | `currentScript`, `document.scripts`, `href`, `hasAttribute` |
-| `Tests/ToyStackTests/Platform/NodeTraversalTests.swift` | `documentElement`, `childNodes` |
-| `Tests/ToyStackTests/Platform/ClassListTests.swift` (new) | `classList` plus the site's theme script, copied unchanged |
-| `Tests/ToyStackTests/Platform/URLTests.swift` (new) | `URL` class, including the Turbopack usage |
-| `Tests/ToyStackTests/Platform/EmailDecodeTests.swift` (new) | Cloudflare's decoder, copied unchanged, decodes the e-mail link and removes itself |
+| `Tests/SakaTests/Core/ScriptTypeTests.swift` (new) | Type rules, including odd cases |
+| `Tests/SakaTests/Core/PageScriptTests.swift` (new) | Full page load: data blocks skipped; each script sees itself as `currentScript`, also when nested |
+| `Tests/SakaTests/Platform/JSRuntimeTests.swift` | `currentScript`, `document.scripts`, `href`, `hasAttribute` |
+| `Tests/SakaTests/Platform/NodeTraversalTests.swift` | `documentElement`, `childNodes` |
+| `Tests/SakaTests/Platform/ClassListTests.swift` (new) | `classList` plus the site's theme script, copied unchanged |
+| `Tests/SakaTests/Platform/URLTests.swift` (new) | `URL` class, including the Turbopack usage |
+| `Tests/SakaTests/Platform/EmailDecodeTests.swift` (new) | Cloudflare's decoder, copied unchanged, decodes the e-mail link and removes itself |
 
 Line numbers below are from `main` at 0d32d62, **before Step 1**. Later steps add lines
 above some of them, so the context lines in each diff are the reliable anchor.
@@ -156,7 +156,7 @@ above some of them, so the context lines in each diff are the reliable anchor.
 
 ### 1a. Failing tests
 
-New file `Tests/ToyStackTests/Core/ScriptTypeTests.swift`:
+New file `Tests/SakaTests/Core/ScriptTypeTests.swift`:
 
 ```swift
 import Testing
@@ -196,7 +196,7 @@ struct ScriptTypeTests {
         #expect(!ScriptType.isClassic(["type": "text/plain", "language": "javascript"]))
     }
 
-    // ToyStack cannot load modules yet; running one as a classic script would only
+    // Saka cannot load modules yet; running one as a classic script would only
     // throw on its first `import`.
     @Test func modulesAndImportMapsAreNotRunAsClassicScripts() {
         #expect(!ScriptType.isClassic(["type": "module"]))
@@ -205,8 +205,8 @@ struct ScriptTypeTests {
 }
 ```
 
-New file `Tests/ToyStackTests/Core/PageScriptTests.swift`. It loads a whole page through
-`PageSourceOverride` (`Tests/ToyStackTests/Core/PageSourceOverride.swift`), because the
+New file `Tests/SakaTests/Core/PageScriptTests.swift`. It loads a whole page through
+`PageSourceOverride` (`Tests/SakaTests/Core/PageSourceOverride.swift`), because the
 filter lives in the page-load code. Step 2 adds a second test to this suite.
 
 ```swift
@@ -366,7 +366,7 @@ can find the same list again by index.
 
 Behavior change to be aware of: `<script type="module">` used to be run as a normal script
 (and usually crashed on `import`). Now it is skipped. That matches what HTML asks for until
-ToyStack can load modules.
+Saka can load modules.
 
 Run `swift test --filter "ScriptTypeTests|PageScriptTests"`. Both pass.
 
@@ -376,7 +376,7 @@ Run `swift test --filter "ScriptTypeTests|PageScriptTests"`. Both pass.
 
 ### 2a. Failing tests
 
-`Tests/ToyStackTests/Platform/JSRuntimeTests.swift:44-50`:
+`Tests/SakaTests/Platform/JSRuntimeTests.swift:44-50`:
 
 ```diff
      @Test func topWindowHasNoParent() {
@@ -406,7 +406,7 @@ Run `swift test --filter "ScriptTypeTests|PageScriptTests"`. Both pass.
 ```
 
 Add to `PageScriptTests` (above `private func load`). The outer script adds a second script,
-which ToyStack runs **inside** `appendChild`. After that, `currentScript` must be the outer
+which Saka runs **inside** `appendChild`. After that, `currentScript` must be the outer
 script again, not `null`.
 
 ```diff
@@ -562,7 +562,7 @@ Run `swift test --filter "JSRuntimeTests|PageScriptTests"`. All pass.
 
 ### 3a. Failing tests
 
-`Tests/ToyStackTests/Platform/NodeTraversalTests.swift:76-78`:
+`Tests/SakaTests/Platform/NodeTraversalTests.swift:76-78`:
 
 ```diff
          expectIncrementalMatchesFull(page)
@@ -579,7 +579,7 @@ Run `swift test --filter "JSRuntimeTests|PageScriptTests"`. All pass.
  }
 ```
 
-New file `Tests/ToyStackTests/Platform/ClassListTests.swift`:
+New file `Tests/SakaTests/Platform/ClassListTests.swift`:
 
 ```swift
 import JavaScriptCore
@@ -841,7 +841,7 @@ Run `swift test --filter "NodeTraversalTests|ClassListTests"`. All pass.
 
 ### 4a. Failing tests
 
-New file `Tests/ToyStackTests/Platform/URLTests.swift`:
+New file `Tests/SakaTests/Platform/URLTests.swift`:
 
 ```swift
 import JavaScriptCore
@@ -1021,7 +1021,7 @@ Run `swift test --filter URLTests`. All pass.
 
 ### 5a. Failing tests
 
-`Tests/ToyStackTests/Platform/JSRuntimeTests.swift`, after the Step 2 tests:
+`Tests/SakaTests/Platform/JSRuntimeTests.swift`, after the Step 2 tests:
 
 ```diff
          #expect(result?.toString() == "a,b|2")
@@ -1057,7 +1057,7 @@ Run `swift test --filter URLTests`. All pass.
 §4.6.4. `WebURL` cannot hold `mailto:`, and the getter must not invent
 `https://example.com/blog/mailto:…`.
 
-`Tests/ToyStackTests/Platform/NodeTraversalTests.swift`, after the Step 3 test:
+`Tests/SakaTests/Platform/NodeTraversalTests.swift`, after the Step 3 test:
 
 ```diff
          #expect(result?.toString() == "en|true")
@@ -1074,7 +1074,7 @@ Run `swift test --filter URLTests`. All pass.
  }
 ```
 
-New file `Tests/ToyStackTests/Platform/EmailDecodeTests.swift`. The decoder is the exact
+New file `Tests/SakaTests/Platform/EmailDecodeTests.swift`. The decoder is the exact
 file from `https://theodorusclarence.com/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js`.
 `ec81…8381` is the site's real protected address. It decodes to `me@theodorusclarence.com`.
 
@@ -1195,7 +1195,7 @@ elements; `childNodes` (DOM §4.4) keeps text and comments too:
  function Event(type) {
 ```
 
-ToyStack has one `Node` prototype for every element, so `href` also shows up on a `<div>`
+Saka has one `Node` prototype for every element, so `href` also shows up on a `<div>`
 (as `""`), the same way `getContext` already does. That is harmless for real pages.
 
 Run `swift test --filter "JSRuntimeTests|NodeTraversalTests|EmailDecodeTests"`. All pass.
@@ -1218,7 +1218,7 @@ and now they run to the end. This is the effect already noted in
 runs").
 
 The screenshot does **not** change. The site still looks unstyled because of CSS and
-layout gaps, not JavaScript. The `dark` class now really is on `<html>`, so once ToyStack
+layout gaps, not JavaScript. The `dark` class now really is on `<html>`, so once Saka
 matches the site's dark-mode selectors, the theme will follow.
 
 ## Limits (on purpose, not in this change)

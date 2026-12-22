@@ -3,7 +3,7 @@
 Sumber: §6 di [resize-layout-closure-copies.md](resize-layout-closure-copies.md) ("Yang belum masuk rencana ini").
 
 Data:
-- `ToyStackHeadless` (release, HEAD `0191c22`) di `https://browser.engineering/reflow.html`: 1440×900, 380 resize dengan langkah 6 px per tick (1440 → 300 → 1440), cara yang sama seperti §5 rencana lama.
+- `SakaHeadless` (release, HEAD `0191c22`) di `https://browser.engineering/reflow.html`: 1440×900, 380 resize dengan langkah 6 px per tick (1440 → 300 → 1440), cara yang sama seperti §5 rencana lama.
 - `sample` (macOS) selama 7 detik resize, `--no-profile`.
 - Counter `profile.layout` dari jalan yang sama dengan profiler aktif.
 
@@ -114,11 +114,11 @@ Langkah 2 dan 3 diukur dengan percobaan hash `LayoutField` (§2.2) masih terpasa
 
 | File | Langkah | Kenapa |
 |---|---|---|
-| `Tests/ToyStackTests/Layouts/InlineTextLayoutTests.swift` | 1a | Tes: baris yang dipakai ulang tetap di urutan lamanya |
+| `Tests/SakaTests/Layouts/InlineTextLayoutTests.swift` | 1a | Tes: baris yang dipakai ulang tetap di urutan lamanya |
 | `Sources/Engine/Layouts/BlockLayoutPass.swift` | 1b, 2b | `placeInlineItems` mengambil baris lama dari depan; `layoutMode` membaca langsung dari `LayoutInputs` |
-| `Tests/ToyStackTests/Layouts/LayoutInputsTests.swift` (baru) | 2a | Tes untuk `hasBlockChild` |
+| `Tests/SakaTests/Layouts/LayoutInputsTests.swift` (baru) | 2a | Tes untuk `hasBlockChild` |
 | `Sources/Engine/Layouts/LayoutInputs.swift` | 2b | `hasBlockChild` |
-| `Tests/ToyStackTests/Core/FieldKeyMapTests.swift` (baru) | 3a | Tes untuk `FieldKeyMap` |
+| `Tests/SakaTests/Core/FieldKeyMapTests.swift` (baru) | 3a | Tes untuk `FieldKeyMap` |
 | `Sources/Engine/Core/FieldKeyMap.swift` (baru) | 3b | Tempat menyimpan pembaca per kunci: kunci layout di array, kunci style di dictionary |
 | `Sources/Engine/Core/DependencyIndex.swift` | 3b | `dependents` memakai `FieldKeyMap` |
 
@@ -150,7 +150,7 @@ Tidak ada nama metrik yang berubah, jadi `profiling.md` tetap sama.
 
 #### 1a. Tes
 
-`Tests/ToyStackTests/Layouts/InlineTextLayoutTests.swift:90-93`:
+`Tests/SakaTests/Layouts/InlineTextLayoutTests.swift:90-93`:
 
 ```diff
          #expect((profiler.snapshot()["layout.inline.refresh"]?.count ?? 0) > 0)
@@ -219,7 +219,7 @@ Jalankan `swift test --filter InlineTextLayoutTests`: 5 tes lolos. Lalu `swift t
 
 #### 2a. Tes
 
-File baru `Tests/ToyStackTests/Layouts/LayoutInputsTests.swift`:
+File baru `Tests/SakaTests/Layouts/LayoutInputsTests.swift`:
 
 ```diff
 +import Testing
@@ -320,7 +320,7 @@ Jalankan `swift test --filter LayoutInputsTests`: 2 tes lolos. Lalu `swift test`
 
 #### 3a. Tes
 
-File baru `Tests/ToyStackTests/Core/FieldKeyMapTests.swift`:
+File baru `Tests/SakaTests/Core/FieldKeyMapTests.swift`:
 
 ```diff
 +import Testing
@@ -584,7 +584,7 @@ Lebar 800 px (§2.4 rencana lama) dan raster juga di luar rencana ini.
 
 Rumus slot (`id × 11 + mask.trailingZeroBitCount`) menganggap `mask` semua field adalah bit berurutan 0 sampai 10. Kalau suatu saat ada field dengan bit yang dilompati (misalnya `1 << 11` padahal hanya ada 11 field), slot field itu sama dengan slot `x` node berikutnya. `lastFieldOfOneNodeAndFirstFieldOfTheNextStayApart` hanya memeriksa satu pasangan. Ganti dengan tes yang memeriksa semua field dari dua node berdampingan, dan juga memeriksa `pairs` mengembalikan kunci yang sama.
 
-`Tests/ToyStackTests/Core/FieldKeyMapTests.swift:10-21`:
+`Tests/SakaTests/Core/FieldKeyMapTests.swift:10-21`:
 
 ```diff
 -    @Test func lastFieldOfOneNodeAndFirstFieldOfTheNextStayApart() {

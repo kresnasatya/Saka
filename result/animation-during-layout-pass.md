@@ -68,7 +68,7 @@ the marking and the "did not dirty a layout field" assertion work as before.
 ## Files changed
 
 - `Sources/Engine/Core/Frame.swift`: the two lines above in `runAnimationFrame`.
-- `Tests/ToyStackTests/Core/AsyncResizeRestartTests.swift`: new test
+- `Tests/SakaTests/Core/AsyncResizeRestartTests.swift`: new test
   `animationStartedDuringAPassReachesTheLayout`. It starts a pass from a resize, so the
   installed tree is clean. It then adds a width animation and runs three frames during the
   pass. Finally it checks that the final width (200) is laid out and that the result matches
@@ -78,10 +78,10 @@ the marking and the "did not dirty a layout field" assertion work as before.
 
 ## Verification
 
-- `TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --filter AsyncResizeRestartTests`: all
+- `SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --filter AsyncResizeRestartTests`: all
   14 tests passed.
 - `swift test --filter "LayoutInvalidationTests|HitTestPendingLayoutTests"`: passed.
-- `TOYSTACK_ASYNC_LAYOUT=1 swift run ToyStackHeadless file://$PWD/www/vita/index.html`
+- `SAKA_ASYNC_LAYOUT=1 swift run SakaHeadless file://$PWD/www/vita/index.html`
   with clicks on the "Set interval timing test" link, then "Start" at 1.0 s and "Stop" at
   4.5 s: the run finished normally, with 432 async layout installs in the trace.
 

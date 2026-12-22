@@ -4,7 +4,7 @@ Lanjutan dari [resize-flow-bbee952-to-head.md](./resize-flow-bbee952-to-head.md)
 
 Data:
 - `browser.trace-fast` (build HEAD `1072def`, GUI, drag window di halaman 1.773 blok).
-- Ukur ulang dengan `ToyStackHeadless` di halaman yang sama. Halaman itu adalah `https://browser.engineering/reflow.html` (satu-satunya bab dengan `layout.visited.count = 1773`; halaman pertama di trace, 113 blok, adalah `https://browser.engineering/`).
+- Ukur ulang dengan `SakaHeadless` di halaman yang sama. Halaman itu adalah `https://browser.engineering/reflow.html` (satu-satunya bab dengan `layout.visited.count = 1773`; halaman pertama di trace, 113 blok, adalah `https://browser.engineering/`).
 
 Tidak ada kode di repo yang diubah. Semua diff di §4 sudah diterapkan dan dijalankan di salinan sementara (`/tmp/ts-verify`, hasil `rsync` dari `1072def`); hasilnya ada di §3, bagian "Verifikasi di salinan sementara".
 
@@ -168,8 +168,8 @@ Semua langkah diterapkan di `/tmp/ts-verify` (bukan di repo), lalu dijalankan:
 | 1c `chainedJobOwnsTheDependencyIndex` | **gagal: `[0, 1]`** (job kedua berbagi indeks) | lolos: `[0, 0]` |
 | 2 `ResizeLayoutStartTests` | 2 gagal ("the pass waited for the animation tick", lebar tetap 800), tes sinkron lolos | 3 lolos |
 | 3 `ShownLayerTests` | gagal compile (`ShownLayer` belum ada) | 7 lolos |
-| 3 `ContentPresenter` | – | `swift build --product ToyStack` berhasil |
-| Semua | – | `TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel`: 419 tes lolos |
+| 3 `ContentPresenter` | – | `swift build --product Saka` berhasil |
+| Semua | – | `SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel`: 419 tes lolos |
 
 Ukur langsung di halaman yang sama dengan layout async dan release build. Tes sementara memuat `https://browser.engineering/reflow.html` lalu mengirim resize tiap 4 ms. Itu lebih cepat dari layout, jadi setiap job setelah yang pertama berantai. Tiga kali jalan; untuk kolom "sebelum", hanya Langkah 1d yang dibalik:
 
@@ -198,12 +198,12 @@ Verifikasi juga menemukan satu kesalahan di draf rencana: `#expect` tidak bisa m
 | `Sources/Engine/Core/BrowserTab.swift` | 2 | Teruskan "mulai layout sekarang" ke semua frame |
 | `Sources/Engine/Core/Browser.swift` | 2 | Panggil dari `resize(to:deferLayout:)` |
 | `Sources/Engine/Presentation/ShownLayer.swift` (baru) | 3 | Keputusan "layer di layar boleh dipakai generasi baru" sebagai tipe Engine yang bisa dites |
-| `Sources/ToyStack/ContentPresenter.swift` | 3 | Pakai `ShownLayer` saat staging |
+| `Sources/Saka/ContentPresenter.swift` | 3 | Pakai `ShownLayer` saat staging |
 | `profiling.md` | 1, 3 | Counter baru `layout.async.handoff`, `layout.dependencies.copy`, dan arti baru `view.kept` |
-| `Tests/ToyStackTests/Core/DependencyIndexTests.swift` (baru) | 1 | Indeks tetap berperilaku seperti nilai setelah disimpan di class |
-| `Tests/ToyStackTests/Diagnostic/AsyncLayoutTraceTests.swift` | 1 | Job berantai tidak berbagi indeks (dibaca dari trace) |
-| `Tests/ToyStackTests/Core/ResizeLayoutStartTests.swift` (baru) | 2 | Resize memulai job tanpa tick; resize saat job jalan tidak mengganggu job itu; mode sinkron tetap menunggu tick |
-| `Tests/ToyStackTests/Presentation/ShownLayerTests.swift` (baru) | 3 | Kapan layer di layar boleh dan tidak boleh dipakai |
+| `Tests/SakaTests/Core/DependencyIndexTests.swift` (baru) | 1 | Indeks tetap berperilaku seperti nilai setelah disimpan di class |
+| `Tests/SakaTests/Diagnostic/AsyncLayoutTraceTests.swift` | 1 | Job berantai tidak berbagi indeks (dibaca dari trace) |
+| `Tests/SakaTests/Core/ResizeLayoutStartTests.swift` (baru) | 2 | Resize memulai job tanpa tick; resize saat job jalan tidak mengganggu job itu; mode sinkron tetap menunggu tick |
+| `Tests/SakaTests/Presentation/ShownLayerTests.swift` (baru) | 3 | Kapan layer di layar boleh dan tidak boleh dipakai |
 
 ### Keputusan desain
 
@@ -233,7 +233,7 @@ Verifikasi juga menemukan satu kesalahan di draf rencana: `#expect` tidak bisa m
 
 #### 1a. Tes: indeks tetap berperilaku seperti nilai
 
-File baru `Tests/ToyStackTests/Core/DependencyIndexTests.swift`:
+File baru `Tests/SakaTests/Core/DependencyIndexTests.swift`:
 
 ```diff
 +import Testing
@@ -382,7 +382,7 @@ Counter handoff di `Sources/Engine/Core/Frame.swift:1328-1337`:
          let marksGeometry: Bool = viewportGeometryPending
 ```
 
-Tes di `Tests/ToyStackTests/Diagnostic/AsyncLayoutTraceTests.swift:85-86` (masuk `Diagnostic/` karena membaca trace):
+Tes di `Tests/SakaTests/Diagnostic/AsyncLayoutTraceTests.swift:85-86` (masuk `Diagnostic/` karena membaca trace):
 
 ```diff
          for reason in ["stylesDirty", "viewportStyle", "pendingChanges", "keyChanged"] {
@@ -395,7 +395,7 @@ Tes di `Tests/ToyStackTests/Diagnostic/AsyncLayoutTraceTests.swift:85-86` (masuk
 +    /// write: ~4 ms per job on a 1,773-block page.
 +    @Test(
 +        .enabled(
-+            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
++            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
 +        )
 +    )
 +    func chainedJobOwnsTheDependencyIndex() async throws {
@@ -443,7 +443,7 @@ Tes di `Tests/ToyStackTests/Diagnostic/AsyncLayoutTraceTests.swift:85-86` (masuk
 Jalankan:
 
 ```bash
-TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel --filter AsyncLayoutTraceTests
+SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel --filter AsyncLayoutTraceTests
 ```
 
 Hasil yang diharapkan: **gagal** dengan `[0, 1]`. Job pertama (dari tick) tidak berbagi. Job kedua (dari install) berbagi indeks dengan `completed` di closure. Ini bukti langsung untuk §2.4.
@@ -498,7 +498,7 @@ Hasil yang diharapkan: **gagal** dengan `[0, 1]`. Job pertama (dari tick) tidak 
 Jalankan lagi tes 1c: lolos dengan `[0, 0]`. Lalu jalankan tes regresi async:
 
 ```bash
-TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel \
+SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel \
   --filter "AsyncLayoutTraceTests|AsyncResizeRestartTests|AsyncResizeStyleChangeTests|BackgroundLayoutTests"
 ```
 
@@ -546,7 +546,7 @@ the trace.
 
 #### 2a. Tes
 
-File baru `Tests/ToyStackTests/Core/ResizeLayoutStartTests.swift` (masuk `Core/` karena `Browser`, `BrowserTab`, dan `Frame` yang bekerja):
+File baru `Tests/SakaTests/Core/ResizeLayoutStartTests.swift` (masuk `Core/` karena `Browser`, `BrowserTab`, dan `Frame` yang bekerja):
 
 ```diff
 +import CoreGraphics
@@ -561,7 +561,7 @@ File baru `Tests/ToyStackTests/Core/ResizeLayoutStartTests.swift` (masuk `Core/`
 +struct ResizeLayoutStartTests {
 +    @Test(
 +        .enabled(
-+            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
++            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
 +        )
 +    )
 +    func resizeStartsThePassWithoutATick() async throws {
@@ -580,7 +580,7 @@ File baru `Tests/ToyStackTests/Core/ResizeLayoutStartTests.swift` (masuk `Core/`
 +    /// intermediate layout a drag shows, and it starts the pass for 450.
 +    @Test(
 +        .enabled(
-+            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
++            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
 +        )
 +    )
 +    func resizeDuringAPassLetsItFinish() async throws {
@@ -673,7 +673,7 @@ File baru `Tests/ToyStackTests/Core/ResizeLayoutStartTests.swift` (masuk `Core/`
 Jalankan:
 
 ```bash
-TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel --filter ResizeLayoutStartTests
+SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel --filter ResizeLayoutStartTests
 ```
 
 Hasil yang diharapkan sebelum 2b:
@@ -759,7 +759,7 @@ animations and rAF callbacks.
 
 #### 3a. Tes
 
-File baru `Tests/ToyStackTests/Presentation/ShownLayerTests.swift`:
+File baru `Tests/SakaTests/Presentation/ShownLayerTests.swift`:
 
 ```diff
 +import CoreGraphics
@@ -892,9 +892,9 @@ Jalankan `swift test --filter ShownLayerTests`: lolos.
 
 #### 3c. Presenter memakai layer yang sedang tampil
 
-`ContentPresenter` ada di target app (`Sources/ToyStack`), jadi tidak bisa dites dari `ToyStackTests`. Keputusannya sudah dites di 3a. Bagian ini dicek dengan trace GUI (§5).
+`ContentPresenter` ada di target app (`Sources/Saka`), jadi tidak bisa dites dari `SakaTests`. Keputusannya sudah dites di 3a. Bagian ini dicek dengan trace GUI (§5).
 
-`Sources/ToyStack/ContentPresenter.swift:398-413`:
+`Sources/Saka/ContentPresenter.swift:398-413`:
 
 ```diff
      private func finishesThisPresent(_ frame: PresentedFrame, budget: PresentUploadBudget) -> Bool {
@@ -996,7 +996,7 @@ Jalankan `swift test --filter ShownLayerTests`: lolos.
      }
 ```
 
-Risiko yang dicek manual di GUI (tidak bisa dites di `ToyStackTests`):
+Risiko yang dicek manual di GUI (tidak bisa dites di `SakaTests`):
 - Drag lalu lepas tepat saat upload usang dibuang: tidak boleh ada tile kosong.
 - Halaman dengan efek (opacity/blend/clip) saat resize: tile berefek tetap di-upload baru (`canStay` = false).
 - Scroll saat upload berjalan.
@@ -1078,5 +1078,5 @@ for k, v in groups.items(): print(k, len(v), "job median ms", round(st.median(v)
 
 - Satu trace GUI. Timing bisa beda ±50% antar jalan (`profiling.md`, Deterministic runs). Perbandingan berantai vs dari tick diambil dari sesi drag yang sama, jadi kondisi mesinnya sama.
 - Mekanisme salinan indeks (§2.4) sudah terbukti di salinan sementara (§3): tes 1c `[0, 1]` → `[0, 0]`, dan job berantai 13 → 8 ms setelah hanya 1d diterapkan.
-- Angka headless memakai layout sinkron di main thread (`ToyStackHeadless` tidak memakai layout async dan tidak membuat `ContentPresenter`).
+- Angka headless memakai layout sinkron di main thread (`SakaHeadless` tidak memakai layout async dan tidak membuat `ContentPresenter`).
 - Perkiraan di §3 untuk Langkah 2 dan 3 dihitung dari komponen yang diukur, bukan diukur langsung. Bagian `ContentPresenter` dari Langkah 3 hanya terbukti compile; perilakunya di layar harus dicek di GUI (lihat daftar risiko di 3c).

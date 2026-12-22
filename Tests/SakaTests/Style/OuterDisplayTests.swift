@@ -14,7 +14,7 @@ struct OuterDisplayTests {
     }
 
     // CSS Display 3 §2.2 and §2.3: flex, grid, flow-root, table and list-item boxes are
-    // block-level on the outside. ToyStack lays their children out as normal blocks, but
+    // block-level on the outside. Saka lays their children out as normal blocks, but
     // the box itself must still start on its own line, not flow inline with its neighbours.
     @Test func blockLevelDisplaysAreBlocks() throws {
         for value in ["flex", "grid", "flow-root", "list-item", "table"] {

@@ -1,7 +1,7 @@
 import Foundation
 
 private let inlineProbeEnabled: Bool =
-    ProcessInfo.processInfo.environment["TOYSTACK_INLINE_PROBE"] == "1"
+    ProcessInfo.processInfo.environment["SAKA_INLINE_PROBE"] == "1"
 
 @MainActor
 func inlineCacheProbe(_ frame: Frame, _ label: String) {

@@ -66,4 +66,4 @@ Animation studio <-> web browser
 
 ### Reference:
 
-- [smooth-resize-and-scroll-2026-11-05.md](https://raw.githubusercontent.com/kresnasatya/ToyStack/dc2ac20b44c13e5a355a34b420751a13001d23c7/plans/issues/smooth-resize-and-scroll-2026-11-05.md)
+- [smooth-resize-and-scroll-2026-11-05.md](https://raw.githubusercontent.com/kresnasatya/Saka/dc2ac20b44c13e5a355a34b420751a13001d23c7/plans/issues/smooth-resize-and-scroll-2026-11-05.md)

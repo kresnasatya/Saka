@@ -58,19 +58,19 @@ Important detail: if the site is in the HSTS list, the browser **never** falls b
 
 Some browsers also read the DNS `HTTPS` record (SVCB): if it exists, the site supports `https`, so upgrade with confidence.
 
-## ToyStack today
+## Saka today
 
-Implemented in commits `b769f5d` through `617fa3c`. `build-app.sh` sets `NSAllowsArbitraryLoads`; without it macOS blocks every `http://` load in `ToyStack.app` (`URLError -1022`).
+Implemented in commits `b769f5d` through `617fa3c`. `build-app.sh` sets `NSAllowsArbitraryLoads`; without it macOS blocks every `http://` load in `Saka.app` (`URLError -1022`).
 
 | Step | Where |
 |---|---|
 | Address or search, fix up, pick scheme | `Sources/Engine/Networking/AddressInput.swift`, `Punycode.swift`, `TopLevelDomains.swift` (IANA list in `Resources/tlds-alpha-by-domain.txt`) |
-| HSTS | `HSTSPolicy.swift`, `HSTSStore.swift` (saved to `~/Library/Application Support/ToyStack/hsts.json`), `HSTSRedirect.swift`, used by `WebURL.request` and `Frame.load` |
+| HSTS | `HSTSPolicy.swift`, `HSTSStore.swift` (saved to `~/Library/Application Support/Saka/hsts.json`), `HSTSRedirect.swift`, used by `WebURL.request` and `Frame.load` |
 | Fallback to http | `HTTPFallback.swift`, `HTTPOnlyHosts.swift`, `Frame.load(_:fallback:)`, `BrowserTab.replaceURL` |
-| Short address, "Not Secure" | `AddressDisplay.swift`, `Sources/ToyStack/AddressBar.swift`, `BrowserToolbar.swift` |
-| "Did you mean http://word/?" | `HostLookup.swift`, `BrowserTab.didYouMean`, `Sources/ToyStack/DidYouMeanBar.swift` |
+| Short address, "Not Secure" | `AddressDisplay.swift`, `Sources/Saka/AddressBar.swift`, `BrowserToolbar.swift` |
+| "Did you mean http://word/?" | `HostLookup.swift`, `BrowserTab.didYouMean`, `Sources/Saka/DidYouMeanBar.swift` |
 
-| Input | ToyStack now |
+| Input | Saka now |
 |---|---|
 | `google.com` | `https://google.com/`, http fallback if https fails |
 | `localhost:8000` | `http://localhost:8000/` |

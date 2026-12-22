@@ -36,12 +36,12 @@ private struct WindowReader: NSViewRepresentable {
 }
 
 @main
-struct ToyStack: App {
+struct Saka: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     private let bookmarks = Bookmarks()
 
     var body: some Scene {
-        WindowGroup("ToyStack", id: "browser", for: UUID.self) { _ in
+        WindowGroup("Saka", id: "browser", for: UUID.self) { _ in
             BrowserView(bookmarks: bookmarks)
         }
     }
@@ -260,7 +260,7 @@ public struct BrowserView: View {
                 })
         }
         .onChange(
-            of: (app.activeTab?.title ?? "ToyStack"),
+            of: (app.activeTab?.title ?? "Saka"),
             perform: { newTitle in
                 NSApp.keyWindow?.title = newTitle
             }
@@ -295,7 +295,7 @@ public struct BrowserView: View {
                 )
             }
             if let support: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
-                await HSTSStore.shared.persist(to: support.appendingPathComponent("ToyStack/hsts.json"))
+                await HSTSStore.shared.persist(to: support.appendingPathComponent("Saka/hsts.json"))
             }
             app.newTab(WebURL("https://browser.engineering"))
         }

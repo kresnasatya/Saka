@@ -1,6 +1,6 @@
-# ToyStack
+# Saka
 
-This is a project to build a toy browser engine with Swift programming language.
+This is a project to build a browser engine with Swift programming language.
 
 ## Coding Conventions
 
@@ -21,7 +21,7 @@ This is a project to build a toy browser engine with Swift programming language.
 - Only two kinds of comments are allowed in `Sources/` and `Tests/`, `//` and `///` alike. Delete everything else, including notes that explain why, doc comments without a spec citation, commented-out code, and change-log or history notes.
   1. `// MARK: - Name` section markers, written with the dash: at the top of a file naming its main type, around helpers (see the helper rule above), or to split a large type into sections.
   2. Comments that cite a published spec by name, level, and exact section number: W3C/CSSWG (e.g. `CSS 2.1 §9.5.2`, `CSS Backgrounds 3 §3.2`), WHATWG (`HTML §13.2.6.5`, `DOM §4.4`, `URL Standard §4.4`, `Fetch §2.2.6`), or IETF (`RFC 6265 §5.3`).
-- A spec comment must match the spec text at that section: CSS 2.1 at w3.org/TR/CSS2, CSS modules at their Editor's Draft, WHATWG at the living standard, RFCs at rfc-editor.org. It may add a short note on what ToyStack does because of that rule, worded as engine behaviour and never credited to the spec.
+- A spec comment must match the spec text at that section: CSS 2.1 at w3.org/TR/CSS2, CSS modules at their Editor's Draft, WHATWG at the living standard, RFCs at rfc-editor.org. It may add a short note on what Saka does because of that rule, worded as engine behaviour and never credited to the spec.
 
 ## Expected Result
 
@@ -35,7 +35,7 @@ This project is intended to be used as learning purpose to understand how to mak
 
 3. Every fix or feature starts with a test in `Tests/`. Write the failing test first, confirm it fails for the intended reason, then implement in `Sources/` until it passes. Tests are the blood contract and the simulation harness: cover the failure paths, not only the happy path. Exercise malformed input, I/O errors, cancellation, stale async results, and resource pressure where the code can encounter them. Do not implement behavior that has no test.
 
-4. Tests follow the **Domain Architecture** too. Put each test file in `Tests/ToyStackTests/<Domain>/`, where `<Domain>` is the `Sources/Engine/` folder that holds the code under test. That means the code that does the work, not the type the test happens to call. For example, `appendChild` tests go in `Platform/` because `JSRuntime` does the work, even though the test calls it through `Frame`. Tests that check trace or profile output go in `Diagnostic/`. Helpers shared by tests from more than one domain go in `Tests/ToyStackTests/Support/`. Keep one test suite per file and name the file after the suite. If a suite tests two domains, split it.
+4. Tests follow the **Domain Architecture** too. Put each test file in `Tests/SakaTests/<Domain>/`, where `<Domain>` is the `Sources/Engine/` folder that holds the code under test. That means the code that does the work, not the type the test happens to call. For example, `appendChild` tests go in `Platform/` because `JSRuntime` does the work, even though the test calls it through `Frame`. Tests that check trace or profile output go in `Diagnostic/`. Helpers shared by tests from more than one domain go in `Tests/SakaTests/Support/`. Keep one test suite per file and name the file after the suite. If a suite tests two domains, split it.
 
 5. When a task touches multiple files, list which files will change and why before writing any code. If there's a real design decision, present it as Option A / Option B with a recommendation and the trade-off — don't pick silently.
 
@@ -84,7 +84,7 @@ layout time instead, so a scroll just looks them up.
 Use two options to debugging the browser engine.
 
 1. Use `browser.trace` in the root directory.
-2. Use `ToyStackHeadless` to debug visual appearance. 
+2. Use `SakaHeadless` to debug visual appearance. 
 
 For profiling conventions (Profiler, metric names, `--no-profile`, how to to read the trace) are documented in [profiling.md](./profiling.md).
 

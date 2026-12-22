@@ -80,7 +80,7 @@ Tes yang perlu ada sebelum implementasi (gagal dulu):
 | `Sources/Engine/Layouts/LayoutBox.swift` | `startRecordingEdits`, `record`, `takeRecordedEdits`. Catatan bernilai nil kalau tidak ada job. |
 | `Sources/Engine/Core/LayoutInvalidation.swift` | Setiap fungsi publik mencatat edit lewat box, lalu menandai tree sekarang (`apply`). Tambah/sisip anak dicatat sebagai `childrenChanged` dari induknya, karena job yang sedang berjalan mungkin sudah membaca anak baru dari DOM; jadi saat diputar ulang, anak tidak ditambahkan dua kali. |
 | `Sources/Engine/Core/Frame.swift` | `startAsyncLayout` mulai mencatat saat job mengambil salinan tree. `finishAsyncLayout` memutar ulang catatan ke tree job setelah `swap`. Layout lanjutan tidak perlu dijadwalkan di sini: pemanggil edit juga meminta render (`setNeedsRender`/`setNeedsStyle` → `invalidateStyle` → `markDocumentDirty`, `Frame.swift:2087-2098`), dan itu sudah menyalakan `layoutInFlightDirty`. |
-| `Tests/ToyStackTests/AsyncResizeRestartTests.swift` | `withKnownIssue` dihapus. 3 tes baru (teks, buang anak, animasi). Semuanya dibandingkan dengan layout dari nol (`expectIncrementalMatchesFull`, browser dilepas supaya layout pembanding berjalan sinkron). |
+| `Tests/SakaTests/AsyncResizeRestartTests.swift` | `withKnownIssue` dihapus. 3 tes baru (teks, buang anak, animasi). Semuanya dibandingkan dengan layout dari nol (`expectIncrementalMatchesFull`, browser dilepas supaya layout pembanding berjalan sinkron). |
 
 Animasi (`Frame.swift:1169-1170`) **tidak** diubah.
 `animationDuringAPassReachesTheLayout` sudah lulus sebelum perbaikan: semua
@@ -96,7 +96,7 @@ Hasil:
 | Sebelum perbaikan | tambah anak (`layoutID` nil + berbeda dari layout penuh), ubah teks, buang anak |
 | Sesudah perbaikan | tidak ada |
 | Mutasi: tanpa putar ulang | tambah anak, ubah teks, buang anak |
-| Suite penuh | `swift test` 351 lulus; `TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel` 351 lulus |
+| Suite penuh | `swift test` 351 lulus; `SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel` 351 lulus |
 
 Versi pertama perbaikan juga menyalakan `layoutInFlightDirty` saat
 pemasangan. Bagian itu dihapus. Yang membuatnya terlihat perlu hanya tes teks
@@ -144,7 +144,7 @@ jalan sinkron, jadi tidak hanya soal job latar.
 Model ini mengikuti browser sungguhan: posisi scroll bukan masukan layout.
 Layout hanya menghasilkan tinggi isi, yaitu seberapa jauh kotak bisa
 di-scroll. Posisinya disimpan di satu tempat yang tidak hilang saat layout
-diulang. Di ToyStack tempat itu `dom.side.scrollOffsets`. Paint membacanya
+diulang. Di Saka tempat itu `dom.side.scrollOffsets`. Paint membacanya
 lalu membatasinya ke tinggi isi.
 
 | File | Perubahan |
@@ -153,13 +153,13 @@ lalu membatasinya ke tinggi isi.
 | `Sources/Engine/Layouts/BlockLayoutPass.swift` | Layout tidak lagi menulis posisi scroll. `blockScrollOffset` (`@MainActor`) membaca DOM dan membatasinya dengan `blockScrollRange` (baru). Scrollbar memakai nilai yang sama. `setBlockScrollOffset` dihapus. |
 | `Sources/Engine/Layouts/LayoutInputs.swift`, `LayoutInputsBuilder.swift` | `scrollOffsets` dan `scrollOffset(_:)` dihapus dari input layout. |
 | `Sources/Engine/Core/Frame.swift` | `scrollAt`, `scrollElementDown`, `scrollElementUp` hanya menulis DOM, lalu meminta paint. Batas scroll memakai `blockScrollRange`. |
-| `Tests/ToyStackTests/ScrollBoxTests.swift` (baru) | Layout ulang tidak memindahkan kotak; `scrollTop` dari JS langsung tergambar; posisi lewat ujung isi digambar di ujung. Ketiganya memeriksa offset efek scroll di hasil paint. |
-| `Tests/ToyStackTests/AsyncResizeRestartTests.swift` | `scrollDuringAPassSurvivesTheInstall`. |
+| `Tests/SakaTests/ScrollBoxTests.swift` (baru) | Layout ulang tidak memindahkan kotak; `scrollTop` dari JS langsung tergambar; posisi lewat ujung isi digambar di ujung. Ketiganya memeriksa offset efek scroll di hasil paint. |
+| `Tests/SakaTests/AsyncResizeRestartTests.swift` | `scrollDuringAPassSurvivesTheInstall`. |
 
 Sebelum perubahan keempat tes gagal: offset 0, bukan 10 / 25 / 313,6 / 30.
 `scrollTop` dari JS ternyata juga tidak pernah tergambar sampai input layout
 dibangun ulang. Sesudah perubahan, suite penuh lulus 355 tes, dengan dan tanpa
-`TOYSTACK_BACKGROUND_LAYOUT_TEST=1`.
+`SAKA_BACKGROUND_LAYOUT_TEST=1`.
 
 Perbedaan dengan browser sungguhan yang masih ada:
 
@@ -195,4 +195,4 @@ Tes di `ScrollBoxTests`:
 | `hitTestSkipsContentOutsideTheBox` | titik di bawah kotak kena node 9 (isi yang terpotong) | lulus |
 
 Mutasi: kalau pengecekan "di dalam kotak" dibuang, tes kedua gagal. Suite penuh
-357 tes lulus, dengan dan tanpa `TOYSTACK_BACKGROUND_LAYOUT_TEST=1`.
+357 tes lulus, dengan dan tanpa `SAKA_BACKGROUND_LAYOUT_TEST=1`.

@@ -40,10 +40,10 @@ panjang) tapi pasti.
 
 | File | Alasan |
 |---|---|
-| `Tests/ToyStackTests/AsyncResizeRestartTests.swift` | 3 tes baru lewat jalan latar. `makeAsyncPage` menerima `html`/`rules`. |
+| `Tests/SakaTests/AsyncResizeRestartTests.swift` | 3 tes baru lewat jalan latar. `makeAsyncPage` menerima `html`/`rules`. |
 | `Sources/Engine/Core/ScrollTargetState.swift` | `isValid` + `needsRebuild` diganti `revision` + `builtRevision`. |
 | `Sources/Engine/Core/LayoutJobKey.swift` | Mencatat `targetsRevision` saat job dimulai. |
-| `Tests/ToyStackTests/LayoutJobKeyTests.swift` | Init `LayoutJobKey` mendapat argumen baru. |
+| `Tests/SakaTests/LayoutJobKeyTests.swift` | Init `LayoutJobKey` mendapat argumen baru. |
 | `Sources/Engine/Core/Frame.swift` | Helper `updateScrollTargets` dipakai kedua jalan. Jalan latar mendapat counter. |
 | `profiling.md` | Counter baru; `scrollTargets.*` hanya untuk layout sinkron. |
 | `plans/issues/layout-visit-cost.md` | Bagian yang sudah tidak cocok dengan kode. |
@@ -90,7 +90,7 @@ Setiap langkah tetap bisa di-build.
 Ketiga tes melewati `startAsyncLayout` → `finishAsyncLayout`. Tes di
 `LayoutInvalidationTests.swift:104-148` hanya menguji jalan sinkron.
 
-`Tests/ToyStackTests/AsyncResizeRestartTests.swift`, bagian helper
+`Tests/SakaTests/AsyncResizeRestartTests.swift`, bagian helper
 (`:163-181`):
 
 ```diff
@@ -155,7 +155,7 @@ Tiga tes, sebelum `// MARK: - Helpers` (`:163`):
 +    /// and the refreshed rects follow the new layout.
 +    @Test(
 +        .enabled(
-+            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
++            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
 +        )
 +    )
 +    func widthOnlyInstallReusesScrollTargets() async throws {
@@ -187,7 +187,7 @@ Tiga tes, sebelum `// MARK: - Helpers` (`:163`):
 +    /// out walks the tree and finds it.
 +    @Test(
 +        .enabled(
-+            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
++            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
 +        )
 +    )
 +    func scrollBoxAddedDuringAPassBecomesATarget() async throws {
@@ -219,7 +219,7 @@ Tiga tes, sebelum `// MARK: - Helpers` (`:163`):
 +    /// A removed scroll box must leave the target list.
 +    @Test(
 +        .enabled(
-+            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
++            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
 +        )
 +    )
 +    func removedScrollBoxLeavesTheTargets() async throws {
@@ -258,7 +258,7 @@ Tiga tes, sebelum `// MARK: - Helpers` (`:163`):
 Jalankan:
 
 ```sh
-TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel --filter AsyncResizeRestartTests
+SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel --filter AsyncResizeRestartTests
 ```
 
 Hasil yang diharapkan sebelum perubahan:
@@ -441,7 +441,7 @@ Cek: `swift test --filter LayoutInvalidationTests` lulus (tiga tes
 +    let targetsRevision: UInt64
 ```
 
-`Tests/ToyStackTests/LayoutJobKeyTests.swift:8-11`:
+`Tests/SakaTests/LayoutJobKeyTests.swift:8-11`:
 
 ```diff
      private static let key: LayoutJobKey = LayoutJobKey(
@@ -493,7 +493,7 @@ daftar kosong. Kembalikan setelah terbukti.
 ### Langkah 5 — jalankan tes
 
 ```sh
-TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel --filter AsyncResizeRestartTests
+SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel --filter AsyncResizeRestartTests
 swift test --filter "LayoutInvalidationTests|LayoutJobKeyTests"
 swift test
 ```
@@ -646,7 +646,7 @@ Hasil tes:
 | 2 (counter = 1) | Hanya `widthOnlyInstallReusesScrollTargets` gagal: `[1, 1] == [0, 0]` |
 | 3a (revisi, perilaku sama) | `LayoutInvalidationTests` 12 lulus; tes async sama dengan langkah 2 |
 | 3b | `AsyncResizeRestartTests` + `LayoutJobKeyTests` 12 lulus |
-| 5 | `swift test` 347 tes / 67 suite lulus; `TOYSTACK_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel` 347 lulus |
+| 5 | `swift test` 347 tes / 67 suite lulus; `SAKA_BACKGROUND_LAYOUT_TEST=1 swift test --no-parallel` 347 lulus |
 
 Belum: trace GUI `embeds.html` untuk mengukur `layout.async.finish` dan
 `layout.async.scrollTargets` selama drag.

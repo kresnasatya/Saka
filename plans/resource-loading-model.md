@@ -1,7 +1,7 @@
-# Browser Resource-Loading Model — Real Browser vs ToyStack
+# Browser Resource-Loading Model — Real Browser vs Saka
 
 This is a conceptual reference (no source changes). It records how a real browser
-decides what blocks what while loading a page, how ToyStack models the same thing, and
+decides what blocks what while loading a page, how Saka models the same thing, and
 the benefits and costs of each.
 
 Naming note: this is *not* "rendering". Rendering is the layout+paint step that produces
@@ -37,9 +37,9 @@ Key property: blocking is **declarative** (tag/attribute semantics) and enforced
 
 ---
 
-## 3. ToyStack model
+## 3. Saka model
 
-ToyStack does not stream-parse. `HTMLParser(body: body).parse()` runs to completion first
+Saka does not stream-parse. `HTMLParser(body: body).parse()` runs to completion first
 (`BrowserTab.swift:193-195`), then the load `Task` fetches resources in a fixed order
 (`BrowserTab.swift:111-158`):
 
@@ -74,7 +74,7 @@ Key property: blocking is **imperative** — it is determined by the position of
 
 ## 4. Where the two diverge
 
-| Aspect | Real browser | ToyStack |
+| Aspect | Real browser | Saka |
 | --- | --- | --- |
 | Parsing | streaming; parser can pause for sync scripts/CSS | parse-then-load; parser never pauses |
 | Sync `<script>` | parser-blocking | not parser-blocking; runs at end-of-document like `defer` |
@@ -105,7 +105,7 @@ Costs:
   incremental layout/paint/invalidation engine.
 - Ordering becomes timing-dependent and subtle; easy to get wrong.
 
-### ToyStack approach
+### Saka approach
 
 Benefits:
 - **Dead-simple mental model**: one deterministic pipeline, page → styles → scripts →

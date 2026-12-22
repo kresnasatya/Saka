@@ -95,20 +95,20 @@ keeps every child that the paint pass would paint.
   plus the `scrollport(_:_:)` helper.
 - `Sources/Engine/Display/PaintPass.swift`: uses `PaintWindow.scrollport` for its existing
   visible-children filter. Same behaviour as before.
-- `Tests/ToyStackTests/Platform/StylesheetMutationTests.swift` (new):
+- `Tests/SakaTests/Platform/StylesheetMutationTests.swift` (new):
   - `appendingAPlainRowLeavesUnrelatedStylesClean`: fails before the fix, because the
     unrelated `#other` was marked dirty.
   - `appendedStyleElementAppliesItsRules`, `rewritingAStyleElementReplacesItsRules`,
     `removedStyleElementDropsItsRules`: guard that real style-sheet edits still apply.
-- `Tests/ToyStackTests/Display/PaintCullingTests.swift`:
+- `Tests/SakaTests/Display/PaintCullingTests.swift`:
   `rowsOutsideAScrollBoxAreLeftOutOfTheScene`. Before the fix it fails: 126 scene nodes, and
   the last row is in the scene.
 
 ## Verification
 
-- `swift test`: 1033 tests passed. The `TOYSTACK_BACKGROUND_LAYOUT_TEST` suites are skipped
+- `swift test`: 1033 tests passed. The `SAKA_BACKGROUND_LAYOUT_TEST` suites are skipped
   without that variable.
-- Headless scenario, the same for every row below. It uses `TOYSTACK_ASYNC_LAYOUT=1` and an
+- Headless scenario, the same for every row below. It uses `SAKA_ASYNC_LAYOUT=1` and an
   800×1200 viewport, clicks the section link, Start at 1.0 s, Run, Reset and Run again, and
   Stop at 10.5 s.
 
@@ -127,8 +127,8 @@ easing boxes move.
 
 - **Busy loop:** the interval test's rAF loop burns 5 ms per frame by design. It shows as
   `BrowserTab.animFrame` at about 4–5 ms.
-- **Debug paint:** in a debug build (`swift run ToyStack`), paint for this page still takes
+- **Debug paint:** in a debug build (`swift run Saka`), paint for this page still takes
   17–25 ms. Each `LayoutTree` field read copies the `LayoutNode` storage without
   optimization. Add the 5 ms loop and a debug build still misses 60 fps while both tests run.
-  The release build (`build-app.sh`, or `swift run -c release ToyStack`) paints in about
+  The release build (`build-app.sh`, or `swift run -c release Saka`) paints in about
   1 ms and fits the frame budget.

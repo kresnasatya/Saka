@@ -137,7 +137,7 @@ public class Browser: ObservableObject {
 
     public init(tracePath: String? = nil) {
         measure = MeasureTime(path: tracePath)
-        usesAsyncLayout = ProcessInfo.processInfo.environment["TOYSTACK_ASYNC_LAYOUT"] == "1"
+        usesAsyncLayout = ProcessInfo.processInfo.environment["SAKA_ASYNC_LAYOUT"] == "1"
         rasterScheduler.measure = measure
         measure.noteThread("main")
     }

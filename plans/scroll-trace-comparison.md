@@ -23,7 +23,7 @@ is marked **[guess]**.
 
 Found by matching the trace event names with the source code, plus `git reflog --date=iso`:
 
-| Trace | Recorded at (local time) | ToyStack commit checked out at that moment |
+| Trace | Recorded at (local time) | Saka commit checked out at that moment |
 | ----- | ------------------------ | ------------------------------------------ |
 | `browser.trace-good-scroll` | 12:01:43 → 12:02:37 | `5377322` (checked out at 12:01:16) |
 | `browser.trace-bad-scroll`  | 12:03:59 → 12:05:11 | `e8da50c` (checked out at 12:03:16) |
@@ -205,7 +205,7 @@ sequenceDiagram
     participant R as RasterThread
     participant S as SwiftUI Canvas
 
-    E->>T: scrollAt(x, y, deltaY) ToyStack.swift:182
+    E->>T: scrollAt(x, y, deltaY) Saka.swift:182
     T->>T: scrollDown / scrollUp Tab.swift:659
     T->>T: checkInterestRegion() Tab.swift:752
     alt still inside the 2400 px interest region
@@ -240,7 +240,7 @@ sequenceDiagram
     participant W as RasterWorkerPool
     participant P as Present thread
 
-    E->>T: scrollAt(x, y, deltaY) ToyStack.swift:190 → BrowserTab.swift:713
+    E->>T: scrollAt(x, y, deltaY) Saka.swift:190 → BrowserTab.swift:713
     T->>T: scrollBy(deltaY) BrowserTab.swift:735
     T->>T: checkInterestRegion() BrowserTab.swift:786
     alt still inside the interest region

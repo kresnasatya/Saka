@@ -49,7 +49,7 @@ struct ScheduledEvent {
 // MARK: - Argument parsing
 func usage() -> Never {
     print("""
-        Usage: swift run ToyStackHeadless <url> [options]
+        Usage: swift run SakaHeadless <url> [options]
 
         --trace <path>                 write the trace here (default ./browser.trace)
                   --run-for <seconds>            run this much animation time (60 frames per second)
@@ -70,7 +70,7 @@ func usage() -> Never {
 
         Without --screenshot or --screenshot-at the runner only writes a trace.
         Example:
-            swift run ToyStackHeadless file://$PWD/www/bench/large.html \\
+            swift run SakaHeadless file://$PWD/www/bench/large.html \\
               --trace /tmp/large.trace --frame-limit 600 --screenshot /tmp/large.png
         """)
     exit(2)

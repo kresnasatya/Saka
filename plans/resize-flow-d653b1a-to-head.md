@@ -24,7 +24,7 @@ Commit terkini mencapai **~47 fps** untuk konten baru selama window di-drag. Itu
 
 - **d653b1a**: tiap resize memblokir main thread sampai layout, paint, dan raster selesai. Jadi satu resize = satu frame, dan fps = 1 / jarak antar resize. Jarak antar event: 1960, 2434, 4100, 4973, 4094, 6172, 5078 ms → median 4100 ms → **0,24 fps**.
 - **HEAD**: layout jalan di thread terpisah, dan gambar baru dikirim ke layar bertahap. Gambar baru dianggap tampil saat counter `view.staging` punya `completed = 1`. Hasilnya 226 gambar dalam 4,83 detik waktu drag → **46,8 fps**. Untuk pembanding, `layout.async.finish` (layout baru dipasang) = 235 kali → 48,6 per detik.
-- Event `present` di HEAD ~198 per detik. Angka ini **bukan** fps, karena presenter juga mengirim present tambahan untuk tiap langkah upload tile ([`ContentPresenter.swift:108`](../Sources/ToyStack/ContentPresenter.swift)).
+- Event `present` di HEAD ~198 per detik. Angka ini **bukan** fps, karena presenter juga mengirim present tambahan untuk tiap langkah upload tile ([`ContentPresenter.swift:108`](../Sources/Saka/ContentPresenter.swift)).
 - Segmen drag dipisah kalau jarak antar `BrowserTab.resize` > 300 ms. HEAD punya 3 segmen: 3,01 s, 1,20 s, dan 0,63 s.
 
 Skrip analisis: parse `traceEvents`, pasangkan `B`/`E` per `tid`, lalu hitung per segmen. Tidak ada kode engine yang diubah.
@@ -180,7 +180,7 @@ sequenceDiagram
     participant R as Compositor + raster workers
     participant P as Presenter (browser.present)
 
-    UI->>B: onGeometryChange → resize(to:) ToyStack.swift:247
+    UI->>B: onGeometryChange → resize(to:) Saka.swift:247
     B->>T: resize(width,height) Browser.swift:153
     T->>F: frameWidth/Height, setNeedsViewportResize() BrowserTab.swift:210, Frame.swift:1517
     F->>F: tandai width/zoom, style kalau media query berubah, lalu setNeedsLayout Frame.swift:1510
@@ -213,7 +213,7 @@ sequenceDiagram
     participant R as Compositor + raster workers
     participant P as Presenter (browser.present)
 
-    UI->>B: onGeometryChange → resize(to:, deferLayout: true) ToyStack.swift:244
+    UI->>B: onGeometryChange → resize(to:, deferLayout: true) Saka.swift:244
     B->>T: resize(width,height) Browser.swift:164
     T->>F: setViewport + setNeedsViewportResize() BrowserTab.swift:253, Frame.swift:2164
     F->>F: viewportGeometryPending, style hanya kalau breakpoint, setNeedsLayout kalau tidak ada job

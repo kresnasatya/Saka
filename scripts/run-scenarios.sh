@@ -15,7 +15,7 @@ esac
 mkdir -p "$out"
 
 run() {
-  swift run -c release ToyStackHeadless "$@"
+  swift run -c release SakaHeadless "$@"
 }
 
 base="file://$root/www"

@@ -26,7 +26,7 @@ extension LayoutStyle {
         case other(String)
 
         // CSS Display 3 §2.2 and §2.3: a value that names only the inside layout (flex,
-        // grid, flow-root, table) or list-item is block-level on the outside. ToyStack lays
+        // grid, flow-root, table) or list-item is block-level on the outside. Saka lays
         // the children out as normal blocks, but the box still starts on its own line.
         init(css: String?) {
             switch css {

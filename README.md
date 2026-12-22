@@ -1,6 +1,6 @@
-# ToyStack
+# Saka
 
-A toy browser engine with Swift. Motivated from [Browser Engineering book](https://browser.engineering).
+Saka is a web browser build with Swift. This web browser use in-house rendering engine (build from scratch) and JavaScriptCore. The rendering engine foundation start from [Browser Engineering book](https://browser.engineering).
 
 This project comes from curiosity to make a browser engine with Swift programming language. Mostly, we use browsers that engine build with C/C++ programming language in real-world use case. In 2012 (according to Wikipedia), there's new browser engine called Servo is built in Rust programming language.
 
@@ -10,15 +10,13 @@ There are three reasons why I want to make the toy browser engine with Swift pro
 
 2. Getting familiar with Swift programming language and it's paradigm. Then, use it to build browser engine.
 
-3. SwiftUI
-
-To show the result of the browser engine that build with Swift, we need to wrap it into the desktop app. Luckily, I’m using Apple product like MacBook (macOS) and it has access to the SwiftUI. I don’t need to waste my time to seeking the GUI desktop engine. :)
+3. SwiftUI for showing the result in desktop app. So, I don't need to waste my time to seeking the GUI desktop engine.
 
 ## What It Covers
 
-The ToyStack follows the Browser Engineering chapters. I have made the project called [Brownie](https://github.com/kresnasatya/brownie). It's a browser engine with Python (the code provided by Browser Engineering book - I just follow and make some fixes). Thanks to the Artificial Intelligence - LLM, I can port the Python code into Swift much easier step by step.
+Saka follows the Browser Engineering chapters. I have made the project called [Brownie](https://github.com/kresnasatya/brownie). It's a browser engine with Python (the code provided by Browser Engineering book - I just follow and make some fixes). Thanks to the Artificial Intelligence - LLM, the process of porting the Python code into Swift much easier.
 
-The process divided into 4 chapters:
+The process divided into 4 parts:
 
 - [x] ch01-10 - It covers Chapter 1 (Downloading Web Pages) to Chapter 10 (Keeping Data Private)
 
@@ -50,20 +48,20 @@ Rough flow: **Networking** -> **Parsing** -> **Style** -> **Layouts** -> **Displ
 
 ## How to Run?
 
-To run this project, build with command `swift build` then use command `swift run ToyStack` to launch ToyStack browser.
+To run this project, build with command `swift build` then use command `swift run Saka` to launch Saka browser.
 
-### ToyStackHeadless
+### SakaHeadless
 
-`ToyStackHeadless` runs the same engine without a window. It loads a page, plays it on a fixed 60 frames-per-second clock, then writes a trace and (optionally) a screenshot. Use it to check how a page looks, or to compare runs, because every run of the same command gives the same result.
+`SakaHeadless` runs the same engine without a window. It loads a page, plays it on a fixed 60 frames-per-second clock, then writes a trace and (optionally) a screenshot. Use it to check how a page looks, or to compare runs, because every run of the same command gives the same result.
 
 ```bash
-swift run ToyStackHeadless <url> [options]
+swift run SakaHeadless <url> [options]
 ```
 
 The `<url>` can be a web page or a local file. For files in `www`, use an absolute `file://` URL:
 
 ```bash
-swift run ToyStackHeadless "file://$PWD/www/ch11/index.html" --screenshot /tmp/ch11.png
+swift run SakaHeadless "file://$PWD/www/ch11/index.html" --screenshot /tmp/ch11.png
 ```
 
 Without `--frame-limit` or `--run-for`, it runs every timed (`--*-at`) event first, then stops once the page has not changed for 30 frames (half a second). If the page never settles, it stops after 10 seconds of page time, or just after the last timed event if that comes later. Without `--screenshot` or `--screenshot-at`, it only writes the trace (default `./browser.trace`).
@@ -90,9 +88,9 @@ Common options:
 Example: scroll a page twice and take a screenshot after each scroll.
 
 ```bash
-swift run ToyStackHeadless "file://$PWD/www/bench/large.html" \
+swift run SakaHeadless "file://$PWD/www/bench/large.html" \
   --scroll-at 0.5:400:300:-600 --screenshot-at 1.0 /tmp/scroll-1.png \
   --scroll-at 1.5:400:300:-600 --screenshot-at 2.0 /tmp/scroll-2.png
 ```
 
-For timing numbers, build in release mode first (`swift build -c release`) and run `.build/release/ToyStackHeadless` directly. See [profiling.md](profiling.md) for how to read the trace.
+For timing numbers, build in release mode first (`swift build -c release`) and run `.build/release/SakaHeadless` directly. See [profiling.md](profiling.md) for how to read the trace.

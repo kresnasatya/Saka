@@ -41,7 +41,7 @@ Task.detached {
 <p class="rule-gain">Before: <code>@unchecked Sendable</code> = “trust me”. Now the compiler checks.</p>
 </div>
 </div>
-<p class="tiny muted rule-src">Code simplified from ToyStack.</p>
+<p class="tiny muted rule-src">Code simplified from Saka.</p>
 
 Note:
 ARC: Swift frees an object as soon as nothing holds it, so there is no garbage collector that might pause in the middle of a resize. Each object counts who holds it. If a line held its block strongly, the block's count would never reach 0 after the page dropped it, and old boxes would pile up. A weak reference lets the line see the block without counting, so dropping the block frees it and then its lines. SwiftUI: the window, address bar and page view are a few lines, so the time went into the engine. The compiler: Sendable marks data that is safe to hand to another thread. A struct copy of the tree belongs to that thread alone, so it can go to Task.detached. Frame is a shared class, so the compiler refuses at build time instead of letting it crash on stage. Before the refactor we had to write @unchecked Sendable, which means "trust me".
@@ -91,7 +91,7 @@ I hope you learned something today. <!-- .element: class="fragment" -->
 <h1>Thank you!</h1>
 <p>It's for a <strong class="accent">demo</strong>: browser + headless browser</p>
 <p class="small">
-  <a href="https://github.com/kresnasatya/ToyStack">github.com/kresnasatya/ToyStack</a><br />
+  <a href="https://github.com/kresnasatya/Saka">github.com/kresnasatya/Saka</a><br />
   <a href="https://iam.kresna.me">iam.kresna.me</a> · <a href="https://dev.kresna.me">dev.kresna.me</a>
 </p>
 <p class="small">

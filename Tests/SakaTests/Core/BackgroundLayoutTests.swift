@@ -16,7 +16,7 @@ private final class BackgroundLayoutTree: @unchecked Sendable {
 struct BackgroundLayoutTests {
     @Test(
         .enabled(
-            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
+            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
         )
     )
     func backgroundLayoutMatchesMainThread() async throws {
@@ -64,7 +64,7 @@ struct BackgroundLayoutTests {
 
     @Test(
         .enabled(
-            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
+            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
         )
     )
     func asyncFrameInstallsBackgroundLayout() async throws {
@@ -103,7 +103,7 @@ struct BackgroundLayoutTests {
 
     @Test(
         .enabled(
-            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
+            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
         )
     )
     func asyncTextEditMatchesMainThread() async throws {
@@ -138,7 +138,7 @@ struct BackgroundLayoutTests {
 
     @Test(
         .enabled(
-            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
+            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
         )
     )
     func asyncBreakpointFlipRefreshesLineBoxFonts() async throws {

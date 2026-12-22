@@ -4,7 +4,7 @@ Follows the `browser.trace` analysis of 2026-11-15 (long-page scroll plus `#` fr
 
 Data:
 - `browser.trace` (GUI, 44 s, 1,030 `BrowserTab.scrollAt` events, 60 Hz display).
-- `ToyStackHeadless` (release) on a local copy of `https://browser.engineering/reflow.html` (1,773 blocks, about the same size as the page in the trace), 1440×712. Scroll: 240 events of 150 px, one per tick (the trace averaged ~150 px per event). 3 runs per variant, 90 scroll repaints.
+- `SakaHeadless` (release) on a local copy of `https://browser.engineering/reflow.html` (1,773 blocks, about the same size as the page in the trace), 1440×712. Scroll: 240 events of 150 px, one per tick (the trace averaged ~150 px per event). 3 runs per variant, 90 scroll repaints.
 - `sample` (macOS) during a 4,400-event scroll loop and during 3,000 hit tests.
 - Hover cost was measured with a headless-only hook (a temporary `--hover-at` flag and a shorter idle wait in `ScenarioRunner`). The hook was added to both copies below and is **not** part of this plan, see §6.1.
 
@@ -114,7 +114,7 @@ Hover check (`BrowserTab.hover`) for the same 10 pointer moves, two rounds:
 
 After all steps, most of the 6–9 ms left is the two style snapshots of Step 4 (~3.5 ms each on this page). The hit test is another ~1–3 ms.
 
-Step 1 changes when the GUI presents, and `ToyStackHeadless` has no presenter (`profiling.md`, "Known distortions"). Its effect is proven by the test in Step 1, not by a headless number. The expected GUI effect is [INFERENCE]: those of the 127 events in §2.1 that go through `applyScroll` move on screen in the same event, because one event moves ~150 px and the margin is 356 px.
+Step 1 changes when the GUI presents, and `SakaHeadless` has no presenter (`profiling.md`, "Known distortions"). Its effect is proven by the test in Step 1, not by a headless number. The expected GUI effect is [INFERENCE]: those of the 127 events in §2.1 that go through `applyScroll` move on screen in the same event, because one event moves ~150 px and the margin is 356 px.
 
 ## 4. Plan
 
@@ -122,14 +122,14 @@ Step 1 changes when the GUI presents, and `ToyStackHeadless` has no presenter (`
 
 | File | Step | Why |
 |---|---|---|
-| `Tests/ToyStackTests/Core/ScrollRepaintPresentTests.swift` (new) | 1 | `Browser.applyScroll` is in `Core` |
+| `Tests/SakaTests/Core/ScrollRepaintPresentTests.swift` (new) | 1 | `Browser.applyScroll` is in `Core` |
 | `Sources/Engine/Core/Frame.swift` | 1, 3, 4 | painted-window check; hover span; hover snapshots |
 | `Sources/Engine/Core/Browser.swift` | 1 | present the scroll while the repaint waits |
 | `Sources/Engine/Layouts/LineLayoutPass.swift` | 2 | `currentInlineBoxes` without rebuilt lists and strings |
 | `Sources/Engine/Layouts/TextLayoutPass.swift` | 2 | width lookup by position |
-| `Tests/ToyStackTests/Diagnostic/HoverTraceTests.swift` (new) | 3 | trace output belongs in `Diagnostic` |
+| `Tests/SakaTests/Diagnostic/HoverTraceTests.swift` (new) | 3 | trace output belongs in `Diagnostic` |
 | `profiling.md` | 3 | new span |
-| `Tests/ToyStackTests/Core/HoverTests.swift` | 4 | hover invalidation is done in `Frame` |
+| `Tests/SakaTests/Core/HoverTests.swift` | 4 | hover invalidation is done in `Frame` |
 
 ### Design decisions
 
@@ -146,7 +146,7 @@ Step 1 changes when the GUI presents, and `ToyStackHeadless` has no presenter (`
 
 ### Step 1: scroll moves on screen before the repaint
 
-Write the test first. New file `Tests/ToyStackTests/Core/ScrollRepaintPresentTests.swift`:
+Write the test first. New file `Tests/SakaTests/Core/ScrollRepaintPresentTests.swift`:
 
 ```swift
 import CoreGraphics
@@ -434,7 +434,7 @@ comparison when both sides read the same run: 2.7 ms.
 
 ### Step 3: the trace shows the hover check
 
-Write the test first. New file `Tests/ToyStackTests/Diagnostic/HoverTraceTests.swift`:
+Write the test first. New file `Tests/SakaTests/Diagnostic/HoverTraceTests.swift`:
 
 ```swift
 import Foundation
@@ -524,7 +524,7 @@ when a move was waiting.
 
 ### Step 4: a pointer move builds two style snapshots, not two per element
 
-Write the tests first. `Tests/ToyStackTests/Core/HoverTests.swift`:
+Write the tests first. `Tests/SakaTests/Core/HoverTests.swift`:
 
 ```diff
 @@ -221,6 +221,55 @@
@@ -724,7 +724,7 @@ curl -sL -o reflow.html https://browser.engineering/reflow.html
 for f in book.css fonts.css book.js; do curl -s -o $f https://browser.engineering/$f; done
 cd -
 args=(); for i in $(seq 0 239); do args+=(--scroll-at "$(echo "scale=4; 3 + $i/60" | bc):700:300:-150"); done
-.build/release/ToyStackHeadless file:///tmp/page/reflow.html --trace /tmp/scroll.trace \
+.build/release/SakaHeadless file:///tmp/page/reflow.html --trace /tmp/scroll.trace \
   --width 1440 --height 712 --frame-limit 480 "${args[@]}"
 ```
 
@@ -734,7 +734,7 @@ Read `paint.scene.build.us` and `paint.pass.us` from each `profile.paint` after 
 
 ### 6.1 Headless gets stuck after a style pass that changes nothing
 
-This was found while adding the temporary `--hover-at`. A hover whose hovered elements have no `:hover` rule runs a style pass that changes nothing. `commitFrame` still calls `Browser.commit`, which calls `setNeedsComposite()` (`Browser.swift:335-341`). `scheduleRasterAndDraw` then sees an unchanged `FrameSignature` and returns early (`Browser.swift:431-435`). It clears only `needsDraw`, so `needsComposite` and `needsRaster` stay true and `isRenderIdle` never becomes true again. `ToyStackHeadless` waits 10 s on every tick after that. In the GUI the leftover flags are only cleared by the next real composite. This is a separate fix with its own test; it blocks adding `--hover-at` to the headless runner.
+This was found while adding the temporary `--hover-at`. A hover whose hovered elements have no `:hover` rule runs a style pass that changes nothing. `commitFrame` still calls `Browser.commit`, which calls `setNeedsComposite()` (`Browser.swift:335-341`). `scheduleRasterAndDraw` then sees an unchanged `FrameSignature` and returns early (`Browser.swift:431-435`). It clears only `needsDraw`, so `needsComposite` and `needsRaster` stay true and `isRenderIdle` never becomes true again. `SakaHeadless` waits 10 s on every tick after that. In the GUI the leftover flags are only cleared by the next real composite. This is a separate fix with its own test; it blocks adding `--hover-at` to the headless runner.
 
 ### 6.2 The scroll repaint still rebuilds every block
 

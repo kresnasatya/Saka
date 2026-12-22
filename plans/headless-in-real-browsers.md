@@ -2,7 +2,7 @@
 
 ## Latar belakang
 
-gladion.app macet di app GUI tetapi lancar di `ToyStackHeadless`. Penyebabnya: app GUI memasang `BrowserTab.pageSource` dari SwiftUI ([`ToyStack.swift:267`](../Sources/ToyStack/ToyStack.swift)), sedangkan headless tidak. Headless juga mematikan async layout (kecuali `TOYSTACK_ASYNC_LAYOUT=1`, [`Browser.swift:144`](../Sources/Engine/Core/Browser.swift)) dan menghentikan timer animasi ([`ScenarioRunner.swift:12`](../Sources/ToyStackHeadless/ScenarioRunner.swift)). Jadi headless memakai engine yang sama, tetapi bukan pengaturan app yang sama.
+gladion.app macet di app GUI tetapi lancar di `SakaHeadless`. Penyebabnya: app GUI memasang `BrowserTab.pageSource` dari SwiftUI ([`Saka.swift:267`](../Sources/Saka/Saka.swift)), sedangkan headless tidak. Headless juga mematikan async layout (kecuali `SAKA_ASYNC_LAYOUT=1`, [`Browser.swift:144`](../Sources/Engine/Core/Browser.swift)) dan menghentikan timer animasi ([`ScenarioRunner.swift:12`](../Sources/SakaHeadless/ScenarioRunner.swift)). Jadi headless memakai engine yang sama, tetapi bukan pengaturan app yang sama.
 
 ## Jawaban singkat
 
@@ -11,7 +11,7 @@ Ada dua cara, dan browser besar akhirnya memakai keduanya untuk tujuan berbeda:
 1. **Browser yang sama, hanya tanpa jendela yang terlihat.** Semua kode app tetap jalan; yang diganti hanya lapisan paling bawah yang bicara dengan sistem operasi (jendela, layar). Tujuannya: hasil sama persis dengan yang dilihat pengguna.
 2. **Program terpisah yang hanya memakai engine.** Lebih kecil dan bisa mengatur waktu sendiri (jam palsu, frame satu per satu), sehingga hasilnya selalu sama setiap kali dijalankan. Tujuannya: test dan screenshot yang stabil.
 
-`ToyStackHeadless` saat ini adalah cara nomor 2.
+`SakaHeadless` saat ini adalah cara nomor 2.
 
 ## Per browser
 
@@ -27,10 +27,10 @@ Ada dua cara, dan browser besar akhirnya memakai keduanya untuk tujuan berbeda:
 
 Headless lama berbagi engine (`//content`) tetapi tidak berbagi kode app (`//chrome`). Semua yang dipasang oleh app hanya ada di mode berjendela. Bug yang hanya muncul di satu mode tidak terlihat di mode lain.
 
-Ini sama dengan bug gladion.app: `Engine` = engine bersama, `ToyStack` = kode app. `pageSource` dan `usesAsyncLayout = true` hanya dipasang di app, sehingga headless tidak pernah melewati jalur yang macet.
+Ini sama dengan bug gladion.app: `Engine` = engine bersama, `Saka` = kode app. `pageSource` dan `usesAsyncLayout = true` hanya dipasang di app, sehingga headless tidak pernah melewati jalur yang macet.
 
-## Pelajaran untuk ToyStack
+## Pelajaran untuk Saka
 
-- **Jangan buang jam palsu headless.** Timer yang dihentikan dan `--frame-limit` / `--screenshot-at` adalah versi ToyStack dari virtual time dan manual frame control di `chrome-headless-shell`. Chrome tetap menyimpan fitur ini justru karena di browser sungguhan fitur ini sulit dibuat.
-- **Pindahkan pengaturan app ke engine.** Sebisa mungkin, `ToyStack` dan `ToyStackHeadless` harus memanggil satu fungsi setup yang sama (halaman `about:bookmarks`, async layout), sehingga perbedaan yang tersisa hanya jendela dan jam. Ini Option A dari diskusi sebelumnya.
-- **Cara 1 penuh (app GUI tanpa jendela) belum perlu.** App ToyStack kecil; setelah setup dipindah ke engine, sisa kode di `Sources/ToyStack` hanya SwiftUI dan presentasi layer. Menjalankan app GUI tanpa jendela memerlukan izin perekaman layar untuk screenshot di macOS, seperti yang terlihat saat investigasi gladion.app (`screencapture` hanya menangkap wallpaper).
+- **Jangan buang jam palsu headless.** Timer yang dihentikan dan `--frame-limit` / `--screenshot-at` adalah versi Saka dari virtual time dan manual frame control di `chrome-headless-shell`. Chrome tetap menyimpan fitur ini justru karena di browser sungguhan fitur ini sulit dibuat.
+- **Pindahkan pengaturan app ke engine.** Sebisa mungkin, `Saka` dan `SakaHeadless` harus memanggil satu fungsi setup yang sama (halaman `about:bookmarks`, async layout), sehingga perbedaan yang tersisa hanya jendela dan jam. Ini Option A dari diskusi sebelumnya.
+- **Cara 1 penuh (app GUI tanpa jendela) belum perlu.** App Saka kecil; setelah setup dipindah ke engine, sisa kode di `Sources/Saka` hanya SwiftUI dan presentasi layer. Menjalankan app GUI tanpa jendela memerlukan izin perekaman layar untuk screenshot di macOS, seperti yang terlihat saat investigasi gladion.app (`screencapture` hanya menangkap wallpaper).

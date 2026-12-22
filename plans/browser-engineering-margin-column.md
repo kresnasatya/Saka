@@ -20,7 +20,7 @@ nav#toc { display: none; }
 nav#toc { float: right; width: 25ex; clear: right; margin: 0 -28ex 1em 0; }
 ```
 
-ToyStack could not follow any of this:
+Saka could not follow any of this:
 
 | Missing piece | Effect |
 | --- | --- |

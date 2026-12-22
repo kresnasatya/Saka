@@ -9,7 +9,7 @@ import Testing
 struct AsyncLayoutTraceTests {
     @Test(
         .enabled(
-            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
+            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
         )
     )
     func asyncLayoutPhasesAppearInTheTrace() async throws {
@@ -49,7 +49,7 @@ struct AsyncLayoutTraceTests {
 
     @Test(
         .enabled(
-            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
+            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
         )
     )
     func inputsDecisionNamesTheReasonForEveryJob() async throws {
@@ -85,7 +85,7 @@ struct AsyncLayoutTraceTests {
 
     @Test(
         .enabled(
-            if: ProcessInfo.processInfo.environment["TOYSTACK_BACKGROUND_LAYOUT_TEST"] == "1"
+            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
         )
     )
     func chainedJobsOwnTheDependencyIndex() async throws {

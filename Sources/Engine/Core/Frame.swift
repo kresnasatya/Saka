@@ -795,7 +795,7 @@ class Frame {
     }
 
     // HTML §4.2.6: a style element's style block is updated when the element becomes
-    // connected or disconnected, or when its children changed steps run. ToyStack reloads
+    // connected or disconnected, or when its children changed steps run. Saka reloads
     // the page's sheets only for DOM edits that reach a style element or a stylesheet link.
     func touchesStylesheets(_ node: DOMRef) -> Bool {
         var current: DOMRef? = node

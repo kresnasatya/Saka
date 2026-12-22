@@ -3,12 +3,12 @@
 ## What is wrong
 
 The grey bar on the right edge is only a picture. `ContentPresenter` draws it into its own
-`CALayer` (`Sources/ToyStack/BrowserContentView.swift:9`). Nothing reacts when you press it:
+`CALayer` (`Sources/Saka/BrowserContentView.swift:9`). Nothing reacts when you press it:
 
-- `ContentLayerView.hitTest` returns `nil` (`Sources/ToyStack/BrowserContentView.swift:54`), so the
+- `ContentLayerView.hitTest` returns `nil` (`Sources/Saka/BrowserContentView.swift:54`), so the
   view never gets mouse events.
 - The only left-button input is a `SpatialTapGesture` that sends a click to the page when you let go
-  (`Sources/ToyStack/ToyStack.swift:68-76`). A press-and-drag is never seen.
+  (`Sources/Saka/Saka.swift:68-76`). A press-and-drag is never seen.
 - The engine only scrolls by a distance (`Frame.scrollBy(deltaY:)`, `Sources/Engine/Core/Frame.swift:1736`).
   The wheel and arrow keys use it. Nothing turns "thumb is at this height" into "page is at this scroll".
 
@@ -33,10 +33,10 @@ dragging past the top or bottom and coming back still lines up.
 | `Sources/Engine/Core/Frame.swift` | New `scrollTo(offset:)`; `scrollBy(deltaY:)` calls it |
 | `Sources/Engine/Core/BrowserTab.swift` | Public `scrollTo(offset:)` that converts window pixels to page pixels (page zoom) |
 | `Sources/Engine/Core/Browser.swift` | Stores the drag state: `beginScrollbarDrag`, `dragScrollbar`, `endScrollbarDrag`, `isDraggingScrollbar` |
-| `Sources/ToyStack/ToyStack.swift` | One `NSEvent` monitor for left down/drag/up that feeds the three calls above |
+| `Sources/Saka/Saka.swift` | One `NSEvent` monitor for left down/drag/up that feeds the three calls above |
 | `profiling.md` | List the new `BrowserTab.scrollTo` span |
-| `Tests/ToyStackTests/Display/ScrollbarGeometryTests.swift` (new) | Thumb math |
-| `Tests/ToyStackTests/Core/ScrollbarDragTests.swift` (new) | Drag behavior through `Browser` |
+| `Tests/SakaTests/Display/ScrollbarGeometryTests.swift` (new) | Thumb math |
+| `Tests/SakaTests/Core/ScrollbarDragTests.swift` (new) | Drag behavior through `Browser` |
 
 ### Design decision: where the drag state lives
 
@@ -53,7 +53,7 @@ Trade-off: A adds four small members to an already large `Browser`. B is untesta
 Write the test first. It fails to compile because `thumbRect`, `thumbTravel`, `maxScroll`,
 `thumbGrabContains`, and `scroll(forThumbTop:)` do not exist yet.
 
-`Tests/ToyStackTests/Display/ScrollbarGeometryTests.swift` (new):
+`Tests/SakaTests/Display/ScrollbarGeometryTests.swift` (new):
 
 ```swift
 import CoreGraphics
@@ -255,7 +255,7 @@ Test first. It fails to compile because `beginScrollbarDrag`, `dragScrollbar`, `
 - at 200 % zoom, half the thumb travel lands at half of `maxScroll` in page pixels. I checked this test
   by removing the `/ pageZoom` in `BrowserTab.scrollTo`: it then fails with a 2918 px error.
 
-`Tests/ToyStackTests/Core/ScrollbarDragTests.swift` (new):
+`Tests/SakaTests/Core/ScrollbarDragTests.swift` (new):
 
 ```swift
 import CoreGraphics
@@ -400,7 +400,7 @@ private struct DragTestPage {
 ```
 
 `DragTestPage` is a copy of the private `ScrollTestBrowser` in
-`Tests/ToyStackTests/Core/ScrollRepaintPresentTests.swift:135`. Both tests are in `Core`, so the
+`Tests/SakaTests/Core/ScrollRepaintPresentTests.swift:135`. Both tests are in `Core`, so the
 `Support/` rule (helpers shared across *domains*) does not apply.
 
 ```diff
@@ -487,8 +487,8 @@ but its drag would still scroll the page, and its mouse-up would be swallowed, s
 ## Step 4: wire the mouse (app)
 
 ```diff
---- a/Sources/ToyStack/ToyStack.swift
-+++ b/Sources/ToyStack/ToyStack.swift
+--- a/Sources/Saka/Saka.swift
++++ b/Sources/Saka/Saka.swift
 @@ -183,6 +183,30 @@
                  }
              )
@@ -552,9 +552,9 @@ page. The mouse-up is swallowed, so the page under the bar does not get a click.
   screen until the repaint finishes. A second quick press measured from that held-back value would
   land on the same page again. `pressesFasterThanTheRepaintEachAddAPage` catches this: measured
   from the screen value, five presses stop at 1680 instead of 2800.
-- Tests: `Tests/ToyStackTests/Display/ScrollbarGeometryTests.swift` (track math),
-  `Tests/ToyStackTests/Core/ScrollbarTrackTests.swift` (behavior). The page-opening helper moved to
-  `Tests/ToyStackTests/Core/ScrollbarTestPage.swift` so both Core suites share it.
+- Tests: `Tests/SakaTests/Display/ScrollbarGeometryTests.swift` (track math),
+  `Tests/SakaTests/Core/ScrollbarTrackTests.swift` (behavior). The page-opening helper moved to
+  `Tests/SakaTests/Core/ScrollbarTestPage.swift` so both Core suites share it.
 
 ## Verification
 
@@ -564,7 +564,7 @@ All four steps were tried in a throwaway copy of the repo (not your working tree
 - `swift test --filter "ScrollbarGeometryTests|ScrollbarDragTests|ScrollRepaintPresentTests|ScrollTweenTests"`: 22 tests in 4 suites pass.
 - Without the `scrollbarGrabOffset = nil` line, `aLostReleaseDoesNotLetTheNextPagePressScroll` fails.
 - Not checked by hand in the running app: there is no tool on this machine to fake mouse input.
-  To try it: `swift run ToyStack`, open a long page, press the grey bar on the right, and drag up and down.
+  To try it: `swift run Saka`, open a long page, press the grey bar on the right, and drag up and down.
 
 ## Not included
 

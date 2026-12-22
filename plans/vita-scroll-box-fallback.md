@@ -37,7 +37,7 @@ The VITA page has both: two scroll boxes (the scrollable box and the
 `setInterval` log) plus animations that never stop (keyframes, transitions
 driven by `setTimeout`). Every animation frame paid for a full CPU redraw.
 
-The same page in ToyStackHeadless (release build, 240 frames, 60 scroll events)
+The same page in SakaHeadless (release build, 240 frames, 60 scroll events)
 confirmed this:
 
 | Variant | `raster.install` average |
@@ -68,7 +68,7 @@ Result for the same headless run: `raster.install` averages 2.7 ms (95th
 percentile 3.4 ms), down from 156 ms. Pixels match the old bitmap output within
 1/255.
 
-Tests: `Tests/ToyStackTests/Raster/ScrollLayerTilesTests.swift`.
+Tests: `Tests/SakaTests/Raster/ScrollLayerTilesTests.swift`.
 
 ## Follow-up: the wheel got stuck over the timing-test log
 
@@ -84,4 +84,4 @@ that has reached its boundary passes the scroll to the ancestor scroll
 container. `scrollAt` now tries the boxes under the cursor innermost first,
 moves the first one that can still move, and otherwise scrolls the page.
 
-Tests: the chaining cases in `Tests/ToyStackTests/Core/ScrollBoxTests.swift`.
+Tests: the chaining cases in `Tests/SakaTests/Core/ScrollBoxTests.swift`.

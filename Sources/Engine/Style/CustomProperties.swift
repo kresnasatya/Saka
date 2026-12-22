@@ -2,7 +2,7 @@
 
 /// CSS Variables 1 §2: a custom property is inherited, and its computed value
 /// is its specified value with variables substituted, or the guaranteed-invalid
-/// value. ToyStack keeps only the valid ones, so a missing name means the
+/// value. Saka keeps only the valid ones, so a missing name means the
 /// guaranteed-invalid value.
 struct CustomProperties: Equatable {
     private(set) var values: [String: String]
@@ -45,7 +45,7 @@ struct CustomProperties: Equatable {
     }
 
     /// CSS Variables 1 §2.2: a property whose value meets the guaranteed-invalid
-    /// value becomes invalid at computed-value time. ToyStack drops that
+    /// value becomes invalid at computed-value time. Saka drops that
     /// declaration, so the property inherits or takes its initial value.
     func substituted(into declarations: [String: String]) -> [String: String] {
         var resolver: VariableResolver = VariableResolver(declared: [:], values: values)

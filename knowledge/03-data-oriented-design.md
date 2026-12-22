@@ -33,7 +33,7 @@ The DOD motto is *"where there's one, there's many"*. Design for processing thou
 
 ## Why it matters for a rendering engine
 
-A rendering engine is a **pipeline of data transformations** (see [00-rendering-engine.md](00-rendering-engine.md)). ToyStack follows the same flow:
+A rendering engine is a **pipeline of data transformations** (see [00-rendering-engine.md](00-rendering-engine.md)). Saka follows the same flow:
 
 ```mermaid
 flowchart LR
@@ -44,9 +44,9 @@ Every stage reads a large table (thousands of nodes) and produces a new one. Thi
 
 That is why real engines move toward DOD. Servo/Stylo computes style in parallel, WebRender uses a flat display list, and Blink LayoutNG uses immutable fragments. They all face the same problem: a tree of pointers going both ways (parent↔child) is unfriendly to the cache, hard to send across threads, and prone to dangling references.
 
-## DOD in ToyStack
+## DOD in Saka
 
-ToyStack uses an **arena + handle** model. It is pragmatic DOD: not full SoA yet, but the foundation is there.
+Saka uses an **arena + handle** model. It is pragmatic DOD: not full SoA yet, but the foundation is there.
 
 ### 1. Integer handles, not references
 
@@ -153,7 +153,7 @@ Reading `[0]` brings the whole cache line into the cache, so `[1]` to `[7]` are 
   reading A → B → C → D = 4 distant addresses = up to 4 trips to RAM
 ```
 
-**C. Mixed: `[LayoutNode]` in ToyStack**
+**C. Mixed: `[LayoutNode]` in Saka**
 
 ```text
 nodes: [LayoutNode]   ◄── this buffer is contiguous ──►
@@ -296,7 +296,7 @@ Where a hard 4 hurts:
 
 The rule was changed to "4 by default", with exceptions for spec records and parallel columns indexed by the same ID, and with "struct or class" so a `class` cannot be used to get around it. Existing types that break the limit are cleaned up only while their file is already being changed for other work.
 
-## Lessons from profiling ToyStack
+## Lessons from profiling Saka
 
 ### Case 1: copy-on-write in `DOMTree.mutate`
 
@@ -328,4 +328,4 @@ After Case 2, `appendChild` costs about 11.4 µs and scales linearly. About 57% 
 - Mike Acton, "Data-Oriented Design and C++", CppCon 2014.
 - Richard Fabian, *Data-Oriented Design*.
 - Nelson Cowan, "The magical number 4 in short-term memory", *Behavioral and Brain Sciences*, 2001.
-- ToyStack result notes: `result/dom-mutate-in-place.md`, `result/iframe-sync-registry.md`.
+- Saka result notes: `result/dom-mutate-in-place.md`, `result/iframe-sync-registry.md`.

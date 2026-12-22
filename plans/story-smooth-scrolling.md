@@ -2,7 +2,7 @@
 
 *How a toy browser engine in Swift went from stuttering on long pages to scrolling smoothly — 152 commits, 24 days (Sep 4 – Sep 28, 2026), `e8da50c..5377322`.*
 
-ToyStack is a browser engine I build in Swift to learn how real browsers work. Short pages were fine. Long pages were not. The traces in this story are `browser.trace-bad-scroll` (recorded at `e8da50c`) and `browser.trace-good-scroll` (recorded at `5377322`); the full analysis is in `plans/scroll-trace-comparison.md`.
+Saka is a browser engine I build in Swift to learn how real browsers work. Short pages were fine. Long pages were not. The traces in this story are `browser.trace-bad-scroll` (recorded at `e8da50c`) and `browser.trace-good-scroll` (recorded at `5377322`); the full analysis is in `plans/scroll-trace-comparison.md`.
 
 ---
 
@@ -296,13 +296,13 @@ Every modern use mixes two ideas:
 | What gets finalized | Your staged file changes | One frame's style, layout and paint result | A batch of layer changes |
 | Who receives it | The repository history | `Browser`, then the painting workers | The screen |
 | How long it lives | Forever | Until the next frame replaces it | Until the next batch |
-| Where in ToyStack | `git log` | `BrowserTab.swift:645` → `Browser.swift:166` | `ContentPresenter.swift:62` |
+| Where in Saka | `git log` | `BrowserTab.swift:645` → `Browser.swift:166` | `ContentPresenter.swift:62` |
 
 The frame commit works like handing in an exam. The tab finishes its frame (style, layout, paint), packs the result into a `FrameCommit`, and hands it to `Browser`. After that it doesn't touch that snapshot again, so the painting workers never see a page that is half old and half new. The tab is free to start the next frame. Unlike wedding vows, a frame commit only has to hold for a very short time: the next frame replaces it, maybe 16 ms later.
 
 The Core Animation commit is the last step. `ContentPresenter` changes many screen layers (moves tiles, swaps images), then calls `CATransaction.commit()` so all the changes appear together and the user never sees a frame where only some tiles have moved.
 
-The name comes from the *Web Browser Engineering* book this project follows. Its `Browser.commit(tab, CommitData(...))` became ToyStack's `CommitData`, later renamed `FrameCommit`. Chromium uses the same word for handing a finished frame from its main thread to the thread that puts it on screen. One difference in ToyStack: `BrowserTab` and `Browser` both run on the main thread, so the commit is a hand-off between two objects. The move to another thread comes one step later, when `scheduleRasterAndDraw` sends a copy to the `browser.compositor` queue.
+The name comes from the *Web Browser Engineering* book this project follows. Its `Browser.commit(tab, CommitData(...))` became Saka's `CommitData`, later renamed `FrameCommit`. Chromium uses the same word for handing a finished frame from its main thread to the thread that puts it on screen. One difference in Saka: `BrowserTab` and `Browser` both run on the main thread, so the commit is a hand-off between two objects. The move to another thread comes one step later, when `scheduleRasterAndDraw` sends a copy to the `browser.compositor` queue.
 
 ### Side note: threads, and how they talk to each other
 
@@ -323,7 +323,7 @@ flowchart LR
     A[Wait for an event<br/>click, key, trackpad] --> B[Handle it] --> C[Update the window] --> A
 ```
 
-The MacBook Air M1 screen refreshes 60 times per second, so each pass through the loop has about 16.7 ms. If the main thread spends 250 ms on one job, the loop stops for 250 ms: no scrolling, no clicks, no redraw. That was ToyStack's stutter at `e8da50c`.
+The MacBook Air M1 screen refreshes 60 times per second, so each pass through the loop has about 16.7 ms. If the main thread spends 250 ms on one job, the loop stops for 250 ms: no scrolling, no clicks, no redraw. That was Saka's stutter at `e8da50c`.
 
 Think of a restaurant with one cashier (the main thread) and several cooks (the other threads). If the cashier starts cooking, the queue stops moving even though the kitchen is free. The fix in this story was to send the cooking (painting pixels, updating layers) to the kitchen and leave the cashier with quick hand-offs only.
 
@@ -339,20 +339,20 @@ All threads are the same kind of object. The names describe their job, not a dif
 
 So Chrome's compositor thread is not "a worker". It is a dedicated thread whose job is scrolling and putting layers together, even while the main thread is busy running JavaScript. Chrome's tile painting happens on a separate pool of raster worker threads. Google's [Inside look at modern web browser, part 3](https://developer.chrome.com/blog/inside-browser-part3) shows a page process with a main thread, worker threads, a compositor thread and raster threads.
 
-#### ToyStack uses queues, not threads
+#### Saka uses queues, not threads
 
-ToyStack never creates threads by hand. It creates queues (`DispatchQueue`), and the system's dispatch library (GCD) runs each queue's jobs on threads from its own pool.
+Saka never creates threads by hand. It creates queues (`DispatchQueue`), and the system's dispatch library (GCD) runs each queue's jobs on threads from its own pool.
 
 - `browser.compositor` and `browser.present` are **serial queues**: one job at a time, in order. They *behave* like dedicated threads, though the thread underneath may change from one job to the next.
 - `browser.raster.workers` is a **concurrent queue**: several jobs at once. This is the worker pool.
 
-So the honest picture is: ToyStack has a main thread, plus queues that act like Chrome's compositor and raster threads.
+So the honest picture is: Saka has a main thread, plus queues that act like Chrome's compositor and raster threads.
 
 #### How threads talk to each other
 
-Since threads share memory, "talking" means one thread leaves data somewhere and another picks it up. Done carelessly, two threads change the same data at the same moment and the result is garbage. ToyStack uses five safe ways:
+Since threads share memory, "talking" means one thread leaves data somewhere and another picks it up. Done carelessly, two threads change the same data at the same moment and the result is garbage. Saka uses five safe ways:
 
-| Way | Restaurant | ToyStack code |
+| Way | Restaurant | Saka code |
 |---|---|---|
 | **Hand over a job:** put a closure on another queue | Pin an order ticket on the kitchen rail | `queue.async { self.drain() }` in `RasterScheduler.swift:26` |
 | **Send a copy, not the original:** pass a struct | Hand over a written order, not your notebook | `FrameCommit`, `PresentedFrame`, `RasterPlan` are structs, so each side has its own copy |
@@ -360,7 +360,7 @@ Since threads share memory, "talking" means one thread leaves data somewhere and
 | **Wait for a group:** continue when everyone is done | Head chef waits until every dish for table 5 is ready | `DispatchGroup` with `enter`/`leave`/`notify` in `RasterWorkerPool.render` |
 | **Hand back to the main thread** | The kitchen rings the bell; the cashier serves | `Task { @MainActor in job.then(output) }` in `RasterScheduler.swift:53` |
 
-The locked slot also explains how ToyStack drops stale work. It holds only the newest job or frame; if a new one arrives before the old one starts, the old one is replaced. That is the `present.dropped` counter from `eda4d1a`. The cashier passes on only the latest order for a table, not every change the customer made.
+The locked slot also explains how Saka drops stale work. It holds only the newest job or frame; if a new one arrives before the old one starts, the old one is replaced. That is the `present.dropped` counter from `eda4d1a`. The cashier passes on only the latest order for a table, not every change the customer made.
 
 #### One frame, as messages between threads
 

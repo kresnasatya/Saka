@@ -5,9 +5,9 @@ import Foundation
 @MainActor
 enum StyleDiagnostics {
     static let isEnabled: Bool =
-        ProcessInfo.processInfo.environment["TOYSTACK_STYLE_LOG"] == "1"
+        ProcessInfo.processInfo.environment["SAKA_STYLE_LOG"] == "1"
 
-    static let path: String = "/tmp/toystack-style.log"
+    static let path: String = "/tmp/Saka-style.log"
 
     private static let handle: FileHandle? = {
         guard isEnabled else { return nil }

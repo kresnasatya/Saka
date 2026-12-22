@@ -130,18 +130,18 @@ its own font.
 
 ## Tests
 
-- `Tests/ToyStackTests/Resources/UserAgentButtonStyleTests.swift`: light and
+- `Tests/SakaTests/Resources/UserAgentButtonStyleTests.swift`: light and
   dark defaults, box size, and a system-font label beside a Georgia paragraph.
-- `Tests/ToyStackTests/Platform/BrowserFontTests.swift`: `system-ui` and bold
+- `Tests/SakaTests/Platform/BrowserFontTests.swift`: `system-ui` and bold
   `system-ui` are the interface font; `serif` stays Georgia.
-- `Tests/ToyStackTests/Display/ButtonPaintTests.swift`: rounded face and gray
+- `Tests/SakaTests/Display/ButtonPaintTests.swift`: rounded face and gray
   ring, `border: none`, transparent face, forced colors.
-- `Tests/ToyStackTests/Layouts/ButtonLayoutTests.swift`: width fits the label,
+- `Tests/SakaTests/Layouts/ButtonLayoutTests.swift`: width fits the label,
   centered short line, wrapping in a narrow paragraph, one space after the
   button, an input inside the label followed by a space in the next word's
   font, and incremental layout matching a full rebuild after label edits, font
   changes, and narrowing.
-- `Tests/ToyStackTests/Layouts/EmbedSpacingTests.swift`: one space before and
+- `Tests/SakaTests/Layouts/EmbedSpacingTests.swift`: one space before and
   after an image, a bordered span that ends at the image inside it, the space
   after a button in the next word's font, the space between two buttons in the
   paragraph's font (and after the span around them changes font), a word that

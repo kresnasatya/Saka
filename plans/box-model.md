@@ -29,8 +29,8 @@
 | `Display/PaintPass.swift` | `overflow: hidden/clip/scroll` clip to the padding box | CSS Overflow 3 §2.3 / §3.2 |
 | `Core/Rect.swift` | `inset(by:)` | Shared helper |
 
-Tests: `Tests/ToyStackTests/Layouts/BorderLayoutTests.swift`,
-`Tests/ToyStackTests/Display/BorderPaintTests.swift`.
+Tests: `Tests/SakaTests/Layouts/BorderLayoutTests.swift`,
+`Tests/SakaTests/Display/BorderPaintTests.swift`.
 
 ## Step 2: `box-sizing` (commit `feat: box-sizing: border-box keeps a box at the size you set`)
 
@@ -43,10 +43,10 @@ Tests: `Tests/ToyStackTests/Layouts/BorderLayoutTests.swift`,
 | `Layouts/BlockLayoutPass.swift` | specified `width` and `height` go through `contentSize` |
 | `Layouts/LayoutInputTable.swift`, `blockHeightInputs` | `box-sizing` is an input of `width` and `height`; `height` also depends on the box's own padding and border |
 
-Tests: `Tests/ToyStackTests/Layouts/BoxSizingLayoutTests.swift`,
-`Tests/ToyStackTests/Style/BoxSizingStyleTests.swift`.
+Tests: `Tests/SakaTests/Layouts/BoxSizingLayoutTests.swift`,
+`Tests/SakaTests/Style/BoxSizingStyleTests.swift`.
 
-Demo: `www/box-sizing.html` (`swift run ToyStackHeadless file://$PWD/www/box-sizing.html --screenshot out.png`).
+Demo: `www/box-sizing.html` (`swift run SakaHeadless file://$PWD/www/box-sizing.html --screenshot out.png`).
 
 ## Step 3: follow-up fixes
 
@@ -76,11 +76,11 @@ Mixed colors on square corners are now cut on the corner line too, so
 The side regions are clipped without antialiasing: two antialiased clips meeting on the
 same diagonal leave a faint seam.
 
-Tests: `Tests/ToyStackTests/Display/BorderPaintTests.swift`,
-`Tests/ToyStackTests/Display/BorderStylePaintTests.swift`,
-`Tests/ToyStackTests/Display/InlineBoxPaintTests.swift`,
-`Tests/ToyStackTests/Layouts/InlineBoxModelTests.swift`. Pixel checks read the display
-list back through `Tests/ToyStackTests/Support/PagePixels.swift`.
+Tests: `Tests/SakaTests/Display/BorderPaintTests.swift`,
+`Tests/SakaTests/Display/BorderStylePaintTests.swift`,
+`Tests/SakaTests/Display/InlineBoxPaintTests.swift`,
+`Tests/SakaTests/Layouts/InlineBoxModelTests.swift`. Pixel checks read the display
+list back through `Tests/SakaTests/Support/PagePixels.swift`.
 
 Demo: `www/border-styles.html`.
 

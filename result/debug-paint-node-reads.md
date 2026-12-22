@@ -2,7 +2,7 @@
 
 ## Symptom
 
-In a debug build (`swift run ToyStack`), painting `www/vita/index.html` took 17–25 ms per
+In a debug build (`swift run Saka`), painting `www/vita/index.html` took 17–25 ms per
 frame, against about 1 ms in release. With the interval test's 5 ms busy loop on top, the main
 thread needed about 39 ms per frame while the easing and interval tests ran together.
 
@@ -119,7 +119,7 @@ deterministic.
 ## Verification
 
 - `swift test`: 1033 tests passed.
-- `TOYSTACK_BACKGROUND_LAYOUT_TEST=1` suites, which run these reads on the layout thread:
+- `SAKA_BACKGROUND_LAYOUT_TEST=1` suites, which run these reads on the layout thread:
   `AsyncResizeRestartTests` passed 14/14 run alone. `BackgroundLayoutTests`,
   `AsyncResizeStyleChangeTests`, `AsyncLayoutTraceTests` and `AsyncResizeCompositeTests`
   passed 10/10. `finishedPassIsPaintedAndTheNextStartsWithoutATick` still fails only when run
@@ -135,7 +135,7 @@ deterministic.
 | `blockSelfRect` reads the style once | 9.2 ms |
 
 - VITA headless scenario in a debug build: Start, Run/Reset twice, Stop, with
-  `TOYSTACK_ASYNC_LAYOUT=1` and an 800×1200 viewport.
+  `SAKA_ASYNC_LAYOUT=1` and an 800×1200 viewport.
 
 | Main thread | Before (avg / p95) | After |
 |---|---|---|

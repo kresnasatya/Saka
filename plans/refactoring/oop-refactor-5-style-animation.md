@@ -46,9 +46,9 @@ Verified before writing this plan:
 Capture visual baselines before the first code step:
 
 ```sh
-swift run ToyStackHeadless "file://$PWD/www/ch13/exercise-13-2.html" \
+swift run SakaHeadless "file://$PWD/www/ch13/exercise-13-2.html" \
   --trace /tmp/before-style.trace --frame-limit 5 --screenshot /tmp/before-style.png
-swift run ToyStackHeadless "file://$PWD/www/ch13/exercise-13-6.html" \
+swift run SakaHeadless "file://$PWD/www/ch13/exercise-13-6.html" \
   --trace /tmp/before-anim.trace --frame-limit 30 --screenshot /tmp/before-anim.png
 ```
 
@@ -369,11 +369,11 @@ A2 adds `StyleStorage.raw` so existing string reads and tests keep working while
 | `Animation/TransformAnimation.swift` | `CGPoint` in, `.transform` out |
 | `Animation/StyleTransitions.swift` | typed old/new values, typed result |
 | `Animation/KeyframeAnimation.swift` | typed factory |
-| `Tests/ToyStackTests/StyleFieldsTests.swift` | typed field API |
-| `Tests/ToyStackTests/DOMNodeTests.swift` | `isEmpty` removal |
-| `Tests/ToyStackTests/HoverTests.swift` | typed color assertions |
-| `Tests/ToyStackTests/StyleInvalidationTests.swift` | typed writes and assertions |
-| `Tests/ToyStackTests/LayoutInvalidationTests.swift` | `StyleProperty.affectsLayout`, typed animation init |
+| `Tests/SakaTests/StyleFieldsTests.swift` | typed field API |
+| `Tests/SakaTests/DOMNodeTests.swift` | `isEmpty` removal |
+| `Tests/SakaTests/HoverTests.swift` | typed color assertions |
+| `Tests/SakaTests/StyleInvalidationTests.swift` | typed writes and assertions |
+| `Tests/SakaTests/LayoutInvalidationTests.swift` | `StyleProperty.affectsLayout`, typed animation init |
 | `README.md` | describe `ComputedStyle` and `AnimatedValue` |
 | `profiling.md` | only if a metric name changes; no planned change |
 
@@ -2227,9 +2227,9 @@ swift test
 Run after A2, B1, A3, and B2:
 
 ```sh
-swift run ToyStackHeadless "file://$PWD/www/ch13/exercise-13-2.html" \
+swift run SakaHeadless "file://$PWD/www/ch13/exercise-13-2.html" \
   --frame-limit 5 --screenshot /tmp/after-style.png
-swift run ToyStackHeadless "file://$PWD/www/ch13/exercise-13-6.html" \
+swift run SakaHeadless "file://$PWD/www/ch13/exercise-13-6.html" \
   --frame-limit 30 --screenshot /tmp/after-anim.png
 cmp /tmp/before-style.png /tmp/after-style.png
 cmp /tmp/before-anim.png /tmp/after-anim.png

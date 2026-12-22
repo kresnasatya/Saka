@@ -72,7 +72,7 @@ struct TagSelector: CSSSelector {
 |---|---|
 | **It is viral.** A call to an isolated member is itself isolated; the annotation propagates outward until it hits a boundary. | `LayoutTree.domRef` is main-only, and everything that needed a `DOMRef` (paint scene builder, accessibility, focus, traversal) inherited it. The reverse also held: each eliminated input removed a cluster of annotations. |
 | **It pins the slowest work to the UI thread.** | Style application still walks `DOMTree` (`ApplyStyle` 3, selectors, `StyleInvalidation`). Layout and paint no longer do: they read `LayoutInputs`/`PaintScene`. `oop-findings.md:974-978` describes this cost. |
-| **It adds hops and reordering.** Every cross-boundary call is an unstructured `Task`. | 12 sites: `Core/Browser.swift`, `Core/Frame.swift` (2), `Platform/JSRuntime.swift` (3), `Raster/RasterScheduler.swift`, `ToyStack/ToyStack.swift` (5). Each can interleave differently than written. |
+| **It adds hops and reordering.** Every cross-boundary call is an unstructured `Task`. | 12 sites: `Core/Browser.swift`, `Core/Frame.swift` (2), `Platform/JSRuntime.swift` (3), `Raster/RasterScheduler.swift`, `Saka/Saka.swift` (5). Each can interleave differently than written. |
 | **It serializes the test suite.** | All 30 test files remain `@MainActor`; layout/paint/style *values* could be tested without it, but the helpers still reach `Frame`. |
 | **It creates `unsafe` escape hatches where the boundary is real.** | `BrowserTab.swift:17,20,24,28` (`nonisolated(unsafe)` statics), `BrowserFont.swift:73` (`nonisolated(unsafe) var fontCache`), `Diagnostic/Profiler.swift:58`, `Style/Selectors/HasSelector.swift:3`; plus `@unchecked Sendable` on `JSRuntime`, `WebURL`, `RasterScheduler`, `TileStore`, `MeasureTime`, `AccessibilityThread`, `RasterInstallWait`, `RasterWorkerPool`, `FontMeasureCache`, `BrowserFont`. |
 | **It buys no enforced safety today.** | Still `.swiftLanguageMode(.v5)`: violations are warnings, and a stripped Engine compiles (probe recorded in §7). |
@@ -97,8 +97,8 @@ refactors in [main-actor-shrink.md](./main-actor-shrink.md) are the continuation
 | Target | start | now | Files with annotations |
 |---|---|---|---|
 | `Sources/Engine` | 110 | **55** | 31 |
-| `Sources/ToyStack` | 10 | **9** | 4 |
-| `Sources/ToyStackHeadless` | 6 | **6** | 2 |
+| `Sources/Saka` | 10 | **9** | 4 |
+| `Sources/SakaHeadless` | 6 | **6** | 2 |
 | `Tests` | 67 | **66** | 30 |
 | **Total** | **193** | **136** | **67** |
 
@@ -189,7 +189,7 @@ The remaining Engine annotations are three groups:
    navigation, and DOM-side invalidation cannot leave the main actor until `DOMTree` becomes a
    value (or is borrowed), because they mutate it. This is the same rewrite that made layout and
    paint value passes, applied to the document.
-2. **The app/JS boundary** (`Sources/ToyStack` 9, `Sources/ToyStackHeadless` 6, `JSRuntime` 5,
+2. **The app/JS boundary** (`Sources/Saka` 9, `Sources/SakaHeadless` 6, `JSRuntime` 5,
    `CanvasBridge` 6). This boundary is correct: AppKit, SwiftUI, and `JSContext` require main.
 3. **Read-only helpers** (11) that inherit from `DOMRef`.
 

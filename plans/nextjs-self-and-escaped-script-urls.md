@@ -7,9 +7,9 @@ touch the others.
 
 | Error | Count | Cause |
 |---|---|---|
-| `Refused execute script … %5Blang%5D/page-….js - server replied 404` | 1 | ToyStack escapes the `%` in the address a second time |
-| `ReferenceError: Can't find variable: self` | ~97 | `self` does not exist in ToyStack's JavaScript |
-| `undefined is not an object (evaluating 'c.parentNode.removeChild')` | 4–9 | React's "swap in streamed content" script needs DOM features ToyStack lacks |
+| `Refused execute script … %5Blang%5D/page-….js - server replied 404` | 1 | Saka escapes the `%` in the address a second time |
+| `ReferenceError: Can't find variable: self` | ~97 | `self` does not exist in Saka's JavaScript |
+| `undefined is not an object (evaluating 'c.parentNode.removeChild')` | 4–9 | React's "swap in streamed content" script needs DOM features Saka lacks |
 
 ### 1. The 404: `%5B` is sent as `%255B`
 
@@ -52,7 +52,7 @@ and every inline script on the page is `self.__next_f.push([...])`.
 
 In a real browser, the global object **is** the window, and `self`, `window`,
 `globalThis` and `window.window` are all that same object (HTML Standard, "The Window
-object"). In ToyStack, `runtime.js` creates a separate object instead:
+object"). In Saka, `runtime.js` creates a separate object instead:
 
 - `Sources/Engine/Resources/runtime.js:421` — `window = new Window(_getWindowID());`
 - `runtime.js:424-430` — then copies a few globals onto it by hand
@@ -80,7 +80,7 @@ section later inside a hidden `div`, followed by a tiny script that swaps them:
 
 `$RC` is plain DOM code: `getElementById`, `parentNode`, `previousSibling`,
 `nextSibling`, `firstChild`, `nodeType`, comment `data`, `removeChild`, `insertBefore`.
-ToyStack's `Node` (`runtime.js:37-153`) has none of the walking properties, and
+Saka's `Node` (`runtime.js:37-153`) has none of the walking properties, and
 `HTMLParser` throws comments away (`Sources/Engine/Parsing/HTMLParser.swift:58-64`,
 `HTMLParser.swift:92-98`), so `<!--$?-->` and `<!--/$-->` markers never reach the DOM.
 Fixing `$RC` means **comment nodes in the DOM**. That is a bigger feature and gets its
@@ -88,7 +88,7 @@ own plan (see "Later" below).
 
 ## What happens after fixes 1 and 2
 
-Tried in a throwaway copy of the repo (not in `main`), running `ToyStackHeadless` on
+Tried in a throwaway copy of the repo (not in `main`), running `SakaHeadless` on
 `https://palm-co.de/`:
 
 | | Before | After fixes 1 + 2 |
@@ -138,11 +138,11 @@ The tests below pin Option B: `self.__next_f` set in one script must be readable
 
 | File | Why |
 |---|---|
-| `Tests/ToyStackTests/Networking/WebURLTests.swift` | Failing test: the request address keeps `%5B` |
-| `Tests/ToyStackTests/Networking/PathPercentEncodingTests.swift` (new) | Cleanup rules, incl. paths that would crash Foundation |
+| `Tests/SakaTests/Networking/WebURLTests.swift` | Failing test: the request address keeps `%5B` |
+| `Tests/SakaTests/Networking/PathPercentEncodingTests.swift` (new) | Cleanup rules, incl. paths that would crash Foundation |
 | `Sources/Engine/Networking/PathPercentEncoding.swift` (new) | Escapes a path for `URLComponents.percentEncodedPath` |
 | `Sources/Engine/Networking/WebURL.swift` | Use it; open `makeHTTPRequest` to tests |
-| `Tests/ToyStackTests/Platform/JSRuntimeTests.swift` | Failing tests: `self`/`window`/global are one object |
+| `Tests/SakaTests/Platform/JSRuntimeTests.swift` | Failing tests: `self`/`window`/global are one object |
 | `Sources/Engine/Resources/runtime.js` | Option B |
 
 ---
@@ -159,7 +159,7 @@ address that goes on the wire.
 +    func makeHTTPRequest(method: String, referrer: WebURL?, payload: String?, extraHeaders: [String: String]) async -> URLRequest {
 ```
 
-`Tests/ToyStackTests/Networking/WebURLTests.swift:1` and the end of the suite
+`Tests/SakaTests/Networking/WebURLTests.swift:1` and the end of the suite
 (`WebURLTests.swift:143-149`):
 
 ```diff
@@ -262,7 +262,7 @@ The spec comment was checked against https://url.spec.whatwg.org/ §4.4 "path st
 a `%` not followed by two hex digits is only a validation error, and the code point is
 then percent-encoded with the *path percent-encode set* (§1.3), which does not contain `%`.
 
-New file `Tests/ToyStackTests/Networking/PathPercentEncodingTests.swift`. Covers paths
+New file `Tests/SakaTests/Networking/PathPercentEncodingTests.swift`. Covers paths
 that are already escaped, raw characters, non-ASCII, and three broken escapes that would
 crash Foundation:
 
@@ -319,7 +319,7 @@ so Foundation does not trap.
 
 ## Step 3 — failing tests for `self`
 
-`Tests/ToyStackTests/Platform/JSRuntimeTests.swift:17-18` (the work happens in
+`Tests/SakaTests/Platform/JSRuntimeTests.swift:17-18` (the work happens in
 `runtime.js`, which `JSRuntime` loads, so the tests go in `Platform/`):
 
 ```diff
@@ -439,7 +439,7 @@ JavaScriptCore does not allow changing the global object's prototype.
 ## Manual check
 
 ```
-swift run ToyStackHeadless https://palm-co.de/ --frame-limit 3
+swift run SakaHeadless https://palm-co.de/ --frame-limit 3
 ```
 
 Expect no 404 and no `self` lines. What is left: the 4 `$RC` errors and
@@ -455,7 +455,7 @@ style text being drawn (see above), not these errors.
      `previousSibling(of:)` and `nextSibling(of:)`. `cloneSubtree` and `DOMRef.description`
      handle comments.
    - `HTMLParser` keeps comments as nodes. A comment before any tag is still dropped
-     (HTML §13.2.6.4.1-2: it belongs to the Document, which ToyStack does not model).
+     (HTML §13.2.6.4.1-2: it belongs to the Document, which Saka does not model).
      A comment with no closing `-->` runs to the end of the input.
    - Layout never sees comments: `LayoutInputsBuilder.renderedChildren` filters them out.
      `LayoutInvalidation.childrenAppend/childrenInsert` ignore a comment child. Without
@@ -468,7 +468,7 @@ style text being drawn (see above), not these errors.
      one runs palm-co.de's `$RC`/`$RS` scripts copied unchanged.
    - `[hidden]` and `template` were added later with real `display: none` (item 4).
      No `www/` fixture: the test fixtures cover the same shape.
-2. **Script and style text drawn in `<body>`: done (fixed by 4).** Cause: ToyStack had no
+2. **Script and style text drawn in `<body>`: done (fixed by 4).** Cause: Saka had no
    `display: none` and hid `head/title/script/style` with a hard-coded tag list. Only the
    block path checked that list (`consumeBlockChildren`). When no child of a parent was
    `display: block` (palm-co.de's Tailwind `flex` divs count as "not block"), the inline
@@ -482,7 +482,7 @@ style text being drawn (see above), not these errors.
 4. **`display: none`: done.**
    - `browser.css` starts with HTML §15.3.1's hidden-elements rule (`area, base, …, script,
      style, template, title`) plus `[hidden] { display: none; }`. The spec's
-     `:not([hidden=until-found i]):not(embed)` part is left out: ToyStack has no `:not()`.
+     `:not([hidden=until-found i]):not(embed)` part is left out: Saka has no `:not()`.
    - `LayoutInputs.children` returns only rendered children. `allChildren` keeps the
      `display: none` ones so `blockChildrenInputs` / `inlineContentInputs` still record their
      `display`. Without that, showing a hidden element would never relay out its parent.
