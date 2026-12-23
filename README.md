@@ -28,8 +28,11 @@ The process divided into 4 parts:
 
 ## Domain Architecture
 
-- **Core**: App facing controllers + frame bookkeeping + shared primitives.
-- **Parsing**: Turns text into trees.
+- **Browser**: The window and its tabs: `Browser` schedules frames and rasterizing, `BrowserTab` handles navigation and history.
+- **Frame**: One document on screen, the page itself or an iframe: loading, the style, layout, and paint passes, input, and the state each pass keeps.
+- **Geometry**: Points, rectangles, edges, paths, and scale. Used everywhere, depends on nothing.
+- **Images**: Which images to load and when, and the broken image picture.
+- **Parsing**: Turns text into trees. Holds the DOM tree and its `NodeID`.
 - **Style**: `ComputedStyle` parsing and cascade, media features, inline style, text direction, whitespace, forced colors.
 - **Style/Selectors**: It holds the matching machinery (tag/class/id/descendant/has/RuleIndex).
 - **Layouts**: Geometry/layout: block, inline, line, text, input, button layout + arena storage (`LayoutTree`, `LayoutRef`) + `LayoutMetrics`.
@@ -44,7 +47,7 @@ The process divided into 4 parts:
 - **PlatformInterface**: What a platform must supply to run the engine: drawing (`Renderer`, `BitmapSurface`), images, fonts, scripts, and speech, plus the types passed through those protocols. `PlatformServices` holds the one the app installed.
 - **Scheduling**: Work execution.
 - **Diagnostic**: Instrumentation: `MeasureTime` (trace spans), `Profiler`
-- **Resources** Bundle assets
+- **Resources**: Bundle assets and the code that finds them
 
 The folders above are in `Sources/Engine`, which has no code for a specific system. The rest of `Sources`:
 
@@ -52,7 +55,7 @@ The folders above are in `Sources/Engine`, which has no code for a specific syst
 - **Saka**: The macOS app. It calls `NativePlatform.install()` before anything else, as `SakaHeadless` does.
 - **SakaHeadless**: Runs the engine without a window.
 
-Rough flow: **Networking** -> **Parsing** -> **Style** -> **Layouts** -> **Display** -> **Raster** -> **Presentation**, with **Core** orchestrating, **Animation/Accessibility/Scripting** feeding in, and **Text/PlatformInterface/Scheduling/Diagnostic** supporting.
+Rough flow: **Networking** -> **Parsing** -> **Style** -> **Layouts** -> **Display** -> **Raster** -> **Presentation**, with **Browser** and **Frame** orchestrating, **Animation/Accessibility/Scripting** feeding in, and **Geometry/Images/Text/PlatformInterface/Scheduling/Diagnostic** supporting.
 
 ## How to Run?
 

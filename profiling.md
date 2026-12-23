@@ -202,7 +202,7 @@ recreated; use the `pool` counter's `workers` for the intended concurrency.
 2. Load spans are wall-clock envelopes. `BrowserTab.load`,
    `BrowserTab.load.page`, `BrowserTab.load.styles`,
    `BrowserTab.load.scripts`, and `BrowserTab.load.images` contain `await`
-   (`Sources/Engine/Core/Frame.swift:124`). Other main-thread work can run inside
+   (`Sources/Engine/Frame/Frame.swift:124`). Other main-thread work can run inside
    them, so their duration is not exclusive CPU and their nesting can mislead.
    Synchronous spans (`BrowserTab.style`, `layout`, `paint`, `raster.plan`) do
    not have this problem.
