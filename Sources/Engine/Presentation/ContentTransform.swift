@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 public struct ContentTransform {
     public let pageZoom: CGFloat

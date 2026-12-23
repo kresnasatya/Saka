@@ -1,4 +1,7 @@
+import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 public struct LayerEffect: Sendable {
     public let key: NodeID?

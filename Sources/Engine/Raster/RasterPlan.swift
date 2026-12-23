@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct RasterPlan: Sendable {
     let composition: RasterComposition

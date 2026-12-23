@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 public struct PresentedFrame {
     public let revision: PresentedRevision

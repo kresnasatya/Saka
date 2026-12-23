@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct FrameSignature: Equatable {
     let viewport: FrameViewport

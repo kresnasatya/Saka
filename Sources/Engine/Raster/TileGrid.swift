@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct TileGrid: Equatable, Sendable {
     let scale: ContentScale

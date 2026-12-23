@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 // MARK: - Forced Colors Palette
 public enum ForcedColor {

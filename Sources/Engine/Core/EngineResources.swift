@@ -3,23 +3,33 @@ import Foundation
 enum EngineResources {
     private final class BundleToken {}
 
+    private static let folderNames: [String] = ["Saka_Engine.bundle", "Saka_Engine.resources"]
+
     static let bundle: Bundle = {
-        let name: String = "Saka_Engine.bundle"
-        var candidates: [URL] = []
-        if let resourceURL = Bundle.main.resourceURL {
-            candidates.append(resourceURL.appendingPathComponent(name))
+        var directories: [URL] = []
+        if let resourceURL: URL = Bundle.main.resourceURL {
+            directories.append(resourceURL)
         }
         var directory: URL = Bundle(for: BundleToken.self).bundleURL
         for _ in 0..<4 {
-            candidates.append(directory.appendingPathComponent(name))
+            directories.append(directory)
             directory = directory.deletingLastPathComponent()
         }
-        candidates.append(Bundle.main.bundleURL.appendingPathComponent(name))
-        for url in candidates {
-            if let bundle: Bundle = Bundle(url: url) {
-                return bundle
+        directories.append(Bundle.main.bundleURL)
+        guard let bundle: Bundle = locate(in: directories) else {
+            fatalError("could not find any of \(folderNames)")
+        }
+        return bundle
+    }()
+
+    static func locate(in directories: [URL]) -> Bundle? {
+        for directory in directories {
+            for name in folderNames {
+                if let bundle: Bundle = Bundle(url: directory.appendingPathComponent(name)) {
+                    return bundle
+                }
             }
         }
-        fatalError("could not find \(name)")
-    }()
+        return nil
+    }
 }

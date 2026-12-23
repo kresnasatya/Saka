@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 enum RememberedHeaders {
     static func record(from response: HTTPURLResponse) async {

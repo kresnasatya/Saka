@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct CanvasStyle {
     var fillStyle: CanvasPaint

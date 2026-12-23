@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 // MARK: - Rect
 public struct Rect: Equatable, Sendable {

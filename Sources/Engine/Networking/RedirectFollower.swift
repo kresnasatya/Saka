@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 final class RedirectFollower: NSObject, URLSessionTaskDelegate, Sendable {
     static let shared: RedirectFollower = RedirectFollower()

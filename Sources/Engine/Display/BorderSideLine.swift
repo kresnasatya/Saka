@@ -32,7 +32,7 @@ struct BorderSideLine: Sendable {
         let corners: [MiddleCorner] = MiddleCorner.all(in: middle)
         let from: MiddleCorner = corners[side.rawValue]
         let to: MiddleCorner = corners[side.next.rawValue]
-        let direction: CGVector = unitVector(from: from.point, to: to.point)
+        let direction: Vector = unitVector(from: from.point, to: to.point)
         var length: CGFloat = 0
 
         if from.isRound {
@@ -131,12 +131,12 @@ private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
     return ((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)).squareRoot()
 }
 
-private func unitVector(from a: CGPoint, to b: CGPoint) -> CGVector {
+private func unitVector(from a: CGPoint, to b: CGPoint) -> Vector {
     let length: CGFloat = distance(a, b)
-    guard length > 0 else { return CGVector(dx: 0, dy: 0) }
-    return CGVector(dx: (b.x - a.x) / length, dy: (b.y - a.y) / length)
+    guard length > 0 else { return Vector(dx: 0, dy: 0) }
+    return Vector(dx: (b.x - a.x) / length, dy: (b.y - a.y) / length)
 }
 
-private func moved(_ point: CGPoint, along direction: CGVector, by amount: CGFloat) -> CGPoint {
+private func moved(_ point: CGPoint, along direction: Vector, by amount: CGFloat) -> CGPoint {
     return CGPoint(x: point.x + direction.dx * amount, y: point.y + direction.dy * amount)
 }

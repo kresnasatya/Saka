@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 public struct ContentLayerGeometry: Equatable, Sendable {
     public let originY: CGFloat

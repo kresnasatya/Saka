@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 public struct LayerOptions {
     public var opacity: Double?

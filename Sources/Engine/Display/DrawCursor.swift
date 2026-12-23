@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 func drawCursor(origin: Point, height: CGFloat, offset: CGFloat) -> DisplayOp {
     let x: CGFloat = origin.x + offset

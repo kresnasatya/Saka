@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct TileBatch: Sendable {
     let strips: [TileStrip]

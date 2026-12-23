@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 public enum EffectKind: Sendable {
     case blend(opacity: Double, mode: BrowserBlendMode?)

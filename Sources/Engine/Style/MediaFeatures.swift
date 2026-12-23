@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct MediaFeatures {
     static let anyScreen: String = "media-type:screen"

@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 public func renderDisplayList(_ ops: [DisplayOp], renderer: any Renderer) {
     var index: Int = 0

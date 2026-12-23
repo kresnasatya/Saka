@@ -39,7 +39,7 @@ let package = Package(
         ),
         .testTarget(
             name: "SakaTests",
-            dependencies: ["Engine", "SakaHeadless"]
+            dependencies: ["Engine", "Saka", "SakaHeadless"]
         ),
     ]
 )

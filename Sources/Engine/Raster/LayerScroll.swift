@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct LayerScroll: Sendable {
     let clips: [ClipShape]

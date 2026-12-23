@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 class NumericAnimation: Animation {
     let oldValue: Double

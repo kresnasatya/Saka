@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct FramePaintedState: Sendable {
     var bottom: CGFloat

@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 public struct ContentScale: Equatable, Sendable {
     public let display: CGFloat

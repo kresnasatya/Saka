@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct InlineLinePlan: Equatable {
     let lines: [[Int]]

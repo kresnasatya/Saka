@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct LinePaintVersion: Equatable, Sendable {
     let generation: UInt

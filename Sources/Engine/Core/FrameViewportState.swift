@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct FrameViewportState {
     var width: CGFloat

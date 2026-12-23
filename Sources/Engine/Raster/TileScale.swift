@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct TileScale: Hashable, Sendable {
     let thousandths: Int

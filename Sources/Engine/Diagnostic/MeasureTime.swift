@@ -209,7 +209,7 @@ public final class MeasureTime: @unchecked Sendable {
     }
 
     public func beginThreadLane(_ name: String) -> TraceLane {
-        return beginLane(key: "\(name)#\(UInt(bitPattern: pthread_self()))", name: name)
+        return beginLane(key: "\(name)#\(currentThreadID())", name: name)
     }
 
     private func beginLane(key: String, name: String) -> TraceLane {
@@ -233,7 +233,11 @@ public final class MeasureTime: @unchecked Sendable {
         if let lane: NSNumber = Thread.current.threadDictionary[Self.laneKey] as? NSNumber {
             return lane.uintValue
         }
-        return UInt(bitPattern: pthread_self())
+        return currentThreadID()
+    }
+
+    private func currentThreadID() -> UInt {
+        return UInt(bitPattern: ObjectIdentifier(Thread.current))
     }
 
     private func now() -> UInt64 {

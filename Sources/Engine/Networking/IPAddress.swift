@@ -1,4 +1,4 @@
-import Darwin
+import Foundation
 
 enum IPAddress {
     static func isV4(_ text: String) -> Bool {

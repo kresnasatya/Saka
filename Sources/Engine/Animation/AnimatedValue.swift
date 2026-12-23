@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 enum AnimatedValue: Equatable {
     case number(Double)

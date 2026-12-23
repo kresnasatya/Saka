@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct ScrollState: Sendable {
     var scroll: CGFloat

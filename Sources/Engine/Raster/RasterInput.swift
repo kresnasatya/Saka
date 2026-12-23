@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct RasterInput: Sendable {
     let scene: RasterScene

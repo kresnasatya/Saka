@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 // MARK: - BorderPainter
 
@@ -162,10 +162,10 @@ struct BorderPainter {
             Point(x: box.left, y: box.bottom),
         ]
         let ends: [Point] = [
-            cornerLineEnd(outer[0], inward: CGVector(dx: widths.left, dy: widths.top), curve: inner.topLeft),
-            cornerLineEnd(outer[1], inward: CGVector(dx: -widths.right, dy: widths.top), curve: inner.topRight),
-            cornerLineEnd(outer[2], inward: CGVector(dx: -widths.right, dy: -widths.bottom), curve: inner.bottomRight),
-            cornerLineEnd(outer[3], inward: CGVector(dx: widths.left, dy: -widths.bottom), curve: inner.bottomLeft),
+            cornerLineEnd(outer[0], inward: Vector(dx: widths.left, dy: widths.top), curve: inner.topLeft),
+            cornerLineEnd(outer[1], inward: Vector(dx: -widths.right, dy: widths.top), curve: inner.topRight),
+            cornerLineEnd(outer[2], inward: Vector(dx: -widths.right, dy: -widths.bottom), curve: inner.bottomRight),
+            cornerLineEnd(outer[3], inward: Vector(dx: widths.left, dy: -widths.bottom), curve: inner.bottomLeft),
         ]
         return BoxSide.allCases.map({ side in
             let start: Int = side.rawValue
@@ -174,7 +174,7 @@ struct BorderPainter {
         })
     }
 
-    private func cornerLineEnd(_ corner: Point, inward: CGVector, curve: CornerRadius) -> Point {
+    private func cornerLineEnd(_ corner: Point, inward: Vector, curve: CornerRadius) -> Point {
         let padding: Point = Point(x: corner.x + inward.dx, y: corner.y + inward.dy)
         guard let radius: (horizontal: CGFloat, vertical: CGFloat) = curve.px,
             radius.horizontal > 0, radius.vertical > 0,

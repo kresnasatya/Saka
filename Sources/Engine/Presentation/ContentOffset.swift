@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 public struct ContentOffset: Equatable, Sendable {
     public let scroll: CGFloat

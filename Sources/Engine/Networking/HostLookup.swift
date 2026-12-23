@@ -1,4 +1,3 @@
-import Darwin
 import Foundation
 
 public enum HostLookup {
@@ -6,7 +5,6 @@ public enum HostLookup {
         guard !host.isEmpty else { return false }
         return await Task.detached(priority: .utility, operation: { () -> Bool in
             var hints: addrinfo = addrinfo()
-            hints.ai_socktype = SOCK_STREAM
             var results: UnsafeMutablePointer<addrinfo>? = nil
             let status: Int32 = getaddrinfo(host, nil, &hints, &results)
             if let results {

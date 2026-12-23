@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct PaintKey: Equatable, Sendable {
     let width: CGFloat

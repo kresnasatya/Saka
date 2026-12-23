@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 struct LinePaintCache: Sendable {
     private var items: [DisplayOp] = []

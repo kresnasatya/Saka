@@ -1,4 +1,7 @@
+import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 
 public struct RenderedSource: Equatable, Sendable {
     public var generation: UInt64 = 0
