@@ -34,7 +34,7 @@ public final class MeasureTime: @unchecked Sendable {
         let resolved: String = path ?? FileManager.default.currentDirectoryPath + "/browser.trace"
         let directory: URL = URL(fileURLWithPath: resolved).deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        FileManager.default.createFile(atPath: resolved, contents: nil)
+        _ = FileManager.default.createFile(atPath: resolved, contents: nil)
         file = FileHandle(forUpdatingAtPath: resolved)
         try? file?.truncate(atOffset: 0)
         file?.seek(toFileOffset: 0)

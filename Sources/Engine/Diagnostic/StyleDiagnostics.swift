@@ -11,7 +11,7 @@ enum StyleDiagnostics {
 
     private static let handle: FileHandle? = {
         guard isEnabled else { return nil }
-        FileManager.default.createFile(atPath: path, contents: nil)
+        _ = FileManager.default.createFile(atPath: path, contents: nil)
         return FileHandle(forWritingAtPath: path)
     }()
 

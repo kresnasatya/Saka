@@ -13,9 +13,10 @@ final class Profiler: @unchecked Sendable {
         self.enabled = enabled
         var key: pthread_key_t = 0
         let status: Int32 = pthread_key_create(&key, { raw in
-            let window: UnsafeMutablePointer<ProfileWindow> = raw.assumingMemoryBound(
+            let stored: UnsafeMutableRawPointer? = raw
+            guard let window: UnsafeMutablePointer<ProfileWindow> = stored?.assumingMemoryBound(
                 to: ProfileWindow.self
-            )
+            ) else { return }
             window.deinitialize(count: 1)
             window.deallocate()
         })
