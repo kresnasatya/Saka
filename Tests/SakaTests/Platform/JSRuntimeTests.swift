@@ -1,4 +1,3 @@
-import JavaScriptCore
 import Testing
 
 @testable import Engine
@@ -12,15 +11,15 @@ struct JSRuntimeTests {
             rules: "body { display: block; }"
         )
         let js: JSRuntime = JSRuntime(frame: page.frame)
-        let result: JSValue? = js.evaluate("window.location === location")
-        #expect(result?.toBool() == true)
+        let result: Bool? = js.evaluate("window.location === location")
+        #expect(result == true)
     }
 
     @Test func selfAndWindowAreTheGlobalObject() {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
         let js: JSRuntime = JSRuntime(frame: page.frame)
-        let result: JSValue? = js.evaluate("self === window && window === globalThis && window.window === window")
-        #expect(result?.toBool() == true)
+        let result: Bool? = js.evaluate("self === window && window === globalThis && window.window === window")
+        #expect(result == true)
     }
 
     @Test func propertySetThroughSelfIsSeenByLaterScripts() {
@@ -28,8 +27,8 @@ struct JSRuntimeTests {
         let js: JSRuntime = JSRuntime(frame: page.frame)
         js.run(script: "bootstrap", code: "(self.__next_f = self.__next_f || []).push([0])")
         js.run(script: "inline", code: "self.__next_f.push([1, \"chunk\"])")
-        let result: JSValue? = js.evaluate("__next_f.length")
-        #expect(result?.toInt32() == 2)
+        let result: Int? = js.evaluate("__next_f.length")
+        #expect(result == 2)
     }
 
     @Test func windowStillReceivesPostedMessages() {
@@ -37,15 +36,15 @@ struct JSRuntimeTests {
         let js: JSRuntime = JSRuntime(frame: page.frame)
         js.run(script: "listener", code: "var got = null; window.addEventListener('message', function (e) { got = e.data; })")
         js.dispatchPostMessage(message: "hello")
-        let result: JSValue? = js.evaluate("got")
-        #expect(result?.toString() == "hello")
+        let result: String? = js.evaluate("got")
+        #expect(result == "hello")
     }
 
     @Test func topWindowHasNoParent() {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
         let js: JSRuntime = JSRuntime(frame: page.frame)
-        let result: JSValue? = js.evaluate("window.parent === undefined")
-        #expect(result?.toBool() == true)
+        let result: Bool? = js.evaluate("window.parent === undefined")
+        #expect(result == true)
     }
 
     @Test func currentScriptIsTheRunningScriptAndNullAfterward() throws {
@@ -54,15 +53,15 @@ struct JSRuntimeTests {
         let script: ElementRef = try #require(page.firstElement(id: "s"))
         js.run(script: "inline", code: "var seen = document.currentScript.id", element: script.id)
         js.run(script: "setTimeout", code: "var later = document.currentScript")
-        let result: JSValue? = js.evaluate("[seen, later === null, document.currentScript === null].join('|')")
-        #expect(result?.toString() == "s|true|true")
+        let result: String? = js.evaluate("[seen, later === null, document.currentScript === null].join('|')")
+        #expect(result == "s|true|true")
     }
 
     @Test func documentScriptsListsScriptsInTreeOrder() {
         let page: LayoutTestPage = LayoutTestPage(html: #"<script id="a"></script><p>x</p><script id="b"></script>"#, rules: "")
         let js: JSRuntime = JSRuntime(frame: page.frame)
-        let result: JSValue? = js.evaluate("document.scripts.map(function (s) { return s.id; }).join(',') + '|' + document.scripts.length")
-        #expect(result?.toString() == "a,b|2")
+        let result: String? = js.evaluate("document.scripts.map(function (s) { return s.id; }).join(',') + '|' + document.scripts.length")
+        #expect(result == "a,b|2")
     }
 
     @Test func linkHrefIsResolvedAgainstThePage() {
@@ -72,20 +71,20 @@ struct JSRuntimeTests {
         )
         page.frame.setURL(WebURL("https://example.com/blog/post"))
         let js: JSRuntime = JSRuntime(frame: page.frame)
-        let result: JSValue? = js.evaluate("""
+        let result: String? = js.evaluate("""
             ['rel', 'mail', 'none'].map(function (id) { return document.getElementById(id).href; }).join('|')
         """)
-        #expect(result?.toString() == "https://example.com/about|mailto:me@example.com|")
+        #expect(result == "https://example.com/about|mailto:me@example.com|")
     }
 
     @Test func settingHrefWritesTheAttribute() {
         let page: LayoutTestPage = LayoutTestPage(html: #"<a id="a" href="/x">a</a>"#, rules: "")
         let js: JSRuntime = JSRuntime(frame: page.frame)
-        let result: JSValue? = js.evaluate("""
+        let result: String? = js.evaluate("""
             var a = document.getElementById('a');
             a.href = 'mailto:me@example.com';
             [a.getAttribute('href'), a.hasAttribute('href'), a.hasAttribute('title')].join('|')
         """)
-        #expect(result?.toString() == "mailto:me@example.com|true|false")
+        #expect(result == "mailto:me@example.com|true|false")
     }
 }

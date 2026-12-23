@@ -1,0 +1,25 @@
+// MARK: - ScriptResult
+
+protocol ScriptResult {
+    var scriptValue: ScriptValue { get }
+}
+
+extension Bool: ScriptResult {
+    var scriptValue: ScriptValue { .bool(self) }
+}
+
+extension Int: ScriptResult {
+    var scriptValue: ScriptValue { .number(Double(self)) }
+}
+
+extension String: ScriptResult {
+    var scriptValue: ScriptValue { .string(self) }
+}
+
+extension Array: ScriptResult where Element == Int {
+    var scriptValue: ScriptValue { .numbers(map({ Double($0) })) }
+}
+
+extension Dictionary: ScriptResult where Key == String, Value: ScriptResult {
+    var scriptValue: ScriptValue { .object(mapValues({ $0.scriptValue })) }
+}

@@ -1,4 +1,3 @@
-import JavaScriptCore
 import Testing
 
 @testable import Engine
@@ -14,45 +13,45 @@ struct ClassListTests {
 
     @Test func addAndRemoveRewriteTheClassAttribute() {
         let page: LayoutTestPage = makePage(#"<p id="p" class="a  b a">x</p>"#)
-        let result: JSValue? = page.frame.js.evaluate("""
+        let result: String? = page.frame.js.evaluate("""
             var list = document.getElementById('p').classList;
             list.add('c', 'a');
             list.remove('b', 'missing');
             [document.getElementById('p').getAttribute('class'), list.length, list.contains('a'), list.contains('b')].join('|')
         """)
-        #expect(result?.toString() == "a c|2|true|false")
+        #expect(result == "a c|2|true|false")
     }
 
     @Test func toggleFollowsForce() {
         let page: LayoutTestPage = makePage(#"<p id="p" class="on">x</p>"#)
-        let result: JSValue? = page.frame.js.evaluate("""
+        let result: String? = page.frame.js.evaluate("""
             var list = document.getElementById('p').classList;
             [list.toggle('on'), list.toggle('on'), list.toggle('on', true), list.toggle('off', false),
              document.getElementById('p').getAttribute('class')].join('|')
         """)
-        #expect(result?.toString() == "false|true|true|false|on")
+        #expect(result == "false|true|true|false|on")
     }
 
     @Test func removingFromAnElementWithoutClassDoesNotAddTheAttribute() {
         let page: LayoutTestPage = makePage(#"<p id="p">x</p>"#)
-        let result: JSValue? = page.frame.js.evaluate("""
+        let result: String? = page.frame.js.evaluate("""
             var p = document.getElementById('p');
             p.classList.remove('dark');
             [p.classList.length, p.hasAttribute('class')].join('|')
         """)
-        #expect(result?.toString() == "0|false")
+        #expect(result == "0|false")
     }
 
     @Test func emptyOrSpacedTokensThrowAndLeaveTheClassAlone() {
         let page: LayoutTestPage = makePage(#"<p id="p" class="keep">x</p>"#)
-        let result: JSValue? = page.frame.js.evaluate("""
+        let result: String? = page.frame.js.evaluate("""
             var p = document.getElementById('p');
             var names = [];
             try { p.classList.add('ok', ''); } catch (e) { names.push(e.name); }
             try { p.classList.toggle('a b'); } catch (e) { names.push(e.name); }
             names.concat(p.getAttribute('class')).join('|')
         """)
-        #expect(result?.toString() == "SyntaxError|InvalidCharacterError|keep")
+        #expect(result == "SyntaxError|InvalidCharacterError|keep")
     }
 
     @Test func themeScriptPutsTheThemeClassOnTheRootElement() {

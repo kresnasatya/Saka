@@ -1,8 +1,7 @@
 import Foundation
-import JavaScriptCore
 
 class JSRuntime: @unchecked Sendable {
-    private let jsContext: JSContext
+    private let engine: any ScriptEngine
     private var nodeToHandle: [NodeID: Int] = [:]
     private var handleToNode: [Int: NodeID] = [:]
     private var intervalTimes: [Int: DispatchSourceTimer] = [:]
@@ -13,43 +12,51 @@ class JSRuntime: @unchecked Sendable {
 
     init(frame: Frame) {
         self.frame = frame
-        self.jsContext = profiler.measure("jsc.context", { JSContext()! })
+        self.engine = profiler.measure("jsc.context", { PlatformServices.makeScriptEngine() })
         profiler.measure("jsc.callbacks", { registerCallbacks() })
         profiler.measure("jsc.runtime", { loadRuntime() })
     }
 
-    func evaluate(_ code: String) -> JSValue? {
-        return jsContext.evaluateScript(code)
+    func evaluate<T: ScriptArgument>(_ code: String) -> T? {
+        return try? engine.evaluate(code)
     }
 
     // HTML §4.12.1.1 "execute the script element": currentScript is the script element
     // while it runs, then goes back to its old value, so a script started inside another
     // one (appendChild of a <script src>) hands it back to the outer script.
     func run(script: String, code: String, element: NodeID? = nil) {
-        jsContext.exceptionHandler = { _, exception in
-            print("Script", script, "crashed:", exception?.toString() ?? "unknown error")
-        }
         let outer: NodeID? = currentScript
         currentScript = element
         defer { currentScript = outer }
-        jsContext.evaluateScript(code)
+        report(script, { try engine.run(code) })
+    }
+
+    private func report(_ script: String, _ body: () throws -> Void) {
+        do {
+            try body()
+        } catch let error as ScriptError {
+            print("Script", script, "crashed:", error.message)
+        } catch {
+            print("Script", script, "crashed:", error)
+        }
     }
 
     func dispatchEvent(type: String, el: DOMRef) -> Bool {
         let handle: Int = getHandle(el)
-        jsContext.setObject(handle, forKeyedSubscript: "__handle" as NSString)
-        jsContext.setObject(type, forKeyedSubscript: "__type" as NSString)
-        let result: JSValue? = jsContext.evaluateScript(Self.eventDispatchJS)
-        return !(result?.toBool() ?? true)
+        engine.setGlobal("__handle", handle.scriptValue)
+        engine.setGlobal("__type", type.scriptValue)
+        var runsDefault: Bool = false
+        report("\(type) event", { runsDefault = try engine.evaluate(Self.eventDispatchJS) })
+        return !runsDefault
     }
 
     func dispatchPostMessage(message: String) {
-        jsContext.setObject(message, forKeyedSubscript: "__data" as NSString)
-        jsContext.evaluateScript("window.dispatchEvent(new window.MessageEvent(__data))")
+        engine.setGlobal("__data", message.scriptValue)
+        report("message event", { try engine.run("window.dispatchEvent(new window.MessageEvent(__data))") })
     }
 
     func dispatchWindowLoad() {
-        jsContext.evaluateScript("window.dispatchEvent(new Event(\"load\"))")
+        report("load event", { try engine.run("window.dispatchEvent(new Event(\"load\"))") })
     }
 
     private func getHandle(_ node: DOMRef) -> Int {
@@ -83,11 +90,11 @@ class JSRuntime: @unchecked Sendable {
     }
 
     private func registerCallbacks() {
-        jsContext.setObject({
-            (msg: String) in print(msg)
-        } as @convention(block) (String) -> Void, forKeyedSubscript: "_log" as NSString)
+        engine.define("_log", {
+            (msg: String) -> Void in print(msg)
+        })
 
-        jsContext.setObject({
+        engine.define("_querySelectorAll", {
             [weak self] (selectorText: String) -> [Int] in
             guard let self, let frame = self.frame else { return [] }
             return MainActor.assumeIsolated({
@@ -99,9 +106,9 @@ class JSRuntime: @unchecked Sendable {
                 }
                 return nodes.map { self.getHandle($0) }
             })
-        } as @convention(block) (String) -> [Int], forKeyedSubscript: "_querySelectorAll" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_getIDs", {
             [weak self] () -> [String: Int] in
             guard let self, let frame = self.frame else { return [:] }
             return MainActor.assumeIsolated({
@@ -114,9 +121,9 @@ class JSRuntime: @unchecked Sendable {
                 }
                 return result
             })
-        } as @convention(block) () -> [String: Int], forKeyedSubscript: "_getIDs" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_getAttribute", {
             [weak self] (handle: Int, attr: String) -> String in
             guard let self, let frame = self.frame,
                 let id = self.handleToNode[handle]
@@ -124,18 +131,18 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated {
                 return frame.dom.attribute(attr, of: id) ?? ""
             }
-        } as @convention(block) (Int, String) -> String, forKeyedSubscript: "_getAttribute" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_hasAttribute", {
             [weak self] (handle: Int, attr: String) -> Bool in
             guard let self, let frame = self.frame,
                 let id = self.handleToNode[handle]
             else { return false }
             return MainActor.assumeIsolated { frame.dom.attribute(attr, of: id) != nil }
-        } as @convention(block) (Int, String) -> Bool, forKeyedSubscript: "_hasAttribute" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (handle: Int, attr: String, value: String) in
+        engine.define("_setAttribute", {
+            [weak self] (handle: Int, attr: String, value: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
                     let id = self.handleToNode[handle],
@@ -150,9 +157,9 @@ class JSRuntime: @unchecked Sendable {
                 frame.noteStyleInvalidation("style.invalidate.js.attribute")
                 frame.setNeedsStyleSubtree(ref)
             })
-        } as @convention(block) (Int, String, String) -> Void, forKeyedSubscript: "_setAttribute" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_getCookie", {
             [weak self] () -> String in
             guard let self, let frame = self.frame else { return "" }
             guard let url: WebURL = MainActor.assumeIsolated({ frame.url }), !url.host.isEmpty else { return "" }
@@ -164,10 +171,10 @@ class JSRuntime: @unchecked Sendable {
             }
             semaphore.wait()
             return result
-        } as @convention(block) () -> String, forKeyedSubscript: "_getCookie" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (cookieStr: String) in
+        engine.define("_setCookie", {
+            [weak self] (cookieStr: String) -> Void in
             guard let self, let frame = self.frame else { return }
             guard let url: WebURL = MainActor.assumeIsolated({ frame.url }), !url.host.isEmpty else { return }
             let semaphore: DispatchSemaphore = DispatchSemaphore(value: 0)
@@ -176,20 +183,20 @@ class JSRuntime: @unchecked Sendable {
                 semaphore.signal()
             }
             semaphore.wait()
-        } as @convention(block) (String) -> Void, forKeyedSubscript: "_setCookie" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_currentScript", {
             [weak self] () -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated {
                 guard let id: NodeID = self.currentScript else { return -1 }
                 return self.getHandle(frame.dom.ref(id))
             }
-        } as @convention(block) () -> Int, forKeyedSubscript: "_currentScript" as NSString)
+        })
 
         registerNodeTraversal()
 
-        jsContext.setObject({
+        engine.define("_serializeInner", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
                 let id = self.handleToNode[handle]
@@ -197,26 +204,26 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({
                 return frame.dom.children(of: id).map({ self.serialize(frame.dom.ref($0)) }).joined()
             })
-        } as @convention(block) (Int) -> String, forKeyedSubscript: "_serializeInner" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_serializeOuter", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
                 let id = self.handleToNode[handle]
             else { return "" }
             return MainActor.assumeIsolated({ self.serialize(frame.dom.ref(id)) })
-        } as @convention(block) (Int) -> String, forKeyedSubscript: "_serializeOuter" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_getTextContent", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
                 let id = self.handleToNode[handle]
             else { return "" }
             return MainActor.assumeIsolated({ self.textContent(of: frame.dom.ref(id)) })
-        } as @convention(block) (Int) -> String, forKeyedSubscript: "_getTextContent" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (handle: Int, value: String) in
+        engine.define("_setTextContent", {
+            [weak self] (handle: Int, value: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
                     let id = self.handleToNode[handle], frame.dom.isElement(id)
@@ -227,10 +234,10 @@ class JSRuntime: @unchecked Sendable {
                 frame.syncIframes()
                 frame.setNeedsStyle(frame.dom.ref(id))
             })
-        } as @convention(block) (Int, String) -> Void, forKeyedSubscript: "_setTextContent" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (handle: Int, s: String) in
+        engine.define("_innerHTML", {
+            [weak self] (handle: Int, s: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
                     let id = self.handleToNode[handle], frame.dom.isElement(id)
@@ -254,9 +261,9 @@ class JSRuntime: @unchecked Sendable {
                 frame.syncIframes()
                 frame.setNeedsStyle(ref)
             })
-        } as @convention(block) (Int, String) -> Void, forKeyedSubscript: "_innerHTML" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_children", {
             [weak self] (handle: Int) -> [Int] in
             guard let self, let frame = self.frame,
                 let id = self.handleToNode[handle]
@@ -266,19 +273,19 @@ class JSRuntime: @unchecked Sendable {
                     .filter({ frame.dom.isElement($0) })
                     .map({ self.getHandle(frame.dom.ref($0)) })
             })
-        } as @convention(block) (Int) -> [Int], forKeyedSubscript: "_children" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_createElement", {
             [weak self] (tag: String) -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated {
                 let id: NodeID = frame.dom.createElement(tag: tag, attributes: [:])
                 return self.getHandle(frame.dom.ref(id))
             }
-        } as @convention(block) (String) -> Int, forKeyedSubscript: "_createElement" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (parentHandle: Int, childHandle: Int) in
+        engine.define("_appendChild", {
+            [weak self] (parentHandle: Int, childHandle: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
                     let parent = self.handleToNode[parentHandle],
@@ -307,9 +314,9 @@ class JSRuntime: @unchecked Sendable {
                 frame.syncIframes()
                 frame.setNeedsStyleSubtree(frame.dom.ref(child))
             })
-        } as @convention(block) (Int, Int) -> Void, forKeyedSubscript: "_appendChild" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_removeChild", {
             [weak self] (parentHandle: Int, childHandle: Int) -> Int in
             return MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
@@ -327,10 +334,10 @@ class JSRuntime: @unchecked Sendable {
                 frame.setNeedsStyle(frame.dom.ref(parent))
                 return childHandle
             })
-        } as @convention(block) (Int, Int) -> Int, forKeyedSubscript: "_removeChild" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (handle: Int, childHandles: [Int]) in
+        engine.define("_replaceChildren", {
+            [weak self] (handle: Int, childHandles: [Int]) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
                     let el = self.handleToNode[handle], frame.dom.isElement(el)
@@ -363,10 +370,10 @@ class JSRuntime: @unchecked Sendable {
                     frame.setNeedsStyleSubtree(frame.dom.ref(child))
                 }
             })
-        } as @convention(block) (Int, [Int]) -> Void, forKeyedSubscript: "_replaceChildren" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (parentHandle: Int, childHandle: Int, refHandle: Int) in
+        engine.define("_insertBefore", {
+            [weak self] (parentHandle: Int, childHandle: Int, refHandle: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
                     let parent = self.handleToNode[parentHandle],
@@ -402,9 +409,9 @@ class JSRuntime: @unchecked Sendable {
                 frame.syncIframes()
                 frame.setNeedsStyleSubtree(frame.dom.ref(child))
             })
-        } as @convention(block) (Int, Int, Int) -> Void, forKeyedSubscript: "_insertBefore" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_XHRSend", {
             [weak self] (method: String, url: String, body: String?) -> String in
             return MainActor.assumeIsolated({
                 guard let self, let frame = self.frame else { return "" }
@@ -434,19 +441,19 @@ class JSRuntime: @unchecked Sendable {
                 }
                 return out
             })
-        } as @convention(block) (String, String, String?) -> String, forKeyedSubscript: "_XHRSend" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] in
+        engine.define("_requestAnimationFrame", {
+            [weak self] () -> Void in
             guard let frame = self?.frame else { return }
             MainActor.assumeIsolated({
                 guard let tab = frame.tab, tab.browser?.activeTab === tab else { return }
                 tab.browser?.setNeedsAnimationFrame(tab)
             })
-        } as @convention(block) () -> Void, forKeyedSubscript: "_requestAnimationFrame" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (handle: Int, time: Double) in
+        engine.define("__setTimeout", {
+            [weak self] (handle: Int, time: Double) -> Void in
             guard let frame = self?.frame else { return }
             let delay: Double = time / 1000.0
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
@@ -460,10 +467,10 @@ class JSRuntime: @unchecked Sendable {
                     tab.taskRunner.scheduleTask(task)
                 }
             }
-        } as @convention(block) (Int, Double) -> Void, forKeyedSubscript: "__setTimeout" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (handle: Int, time: Double) in
+        engine.define("__setInterval", {
+            [weak self] (handle: Int, time: Double) -> Void in
             guard let frame = self?.frame else { return }
             let interval: Double = time / 1000.0
             let timer: any DispatchSourceTimer = DispatchSource.makeTimerSource(queue: .main)
@@ -481,20 +488,20 @@ class JSRuntime: @unchecked Sendable {
             })
             timer.resume()
             self?.intervalTimes[handle] = timer
-        } as @convention(block) (Int, Double) -> Void, forKeyedSubscript: "__setInterval" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (handle: Int) in
+        engine.define("__clearInterval", {
+            [weak self] (handle: Int) -> Void in
             guard let self else { return }
             if let timer = self.intervalTimes[handle] {
                 timer.setEventHandler(handler: nil)
                 timer.cancel()
                 self.intervalTimes.removeValue(forKey: handle)
             }
-        } as @convention(block) (Int) -> Void, forKeyedSubscript: "__clearInterval" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (handle: Int, value: Double) in
+        engine.define("_setScrollTop", {
+            [weak self] (handle: Int, value: Double) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let id = self.handleToNode[handle],
                     let frame = self.frame, frame.dom.isElement(id)
@@ -502,10 +509,10 @@ class JSRuntime: @unchecked Sendable {
                 frame.dom.side.scrollOffsets[id] = CGFloat(value)
                 frame.setNeedsPaint()
             })
-        } as @convention(block) (Int, Double) -> Void, forKeyedSubscript: "_setScrollTop" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (handle: Int) in
+        engine.define("_focusElement", {
+            [weak self] (handle: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
                 let id = self.handleToNode[handle]
@@ -514,10 +521,10 @@ class JSRuntime: @unchecked Sendable {
                 guard isFocusable(ref) else { return }
                 frame.focusElement(ref.element)
             })
-        } as @convention(block) (Int) -> Void, forKeyedSubscript: "_focusElement" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (handle: Int, attr: String, value: String) in
+        engine.define("__styleSet__", {
+            [weak self] (handle: Int, attr: String, value: String) -> Void in
             guard let self, let id = self.handleToNode[handle] else {
                 return
             }
@@ -528,42 +535,42 @@ class JSRuntime: @unchecked Sendable {
                 frame.noteStyleInvalidation("style.invalidate.js.style")
                 frame.setNeedsStyleSubtree(el.ref)
             }
-        } as @convention(block) (Int, String, String) -> Void, forKeyedSubscript: "__styleSet__" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_getWindowID", {
             [weak self] () -> Int in
             return MainActor.assumeIsolated { self?.frame?.windowID ?? -1 }
-        } as @convention(block) () -> Int, forKeyedSubscript: "_getWindowID" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_parent", {
             [weak self] (_: Int) -> Int in
             return MainActor.assumeIsolated { self?.frame?.parentFrame?.windowID ?? -1 }
-        } as @convention(block) (Int) -> Int, forKeyedSubscript: "_parent" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_getOrigin", {
             [weak self] () -> String in
             MainActor.assumeIsolated({
                 self?.frame?.url?.origin() ?? ""
             })
-        } as @convention(block) () -> String, forKeyedSubscript: "_getOrigin" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_getLocationHref", {
             [weak self] () -> String in
             MainActor.assumeIsolated({ self?.frame?.url?.toString() ?? "" })
-        } as @convention(block) () -> String, forKeyedSubscript: "_getLocationHref" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_parseURL", {
             (input: String, base: String) -> [String: String] in
             URLParts.parse(input, base: base)
-        } as @convention(block) (String, String) -> [String: String], forKeyedSubscript: "_parseURL" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (raw: String) in
+        engine.define("_setLocationHref", {
+            [weak self] (raw: String) -> Void in
             MainActor.assumeIsolated({ self?.frame?.navigateToLocation(raw) })
-        } as @convention(block) (String) -> Void, forKeyedSubscript: "_setLocationHref" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (targetID: Int, message: String, targetOrigin: String) in
+        engine.define("_postMessage", {
+            [weak self] (targetID: Int, message: String, targetOrigin: String) -> Void in
             MainActor.assumeIsolated {
                 self?.frame?.tab?.postMessage(
                     message: message,
@@ -571,10 +578,10 @@ class JSRuntime: @unchecked Sendable {
                     targetOrigin: targetOrigin
                 )
             }
-        } as @convention(block) (Int, String, String) -> Void, forKeyedSubscript: "_postMessage" as NSString)
+        })
 
         CanvasBridge(
-            jsContext: jsContext,
+            engine: engine,
             elementForHandle: { [weak self] handle in
                 guard let self, let frame = self.frame,
                     let id = self.handleToNode[handle]
@@ -592,13 +599,13 @@ class JSRuntime: @unchecked Sendable {
         registerNodeLookup("_previousSibling", { dom, id in dom.previousSibling(of: id) })
         registerNodeLookup("_nextSibling", { dom, id in dom.nextSibling(of: id) })
 
-        jsContext.setObject({
+        engine.define("_documentElement", {
             [weak self] () -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated { self.getHandle(frame.nodes) }
-        } as @convention(block) () -> Int, forKeyedSubscript: "_documentElement" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_childNodes", {
             [weak self] (handle: Int) -> [Int] in
             guard let self, let frame = self.frame,
                 let id = self.handleToNode[handle]
@@ -606,9 +613,9 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({
                 frame.dom.children(of: id).map({ self.getHandle(frame.dom.ref($0)) })
             })
-        } as @convention(block) (Int) -> [Int], forKeyedSubscript: "_childNodes" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_nodeType", {
             [weak self] (handle: Int) -> Int in
             guard let self, let frame = self.frame,
                 let id = self.handleToNode[handle]
@@ -622,9 +629,9 @@ class JSRuntime: @unchecked Sendable {
                 case .comment: return 8
                 }
             }
-        } as @convention(block) (Int) -> Int, forKeyedSubscript: "_nodeType" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_getData", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
                 let id = self.handleToNode[handle]
@@ -632,10 +639,10 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated {
                 return frame.dom.text(id)?.text ?? frame.dom.comment(id)?.data ?? ""
             }
-        } as @convention(block) (Int) -> String, forKeyedSubscript: "_getData" as NSString)
+        })
 
-        jsContext.setObject({
-            [weak self] (handle: Int, value: String) in
+        engine.define("_setData", {
+            [weak self] (handle: Int, value: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
                     let id = self.handleToNode[handle]
@@ -652,14 +659,14 @@ class JSRuntime: @unchecked Sendable {
                     frame.setNeedsStyle(parent)
                 }
             })
-        } as @convention(block) (Int, String) -> Void, forKeyedSubscript: "_setData" as NSString)
+        })
     }
 
     private func registerNodeLookup(
         _ name: String,
         _ lookup: @escaping @MainActor (DOMTree, NodeID) -> NodeID?
     ) {
-        jsContext.setObject({
+        engine.define(name, {
             [weak self] (handle: Int) -> Int in
             guard let self, let frame = self.frame,
                 let id = self.handleToNode[handle]
@@ -668,7 +675,7 @@ class JSRuntime: @unchecked Sendable {
                 guard let found: NodeID = lookup(frame.dom, id) else { return -1 }
                 return self.getHandle(frame.dom.ref(found))
             }
-        } as @convention(block) (Int) -> Int, forKeyedSubscript: name as NSString)
+        })
     }
 
     deinit {
@@ -679,7 +686,7 @@ class JSRuntime: @unchecked Sendable {
     }
 
     func defineIDs() {
-        jsContext.evaluateScript("__defineIDs()")
+        report("defineIDs", { try engine.run("__defineIDs()") })
     }
 
     private func loadRuntime() {
@@ -688,9 +695,10 @@ class JSRuntime: @unchecked Sendable {
             return try? String(contentsOf: url, encoding: .utf8)
         })
         guard let source else { fatalError("runtime.js not found in bundle") }
-        profiler.measure("jsc.runtimeEval", { jsContext.evaluateScript(source) })
-        if let exception = jsContext.exception {
-            fatalError("runtime.js failed to evaluate: \(exception)")
+        do {
+            try profiler.measure("jsc.runtimeEval", { try engine.run(source) })
+        } catch {
+            fatalError("runtime.js failed to evaluate: \(error)")
         }
     }
 }

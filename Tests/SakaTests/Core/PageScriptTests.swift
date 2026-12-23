@@ -1,6 +1,5 @@
 import CoreGraphics
 import Foundation
-import JavaScriptCore
 import Testing
 
 @testable import Engine
@@ -18,11 +17,11 @@ struct PageScriptTests {
             <script>window.classicRan = true</script>
             </body></html>
             """
-        let result: JSValue? = try await load(host: host, files: [
+        let result: String? = try await load(host: host, files: [
             "/": page,
             "/data.js": "window.dataSrcRan = true",
         ], evaluate: "[typeof plainRan, typeof dataSrcRan, classicRan].join('|')")
-        #expect(result?.toString() == "undefined|undefined|true")
+        #expect(result == "undefined|undefined|true")
     }
 
     @Test func eachScriptSeesItselfAsCurrentScript() async throws {
@@ -40,15 +39,15 @@ struct PageScriptTests {
             document.getElementById('host').appendChild(inner);
             window.outerSawAfterInner = document.currentScript.id;
             """
-        let result: JSValue? = try await load(host: host, files: [
+        let result: String? = try await load(host: host, files: [
             "/": page,
             "/outer.js": outer,
             "/inner.js": "window.innerSaw = document.currentScript.getAttribute('src')",
         ], evaluate: "[outerSawAfterInner, innerSaw, inlineSaw, document.currentScript === null].join('|')")
-        #expect(result?.toString() == "outer|/inner.js|inline|true")
+        #expect(result == "outer|/inner.js|inline|true")
     }
 
-    private func load(host: String, files: [String: String], evaluate code: String) async throws -> JSValue? {
+    private func load(host: String, files: [String: String], evaluate code: String) async throws -> String? {
         return try await PageSourceOverride.with({ (scheme: String, path: String) in
             guard let body: String = files[path] else { return nil }
             let type: String = path.hasSuffix(".js") ? "text/javascript" : "text/html"

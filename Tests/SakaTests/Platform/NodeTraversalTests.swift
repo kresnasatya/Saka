@@ -1,4 +1,4 @@
-import JavaScriptCore
+import Foundation
 import Testing
 
 @testable import Engine
@@ -20,7 +20,7 @@ struct NodeTraversalTests {
 
     @Test func childrenWalkIncludesTextAndComments() {
         let page: LayoutTestPage = makePage(#"<div id="box">a<!--m--><p id="last">b</p></div>"#)
-        let result: JSValue? = page.frame.js.evaluate("""
+        let result: String? = page.frame.js.evaluate("""
             var box = document.getElementById('box');
             var text = box.firstChild;
             var comment = text.nextSibling;
@@ -32,12 +32,12 @@ struct NodeTraversalTests {
                 comment.parentNode.getAttribute('id')
             ].join(',')
         """)
-        #expect(result?.toString() == "1,3,a,8,m,last,m,true,true,box")
+        #expect(result == "1,3,a,8,m,last,m,true,true,box")
     }
 
     @Test func emptyAndDetachedNodesWalkToNull() {
         let page: LayoutTestPage = makePage(#"<div id="box"></div>"#)
-        let result: JSValue? = page.frame.js.evaluate("""
+        let result: String? = page.frame.js.evaluate("""
             var box = document.getElementById('box');
             var loose = document.createElement('p');
             [
@@ -45,7 +45,7 @@ struct NodeTraversalTests {
                 loose.previousSibling === null, loose.nextSibling === null
             ].join(',')
         """)
-        #expect(result?.toString() == "true,true,true,true")
+        #expect(result == "true,true,true,true")
     }
 
     @Test func settingCommentDataShowsInMarkupButNotOnScreen() throws {
@@ -57,8 +57,8 @@ struct NodeTraversalTests {
         let box: ElementRef = try #require(page.firstElement(id: "box"))
         let marker: NodeID = page.frame.dom.children(of: box.ref.id)[0]
         #expect(page.frame.dom.comment(marker)?.data == "$")
-        let markup: JSValue? = page.frame.js.evaluate("document.getElementById('box').innerHTML")
-        #expect(markup?.toString() == "<!--$--><p>shown</p>")
+        let markup: String? = page.frame.js.evaluate("document.getElementById('box').innerHTML")
+        #expect(markup == "<!--$--><p>shown</p>")
         expectIncrementalMatchesFull(page)
     }
 
@@ -78,19 +78,19 @@ struct NodeTraversalTests {
 
     @Test func documentElementIsTheRootWithNoParent() {
         let page: LayoutTestPage = makePage(#"<html lang="en"><body><p>x</p></body></html>"#)
-        let result: JSValue? = page.frame.js.evaluate("""
+        let result: String? = page.frame.js.evaluate("""
             var root = document.documentElement;
             [root.getAttribute('lang'), root.parentNode === null].join('|')
         """)
-        #expect(result?.toString() == "en|true")
+        #expect(result == "en|true")
     }
 
     @Test func childNodesListsTextAndCommentsButChildrenDoesNot() {
         let page: LayoutTestPage = makePage(#"<div id="box">a<!--m--><p>b</p></div>"#)
-        let result: JSValue? = page.frame.js.evaluate("""
+        let result: String? = page.frame.js.evaluate("""
             var box = document.getElementById('box');
             [box.childNodes.map(function (n) { return n.nodeType; }).join(''), box.children.length].join('|')
         """)
-        #expect(result?.toString() == "381|1")
+        #expect(result == "381|1")
     }
 }

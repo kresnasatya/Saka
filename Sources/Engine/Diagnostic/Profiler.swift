@@ -38,10 +38,10 @@ final class Profiler: @unchecked Sendable {
     }
 
     @discardableResult
-    func measure<T>(_ name: StaticString, _ body: () -> T) -> T {
-        guard enabled else { return body() }
+    func measure<T>(_ name: StaticString, _ body: () throws -> T) rethrows -> T {
+        guard enabled else { return try body() }
         let start: UInt64 = DispatchTime.now().uptimeNanoseconds
-        let result: T = body()
+        let result: T = try body()
         record(name, nanos: DispatchTime.now().uptimeNanoseconds - start)
         return result
     }

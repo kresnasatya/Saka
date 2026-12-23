@@ -9,4 +9,8 @@ enum PlatformServices {
     static func makeBitmapSurface(size: CGSize, target: RasterTarget) -> (any BitmapSurface)? {
         return CGBitmapSurface(size: size, target: target)
     }
+
+    static func makeScriptEngine() -> any ScriptEngine {
+        return JSCScriptEngine()
+    }
 }

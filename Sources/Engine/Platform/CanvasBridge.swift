@@ -1,27 +1,26 @@
 import Foundation
-import JavaScriptCore
 
 // MARK: - CanvasBridge
 final class CanvasBridge {
-    private let jsContext: JSContext
+    private let engine: any ScriptEngine
     private let elementForHandle: @MainActor (Int) -> ElementRef?
     private let requestPaint: @MainActor () -> Void
     private let displayScale: @MainActor () -> CGFloat
 
     init(
-        jsContext: JSContext,
+        engine: any ScriptEngine,
         elementForHandle: @escaping @MainActor (Int) -> ElementRef?,
         requestPaint: @escaping @MainActor () -> Void,
         displayScale: @escaping @MainActor () -> CGFloat
     ) {
-        self.jsContext = jsContext
+        self.engine = engine
         self.elementForHandle = elementForHandle
         self.requestPaint = requestPaint
         self.displayScale = displayScale
     }
 
     func register() {
-        jsContext.setObject({
+        engine.define("_canvasContext", {
             [elementForHandle, displayScale] (handle: Int, type: String) -> Bool in
             guard type == "2d" else { return false }
             return MainActor.assumeIsolated({
@@ -36,26 +35,26 @@ final class CanvasBridge {
                 }
                 return el.canvasContext != nil
             })
-        } as @convention(block) (Int, String) -> Bool, forKeyedSubscript: "_canvasContext" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_canvasStyleGet", {
             [elementForHandle] (handle: Int, key: String) -> String in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return "" }
                 return ctx.style(key)
             })
-        } as @convention(block) (Int, String) -> String, forKeyedSubscript: "_canvasStyleGet" as NSString)
+        })
 
-        jsContext.setObject({
-            [elementForHandle] (handle: Int, key: String, value: String) in
+        engine.define("_canvasStyleSet", {
+            [elementForHandle] (handle: Int, key: String, value: String) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
                 ctx.setStyle(key, value)
             })
-        } as @convention(block) (Int, String, String) -> Void, forKeyedSubscript: "_canvasStyleSet" as NSString)
+        })
 
-        jsContext.setObject({
-            [elementForHandle, requestPaint] (handle: Int, op: String, nums: [Double]) in
+        engine.define("_canvasRect", {
+            [elementForHandle, requestPaint] (handle: Int, op: String, nums: [Double]) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
                 let rect: Rect = Rect(
@@ -72,10 +71,10 @@ final class CanvasBridge {
                 }
                 requestPaint()
             })
-        } as @convention(block) (Int, String, [Double]) -> Void, forKeyedSubscript: "_canvasRect" as NSString)
+        })
 
-        jsContext.setObject({
-            [elementForHandle, requestPaint] (handle: Int, op: String, nums: [Double]) in
+        engine.define("_canvasPath", {
+            [elementForHandle, requestPaint] (handle: Int, op: String, nums: [Double]) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
                 switch op {
@@ -86,36 +85,36 @@ final class CanvasBridge {
                 }
                 requestPaint()
             })
-        } as @convention(block) (Int, String, [Double]) -> Void, forKeyedSubscript: "_canvasPath" as NSString)
+        })
 
-        jsContext.setObject({
-            [elementForHandle, requestPaint] (handle: Int, op: String) in
+        engine.define("_canvasPaint", {
+            [elementForHandle, requestPaint] (handle: Int, op: String) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
                 if op == "fill" { ctx.fill() } else { ctx.stroke() }
                 requestPaint()
             })
-        } as @convention(block) (Int, String) -> Void, forKeyedSubscript: "_canvasPaint" as NSString)
+        })
 
-        jsContext.setObject({
-            [elementForHandle, requestPaint] (handle: Int, text: String, nums: [Double]) in
+        engine.define("_canvasText", {
+            [elementForHandle, requestPaint] (handle: Int, text: String, nums: [Double]) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
                 ctx.fillText(text, at: Point(x: CGFloat(nums[0]), y: CGFloat(nums[1])))
                 requestPaint()
             })
-        } as @convention(block) (Int, String, [Double]) -> Void, forKeyedSubscript: "_canvasText" as NSString)
+        })
 
-        jsContext.setObject({
-            [elementForHandle] (handle: Int, op: String) in
+        engine.define("_canvasState", {
+            [elementForHandle] (handle: Int, op: String) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
                 if op == "save" { ctx.save() } else { ctx.restore() }
             })
-        } as @convention(block) (Int, String) -> Void, forKeyedSubscript: "_canvasState" as NSString)
+        })
 
-        jsContext.setObject({
-            [elementForHandle] (handle: Int, op: String, nums: [Double]) in
+        engine.define("_canvasTransform", {
+            [elementForHandle] (handle: Int, op: String, nums: [Double]) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
                 switch op {
@@ -128,10 +127,10 @@ final class CanvasBridge {
                     default: break
                 }
             })
-        } as @convention(block) (Int, String, [Double]) -> Void, forKeyedSubscript: "_canvasTransform" as NSString)
+        })
 
-        jsContext.setObject({
-            [elementForHandle, requestPaint] (handle: Int, source: Int, mode: String, nums: [Double]) in
+        engine.define("_canvasDrawImage", {
+            [elementForHandle, requestPaint] (handle: Int, source: Int, mode: String, nums: [Double]) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext,
                     let img = elementForHandle(source)?.image
@@ -175,23 +174,23 @@ final class CanvasBridge {
                 ctx.drawImage(img, source: sourceRect, dest: dest)
                 requestPaint()
             })
-        } as @convention(block) (Int, Int, String, [Double]) -> Void, forKeyedSubscript: "_canvasDrawImage" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_canvasCreateGradient", {
             [elementForHandle] (handle: Int, kind: String, nums: [Double]) -> Int in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return -1 }
                 return ctx.createGradient(kind: kind, nums: nums)
             })
-        } as @convention(block) (Int, String, [Double]) -> Int, forKeyedSubscript: "_canvasCreateGradient" as NSString)
+        })
 
-        jsContext.setObject({
+        engine.define("_canvasGradientStop", {
             [elementForHandle] (handle: Int, id: Int, offset: Double, color: String) -> String in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return "" }
                 return ctx.addColorStop(id: id, offset: offset, color: color)
             })
-        } as @convention(block) (Int, Int, Double, String) -> String, forKeyedSubscript: "_canvasGradientStop" as NSString)
+        })
     }
 
     private static func affine(_ nums: [Double]) -> AffineTransform {
