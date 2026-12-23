@@ -446,16 +446,3 @@ struct ViewportResizeTests {
         #expect(reused > 0)
     }
 }
-
-private func makeTestImage(width: Int, height: Int) -> CGImage {
-    let context: CGContext = CGContext(
-        data: nil,
-        width: width,
-        height: height,
-        bitsPerComponent: 8,
-        bytesPerRow: 0,
-        space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    )!
-    return context.makeImage()!
-}

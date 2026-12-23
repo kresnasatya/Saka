@@ -93,7 +93,7 @@ struct ScrollLayerTilesTests {
                 viewport: Viewport(
                     windowSize: CGSize(width: 256, height: 256),
                     scale: ContentScale(display: 1, page: 1),
-                    colorSpace: RasterTarget.sRGB
+                    colorSpace: .sRGB
                 ),
                 colors: PageColors(preferences: ColorPreferences(prefersDark: false, usesForcedColors: false), canvasBackground: nil),
                 flags: RasterInvalidation(needsComposite: true, needsDraw: true),
@@ -136,9 +136,9 @@ struct ScrollLayerTilesTests {
         let target: RasterTarget = RasterTarget(scale: 1)
         var placed: [DisplayOp] = []
         for strip in strips(ops) {
-            guard let image: CGImage = TileStripRasterizer.render(strip, target: target) else { continue }
+            guard let image: any BrowserImage = TileStripRasterizer.render(strip, target: target) else { continue }
             for key in strip.tiles {
-                guard let tile: CGImage = image.cropping(
+                guard let tile: any BrowserImage = image.cropped(
                     to: TileStrip.sliceRect(for: key, in: strip.bounds, grid: grid)
                 ) else { continue }
                 let frame: CGRect = grid.frame(for: key.index)

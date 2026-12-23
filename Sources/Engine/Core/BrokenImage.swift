@@ -1,19 +1,17 @@
-import CoreGraphics
 import Foundation
-import ImageIO
 
 enum BrokenImage {
-    static let image: CGImage = {
-        guard let url = EngineResources.bundle.url(forResource: "Broken_Image", withExtension: "png"),
-            let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+    static let image: any BrowserImage = {
+        guard let url: URL = EngineResources.bundle.url(forResource: "Broken_Image", withExtension: "png"),
+            let data: Data = try? Data(contentsOf: url),
+            let image: any BrowserImage = PlatformServices.imageDecoder.decode(data)
         else {
             fatalError("Broken_Image.png missing from bundle")
         }
         return image
     }()
 
-    static func replacement(for attributes: [String: String]) -> CGImage? {
+    static func replacement(for attributes: [String: String]) -> (any BrowserImage)? {
         hasAltText(attributes) ? image : nil
     }
 

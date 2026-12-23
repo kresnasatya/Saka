@@ -31,7 +31,7 @@ struct RasterCompositorTests {
                 viewport: Viewport(
                     windowSize: CGSize(width: 800, height: 600),
                     scale: ContentScale(display: 1, page: 1),
-                    colorSpace: RasterTarget.sRGB
+                    colorSpace: .sRGB
                 ),
                 colors: PageColors(preferences: ColorPreferences(prefersDark: false, usesForcedColors: false), canvasBackground: nil),
                 flags: RasterInvalidation(needsComposite: true, needsDraw: true),
@@ -88,7 +88,7 @@ struct RasterCompositorTests {
                 viewport: Viewport(
                     windowSize: CGSize(width: 800, height: 600),
                     scale: ContentScale(display: 1, page: 1),
-                    colorSpace: RasterTarget.sRGB
+                    colorSpace: .sRGB
                 ),
                 colors: PageColors(preferences: ColorPreferences(prefersDark: false, usesForcedColors: false), canvasBackground: nil),
                 flags: RasterInvalidation(needsComposite: true, needsDraw: true),

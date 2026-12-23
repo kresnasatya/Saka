@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 // MARK: - EmbedLayoutPass
 
@@ -333,7 +333,7 @@ extension LayoutTree {
 // MARK: - Embed metrics
 
 struct EmbedMetrics {
-    let image: CGImage?
+    let image: (any BrowserImage)?
     let style: ComputedStyle
     let attributes: [String: String]
 }

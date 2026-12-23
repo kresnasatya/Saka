@@ -91,8 +91,8 @@ struct PaintCacheTests {
 
         let hitImage = try #require(renderDisplayList(hit))
         let missImage = try #require(renderDisplayList(miss))
-        let hitData = try #require(hitImage.dataProvider?.data) as Data
-        let missData = try #require(missImage.dataProvider?.data) as Data
+        let hitData = try #require(hitImage.cgImage.dataProvider?.data) as Data
+        let missData = try #require(missImage.cgImage.dataProvider?.data) as Data
         #expect(hitData == missData)
     }
 
@@ -151,7 +151,7 @@ struct PaintCacheTests {
     }
 }
 
-private func renderDisplayList(_ items: [DisplayOp]) -> CGImage? {
+private func renderDisplayList(_ items: [DisplayOp]) -> (any BrowserImage)? {
     CGRenderer.renderBitmap(size: CGSize(width: 200, height: 100), target: RasterTarget(scale: 1), { renderer in
         for item in items {
             item.execute(renderer: renderer)

@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 enum RasterDrawList {
     static func compute(layers: [RasterLayer], inputs: RasterInput) -> [DisplayOp] {
@@ -59,7 +59,7 @@ enum RasterDrawList {
             case .flat:
                 guard let grid: TileGrid = layer.content.tileCache.grid else { break }
                 for index in layer.orderedTileIndices {
-                    guard let image: CGImage = layer.tiles[index] else { continue }
+                    guard let image: any BrowserImage = layer.tiles[index] else { continue }
                     placements.append(
                         LayerPlacement(
                             key: .tile(zIndex: z, col: index.col, row: index.row),

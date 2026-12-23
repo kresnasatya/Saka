@@ -1,9 +1,9 @@
-import CoreGraphics
+import Foundation
 
 // MARK: - BackgroundSize
 struct BackgroundSize {
     let box: Rect
-    let image: CGImage
+    let image: any BrowserImage
     let zoom: CGFloat
 
     private var boxWidth: CGFloat { box.right - box.left }

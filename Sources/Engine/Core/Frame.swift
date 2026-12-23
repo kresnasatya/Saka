@@ -1,6 +1,4 @@
-import CoreGraphics
 import Foundation
-import ImageIO
 
 typealias ResourceLoad = (index: Int, url: WebURL, ref: WebURL?)
 
@@ -265,7 +263,7 @@ class Frame {
             self.browser?.measure.stop("BrowserTab.load.scripts")
 
             self.browser?.measure.start("BrowserTab.load.images")
-            let images: [(index: Int, image: CGImage?)] = await networkTaskRunner.schedule(name: "fetch-images") {
+            let images: [(index: Int, image: (any BrowserImage)?)] = await networkTaskRunner.schedule(name: "fetch-images") {
                 await self.fetchImages(urls: resources.imageURLs)
             }
             self.applyImages(images)
@@ -509,8 +507,8 @@ class Frame {
 
     private func fetchImages(
         urls: [(index: Int, url: WebURL, ref: WebURL?)]
-    ) async -> [(index: Int, image: CGImage?)] {
-        var result: [(index: Int, image: CGImage?)] = []
+    ) async -> [(index: Int, image: (any BrowserImage)?)] {
+        var result: [(index: Int, image: (any BrowserImage)?)] = []
         var allowed: [ResourceLoad] = []
         for entry in urls {
             guard allowedRequest(entry.url) else {
@@ -519,7 +517,7 @@ class Frame {
             }
             allowed.append(entry)
         }
-        await withTaskGroup(of: (Int, CGImage?).self) { group in
+        await withTaskGroup(of: (Int, (any BrowserImage)?).self) { group in
             for (i, imageURL, ref) in allowed {
                 group.addTask(operation: {
                     return await (i, self.decodeImage(url: imageURL, referrer: ref))
@@ -532,17 +530,12 @@ class Frame {
         return result
     }
 
-    private nonisolated func decodeImage(url: WebURL, referrer: WebURL?) async -> CGImage? {
-        guard let (_, _, data) = try? await url.requestRawBytes(referrer: referrer),
-            let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let decoded = CGImageSourceCreateImageAtIndex(source, 0, nil)
-            else {
-            return nil
-        }
-        return decoded
+    private nonisolated func decodeImage(url: WebURL, referrer: WebURL?) async -> (any BrowserImage)? {
+        guard let (_, _, data) = try? await url.requestRawBytes(referrer: referrer) else { return nil }
+        return PlatformServices.imageDecoder.decode(data)
     }
 
-    private func applyImages(_ images: [(index: Int, image: CGImage?)]) {
+    private func applyImages(_ images: [(index: Int, image: (any BrowserImage)?)]) {
         let elements: [ElementRef] = treeToList(nodes).compactMap({ $0.element })
         let imgs: [ElementRef] = elements.filter({ $0.tag == "img" })
         for (i, image) in images where i < imgs.count {
@@ -574,7 +567,7 @@ class Frame {
             guard allowedRequest(imageURL) else { continue }
             let referrer: WebURL? = effectiveReferrer(for: imageURL)
             Task { @MainActor in
-                let image: CGImage? = await runner.schedule(name: "lazy-image", {
+                let image: (any BrowserImage)? = await runner.schedule(name: "lazy-image", {
                     await self.decodeImage(url: imageURL, referrer: referrer)
                 })
                 guard let el = ref.element else { return }
@@ -615,7 +608,7 @@ class Frame {
 
         for key in order {
             let elements: [ElementRef] = elementsByKey[key] ?? []
-            if let cached: CGImage = state.document.resources.images.backgroundCache[key] {
+            if let cached: any BrowserImage = state.document.resources.images.backgroundCache[key] {
                 for el in elements { el.backgroundImage = cached }
                 continue
             }
@@ -625,7 +618,7 @@ class Frame {
             state.document.resources.images.requestedBackgrounds.insert(key)
             let referrer: WebURL? = effectiveReferrer(for: resolved)
             Task { @MainActor in
-                let image: CGImage? = await runner.schedule(name: "bg-image", {
+                let image: (any BrowserImage)? = await runner.schedule(name: "bg-image", {
                     await self.decodeImage(url: resolved, referrer: referrer)
                 })
                 guard let image else { return }

@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 // MARK: - LayoutDOMView
@@ -57,7 +56,7 @@ struct LayoutElementView {
     var tag: String { return view.inputs.tag(view.id) ?? "" }
     var attributes: [String: String] { return view.inputs.attributes(view.id) }
     var isChecked: Bool { return view.inputs.isChecked(view.id) }
-    var image: CGImage? { return view.inputs.image(view.id) }
+    var image: (any BrowserImage)? { return view.inputs.image(view.id) }
     var children: [LayoutDOMView] { return view.children }
     var style: LayoutStyleView { return view.style }
     var isFocused: Bool { return view.inputs.isFocused(view.id) }

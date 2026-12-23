@@ -39,7 +39,7 @@ The process divided into 4 parts:
 - **Animation**: `AnimatedValue` interpolation, keyframe/numeric/color/transform animations, style transitions, frame timing.
 - **Accessibility**: A11y tree, highlight bounds, and the speech thread.
 - **Networking**: Fetching from network.
-- **Platform**: OS/renderer abstraction: `Renderer` protocol + `CGRenderer` Core Graphics implementation, `BrowserFont`, `LayerOptions`, `JSRuntime`.
+- **Platform**: OS/renderer abstraction: `Renderer`, `BrowserImage`, and `ImageDecoder` protocols + their Core Graphics implementations, `BrowserFont`, `LayerOptions`, `JSRuntime`.
 - **Scheduling**: Work execution.
 - **Diagnostic**: Instrumentation: `MeasureTime` (trace spans), `Profiler`
 - **Resources** Bundle assets

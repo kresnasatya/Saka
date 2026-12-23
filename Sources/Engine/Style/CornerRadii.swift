@@ -32,15 +32,6 @@ public struct CornerRadii: Hashable, Sendable {
     var isZero: Bool {
         topLeft.isZero && topRight.isZero && bottomRight.isZero && bottomLeft.isZero
     }
-
-    var isUniform: Bool {
-        topLeft == topRight && topRight == bottomRight && bottomRight == bottomLeft
-    }
-
-    var uniformPx: (horizontal: CGFloat, vertical: CGFloat)? {
-        guard isUniform, let value = topLeft.px else { return nil }
-        return value
-    }
 }
 
 // MARK: - The shorthand

@@ -1,12 +1,10 @@
-import CoreGraphics
+import Foundation
 
 public struct RasterTarget: Sendable {
-    public static let sRGB: CGColorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
-
     public let scale: CGFloat
-    public let colorSpace: CGColorSpace
+    public let colorSpace: BrowserColorSpace
 
-    public init(scale: CGFloat, colorSpace: CGColorSpace = RasterTarget.sRGB) {
+    public init(scale: CGFloat, colorSpace: BrowserColorSpace = .sRGB) {
         self.scale = scale
         self.colorSpace = colorSpace
     }

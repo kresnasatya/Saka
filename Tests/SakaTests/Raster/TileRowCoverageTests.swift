@@ -17,7 +17,7 @@ struct TileRowCoverageTests {
         return layer
     }
 
-    private func raster(_ layer: inout RasterLayer) -> [TileIndex: CGImage] {
+    private func raster(_ layer: inout RasterLayer) -> [TileIndex: any BrowserImage] {
         let everything: Rect = Rect(left: 0, top: 0, right: 1024, bottom: 1024)
         let strips: [TileStrip] = layer.rasterIfNeeded(
             index: 0,
@@ -26,18 +26,18 @@ struct TileRowCoverageTests {
             region: RasterRegion(hint: everything, visible: everything),
             budget: RasterBudget(RasterLayer.rasterCapPerComposite)
         )
-        var tiles: [TileIndex: CGImage] = [:]
+        var tiles: [TileIndex: any BrowserImage] = [:]
         let target: RasterTarget = RasterTarget(scale: grid.scale.effective)
         for strip in strips {
-            guard let image: CGImage = TileStripRasterizer.render(strip, target: target) else { continue }
+            guard let image: any BrowserImage = TileStripRasterizer.render(strip, target: target) else { continue }
             for key in strip.tiles {
-                tiles[key.index] = image.cropping(to: TileStrip.sliceRect(for: key, in: strip.bounds, grid: grid))
+                tiles[key.index] = image.cropped(to: TileStrip.sliceRect(for: key, in: strip.bounds, grid: grid))
             }
         }
         return tiles
     }
 
-    private func alpha(of image: CGImage, x: Int, y: Int) -> UInt8 {
+    private func alpha(of image: any BrowserImage, x: Int, y: Int) -> UInt8 {
         var pixel: [UInt8] = [0, 0, 0, 0]
         let context: CGContext = CGContext(
             data: &pixel,
@@ -48,37 +48,37 @@ struct TileRowCoverageTests {
             space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         )!
-        context.draw(image, in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
+        context.draw(image.cgImage, in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
         return pixel[3]
     }
 
     @Test func itemEndingJustPastARowBoundaryReachesTheNextRow() throws {
         var layer: RasterLayer = layer([rect(top: 0, bottom: 128.5)])
-        let tiles: [TileIndex: CGImage] = raster(&layer)
-        let below: CGImage = try #require(tiles[TileIndex(row: 1, col: 0)])
+        let tiles: [TileIndex: any BrowserImage] = raster(&layer)
+        let below: any BrowserImage = try #require(tiles[TileIndex(row: 1, col: 0)])
         #expect(alpha(of: below, x: 10, y: 0) == 255)
     }
 
     @Test func hairlineJustBelowARowBoundaryIsDrawn() throws {
         var layer: RasterLayer = layer([rect(top: 128.2, bottom: 128.8), rect(top: 300, bottom: 400)])
-        let tiles: [TileIndex: CGImage] = raster(&layer)
-        let below: CGImage = try #require(tiles[TileIndex(row: 1, col: 0)])
+        let tiles: [TileIndex: any BrowserImage] = raster(&layer)
+        let below: any BrowserImage = try #require(tiles[TileIndex(row: 1, col: 0)])
         #expect(alpha(of: below, x: 10, y: 0) > 0)
     }
 
     @Test func layerEndingJustPastATileStillGetsTheNextRowAndColumn() throws {
         var layer: RasterLayer = layer([rect(top: 0, bottom: 128.5, right: 128.5)])
-        let tiles: [TileIndex: CGImage] = raster(&layer)
-        let below: CGImage = try #require(tiles[TileIndex(row: 1, col: 0)])
-        let beside: CGImage = try #require(tiles[TileIndex(row: 0, col: 1)])
+        let tiles: [TileIndex: any BrowserImage] = raster(&layer)
+        let below: any BrowserImage = try #require(tiles[TileIndex(row: 1, col: 0)])
+        let beside: any BrowserImage = try #require(tiles[TileIndex(row: 0, col: 1)])
         #expect(alpha(of: below, x: 10, y: 0) == 255)
         #expect(alpha(of: beside, x: 0, y: 10) == 255)
     }
 
     @Test func itemEndingExactlyOnARowBoundaryStaysOutOfTheNextRow() throws {
         var layer: RasterLayer = layer([rect(top: 0, bottom: 128), rect(top: 300, bottom: 400, color: "red")])
-        let tiles: [TileIndex: CGImage] = raster(&layer)
-        let below: CGImage = try #require(tiles[TileIndex(row: 1, col: 0)])
+        let tiles: [TileIndex: any BrowserImage] = raster(&layer)
+        let below: any BrowserImage = try #require(tiles[TileIndex(row: 1, col: 0)])
         #expect(alpha(of: below, x: 10, y: 0) == 0)
     }
 

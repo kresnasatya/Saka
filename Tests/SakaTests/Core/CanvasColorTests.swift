@@ -8,16 +8,16 @@ import Testing
 @MainActor
 struct CanvasColorTests {
     @Test func windowTakesTheBodyBackground() async throws {
-        let presented: CGColor = try await presentedCanvas(body: "background-color: rgb(10 10 10);")
-        #expect(presented.components == BrowserColor(red: 10 / 255, green: 10 / 255, blue: 10 / 255).cgColor.components)
+        let presented: BrowserColor = try await presentedCanvas(body: "background-color: rgb(10 10 10);")
+        #expect(presented == BrowserColor(red: 10 / 255, green: 10 / 255, blue: 10 / 255))
     }
 
     @Test func windowStaysWhiteWithoutAPageBackground() async throws {
-        let presented: CGColor = try await presentedCanvas(body: "color: red;")
-        #expect(presented.components == BrowserColor(cssName: "white").cgColor.components)
+        let presented: BrowserColor = try await presentedCanvas(body: "color: red;")
+        #expect(presented == BrowserColor(cssName: "white"))
     }
 
-    private func presentedCanvas(body style: String) async throws -> CGColor {
+    private func presentedCanvas(body style: String) async throws -> BrowserColor {
         let host: String = "canvas-\(UUID().uuidString.lowercased()).example"
         let page: String = #"<html><body style="\#(style)"><p>text</p></body></html>"#
         return try await PageSourceOverride.with({ (scheme: String, path: String) in

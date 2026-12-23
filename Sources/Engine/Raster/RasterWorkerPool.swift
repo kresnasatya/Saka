@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 final class RasterWorkerPool: @unchecked Sendable {
@@ -6,17 +5,17 @@ final class RasterWorkerPool: @unchecked Sendable {
 
     private final class Results: @unchecked Sendable {
         private let lock: NSLock = NSLock()
-        private var images: [CGImage?]
+        private var images: [(any BrowserImage)?]
 
         init(count: Int) { images = Array(repeating: nil, count: count) }
 
-        func set(_ index: Int, _ image: CGImage?) {
+        func set(_ index: Int, _ image: (any BrowserImage)?) {
             lock.lock()
             images[index] = image
             lock.unlock()
         }
 
-        func snapshot() -> [CGImage?] {
+        func snapshot() -> [(any BrowserImage)?] {
             lock.lock()
             defer { lock.unlock() }
             return images
@@ -33,7 +32,7 @@ final class RasterWorkerPool: @unchecked Sendable {
         _ strips: [TileStrip],
         target: RasterTarget,
         trace: TraceContext,
-        completion: @escaping @Sendable ([CGImage?]) -> Void
+        completion: @escaping @Sendable ([(any BrowserImage)?]) -> Void
     ) {
         guard !strips.isEmpty else {
             completion([])
@@ -48,7 +47,7 @@ final class RasterWorkerPool: @unchecked Sendable {
                 let lane: TraceLane? = trace.measure?.beginThreadLane("browser.raster.workers")
                 defer { lane?.end() }
                 trace.measure?.start("raster.strip", category: .raster, frame: trace.frame)
-                let image: CGImage? = TileStripRasterizer.render(strips[index], target: target)
+                let image: (any BrowserImage)? = TileStripRasterizer.render(strips[index], target: target)
                 trace.measure?.stop("raster.strip")
                 results.set(index, image)
                 group.leave()

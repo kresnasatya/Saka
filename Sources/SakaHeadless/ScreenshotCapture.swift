@@ -5,14 +5,14 @@ import UniformTypeIdentifiers
 
 @MainActor
 func capture(_ browser: Browser, scale: CGFloat, to path: String) -> Bool {
-    guard let image: CGImage = renderImage(browser, scale: scale) else {
+    guard let image: any BrowserImage = renderImage(browser, scale: scale) else {
         return false
     }
     return savePNG(image, to: path)
 }
 
 @MainActor
-private func renderImage(_ browser: Browser, scale: CGFloat) -> CGImage? {
+private func renderImage(_ browser: Browser, scale: CGFloat) -> (any BrowserImage)? {
     let size: CGSize = browser.windowSize
     return CGRenderer.renderBitmap(
         size: size,
@@ -35,9 +35,9 @@ private func renderImage(_ browser: Browser, scale: CGFloat) -> CGImage? {
     }
 }
 
-private func savePNG(_ image: CGImage, to path: String) -> Bool {
+private func savePNG(_ image: any BrowserImage, to path: String) -> Bool {
     guard let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, UTType.png.identifier as CFString, 1, nil)
         else { return false }
-    CGImageDestinationAddImage(dest, image, nil)
+    CGImageDestinationAddImage(dest, image.cgImage, nil)
     return CGImageDestinationFinalize(dest)
 }

@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 public enum DisplayOp: Sendable {
     case rect(rect: Rect, color: BrowserColor)
@@ -8,8 +8,8 @@ public enum DisplayOp: Sendable {
     case line(from: Point, to: Point, color: BrowserColor, width: CGFloat)
     case outline(rect: Rect, color: BrowserColor, width: CGFloat)
     case text(text: String, font: BrowserFont, color: BrowserColor, rect: Rect)
-    case image(image: CGImage, rendering: ImageRendering, rect: Rect, version: UInt64)
-    case clippedImage(image: CGImage, rendering: ImageRendering, rect: Rect, clip: Rect)
+    case image(image: any BrowserImage, rendering: ImageRendering, rect: Rect, version: UInt64)
+    case clippedImage(image: any BrowserImage, rendering: ImageRendering, rect: Rect, clip: Rect)
     indirect case compositedLayer(layer: RasterLayer, rect: Rect, visibleTop: CGFloat, visibleBottom: CGFloat)
     case beginEffect(EffectScope)
     case endEffect
@@ -206,7 +206,7 @@ private func executeCompositedLayer(
     let bounds: Rect = layer.compositedBounds()
     if layer.content.scroll == nil, !layer.tiles.isEmpty, let grid: TileGrid = layer.content.tileCache.grid {
         for index in layer.orderedTileIndices {
-            guard let image: CGImage = layer.tiles[index] else { continue }
+            guard let image: any BrowserImage = layer.tiles[index] else { continue }
             let frame: CGRect = grid.frame(for: index)
             if frame.maxY <= visibleTop || frame.minY >= visibleBottom { continue }
             renderer.drawImage(image, in: Rect(left: frame.minX, top: frame.minY, right: frame.maxX, bottom: frame.maxY))

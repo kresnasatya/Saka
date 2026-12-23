@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 // MARK: - Quad
 
@@ -8,9 +8,12 @@ public struct Quad: Equatable, Sendable {
     var c: Point
     var d: Point
 
-    var cgPath: CGPath {
-        let path: CGMutablePath = CGMutablePath()
-        path.addLines(between: [a.cgPoint, b.cgPoint, c.cgPoint, d.cgPoint])
+    var path: BrowserPath {
+        var path: BrowserPath = BrowserPath()
+        path.move(to: a)
+        path.addLine(to: b)
+        path.addLine(to: c)
+        path.addLine(to: d)
         path.closeSubpath()
         return path
     }

@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 // MARK: - Own paint
 
@@ -39,7 +39,7 @@ func emitBlock(_ node: PaintNode, block: PaintBlock, into items: inout [DisplayO
         }
     }
 
-    if let image: CGImage = block.extras.backgroundImage, style.visual.background.image != nil {
+    if let image: any BrowserImage = block.extras.backgroundImage, style.visual.background.image != nil {
         let dest: Rect = BackgroundSize(box: node.geometry.paddingBox, image: image, zoom: node.geometry.zoom)
             .rect(spec: style.visual.background.size)
         items.append(.clippedImage(
@@ -117,7 +117,7 @@ func emitEmbed(_ node: PaintNode, embed: PaintEmbed, into items: inout [DisplayO
 }
 
 func emitImage(_ node: PaintNode, image: PaintImage, into items: inout [DisplayOp]) {
-    guard let cgImage: CGImage = image.image else { return }
+    guard let cgImage: any BrowserImage = image.image else { return }
     let frame: Rect = node.geometry.frame
     let box: Rect = Rect(
         left: frame.left,
@@ -229,7 +229,7 @@ func emitIframe(_ node: PaintNode, into items: inout [DisplayOp]) {
 }
 
 func emitCanvas(_ node: PaintNode, canvas: PaintCanvas, into items: inout [DisplayOp]) {
-    guard let image: CGImage = canvas.image else { return }
+    guard let image: any BrowserImage = canvas.image else { return }
     items.append(.image(
         image: image,
         rendering: .auto,

@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 // MARK: - BorderSideLine
 
@@ -8,14 +8,15 @@ struct BorderSideLine: Sendable {
     let startOverhang: CGFloat
     let endOverhang: CGFloat
 
-    var path: CGPath {
-        let path: CGMutablePath = CGMutablePath()
-        walk(into: path)
-        return path
+    var path: BrowserPath {
+        var path: BrowserPath? = BrowserPath()
+        walk(into: &path)
+        return path ?? BrowserPath()
     }
 
     var length: CGFloat {
-        return walk(into: nil)
+        var none: BrowserPath? = nil
+        return walk(into: &none)
     }
 
     func translated(dx: CGFloat, dy: CGFloat) -> BorderSideLine {
@@ -28,7 +29,7 @@ struct BorderSideLine: Sendable {
     }
 
     @discardableResult
-    private func walk(into path: CGMutablePath?) -> CGFloat {
+    private func walk(into path: inout BrowserPath?) -> CGFloat {
         let corners: [MiddleCorner] = MiddleCorner.all(in: middle)
         let from: MiddleCorner = corners[side.rawValue]
         let to: MiddleCorner = corners[side.next.rawValue]
@@ -37,7 +38,7 @@ struct BorderSideLine: Sendable {
 
         if from.isRound {
             path?.move(to: from.before)
-            from.addCurve(to: path)
+            from.addCurve(to: &path)
             length += from.arcLength
         } else {
             path?.move(to: moved(from.point, along: direction, by: -startOverhang))
@@ -46,7 +47,7 @@ struct BorderSideLine: Sendable {
         path?.addLine(to: to.before)
         length += distance(from.after, to.before)
         if to.isRound {
-            to.addCurve(to: path)
+            to.addCurve(to: &path)
             length += to.arcLength
         } else if endOverhang > 0 {
             path?.addLine(to: moved(to.point, along: direction, by: endOverhang))
@@ -59,9 +60,9 @@ struct BorderSideLine: Sendable {
 // MARK: - MiddleCorner
 
 private struct MiddleCorner {
-    let point: CGPoint
-    let before: CGPoint
-    let after: CGPoint
+    let point: Point
+    let before: Point
+    let after: Point
 
     var isRound: Bool { before != after }
 
@@ -71,14 +72,14 @@ private struct MiddleCorner {
         return CGFloat.pi / 4 * (3 * (a + b) - ((3 * a + b) * (a + 3 * b)).squareRoot())
     }
 
-    func addCurve(to path: CGMutablePath?) {
+    func addCurve(to path: inout BrowserPath?) {
         path?.addCurve(
             to: after,
-            control1: CGPoint(
+            control1: Point(
                 x: before.x + quarterArcKappa * (point.x - before.x),
                 y: before.y + quarterArcKappa * (point.y - before.y)
             ),
-            control2: CGPoint(
+            control2: Point(
                 x: after.x + quarterArcKappa * (point.x - after.x),
                 y: after.y + quarterArcKappa * (point.y - after.y)
             )
@@ -102,24 +103,24 @@ private struct MiddleCorner {
         let bottomLeft: (horizontal: CGFloat, vertical: CGFloat) = reach(radii.bottomLeft)
         return [
             MiddleCorner(
-                point: CGPoint(x: rect.left, y: rect.top),
-                before: CGPoint(x: rect.left, y: rect.top + topLeft.vertical),
-                after: CGPoint(x: rect.left + topLeft.horizontal, y: rect.top)
+                point: Point(x: rect.left, y: rect.top),
+                before: Point(x: rect.left, y: rect.top + topLeft.vertical),
+                after: Point(x: rect.left + topLeft.horizontal, y: rect.top)
             ),
             MiddleCorner(
-                point: CGPoint(x: rect.right, y: rect.top),
-                before: CGPoint(x: rect.right - topRight.horizontal, y: rect.top),
-                after: CGPoint(x: rect.right, y: rect.top + topRight.vertical)
+                point: Point(x: rect.right, y: rect.top),
+                before: Point(x: rect.right - topRight.horizontal, y: rect.top),
+                after: Point(x: rect.right, y: rect.top + topRight.vertical)
             ),
             MiddleCorner(
-                point: CGPoint(x: rect.right, y: rect.bottom),
-                before: CGPoint(x: rect.right, y: rect.bottom - bottomRight.vertical),
-                after: CGPoint(x: rect.right - bottomRight.horizontal, y: rect.bottom)
+                point: Point(x: rect.right, y: rect.bottom),
+                before: Point(x: rect.right, y: rect.bottom - bottomRight.vertical),
+                after: Point(x: rect.right - bottomRight.horizontal, y: rect.bottom)
             ),
             MiddleCorner(
-                point: CGPoint(x: rect.left, y: rect.bottom),
-                before: CGPoint(x: rect.left + bottomLeft.horizontal, y: rect.bottom),
-                after: CGPoint(x: rect.left, y: rect.bottom - bottomLeft.vertical)
+                point: Point(x: rect.left, y: rect.bottom),
+                before: Point(x: rect.left + bottomLeft.horizontal, y: rect.bottom),
+                after: Point(x: rect.left, y: rect.bottom - bottomLeft.vertical)
             ),
         ]
     }
@@ -127,16 +128,16 @@ private struct MiddleCorner {
 
 // MARK: - Vector helpers
 
-private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
+private func distance(_ a: Point, _ b: Point) -> CGFloat {
     return ((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)).squareRoot()
 }
 
-private func unitVector(from a: CGPoint, to b: CGPoint) -> Vector {
+private func unitVector(from a: Point, to b: Point) -> Vector {
     let length: CGFloat = distance(a, b)
     guard length > 0 else { return Vector(dx: 0, dy: 0) }
     return Vector(dx: (b.x - a.x) / length, dy: (b.y - a.y) / length)
 }
 
-private func moved(_ point: CGPoint, along direction: Vector, by amount: CGFloat) -> CGPoint {
-    return CGPoint(x: point.x + direction.dx * amount, y: point.y + direction.dy * amount)
+private func moved(_ point: Point, along direction: Vector, by amount: CGFloat) -> Point {
+    return Point(x: point.x + direction.dx * amount, y: point.y + direction.dy * amount)
 }

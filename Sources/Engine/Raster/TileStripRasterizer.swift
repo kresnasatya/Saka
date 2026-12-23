@@ -1,7 +1,7 @@
-import CoreGraphics
+import Foundation
 
 enum TileStripRasterizer {
-    static func render(_ strip: TileStrip, target: RasterTarget) -> CGImage? {
+    static func render(_ strip: TileStrip, target: RasterTarget) -> (any BrowserImage)? {
         let size: CGSize = CGSize(
             width: strip.bounds.right - strip.bounds.left,
             height: strip.bounds.bottom - strip.bounds.top

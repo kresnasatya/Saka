@@ -43,7 +43,7 @@ struct DOMDataTests {
         #expect(tables.scrollOffsets.isEmpty)
 
         let id: NodeID = NodeID(raw: 7)
-        let image: CGImage = try #require(makeImage())
+        let image: any BrowserImage = makeTestImage()
         let frame: Frame = BrowserTab(tabHeight: 600, tabWidth: 800).rootFrame
         let frameID: FrameID = frame.links.id
         let canvas: CanvasRenderingContext2D = try #require(
@@ -87,20 +87,5 @@ struct DOMDataTests {
 
     private func storedPropertyCount<T>(_ value: T) -> Int {
         return Mirror(reflecting: value).children.count
-    }
-
-    private func makeImage() -> CGImage? {
-        guard
-            let context: CGContext = CGContext(
-                data: nil,
-                width: 1,
-                height: 1,
-                bitsPerComponent: 8,
-                bytesPerRow: 4,
-                space: CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )
-        else { return nil }
-        return context.makeImage()
     }
 }

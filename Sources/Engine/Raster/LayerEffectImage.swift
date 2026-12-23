@@ -1,7 +1,7 @@
-import CoreGraphics
+import Foundation
 
 public struct LayerEffectImage: Sendable {
-    var image: CGImage?
+    var image: (any BrowserImage)?
     var key: EffectImageKey?
 
     init() {

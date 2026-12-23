@@ -1,10 +1,10 @@
-import CoreGraphics
+import Foundation
 
 public struct RasterLayer: Sendable {
     var identity: LayerIdentity
     var content: LayerContent
     var effect: LayerEffectImage
-    var tiles: [TileIndex: CGImage]
+    var tiles: [TileIndex: any BrowserImage]
 
     static let tileSize: CGFloat = 128
     static let rasterCapPerComposite: UInt = 300

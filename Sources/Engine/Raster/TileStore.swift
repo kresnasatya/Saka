@@ -1,8 +1,8 @@
-import CoreGraphics
+import Foundation
 
 final class TileStore: @unchecked Sendable {
     private struct Entry {
-        let image: CGImage
+        let image: any BrowserImage
         let pixels: Int
         var lastUsed: Int
     }
@@ -14,7 +14,7 @@ final class TileStore: @unchecked Sendable {
     }
 
     enum LookUp {
-        case hit(CGImage)
+        case hit(any BrowserImage)
         case missNew
         case missStale
         case missEvicted
@@ -80,7 +80,7 @@ final class TileStore: @unchecked Sendable {
         return .hit(entry.image)
     }
 
-    func insert(_ image: CGImage, key: TileKey) {
+    func insert(_ image: any BrowserImage, key: TileKey) {
         usageClock += 1
         let pixels: Int = image.width * image.height
         if let previous = entries[key] {

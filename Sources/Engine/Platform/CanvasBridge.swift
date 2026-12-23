@@ -1,6 +1,5 @@
 import Foundation
 import JavaScriptCore
-import CoreGraphics
 
 // MARK: - CanvasBridge
 final class CanvasBridge {
@@ -195,14 +194,14 @@ final class CanvasBridge {
         } as @convention(block) (Int, Int, Double, String) -> String, forKeyedSubscript: "_canvasGradientStop" as NSString)
     }
 
-    private static func affine(_ nums: [Double]) -> CGAffineTransform {
-        CGAffineTransform(
-            a: CGFloat(nums[0]),
-            b: CGFloat(nums[1]),
-            c: CGFloat(nums[2]),
-            d: CGFloat(nums[3]),
-            tx: CGFloat(nums[4]),
-            ty: CGFloat(nums[5])
+    private static func affine(_ nums: [Double]) -> AffineTransform {
+        AffineTransform(
+            m11: CGFloat(nums[0]),
+            m12: CGFloat(nums[1]),
+            m21: CGFloat(nums[2]),
+            m22: CGFloat(nums[3]),
+            tX: CGFloat(nums[4]),
+            tY: CGFloat(nums[5])
         )
     }
 }

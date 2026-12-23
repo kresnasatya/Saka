@@ -1,5 +1,4 @@
 import Combine
-import CoreGraphics
 import Foundation
 
 @MainActor
@@ -14,7 +13,7 @@ public class Browser: ObservableObject {
     @Published public private(set) var cursor: CursorKind = .auto
     public var windowSize: CGSize = CGSize(width: WIDTH, height: HEIGHT)
     public var displayScale: CGFloat = 2.0
-    public var displayColorSpace: CGColorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+    public var displayColorSpace: BrowserColorSpace = .sRGB
     public var usesAsyncLayout: Bool = false
     private var animationTimer: Timer?
     private var nextFrameTime: Date = .distantPast
@@ -46,7 +45,7 @@ public class Browser: ObservableObject {
     public var drawList: [DisplayOp] { activePresentation.render.drawList }
     public var activeTabScroll: CGFloat { activePresentation.scroll.scroll }
     public var pageZoom: CGFloat { activeTab?.pageZoom ?? 1.0 }
-    public var contentImage: CGImage? { activePresentation.render.content.image }
+    public var contentImage: (any BrowserImage)? { activePresentation.render.content.image }
     public var usesSublayers: Bool { activePresentation.render.content.usesSublayers }
 
     func beginFrame() {
@@ -66,7 +65,7 @@ public class Browser: ObservableObject {
             viewport: PresentedViewport(
                 contentOffset: ContentOffset(scroll: activePresentation.scroll.scroll * pageZoom),
                 scale: ContentScale(display: displayScale, page: pageZoom),
-                canvasColor: canvasColor.cgColor,
+                canvasColor: canvasColor,
                 scrollbar: activeSidebar
             )
         )
@@ -90,12 +89,12 @@ public class Browser: ObservableObject {
         )
     }
 
-    public var activeSidebar: (frame: CGRect, color: CGColor)? {
+    public var activeSidebar: (frame: CGRect, color: BrowserColor)? {
         guard let geometry: ScrollbarGeometry = activeScrollbar,
             let bar = scrollbarBarRect(geometry, forcedColors: activePresentation.colors.preferences.usesForcedColors),
             case .rrect(let rect, _, let color) = bar
         else { return nil }
-        return (rect.cgRect, color.cgColor)
+        return (rect.cgRect, color)
     }
 
     private var needsComposite: Bool = false
@@ -561,7 +560,7 @@ public class Browser: ObservableObject {
                         )
                     )
                 },
-                install: { (store: TileStore, plan: RasterPlan, images: [CGImage?]) -> RasterOutput in
+                install: { (store: TileStore, plan: RasterPlan, images: [(any BrowserImage)?]) -> RasterOutput in
                     var layers: [RasterLayer] = plan.composition.layers
                     let effectStrategies: [LayerEffectStrategy] = plan.composition.effectStrategies
                     let inputs: RasterInput = plan.composition.inputs
@@ -572,7 +571,7 @@ public class Browser: ObservableObject {
                         for (i, strip) in plan.batch.strips.enumerated() {
                             guard let stripImage = images[i] else { continue }
                             for key in strip.tiles {
-                                guard let tile = stripImage.cropping(
+                                guard let tile = stripImage.cropped(
                                     to: TileStrip.sliceRect(
                                         for: key,
                                         in: strip.bounds,
@@ -614,7 +613,7 @@ public class Browser: ObservableObject {
 
                     let drawList: [DisplayOp] = RasterDrawList.compute(layers: layers, inputs: inputs)
                     let regionTop: CGFloat = inputs.scrollState.scroll
-                    var contentImage: CGImage? = nil
+                    var contentImage: (any BrowserImage)? = nil
 
                     if !plan.composition.usesSublayers && inputs.settings.flags.needsDraw {
                         let regionHeight: CGFloat = plan.batch.tabHeight

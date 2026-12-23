@@ -58,7 +58,7 @@ struct TileKeyTests {
             contentHash: 7,
             scale: scale
         )
-        store.insert(makeImage(), key: key)
+        store.insert(makeTestImage(), key: key)
         store.beginComposite(viewportTop: 0, viewportBottom: 128)
 
         #expect(kind(of: store.lookup(key)) == .hit)
@@ -96,8 +96,8 @@ struct TileKeyTests {
             contentHash: 11,
             scale: scale
         )
-        store.insert(makeImage(), key: left)
-        store.insert(makeImage(), key: right)
+        store.insert(makeTestImage(), key: left)
+        store.insert(makeTestImage(), key: right)
         store.beginComposite(viewportTop: 0, viewportBottom: 128)
 
         #expect(kind(of: store.lookup(left)) == .hit)
@@ -133,7 +133,7 @@ struct TileKeyTests {
         )
         #expect(keyA != keyB)
 
-        store.insert(makeImage(), key: keyA)
+        store.insert(makeTestImage(), key: keyA)
         store.beginComposite(viewportTop: 0, viewportBottom: 128)
 
         #expect(kind(of: store.lookup(keyB)) == .missNew)
@@ -147,8 +147,8 @@ struct TileKeyTests {
         let index1 = TileIndex(row: 0, col: 1)
         let left = TileKey(layer: layer, index: index0, contentHash: 1, scale: TileScale(1))
         let right = TileKey(layer: layer, index: index1, contentHash: 1, scale: TileScale(1))
-        store.insert(makeImage(), key: left)
-        store.insert(makeImage(), key: right)
+        store.insert(makeTestImage(), key: left)
+        store.insert(makeTestImage(), key: right)
         store.beginComposite(viewportTop: 0, viewportBottom: 128)
 
         let leftAt2x = TileKey(layer: layer, index: index0, contentHash: 1, scale: TileScale(2))
@@ -173,17 +173,4 @@ private func kind(of result: TileStore.LookUp) -> LookupKind {
     case .missStale: return .missStale
     case .missEvicted: return .missEvicted
     }
-}
-
-private func makeImage() -> CGImage {
-    let context = CGContext(
-        data: nil,
-        width: 1,
-        height: 1,
-        bitsPerComponent: 8,
-        bytesPerRow: 0,
-        space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    )!
-    return context.makeImage()!
 }

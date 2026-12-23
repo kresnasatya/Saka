@@ -5,19 +5,19 @@ enum CanvasOp {
     case fillRect(Rect, CanvasPaint)
     case clearRect(Rect)
     case strokeRect(Rect, CanvasPaint, CGFloat)
-    case fillPath(CGPath, CanvasPaint)
-    case strokePath(CGPath, CanvasPaint, CGFloat)
+    case fillPath(BrowserPath, CanvasPaint)
+    case strokePath(BrowserPath, CanvasPaint, CGFloat)
     case fillText(String, Point, CanvasPaint, BrowserFont)
-    case drawImage(CGImage, Rect)
+    case drawImage(any BrowserImage, Rect)
 
     func draw(cg: CGContext, renderer: CGRenderer) {
         switch self {
             case .fillRect(let rect, let paint):
-                paint.fill(CGPath(rect: rect.cgRect, transform: nil), cg: cg)
+                paint.fill(BrowserPath(rect: rect), cg: cg)
             case .clearRect(let rect):
                 cg.clear(rect.cgRect)
             case .strokeRect(let rect, let paint, let width):
-                paint.stroke(CGPath(rect: rect.cgRect, transform: nil), width: width, cg: cg)
+                paint.stroke(BrowserPath(rect: rect), width: width, cg: cg)
             case .fillPath(let path, let paint):
                 paint.fill(path, cg: cg)
             case .strokePath(let path, let paint, let width):

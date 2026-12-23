@@ -1,9 +1,8 @@
-import CoreGraphics
 import Foundation
 
 struct ImageResourceState {
     var requestedBackgrounds: Set<String>
-    var backgroundCache: [String: CGImage]
+    var backgroundCache: [String: any BrowserImage]
     var lazy: [NodeID]
 
     init() {

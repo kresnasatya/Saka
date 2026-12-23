@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 // MARK: - DOMSideTables
@@ -22,8 +21,8 @@ extension DOMSideTables {
 // MARK: - ImageTable
 
 struct ImageTable {
-    var images: [NodeID: CGImage]
-    var backgrounds: [NodeID: CGImage]
+    var images: [NodeID: any BrowserImage]
+    var backgrounds: [NodeID: any BrowserImage]
     var backgroundSources: [NodeID: String]
     var revision: UInt64
 }

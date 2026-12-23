@@ -241,7 +241,7 @@ struct LayoutOracleTests {
         )
         #expect(page.tree.width(layout) == 0)
 
-        image.image = makeImage(width: 40, height: 30)
+        image.image = makeTestImage(width: 40, height: 30)
         LayoutInvalidation.imageChanged(page.ref(of: image))
         page.frame.setNeedsLayout()
         page.frame.render()
@@ -400,17 +400,4 @@ private func caretX(in frame: Frame) -> CGFloat? {
         }
     }
     return nil
-}
-
-private func makeImage(width: Int, height: Int) -> CGImage {
-    let context: CGContext = CGContext(
-        data: nil,
-        width: width,
-        height: height,
-        bitsPerComponent: 8,
-        bytesPerRow: 0,
-        space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    )!
-    return context.makeImage()!
 }

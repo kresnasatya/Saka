@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 // MARK: - PaintScene
 
@@ -66,7 +66,7 @@ struct PaintBlock {
 }
 
 struct PaintBlockExtras {
-    var backgroundImage: CGImage?
+    var backgroundImage: (any BrowserImage)?
     var trailing: [DisplayOp]
 }
 
@@ -100,7 +100,7 @@ enum PaintEmbed {
 }
 
 struct PaintImage {
-    var image: CGImage?
+    var image: (any BrowserImage)?
     var height: CGFloat
 }
 
@@ -118,7 +118,7 @@ struct PaintIframe {
 }
 
 struct PaintCanvas {
-    var image: CGImage?
+    var image: (any BrowserImage)?
     var revision: UInt64
 }
 

@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 enum RasterEffectCache {
     static func update(_ layer: inout RasterLayer, target: RasterTarget, blur: CGFloat) {
@@ -12,7 +12,7 @@ enum RasterEffectCache {
         layer.effect.key = key
     }
 
-    private static func bitmap(_ layer: RasterLayer, target: RasterTarget, blur: CGFloat) -> CGImage? {
+    private static func bitmap(_ layer: RasterLayer, target: RasterTarget, blur: CGFloat) -> (any BrowserImage)? {
         let bounds: Rect = layer.compositedBounds()
         let size: CGSize = CGSize(width: bounds.right - bounds.left, height: bounds.bottom - bounds.top)
         guard size.width > 0, size.height > 0 else { return nil }

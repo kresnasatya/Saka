@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 typealias RGBColor = (r: Double, g: Double, b: Double)
 typealias RGBAColor = (r: Double, g: Double, b: Double, a: Double)
@@ -195,10 +195,4 @@ func hslToRGB(hue: Double, saturation: Double, lightness: Double) -> RGBColor {
         return p * 255
     }
     return (channel(h + 1.0 / 3.0), channel(h), channel(h - 1.0 / 3.0))
-}
-
-extension BrowserColor {
-    var cgColor: CGColor {
-        CGColor(srgbRed: red, green: green, blue: blue, alpha: alpha)
-    }
 }

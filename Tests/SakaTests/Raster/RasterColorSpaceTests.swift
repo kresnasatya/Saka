@@ -25,7 +25,7 @@ struct RasterColorSpaceTests {
         let browser: Browser = Browser(tracePath: tracePath)
         defer { browser.stopAnimationTimer() }
         browser.usesAsyncLayout = false
-        browser.displayColorSpace = displayP3
+        browser.displayColorSpace = .display(CGDisplayProfile(displayP3))
         browser.resize(to: CGSize(width: 800, height: 600))
         browser.newTab(WebURL("file://" + pagePath))
         browser.pauseAnimationTimer()
@@ -45,7 +45,7 @@ struct RasterColorSpaceTests {
         #expect(!tiles.isEmpty)
         #expect(!effects.isEmpty)
         for placed in content.placements {
-            #expect(placed.image.colorSpace?.name == displayP3.name, "\(placed.key)")
+            #expect(placed.image.cgImage.colorSpace?.name == displayP3.name, "\(placed.key)")
         }
     }
 

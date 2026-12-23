@@ -158,22 +158,3 @@ private func elementID(_ id: String, in dom: DOMTree) -> NodeID? {
     })
     return found
 }
-
-private func makeTestImage() -> CGImage {
-    let colorSpace: CGColorSpace = CGColorSpaceCreateDeviceRGB()
-    let pixels: [UInt8] = [255, 0, 0, 255]
-    let provider: CGDataProvider = CGDataProvider(data: Data(pixels) as CFData)!
-    return CGImage(
-        width: 1,
-        height: 1,
-        bitsPerComponent: 8,
-        bitsPerPixel: 32,
-        bytesPerRow: 4,
-        space: colorSpace,
-        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-        provider: provider,
-        decode: nil,
-        shouldInterpolate: false,
-        intent: .defaultIntent
-    )!
-}

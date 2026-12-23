@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 @MainActor
@@ -47,7 +46,7 @@ extension ElementRef {
         nonmutating set { dom.setChecked(newValue, of: id) }
     }
 
-    var image: CGImage? {
+    var image: (any BrowserImage)? {
         get { dom.side.images.images[id] }
         nonmutating set {
             dom.side.images.images[id] = newValue
@@ -55,7 +54,7 @@ extension ElementRef {
         }
     }
 
-    var backgroundImage: CGImage? {
+    var backgroundImage: (any BrowserImage)? {
         get { dom.side.images.backgrounds[id] }
         nonmutating set { dom.side.images.backgrounds[id] = newValue }
     }

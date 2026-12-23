@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 public enum BrowserBlendMode: String, Sendable {
     case normal
@@ -24,17 +24,6 @@ extension BrowserBlendMode {
         case .normal, .destinationIn: return nil
         case .multiply: return "CIMultiplyBlendMode"
         case .difference: return "CIDifferenceBlendMode"
-        }
-    }
-}
-
-extension BrowserBlendMode {
-    var toCG: CGBlendMode {
-        switch self {
-            case .normal: return .normal
-            case .multiply: return .multiply
-            case.difference: return .difference
-            case .destinationIn: return .destinationIn
         }
     }
 }

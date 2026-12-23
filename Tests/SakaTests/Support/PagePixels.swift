@@ -9,7 +9,7 @@ struct PagePixels {
 
     init(_ ops: [DisplayOp], width: Int, height: Int) {
         let size: CGSize = CGSize(width: width, height: height)
-        let image: CGImage? = CGRenderer.renderBitmap(size: size, target: RasterTarget(scale: 1)) { renderer in
+        let image: (any BrowserImage)? = CGRenderer.renderBitmap(size: size, target: RasterTarget(scale: 1)) { renderer in
             renderDisplayList(ops, renderer: renderer)
         }
         var bytes: [UInt8] = Array(repeating: 0, count: width * height * 4)
@@ -21,10 +21,10 @@ struct PagePixels {
                     height: height,
                     bitsPerComponent: 8,
                     bytesPerRow: width * 4,
-                    space: RasterTarget.sRGB,
+                    space: BrowserColorSpace.sRGB.cgColorSpace,
                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
                 )
-                context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+                context?.draw(image.cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
             }
         }
         self.bytes = bytes

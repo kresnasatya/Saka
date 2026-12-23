@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 // MARK: - LayoutInputs
@@ -98,7 +97,7 @@ struct LayoutInputs {
         return input(id)?.media.forcedColors ?? false
     }
 
-    func image(_ id: NodeID) -> CGImage? {
+    func image(_ id: NodeID) -> (any BrowserImage)? {
         return input(id)?.media.image
     }
 
@@ -144,7 +143,7 @@ struct LayoutInputStyle {
 }
 
 struct LayoutInputMedia {
-    var image: CGImage?
+    var image: (any BrowserImage)?
     var isIframe: Bool
     var isCanvas: Bool
     var forcedColors: Bool

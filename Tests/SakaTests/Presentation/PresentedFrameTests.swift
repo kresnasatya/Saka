@@ -14,7 +14,7 @@ struct PresentedFrameTests {
             viewport: PresentedViewport(
                 contentOffset: ContentOffset(scroll: 0),
                 scale: ContentScale(display: 2, page: 2),
-                canvasColor: CGColor(gray: 1, alpha: 1),
+                canvasColor: BrowserColor(cssName: "white"),
                 scrollbar: nil
             )
         )

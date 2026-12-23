@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 
 // MARK: - CanvasRenderingContext2D
 final class CanvasRenderingContext2D {
@@ -10,7 +11,7 @@ final class CanvasRenderingContext2D {
     private(set) var scale: CGFloat
     private var commands: [CanvasCommand] = []
     private(set) var revision: UInt64 = 0
-    private var path: CGMutablePath = CGMutablePath()
+    private var path: BrowserPath = BrowserPath()
 
     private var state: CanvasState = CanvasRenderingContext2D.defaultState()
     private var stateStack: [CanvasState] = []
@@ -37,7 +38,7 @@ final class CanvasRenderingContext2D {
                 height: pxHeight,
                 bitsPerComponent: 8,
                 bytesPerRow: 0,
-                space: RasterTarget.sRGB,
+                space: BrowserColorSpace.sRGB.cgColorSpace,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             )
         else { return nil }
@@ -80,14 +81,14 @@ final class CanvasRenderingContext2D {
         cg = next
         renderer = CGRenderer(cg: next, canvasSize: CGSize(width: width, height: height), target: RasterTarget(scale: scale))
         commands.removeAll()
-        path = CGMutablePath()
+        path = BrowserPath()
         stateStack.removeAll()
         state = Self.defaultState()
         revision += 1
     }
 
-    func image() -> CGImage? {
-        cg.makeImage()
+    func image() -> (any BrowserImage)? {
+        cg.makeImage().map({ CGBrowserImage($0) })
     }
 
     func fillRect(_ rect: Rect) {
@@ -137,22 +138,22 @@ final class CanvasRenderingContext2D {
     }
 
     func beginPath() {
-        path = CGMutablePath()
+        path = BrowserPath()
     }
 
     func moveTo(_ point: Point) {
-        path.move(to: point.cgPoint)
+        path.move(to: point)
     }
 
     func lineTo(_ point: Point) {
-        path.addLine(to: point.cgPoint)
+        path.addLine(to: point)
     }
 
     func stroke() {
         revision += 1
         let command: CanvasCommand = CanvasCommand(
             transform: state.transform,
-            op: .strokePath(path.copy() ?? path, state.style.strokeStyle, state.style.lineWidth)
+            op: .strokePath(path, state.style.strokeStyle, state.style.lineWidth)
         )
         commands.append(command)
         command.draw(cg: cg, renderer: renderer)
@@ -162,20 +163,20 @@ final class CanvasRenderingContext2D {
         revision += 1
         let command: CanvasCommand = CanvasCommand(
             transform: state.transform,
-            op: .fillPath(path.copy() ?? path, state.style.fillStyle)
+            op: .fillPath(path, state.style.fillStyle)
         )
         commands.append(command)
         command.draw(cg: cg, renderer: renderer)
     }
 
-    func drawImage(_ image: CGImage, source: Rect?, dest: Rect) {
-        let cropped: CGImage?
+    func drawImage(_ image: any BrowserImage, source: Rect?, dest: Rect) {
+        let cropped: (any BrowserImage)?
         if let source: Rect = source {
-            cropped = image.cropping(to: source.cgRect)
+            cropped = image.cropped(to: source.cgRect)
         } else {
             cropped = image
         }
-        guard let cropped: CGImage = cropped else { return }
+        guard let cropped: any BrowserImage = cropped else { return }
 
         revision += 1
         let command: CanvasCommand = CanvasCommand(
@@ -207,11 +208,11 @@ final class CanvasRenderingContext2D {
         state.transform = state.transform.rotated(by: radians)
     }
 
-    func transform(_ matrix: CGAffineTransform) {
+    func transform(_ matrix: AffineTransform) {
         state.transform = CanvasTransform(matrix: matrix).concatenating(state.transform)
     }
 
-    func setTransform(_ matrix: CGAffineTransform) {
+    func setTransform(_ matrix: AffineTransform) {
         state.transform = CanvasTransform(matrix: matrix)
     }
 

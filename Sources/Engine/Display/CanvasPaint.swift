@@ -33,7 +33,7 @@ extension CanvasPaint {
         }
     }
 
-    func fill(_ path: CGPath, cg: CGContext) {
+    func fill(_ path: BrowserPath, cg: CGContext) {
         switch self {
             case .color(let value):
                 cg.saveGState()
@@ -51,7 +51,7 @@ extension CanvasPaint {
         }
     }
 
-    func stroke(_ path: CGPath, width: CGFloat, cg: CGContext) {
+    func stroke(_ path: BrowserPath, width: CGFloat, cg: CGContext) {
         switch self {
             case .color(let value):
                 cg.saveGState()

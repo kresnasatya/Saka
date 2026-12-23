@@ -14,14 +14,14 @@ final class ContentPresenter: @unchecked Sendable {
     private struct LayerRebind {
         let distance: CGFloat
         let layer: CALayer
-        let image: CGImage
+        let image: any BrowserImage
     }
 
     private let queue = DispatchQueue(label: "browser.present", qos: .userInteractive)
     private let measure: MeasureTime
     private let contentLayer: CALayer
     private let scrollbarLayer: CALayer
-    private var lastImage: CGImage?
+    private var lastImage: (any BrowserImage)?
     private var layersByPlacement: [LayerPlacementKey: Slot] = [:]
     private var frameNumber: Int = 0
     private var lastUsesSublayers: Bool?
@@ -180,10 +180,10 @@ final class ContentPresenter: @unchecked Sendable {
         measure.stop("view.commit")
     }
 
-    private func applyScrollbar(_ scrollbar: (frame: CGRect, color: CGColor)?) {
+    private func applyScrollbar(_ scrollbar: (frame: CGRect, color: BrowserColor)?) {
         if let scrollbar {
             scrollbarLayer.isHidden = false
-            scrollbarLayer.backgroundColor = scrollbar.color
+            scrollbarLayer.backgroundColor = scrollbar.color.cgColor
             scrollbarLayer.frame = scrollbar.frame
         } else {
             scrollbarLayer.isHidden = true
@@ -201,7 +201,7 @@ final class ContentPresenter: @unchecked Sendable {
         if preview, let previousSize, previousSize.width > 0, previousSize.height > 0 {
             let fit: PreviewFit = PreviewFit(old: previousSize, new: viewSize, scale: scale)
             let layerPage: CGFloat = presentationState.layerPage(framePage: scale.page, showsOlderLayers: true)
-            contentLayer.backgroundColor = frame.viewport.canvasColor
+            contentLayer.backgroundColor = frame.viewport.canvasColor.cgColor
             placeContentLayer(
                 ContentLayerGeometry(
                     offset: frame.viewport.contentOffset,
@@ -217,7 +217,7 @@ final class ContentPresenter: @unchecked Sendable {
             lastImage = nil
             contentLayer.contents = nil
         }
-        contentLayer.backgroundColor = frame.viewport.canvasColor
+        contentLayer.backgroundColor = frame.viewport.canvasColor.cgColor
         let showsOlderLayers: Bool = frame.content.source.generation != lastBoundGeneration && !layersByPlacement.isEmpty
         let layerPage: CGFloat = presentationState.layerPage(framePage: scale.page, showsOlderLayers: showsOlderLayers)
         placeContentLayer(
@@ -271,7 +271,7 @@ final class ContentPresenter: @unchecked Sendable {
                 added += 1
             }
             updateSublayer(layer, with: placed, scale: scale.effective)
-            if (layer.contents as AnyObject?) !== placed.image {
+            if (layer.contents as AnyObject?) !== placed.image.nativeImage {
                 rebinds.append(
                     LayerRebind(
                         distance: abs(placed.frame.midY - centerY),
@@ -314,7 +314,7 @@ final class ContentPresenter: @unchecked Sendable {
                 deferred += 1
                 continue
             }
-            rebind.layer.contents = rebind.image
+            rebind.layer.contents = rebind.image.nativeImage
             contents += 1
             contentsPixels += pixels
         }
@@ -375,7 +375,7 @@ final class ContentPresenter: @unchecked Sendable {
     }
 
     private static func needsBind(_ layer: CALayer?, to placed: LayerPlacement) -> Bool {
-        return (layer?.contents as AnyObject?) !== placed.image
+        return (layer?.contents as AnyObject?) !== placed.image.nativeImage
     }
 
     private func shownSlot(for placed: LayerPlacement, scale: CGFloat) -> Slot? {
@@ -440,7 +440,7 @@ final class ContentPresenter: @unchecked Sendable {
         for rebind in rebinds {
             let pixels: Int = rebind.image.width * rebind.image.height
             guard budget.take(pixels: pixels) else { continue }
-            rebind.layer.contents = rebind.image
+            rebind.layer.contents = rebind.image.nativeImage
             contents += 1
             contentsPixels += pixels
         }
@@ -595,7 +595,7 @@ final class ContentPresenter: @unchecked Sendable {
 
         if let image = frame.content.image, image !== lastImage {
             lastImage = image
-            contentLayer.contents = image
+            contentLayer.contents = image.nativeImage
             contentLayer.contentsScale = scale.display
         }
         guard let image = frame.content.image else {
@@ -606,7 +606,7 @@ final class ContentPresenter: @unchecked Sendable {
 
         if image !== lastImage {
             lastImage = image
-            contentLayer.contents = image
+            contentLayer.contents = image.nativeImage
             contentLayer.contentsScale = scale.display
         }
         presentationState.didShow(layoutSize: frame.displayedLayoutSize, viewSize: viewSize, page: scale.page)

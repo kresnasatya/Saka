@@ -15,6 +15,6 @@ public struct ShownLayer {
 
     public func canStay(for placed: LayerPlacement, scale stagedScale: CGFloat) -> Bool {
         guard isVisibleWithoutEffect, placed.effect == nil, let image else { return false }
-        return image === placed.image && frame == placed.frame && scale == stagedScale
+        return image === placed.image.nativeImage && frame == placed.frame && scale == stagedScale
     }
 }

@@ -14,12 +14,12 @@ public final class CGRenderer: Renderer {
         self.target = target
     }
 
-    public static func renderBitmap(size: CGSize, target: RasterTarget, backgroundColor: BrowserColor? = nil, _ context: (CGRenderer) -> Void) -> CGImage? {
+    public static func renderBitmap(size: CGSize, target: RasterTarget, backgroundColor: BrowserColor? = nil, _ context: (CGRenderer) -> Void) -> (any BrowserImage)? {
         let scale: CGFloat = target.scale
         let pxW: Int = Int((size.width * scale).rounded())
         let pxH: Int = Int((size.height * scale).rounded())
         guard pxW > 0, pxH > 0,
-            let ctx = CGContext(data: nil, width: pxW, height: pxH, bitsPerComponent: 8, bytesPerRow: 0, space: target.colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            let ctx = CGContext(data: nil, width: pxW, height: pxH, bitsPerComponent: 8, bytesPerRow: 0, space: target.colorSpace.cgColorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
             else { return nil }
 
         ctx.scaleBy(x: scale, y: scale)
@@ -31,7 +31,7 @@ public final class CGRenderer: Renderer {
             r.fillRect(Rect(left: 0, top: 0, right: size.width, bottom: size.height), color: bg)
         }
         context(r)
-        return ctx.makeImage()
+        return ctx.makeImage().map({ CGBrowserImage($0) })
     }
 
     public func saveState() { cg.saveGState() }
@@ -51,7 +51,7 @@ public final class CGRenderer: Renderer {
     }
 
     public func fillRRect(_ rect: Rect, radii: CornerRadii, color: BrowserColor) {
-        let path: CGPath = roundedRectPath(rect: rect, radii: radii)
+        let path: BrowserPath = roundedRectPath(rect: rect, radii: radii)
         cg.setFillColor(color.cgColor)
         cg.addPath(path)
         cg.fillPath()
@@ -67,7 +67,7 @@ public final class CGRenderer: Renderer {
     public func fillBorderSide(_ side: BorderSidePaint) {
         cg.saveGState()
         cg.setShouldAntialias(false)
-        cg.addPath(side.region.cgPath)
+        cg.addPath(side.region.path)
         cg.clip()
         cg.setShouldAntialias(true)
         cg.addPath(roundedRectPath(rect: side.band.outer.rect, radii: side.band.outer.radii))
@@ -117,15 +117,15 @@ public final class CGRenderer: Renderer {
         cg.restoreGState()
     }
 
-    public func drawImage(_ image: CGImage, in rect: Rect) {
+    public func drawImage(_ image: any BrowserImage, in rect: Rect) {
         cg.saveGState()
         cg.translateBy(x: rect.left, y: rect.bottom)
         cg.scaleBy(x: 1, y: -1)
-        cg.draw(image, in: CGRect(x: 0, y:0, width: rect.right - rect.left, height: rect.bottom - rect.top))
+        cg.draw(image.cgImage, in: CGRect(x: 0, y:0, width: rect.right - rect.left, height: rect.bottom - rect.top))
         cg.restoreGState()
     }
 
-    public func drawImage(_ image: CGImage, in rect: Rect, rendering: ImageRendering) {
+    public func drawImage(_ image: any BrowserImage, in rect: Rect, rendering: ImageRendering) {
         cg.saveGState()
         switch rendering {
             case .crispEdges: cg.interpolationQuality = .none
@@ -144,17 +144,17 @@ public final class CGRenderer: Renderer {
                 backgroundColor: nil, content
             )
                 else { return }
-            var ci: CIImage = CIImage(cgImage: layerImage)
+            var ci: CIImage = CIImage(cgImage: layerImage.cgImage)
             let extent: CGRect = ci.extent
             ci = ci.clampedToExtent()
             ci = ci.applyingGaussianBlur(sigma: blur / 2)
             ci = ci.cropped(to: extent)
             guard let blurred = Self.ciContext.createCGImage(ci, from: extent) else { return }
-            drawImage(blurred, in: Rect(left: 0, top: 0, right: canvasSize.width, bottom: canvasSize.height))
+            drawImage(CGBrowserImage(blurred), in: Rect(left: 0, top: 0, right: canvasSize.width, bottom: canvasSize.height))
         } else {
             cg.saveGState()
             if let o = options.opacity { cg.setAlpha(CGFloat(o)) }
-            if let m = options.blendMode { cg.setBlendMode(m.toCG) }
+            if let m = options.blendMode { cg.setBlendMode(m.cgBlendMode) }
             cg.beginTransparencyLayer(auxiliaryInfo: nil)
             content(self)
             cg.endTransparencyLayer()

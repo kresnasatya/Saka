@@ -1,11 +1,10 @@
-import CoreGraphics
 import Foundation
 
 class RasterScheduler: @unchecked Sendable {
     struct Job {
         let trace: TraceContext
         let plan: @Sendable (TileStore) -> RasterPlan
-        let install: @Sendable (TileStore, RasterPlan, [CGImage?]) -> RasterOutput
+        let install: @Sendable (TileStore, RasterPlan, [(any BrowserImage)?]) -> RasterOutput
         let then: @MainActor (RasterOutput) -> Void
     }
 
@@ -52,7 +51,7 @@ class RasterScheduler: @unchecked Sendable {
         }
     }
 
-    private func finish(job: Job, plan: RasterPlan, images: [CGImage?]) {
+    private func finish(job: Job, plan: RasterPlan, images: [(any BrowserImage)?]) {
         let lane: TraceLane? = measure?.beginStream("browser.compositor")
         defer { lane?.end() }
         let output: RasterOutput = job.install(tileStore, plan, images)
