@@ -1,7 +1,9 @@
-import CoreGraphics
+import Foundation
 import Testing
 
 @testable import Engine
+
+private typealias TextRange = Engine.TextRange
 
 @Suite(.serialized)
 @MainActor

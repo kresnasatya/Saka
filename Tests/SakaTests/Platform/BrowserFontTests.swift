@@ -63,6 +63,13 @@ struct BrowserFontTests {
         #expect(CTFontGetSymbolicTraits(font.ctFont).contains(.traitBold))
     }
 
+    @Test func xHeightIsTheOneCoreTextReports() {
+        let font: BrowserFont = getFont(size: 100, weight: "normal", style: "roman", family: "serif")
+
+        #expect(font.xHeight > 0)
+        #expect(font.xHeight == CTFontGetXHeight(font.ctFont))
+    }
+
     @Test func serifStaysGeorgia() {
         let font: BrowserFont = getFont(size: 13, weight: "normal", style: "roman", family: "serif")
 

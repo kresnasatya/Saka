@@ -1,5 +1,4 @@
-import CoreGraphics
-import CoreText
+import Foundation
 import Testing
 
 @testable import Engine
@@ -41,7 +40,7 @@ struct FontRelativeLengthTests {
         let style: ComputedStyle = try box("#x { font-size: 100px; width: 1ex; }")
         let font: BrowserFont = getFont(size: 100, weight: "normal", style: "roman", family: "serif")
         let width: CGFloat = try #require(style.box.size.width)
-        #expect(abs(width - CTFontGetXHeight(font.ctFont)) < 0.0001)
+        #expect(abs(width - font.xHeight) < 0.0001)
     }
 
     @Test func chIsTheAdvanceOfZero() throws {

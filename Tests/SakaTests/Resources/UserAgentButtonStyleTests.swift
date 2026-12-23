@@ -1,5 +1,4 @@
-import CoreGraphics
-import CoreText
+import Foundation
 import Testing
 
 @testable import Engine
@@ -44,8 +43,8 @@ struct UserAgentButtonStyleTests {
         #expect(abs(style.text.font.size - 13.333) < 0.001)
     }
 
-    private func familyName(_ font: BrowserFont) -> String {
-        return CTFontCopyFamilyName(font.ctFont) as String
+    private func expectedFont(sameSizeAs font: BrowserFont, family: String) -> BrowserFont {
+        return getFont(size: Int(font.size), weight: "normal", style: "roman", family: family)
     }
 
     /// CSS Fonts 4 §2.1.5: `system-ui` renders text in the default user interface font,
@@ -60,11 +59,13 @@ struct UserAgentButtonStyleTests {
         let before: LayoutID = try #require(page.firstLayoutID(in: paragraph, where: { id, tree in
             tree.isText(id) && tree.textString(id) == "Before"
         }))
-        let system: CTFont = try #require(CTFontCreateUIFontForLanguage(.system, 13, nil))
+        let labelFont: BrowserFont = page.tree.font(label)
+        let paragraphFont: BrowserFont = page.tree.font(before)
 
         #expect(element.style.computed.text.font.family == "system-ui")
-        #expect(familyName(page.tree.font(label)) == CTFontCopyFamilyName(system) as String)
-        #expect(familyName(page.tree.font(before)) == "Georgia")
+        #expect(labelFont == expectedFont(sameSizeAs: labelFont, family: "system-ui"))
+        #expect(labelFont != expectedFont(sameSizeAs: labelFont, family: "serif"))
+        #expect(paragraphFont == expectedFont(sameSizeAs: paragraphFont, family: "serif"))
     }
 
     @Test func darkSchemeButtonHasTheDarkGrayFaceAndWhiteText() throws {
