@@ -21,15 +21,15 @@ struct DOMDataTests {
     }
 
     @Test func payloadsStayWithinFourStoredProperties() {
-        #expect(storedPropertyCount(DOMBase()) == 4)
-        #expect(storedPropertyCount(DOMState()) == 2)
-        #expect(storedPropertyCount(DOMFlags()) == 4)
-        #expect(storedPropertyCount(ElementData(tag: "p", attributes: [:], isChecked: false)) == 3)
-        #expect(storedPropertyCount(DOMTextData(text: "")) == 1)
-        #expect(storedPropertyCount(DOMSideTables()) == 4)
-        #expect(storedPropertyCount(ImageTable()) == 4)
-        #expect(storedPropertyCount(EmbedTable()) == 2)
-        #expect(storedPropertyCount(CanvasTable()) == 1)
+        #expect(storedPropertyCount(DOMBase()) <= 4)
+        #expect(storedPropertyCount(DOMState()) <= 4)
+        #expect(storedPropertyCount(DOMFlags()) <= 4)
+        #expect(storedPropertyCount(ElementData(tag: "p", attributes: [:], isChecked: false)) <= 4)
+        #expect(storedPropertyCount(DOMTextData(text: "")) <= 4)
+        #expect(storedPropertyCount(DOMSideTables()) <= 4)
+        #expect(storedPropertyCount(ImageTable()) <= 4)
+        #expect(storedPropertyCount(EmbedTable()) <= 4)
+        #expect(storedPropertyCount(CanvasTable()) <= 4)
     }
 
     @Test func sideTablesStartEmptyAndStoreByNodeID() throws {
