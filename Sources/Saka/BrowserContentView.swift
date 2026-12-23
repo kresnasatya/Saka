@@ -1,5 +1,4 @@
 import CoreImage
-import Combine
 import Engine
 import SwiftUI
 
@@ -82,16 +81,10 @@ struct BrowserContentView: NSViewRepresentable {
 
     @MainActor
     final class Coordinator {
-        private var cancellable: AnyCancellable?
-
         func observe(browser: Browser, view: ContentLayerView) {
             browser.onPresent = { [weak view] frame in
                 guard let view else { return }
                 view.present(frame)
-            }
-            cancellable = browser.objectWillChange.sink { [weak browser, weak view] _ in
-                guard let browser, let view else { return }
-                view.apply(browser)
             }
         }
     }

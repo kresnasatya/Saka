@@ -48,18 +48,20 @@ struct Saka: App {
 }
 
 public struct BrowserView: View {
-    @StateObject private var app = Browser()
+    @StateObject private var model: BrowserModel = BrowserModel()
     @State private var addressFocus: AddressFocus = AddressFocus()
     @Environment(\.openWindow) private var openWindow
     @State private var browserWindow: NSWindow?
     let bookmarks: Bookmarks
+
+    private var app: Browser { model.browser }
 
     init(bookmarks: Bookmarks) {
         self.bookmarks = bookmarks
     }
 
     public var body: some View {
-        ChromeView(browser: app, bookmarks: bookmarks, addressFocus: addressFocus) {
+        ChromeView(model: model, bookmarks: bookmarks, addressFocus: addressFocus) {
             BrowserContentView(browser: app)
                 .background(app.commitedForcedColors ? Color(engine: BrowserColor(cssName: ForcedColor.canvas)) : (app.commitedPrefersDark ? Color.black : Color.white))
                 .contentShape(Rectangle())

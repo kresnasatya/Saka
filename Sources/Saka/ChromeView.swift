@@ -2,13 +2,13 @@ import Engine
 import SwiftUI
 
 struct ChromeView<Page: View>: View {
-    let browser: Browser
+    let model: BrowserModel
     let bookmarks: Bookmarks
     let addressFocus: AddressFocus
     let page: Page
 
-    init(browser: Browser, bookmarks: Bookmarks, addressFocus: AddressFocus, @ViewBuilder page: () -> Page) {
-        self.browser = browser
+    init(model: BrowserModel, bookmarks: Bookmarks, addressFocus: AddressFocus, @ViewBuilder page: () -> Page) {
+        self.model = model
         self.bookmarks = bookmarks
         self.addressFocus = addressFocus
         self.page = page()
@@ -16,13 +16,13 @@ struct ChromeView<Page: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TabStrip(browser: browser)
+            TabStrip(model: model)
             Divider()
-            DidYouMeanBar(browser: browser)
+            DidYouMeanBar(model: model)
             page
         }
         .toolbar {
-            BrowserToolbar(browser: browser, bookmarks: bookmarks, addressFocus: addressFocus)
+            BrowserToolbar(model: model, bookmarks: bookmarks, addressFocus: addressFocus)
         }
     }
 }

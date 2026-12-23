@@ -2,10 +2,11 @@ import Engine
 import SwiftUI
 
 struct BrowserToolbar: ToolbarContent {
-    @ObservedObject var browser: Browser
+    @ObservedObject var model: BrowserModel
     @ObservedObject var bookmarks: Bookmarks
     let addressFocus: AddressFocus
 
+    private var browser: Browser { model.browser }
     private var currentAddress: String? { browser.activeTab?.url?.toString() }
 
     var body: some ToolbarContent {

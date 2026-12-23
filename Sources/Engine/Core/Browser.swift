@@ -1,16 +1,21 @@
-import Combine
 import Foundation
 
 @MainActor
-public class Browser: ObservableObject {
-    @Published public var tabs: [BrowserTab] = []
-    @Published public private(set) var activeTab: BrowserTab? {
+public class Browser {
+    public var onWillChange: (() -> Void)?
+    public var tabs: [BrowserTab] = [] {
+        willSet { onWillChange?() }
+    }
+    public private(set) var activeTab: BrowserTab? {
+        willSet { onWillChange?() }
         didSet {
             guard activeTab !== oldValue else { return }
             showCursor(of: activeTab)
         }
     }
-    @Published public private(set) var cursor: CursorKind = .auto
+    public private(set) var cursor: CursorKind = .auto {
+        willSet { onWillChange?() }
+    }
     public var windowSize: CGSize = CGSize(width: WIDTH, height: HEIGHT)
     public var displayScale: CGFloat = 2.0
     public var displayColorSpace: BrowserColorSpace = .sRGB
@@ -113,11 +118,19 @@ public class Browser: ObservableObject {
     private var previewPresentID: UInt = 0
     private var lastPreviewPresentTime: Date = .distantPast
 
-    @Published public var prefersDark: Bool = false
-    @Published public private(set) var commitedPrefersDark: Bool = false
+    public var prefersDark: Bool = false {
+        willSet { onWillChange?() }
+    }
+    public private(set) var commitedPrefersDark: Bool = false {
+        willSet { onWillChange?() }
+    }
 
-    @Published public var forcedColors: Bool = false
-    @Published public private(set) var commitedForcedColors: Bool = false
+    public var forcedColors: Bool = false {
+        willSet { onWillChange?() }
+    }
+    public private(set) var commitedForcedColors: Bool = false {
+        willSet { onWillChange?() }
+    }
 
     public let measure: MeasureTime
 
@@ -329,7 +342,7 @@ public class Browser: ObservableObject {
         }
 
         if paintChanged {
-            objectWillChange.send()
+            onWillChange?()
         }
 
         if let updates = data.display.updates, !updates.isEmpty,
@@ -739,7 +752,7 @@ public class Browser: ObservableObject {
     }
 
     func navigationStateChanged() {
-        objectWillChange.send()
+        onWillChange?()
     }
 
     func setNeedsAnimationFrame(_ tab: BrowserTab) {

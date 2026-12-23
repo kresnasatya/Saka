@@ -1,4 +1,3 @@
-import Combine
 import CoreGraphics
 import Foundation
 import Testing
@@ -219,7 +218,7 @@ struct HoverCursorTests {
         #expect(page.tab.cursor == .auto)
     }
 
-    @Test func browserPublishesEachCursorChangeOnce() async throws {
+    @Test func browserAnnouncesEachCursorChangeOnce() async throws {
         let pagePath: String = NSTemporaryDirectory() + "hover-cursor-\(UUID().uuidString).html"
         defer { try? FileManager.default.removeItem(atPath: pagePath) }
         try #"<div><a id="link" href="/x">a link</a></div><div id="after">plain text</div>"#
@@ -230,11 +229,10 @@ struct HoverCursorTests {
         browser.resize(to: CGSize(width: 800, height: 600))
         browser.newTab(WebURL("file://" + pagePath))
         browser.pauseAnimationTimer()
-        var reported: [CursorKind] = []
-        let subscription: AnyCancellable = browser.$cursor.dropFirst().sink { (kind: CursorKind) in
-            reported.append(kind)
+        var replaced: [CursorKind] = []
+        browser.onWillChange = { [unowned browser] in
+            if replaced.last != browser.cursor { replaced.append(browser.cursor) }
         }
-        defer { subscription.cancel() }
         #expect(await Self.pump({ browser.activeTab?.isLoaded == true }))
         browser.advanceFrame()
         let tab: BrowserTab = try #require(browser.activeTab)
@@ -249,7 +247,8 @@ struct HoverCursorTests {
         browser.handleHover(x: after.x * zoom, y: after.y * zoom)
         browser.advanceFrame()
 
-        #expect(reported == [.pointer, .text])
+        if replaced.last != browser.cursor { replaced.append(browser.cursor) }
+        #expect(replaced == [.auto, .pointer, .text])
         #expect(browser.cursor == .text)
     }
 

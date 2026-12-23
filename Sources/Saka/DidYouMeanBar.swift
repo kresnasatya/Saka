@@ -2,7 +2,9 @@ import Engine
 import SwiftUI
 
 struct DidYouMeanBar: View {
-    @ObservedObject var browser: Browser
+    @ObservedObject var model: BrowserModel
+
+    private var browser: Browser { model.browser }
 
     var body: some View {
         if let tab: BrowserTab = browser.activeTab, let url: WebURL = tab.didYouMean {

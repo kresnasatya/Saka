@@ -2,7 +2,9 @@ import Engine
 import SwiftUI
 
 struct TabStrip: View {
-    @ObservedObject var browser: Browser
+    @ObservedObject var model: BrowserModel
+
+    private var browser: Browser { model.browser }
 
     var body: some View {
         HStack(spacing: 4) {
