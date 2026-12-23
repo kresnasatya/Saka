@@ -562,7 +562,7 @@ followed at once.
 ## Assumptions
 
 - **Locks.** `MeasureTime` and `fontCache` each have an `NSLock`
-  (`BrowserFont.swift:74`), so calls from background threads are safe. The
+  (`BrowserFont.swift:43`), so calls from background threads are safe. The
   `Profiler` takes no lock: each thread records into its own window.
 - **Tracing is always on.** There is no compile-time switch. `--no-profile` only
   disables the `Profiler`; spans and counters still run.

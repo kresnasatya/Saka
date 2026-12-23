@@ -594,7 +594,7 @@ struct LayoutTree: @unchecked Sendable {
         let fields: FieldState = self[node: id].state.fields.state
         let wasUsed: Bool = fields.isUsed(.font)
         let changed: Bool = !wasUsed
-            || !CFEqual(self[node: id].state.fields.inlineText.font.ctFont, font.ctFont)
+            || self[node: id].state.fields.inlineText.font != font
         if wasUsed, !fields.isDirty(.font), !changed { return }
         self[node: id].state.fields.inlineText.font = font
         self[node: id].state.fields.markUsed(.font)
@@ -620,7 +620,7 @@ struct LayoutTree: @unchecked Sendable {
         let wasUsed: Bool = fields.isUsed(.font)
         let fontDirty: Bool = fields.isDirty(.font)
         let changed: Bool = !wasUsed
-            || !CFEqual(self[node: id].state.fields.inlineText.font.ctFont, font.ctFont)
+            || self[node: id].state.fields.inlineText.font != font
         let previousChanged: Bool = self[node: id].links.previous != previous
         var metricsChanged: Bool = false
         if let measuredWidth: CGFloat {

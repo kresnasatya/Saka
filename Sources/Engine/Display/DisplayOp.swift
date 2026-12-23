@@ -164,7 +164,7 @@ extension DisplayOp {
         case .text(let text, let font, let color, _):
             hasher.combine(text)
             hasher.combine(color)
-            hasher.combine(ObjectIdentifier(font.ctFont))
+            hasher.combine(ObjectIdentifier(font.face))
         case .image(let image, let rendering, _, let version):
             hasher.combine(ObjectIdentifier(image))
             hasher.combine(rendering.rawValue)

@@ -2352,7 +2352,7 @@ struct InlinePlacement {
         let style: PendingTextStyle = PendingTextStyle(node: item.run.node.id, font: font)
         if var pending: PendingText = state.content.pending,
             pending.style.node == style.node,
-            CFEqual(pending.style.font.ctFont, style.font.ctFont),
+            pending.style.font == style.font,
             index == pending.start + pending.count,
             !item.hasSoftHypen
         {

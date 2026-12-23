@@ -4,6 +4,7 @@ import Foundation
 
 enum PlatformServices {
     static let imageDecoder: any ImageDecoder = ImageIODecoder()
+    static let fontProvider: any FontProvider = CTFontProvider()
 
     static func makeBitmapSurface(size: CGSize, target: RasterTarget) -> (any BitmapSurface)? {
         return CGBitmapSurface(size: size, target: target)

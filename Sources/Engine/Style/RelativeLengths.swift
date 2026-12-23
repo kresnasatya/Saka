@@ -1,5 +1,4 @@
 import Foundation
-import CoreText
 
 // MARK: - RelativeLengths
 
@@ -23,7 +22,7 @@ struct RelativeLengths {
         switch raw.suffix(2) {
         case "px": return amount
         case "em": return amount * font.size
-        case "ex": return amount * scaledMetric({ CTFontGetXHeight($0.ctFont) })
+        case "ex": return amount * scaledMetric({ $0.xHeight })
         case "ch": return amount * scaledMetric({ $0.measure("0") })
         case "vw": return amount * document.viewport.width / 100
         case "vh": return amount * document.viewport.height / 100
