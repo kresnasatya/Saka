@@ -1,7 +1,4 @@
 import Foundation
-#if canImport(CoreGraphics)
-import CoreGraphics
-#endif
 
 public struct LayerEffect: Sendable {
     public let key: NodeID?
@@ -10,7 +7,7 @@ public struct LayerEffect: Sendable {
     public let blendMode: BrowserBlendMode?
     public let clipRect: Rect?
 
-    public init(key: NodeID? = nil, opacity: Double = 1, translation: CGPoint = .zero, blendMode: BrowserBlendMode? = nil, clipRect: Rect? = nil) {
+    init(key: NodeID? = nil, opacity: Double = 1, translation: CGPoint = .zero, blendMode: BrowserBlendMode? = nil, clipRect: Rect? = nil) {
         self.key = key
         self.opacity = opacity
         self.translation = translation
