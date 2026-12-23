@@ -8,7 +8,7 @@ public struct Quad: Equatable, Sendable {
     var c: Point
     var d: Point
 
-    var path: BrowserPath {
+    package var path: BrowserPath {
         var path: BrowserPath = BrowserPath()
         path.move(to: a)
         path.addLine(to: b)

@@ -1,3 +1,4 @@
+import Engine
 import JavaScriptCore
 
 // MARK: - JSCScriptEngine

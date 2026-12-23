@@ -18,4 +18,10 @@ public struct FontMetrics: Sendable {
     let ascent: CGFloat
     let descent: CGFloat
     let leading: CGFloat
+
+    package init(ascent: CGFloat, descent: CGFloat, leading: CGFloat) {
+        self.ascent = ascent
+        self.descent = descent
+        self.leading = leading
+    }
 }

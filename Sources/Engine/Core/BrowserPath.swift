@@ -3,14 +3,14 @@ import Foundation
 // MARK: - BrowserPath
 
 public struct BrowserPath: Equatable, Sendable {
-    enum Element: Equatable, Sendable {
+    package enum Element: Equatable, Sendable {
         case move(to: Point)
         case line(to: Point)
         case curve(to: Point, control1: Point, control2: Point)
         case close
     }
 
-    private(set) var elements: [Element] = []
+    package private(set) var elements: [Element] = []
 
     init() {}
 

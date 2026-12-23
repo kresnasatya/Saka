@@ -534,7 +534,7 @@ class Frame {
 
     private nonisolated func decodeImage(url: WebURL, referrer: WebURL?) async -> (any BrowserImage)? {
         guard let (_, _, data) = try? await url.requestRawBytes(referrer: referrer) else { return nil }
-        return PlatformServices.imageDecoder.decode(data)
+        return PlatformServices.backend.imageDecoder.decode(data)
     }
 
     private func applyImages(_ images: [(index: Int, image: (any BrowserImage)?)]) {

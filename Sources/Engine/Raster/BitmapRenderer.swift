@@ -9,7 +9,7 @@ public enum BitmapRenderer {
         backgroundColor: BrowserColor? = nil,
         _ draw: (any Renderer) -> Void
     ) -> (any BrowserImage)? {
-        guard let surface: any BitmapSurface = PlatformServices.makeBitmapSurface(size: size, target: target) else {
+        guard let surface: any BitmapSurface = PlatformServices.backend.makeBitmapSurface(size: size, target: target) else {
             return nil
         }
         if let backgroundColor: BrowserColor {

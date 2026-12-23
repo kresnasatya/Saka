@@ -12,7 +12,7 @@ class JSRuntime: @unchecked Sendable {
 
     init(frame: Frame) {
         self.frame = frame
-        self.engine = profiler.measure("jsc.context", { PlatformServices.makeScriptEngine() })
+        self.engine = profiler.measure("jsc.context", { PlatformServices.backend.makeScriptEngine() })
         profiler.measure("jsc.callbacks", { registerCallbacks() })
         profiler.measure("jsc.runtime", { loadRuntime() })
     }

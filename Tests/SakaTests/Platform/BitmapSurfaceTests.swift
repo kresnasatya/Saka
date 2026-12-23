@@ -16,7 +16,7 @@ import Testing
 
     @Test(arguments: [CGSize(width: 0, height: 10), CGSize(width: 10, height: 0), CGSize(width: -5, height: 10)])
     func sizeWithoutAreaHasNoSurface(size: CGSize) {
-        #expect(PlatformServices.makeBitmapSurface(size: size, target: RasterTarget(scale: 1)) == nil)
+        #expect(PlatformServices.backend.makeBitmapSurface(size: size, target: RasterTarget(scale: 1)) == nil)
     }
 
     @Test func imageDoesNotChangeWhenDrawingContinues() throws {
@@ -70,7 +70,7 @@ import Testing
 
     private static func surface(scale: CGFloat = 1) throws -> any BitmapSurface {
         return try #require(
-            PlatformServices.makeBitmapSurface(size: CGSize(width: 20, height: 20), target: RasterTarget(scale: scale))
+            PlatformServices.backend.makeBitmapSurface(size: CGSize(width: 20, height: 20), target: RasterTarget(scale: scale))
         )
     }
 

@@ -1,6 +1,6 @@
 // MARK: - ScriptEngine
 
-protocol ScriptEngine: AnyObject {
+package protocol ScriptEngine: AnyObject {
     func evaluate(_ code: String, as type: ScriptValueType) throws -> ScriptValue
     func setGlobal(_ name: String, _ value: ScriptValue)
     func setFunction(_ name: String, parameters: [ScriptValueType], _ body: @escaping ([ScriptValue]) -> ScriptValue)

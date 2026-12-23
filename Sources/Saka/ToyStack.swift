@@ -1,4 +1,5 @@
 import Engine
+import Platform
 import SwiftUI
 
 class AppDelegate: NSObject, NSApplicationDelegate {
@@ -39,6 +40,10 @@ private struct WindowReader: NSViewRepresentable {
 struct Saka: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     private let bookmarks = Bookmarks()
+
+    init() {
+        NativePlatform.install()
+    }
 
     var body: some Scene {
         WindowGroup("Saka", id: "browser", for: UUID.self) { _ in

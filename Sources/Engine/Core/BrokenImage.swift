@@ -4,7 +4,7 @@ enum BrokenImage {
     static let image: any BrowserImage = {
         guard let url: URL = EngineResources.bundle.url(forResource: "Broken_Image", withExtension: "png"),
             let data: Data = try? Data(contentsOf: url),
-            let image: any BrowserImage = PlatformServices.imageDecoder.decode(data)
+            let image: any BrowserImage = PlatformServices.backend.imageDecoder.decode(data)
         else {
             fatalError("Broken_Image.png missing from bundle")
         }

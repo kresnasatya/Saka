@@ -13,14 +13,14 @@ let package = Package(
         // Targets can depend on other targets in this package and products from dependencies.
         .executableTarget(
             name: "Saka",
-            dependencies: ["Engine"],
+            dependencies: ["Engine", "Platform"],
             swiftSettings: [
                 .swiftLanguageMode(.v5)
             ]
         ),
         .executableTarget(
             name: "SakaHeadless",
-            dependencies: ["Engine"],
+            dependencies: ["Engine", "Platform"],
             swiftSettings: [
                 .swiftLanguageMode(.v5)
             ]
@@ -37,9 +37,21 @@ let package = Package(
                 .swiftLanguageMode(.v5)
             ]
         ),
+        .target(
+            name: "Platform",
+            dependencies: ["Engine"],
+            sources: ["macOS"],
+            swiftSettings: [
+                .swiftLanguageMode(.v5)
+            ]
+        ),
+        .target(
+            name: "PlatformBootstrap",
+            path: "Tests/PlatformBootstrap"
+        ),
         .testTarget(
             name: "SakaTests",
-            dependencies: ["Engine", "Saka", "SakaHeadless"]
+            dependencies: ["Engine", "Platform", "PlatformBootstrap", "Saka", "SakaHeadless"]
         ),
     ]
 )

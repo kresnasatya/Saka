@@ -41,13 +41,18 @@ The process divided into 4 parts:
 - **Networking**: Fetching from network.
 - **Text**: `BrowserFont`, the font cache, and measured text widths.
 - **Scripting**: Page scripts: `JSRuntime` and `CanvasBridge` connect JavaScript to the DOM and the canvas.
-- **PlatformInterface**: What a platform must supply to run the engine: drawing (`Renderer`, `BitmapSurface`), images, fonts, scripts, and speech, plus the types passed through those protocols.
-- **Platform**: The macOS side of `PlatformInterface`: Core Graphics, Core Text, ImageIO, JavaScriptCore, and AVFoundation. `PlatformServices` picks the implementation.
+- **PlatformInterface**: What a platform must supply to run the engine: drawing (`Renderer`, `BitmapSurface`), images, fonts, scripts, and speech, plus the types passed through those protocols. `PlatformServices` holds the one the app installed.
 - **Scheduling**: Work execution.
 - **Diagnostic**: Instrumentation: `MeasureTime` (trace spans), `Profiler`
 - **Resources** Bundle assets
 
-Rough flow: **Networking** -> **Parsing** -> **Style** -> **Layouts** -> **Display** -> **Raster** -> **Presentation**, with **Core** orchestrating, **Animation/Accessibility/Scripting** feeding in, and **Text/Platform/Scheduling/Diagnostic** supporting.
+The folders above are in `Sources/Engine`, which has no code for a specific system. The rest of `Sources`:
+
+- **Platform**: Fills in `PlatformInterface`, one folder per system. `macOS` uses Core Graphics, Core Text, ImageIO, JavaScriptCore, and AVFoundation. The engine cannot use this target; the compiler rejects it.
+- **Saka**: The macOS app. It calls `NativePlatform.install()` before anything else, as `SakaHeadless` does.
+- **SakaHeadless**: Runs the engine without a window.
+
+Rough flow: **Networking** -> **Parsing** -> **Style** -> **Layouts** -> **Display** -> **Raster** -> **Presentation**, with **Core** orchestrating, **Animation/Accessibility/Scripting** feeding in, and **Text/PlatformInterface/Scheduling/Diagnostic** supporting.
 
 ## How to Run?
 

@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - RoundedRectPath
 
-func roundedRectPath(rect: Rect, radii: CornerRadii) -> BrowserPath {
+package func roundedRectPath(rect: Rect, radii: CornerRadii) -> BrowserPath {
     let resolved: CornerRadii = radii.resolved(in: rect)
     if resolved.isZero {
         return BrowserPath(rect: rect)

@@ -4,7 +4,7 @@ import Testing
 @testable import Engine
 
 @Suite struct ScriptEngineTests {
-    private let engine: any ScriptEngine = PlatformServices.makeScriptEngine()
+    private let engine: any ScriptEngine = PlatformServices.backend.makeScriptEngine()
 
     private func text(_ code: String) throws -> String {
         return try engine.evaluate(code)
@@ -104,7 +104,7 @@ import Testing
         do {
             let token: Token = Token()
             released = token
-            let engine: any ScriptEngine = PlatformServices.makeScriptEngine()
+            let engine: any ScriptEngine = PlatformServices.backend.makeScriptEngine()
             engine.define("hold", { () -> Bool in token === token })
         }
         #expect(released == nil)

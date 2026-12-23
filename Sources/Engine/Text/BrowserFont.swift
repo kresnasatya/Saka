@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - BrowserFont
 public struct BrowserFont: Sendable {
-    let face: any FontFace
+    package let face: any FontFace
     let spaceWidth: CGFloat
     private let metrics: FontMetrics
     private let cache: FontMeasureCache
@@ -14,7 +14,7 @@ public struct BrowserFont: Sendable {
         self.cache = FontMeasureCache()
     }
 
-    var ascent: CGFloat { metrics.ascent }
+    package var ascent: CGFloat { metrics.ascent }
     var descent: CGFloat { metrics.descent }
     public var linespace: CGFloat { metrics.ascent + metrics.descent + metrics.leading }
     var size: CGFloat { face.size }
@@ -55,7 +55,7 @@ public func getFont(size: Int, weight: String, style: String, family: String = "
         }
         fontCacheLock.unlock()
 
-        let font: BrowserFont = BrowserFont(face: PlatformServices.fontProvider.face(for: key))
+        let font: BrowserFont = BrowserFont(face: PlatformServices.backend.fontProvider.face(for: key))
         fontCacheLock.lock()
         if let existing: BrowserFont = fontCache[key] {
             fontCacheLock.unlock()

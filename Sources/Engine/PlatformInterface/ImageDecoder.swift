@@ -2,6 +2,6 @@ import Foundation
 
 // MARK: - ImageDecoder
 
-protocol ImageDecoder: Sendable {
+package protocol ImageDecoder: Sendable {
     func decode(_ data: Data) -> (any BrowserImage)?
 }

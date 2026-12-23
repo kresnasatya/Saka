@@ -2,13 +2,13 @@ import Foundation
 
 // MARK: - BorderSideLine
 
-struct BorderSideLine: Sendable {
+package struct BorderSideLine: Sendable {
     let middle: ClipShape
     let side: BoxSide
     let startOverhang: CGFloat
     let endOverhang: CGFloat
 
-    var path: BrowserPath {
+    package var path: BrowserPath {
         var path: BrowserPath? = BrowserPath()
         walk(into: &path)
         return path ?? BrowserPath()

@@ -2,6 +2,7 @@ import CoreGraphics
 import CoreImage
 import QuartzCore
 import Engine
+import Platform
 
 final class ContentPresenter: @unchecked Sendable {
 

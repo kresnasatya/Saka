@@ -2,6 +2,7 @@ import CoreGraphics
 import Testing
 
 @testable import Engine
+@testable import Platform
 
 @Suite
 struct TileRowCoverageTests {

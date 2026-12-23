@@ -1,8 +1,8 @@
 // MARK: - FontDescription
 
-struct FontDescription: Hashable, Sendable {
-    let size: Int
-    let weight: String
-    let style: String
-    let family: String
+package struct FontDescription: Hashable, Sendable {
+    package let size: Int
+    package let weight: String
+    package let style: String
+    package let family: String
 }

@@ -26,7 +26,7 @@ final class CanvasRenderingContext2D {
     }
 
     private static func makeSurface(width: CGFloat, height: CGFloat, scale: CGFloat) -> (any BitmapSurface)? {
-        return PlatformServices.makeBitmapSurface(
+        return PlatformServices.backend.makeBitmapSurface(
             size: CGSize(width: width, height: height), target: RasterTarget(scale: scale)
         )
     }

@@ -4,7 +4,7 @@ import Testing
 @testable import Engine
 
 @Suite struct ImageDecodingTests {
-    private let decoder: any ImageDecoder = PlatformServices.imageDecoder
+    private let decoder: any ImageDecoder = PlatformServices.backend.imageDecoder
 
     @Test func decodesTheSizeAndColorOfAPNG() throws {
         let image: any BrowserImage = try #require(decoder.decode(Self.redPNG))

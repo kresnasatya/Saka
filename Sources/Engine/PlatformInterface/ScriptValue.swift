@@ -1,6 +1,6 @@
 // MARK: - ScriptValue
 
-enum ScriptValue {
+package enum ScriptValue {
     case undefined
     case bool(Bool)
     case number(Double)
@@ -11,7 +11,7 @@ enum ScriptValue {
 
 // MARK: - ScriptValueType
 
-enum ScriptValueType {
+package enum ScriptValueType {
     case nothing
     case bool
     case number
@@ -22,6 +22,10 @@ enum ScriptValueType {
 
 // MARK: - ScriptError
 
-struct ScriptError: Error, Equatable {
-    let message: String
+package struct ScriptError: Error, Equatable {
+    package let message: String
+
+    package init(message: String) {
+        self.message = message
+    }
 }

@@ -27,7 +27,7 @@ public class Browser {
     private var recentFrameTimes: [TimeInterval] = []
     private let frameHistorySize: Int = 5
     private var estimatedFrameTime: TimeInterval = 1.0 / 60.0
-    private let speech: SpeechQueue = SpeechQueue(synthesizer: PlatformServices.makeSpeechSynthesizer())
+    private let speech: SpeechQueue = SpeechQueue(synthesizer: PlatformServices.backend.makeSpeechSynthesizer())
     public var accessibilityIsOn: Bool = false
     private var hasSpokenDocument: Bool = false
     private var spokenAlerts: [AccessibilityNode] = []

@@ -1,6 +1,7 @@
 import CoreGraphics
 
 @testable import Engine
+@testable import Platform
 
 struct PagePixels {
     private let bytes: [UInt8]
