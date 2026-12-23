@@ -37,8 +37,9 @@ The process divided into 4 parts:
 - **Raster**: Turning display list into pixels: compositing layers, tiles/tile store, raster scheduler + worker pool, budgets, invalidation.
 - **Presentation**: The public hand-off of a finished frame to the UI.
 - **Animation**: `AnimatedValue` interpolation, keyframe/numeric/color/transform animations, style transitions, frame timing.
-- **Accessibility**: A11y tree, highlight bounds, and the speech thread.
+- **Accessibility**: A11y tree, highlight bounds, and the speech queue.
 - **Networking**: Fetching from network.
+- **PlatformInterface**: What a platform must supply to run the engine. Speech is here now; the other protocols still sit in `Platform`.
 - **Platform**: OS/renderer abstraction: `Renderer`, `BitmapSurface`, `BrowserImage`, `ImageDecoder`, `FontFace`, and `ScriptEngine` protocols + their Core Graphics, Core Text, and JavaScriptCore implementations, `BrowserFont`, `LayerOptions`, `JSRuntime`.
 - **Scheduling**: Work execution.
 - **Diagnostic**: Instrumentation: `MeasureTime` (trace spans), `Profiler`

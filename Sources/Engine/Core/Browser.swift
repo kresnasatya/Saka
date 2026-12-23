@@ -22,7 +22,7 @@ public class Browser: ObservableObject {
     private var recentFrameTimes: [TimeInterval] = []
     private let frameHistorySize: Int = 5
     private var estimatedFrameTime: TimeInterval = 1.0 / 60.0
-    private let accessibilityThread: AccessibilityThread = AccessibilityThread()
+    private let speech: SpeechQueue = SpeechQueue(synthesizer: PlatformServices.makeSpeechSynthesizer())
     public var accessibilityIsOn: Bool = false
     private var hasSpokenDocument: Bool = false
     private var spokenAlerts: [AccessibilityNode] = []
@@ -901,7 +901,7 @@ public class Browser: ObservableObject {
     }
 
     private func speakText(_ text: String) {
-        accessibilityThread.speak(text)
+        speech.speak(text)
     }
 
     private func speakDocument() {
@@ -910,7 +910,7 @@ public class Browser: ObservableObject {
         for node in treeToList(tree) {
             if !node.text.isEmpty { text += "\n" + node.text }
         }
-        accessibilityThread.stopSpeaking()
+        speech.stop()
         speakText(text)
     }
 
@@ -964,9 +964,9 @@ public class Browser: ObservableObject {
                 liveRegionTexts[key] = newText
                 if !newText.isEmpty {
                     if node.live == "assertive" {
-                        accessibilityThread.speakUrgent(newText)
+                        speech.speakUrgent(newText)
                     } else {
-                        accessibilityThread.speakPolite(newText)
+                        speech.speakPolite(newText)
                     }
                 }
             }
@@ -994,7 +994,7 @@ public class Browser: ObservableObject {
         }
 
         if needsSpeakHoveredNode, let hovered = hoveredA11yNode {
-            accessibilityThread.stopSpeaking()
+            speech.stop()
             speakNode(hovered, "Hit test ")
         }
 

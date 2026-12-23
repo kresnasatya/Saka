@@ -13,4 +13,9 @@ enum PlatformServices {
     static func makeScriptEngine() -> any ScriptEngine {
         return JSCScriptEngine()
     }
+
+    @MainActor
+    static func makeSpeechSynthesizer() -> any SpeechSynthesizer {
+        return AVFoundationSpeechSynthesizer()
+    }
 }
