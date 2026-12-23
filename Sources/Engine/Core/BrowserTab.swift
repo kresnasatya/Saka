@@ -79,6 +79,8 @@ public class BrowserTab: Identifiable {
     public var isSecure: Bool { rootFrame.isSecure }
     public var isNotSecure: Bool { rootFrame.url?.scheme == "http" }
     public var isLoaded: Bool { rootFrame.loaded }
+    public var isLoading: Bool { pendingLoads > 0 }
+    private var pendingLoads: Int = 0
     var focus: ElementRef? {
         guard let focused = focusedFrame.focus else { return nil }
         return focusedFrame.dom.ref(focused).element
@@ -455,6 +457,14 @@ public class BrowserTab: Identifiable {
         let previous: Frame? = framesByID[focusedFrameID]
         focusedFrameID = frame.links.id
         previous?.clearFocus()
+    }
+
+    func loadStarted() {
+        pendingLoads += 1
+    }
+
+    func loadEnded() {
+        pendingLoads -= 1
     }
 
     func postMessage(message: String, targetWindowID: Int, targetOrigin: String) {

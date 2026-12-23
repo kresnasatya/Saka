@@ -209,10 +209,12 @@ class Frame {
     // MARK: - Load
 
     func load(_ url: WebURL, payload: String? = nil, bypassingCache: Bool = false, fallback: WebURL? = nil) {
-        guard let networkTaskRunner = tab?.networkTaskRunner else { return }
+        guard let tab, let networkTaskRunner = tab.networkTaskRunner else { return }
         let referrer: WebURL? = effectiveReferrer(for: url)
 
-        Task {
+        tab.loadStarted()
+        Task { [weak tab] in
+            defer { tab?.loadEnded() }
             self.browser?.measure.start("BrowserTab.load")
             defer { self.browser?.measure.stop("BrowserTab.load") }
 
@@ -566,7 +568,9 @@ class Frame {
             let imageURL: WebURL = src.isEmpty ? base : base.resolve(src)
             guard allowedRequest(imageURL) else { continue }
             let referrer: WebURL? = effectiveReferrer(for: imageURL)
-            Task { @MainActor in
+            tab.loadStarted()
+            Task { @MainActor [weak tab] in
+                defer { tab?.loadEnded() }
                 let image: (any BrowserImage)? = await runner.schedule(name: "lazy-image", {
                     await self.decodeImage(url: imageURL, referrer: referrer)
                 })
@@ -617,7 +621,9 @@ class Frame {
             }
             state.document.resources.images.requestedBackgrounds.insert(key)
             let referrer: WebURL? = effectiveReferrer(for: resolved)
-            Task { @MainActor in
+            tab.loadStarted()
+            Task { @MainActor [weak tab] in
+                defer { tab?.loadEnded() }
                 let image: (any BrowserImage)? = await runner.schedule(name: "bg-image", {
                     await self.decodeImage(url: resolved, referrer: referrer)
                 })

@@ -17,8 +17,9 @@ func runScene(_ options: HeadlessOptions) -> Never {
         exit(1)
     }
 
-    guard pump({ tab.isLoaded }, timeout: 30) else {
-        print("Load timed out")
+    var waitsForLoads: Bool = pump({ !tab.isLoading }, timeout: 30)
+    guard tab.isLoaded else {
+        print(waitsForLoads ? "Load failed" : "Load timed out")
         browser.stopAnimationTimer()
         exit(1)
     }
@@ -48,6 +49,10 @@ func runScene(_ options: HeadlessOptions) -> Never {
 
         browser.advanceFrame()
         pumpRenderIdle(browser)
+        if waitsForLoads, tab.isLoading {
+            waitsForLoads = pump({ !tab.isLoading }, timeout: 30)
+            pumpRenderIdle(browser)
+        }
         tick += 1
 
         stop.frameRendered(signature: displaySignature(browser.drawList), isRenderIdle: browser.isRenderIdle)

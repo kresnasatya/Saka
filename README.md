@@ -65,7 +65,7 @@ The `<url>` can be a web page or a local file. For files in `www`, use an absolu
 swift run SakaHeadless "file://$PWD/www/ch11/index.html" --screenshot /tmp/ch11.png
 ```
 
-Without `--frame-limit` or `--run-for`, it runs every timed (`--*-at`) event first, then stops once the page has not changed for 30 frames (half a second). If the page never settles, it stops after 10 seconds of page time, or just after the last timed event if that comes later. Without `--screenshot` or `--screenshot-at`, it only writes the trace (default `./browser.trace`).
+Without `--frame-limit` or `--run-for`, it runs every timed (`--*-at`) event first, then stops once everything has loaded, including iframes and images, and the page has not changed for 30 frames (half a second). It waits at most 30 seconds for slow loads. If the page never settles, it stops after 10 seconds of page time, or just after the last timed event if that comes later. Without `--screenshot` or `--screenshot-at`, it only writes the trace (default `./browser.trace`).
 
 Common options:
 
