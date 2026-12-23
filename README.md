@@ -39,13 +39,15 @@ The process divided into 4 parts:
 - **Animation**: `AnimatedValue` interpolation, keyframe/numeric/color/transform animations, style transitions, frame timing.
 - **Accessibility**: A11y tree, highlight bounds, and the speech queue.
 - **Networking**: Fetching from network.
-- **PlatformInterface**: What a platform must supply to run the engine. Speech is here now; the other protocols still sit in `Platform`.
-- **Platform**: OS/renderer abstraction: `Renderer`, `BitmapSurface`, `BrowserImage`, `ImageDecoder`, `FontFace`, and `ScriptEngine` protocols + their Core Graphics, Core Text, and JavaScriptCore implementations, `BrowserFont`, `LayerOptions`, `JSRuntime`.
+- **Text**: `BrowserFont`, the font cache, and measured text widths.
+- **Scripting**: Page scripts: `JSRuntime` and `CanvasBridge` connect JavaScript to the DOM and the canvas.
+- **PlatformInterface**: What a platform must supply to run the engine: drawing (`Renderer`, `BitmapSurface`), images, fonts, scripts, and speech, plus the types passed through those protocols.
+- **Platform**: The macOS side of `PlatformInterface`: Core Graphics, Core Text, ImageIO, JavaScriptCore, and AVFoundation. `PlatformServices` picks the implementation.
 - **Scheduling**: Work execution.
 - **Diagnostic**: Instrumentation: `MeasureTime` (trace spans), `Profiler`
 - **Resources** Bundle assets
 
-Rough flow: **Networking** -> **Parsing** -> **Style** -> **Layouts** -> **Display** -> **Raster** -> **Presentation**, with **Core** orchestrating, **Animation/Accessibility** feeding in, and **Platform/Scheduling/Diagnostic** supporting.
+Rough flow: **Networking** -> **Parsing** -> **Style** -> **Layouts** -> **Display** -> **Raster** -> **Presentation**, with **Core** orchestrating, **Animation/Accessibility/Scripting** feeding in, and **Text/Platform/Scheduling/Diagnostic** supporting.
 
 ## How to Run?
 
