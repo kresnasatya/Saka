@@ -37,7 +37,9 @@ final class TextRun {
         let lower: Int = starts[start]
         let upper: Int = ends[endIndex]
         guard upper > lower else { return "" }
-        return (text as NSString).substring(with: NSRange(location: lower, length: upper - lower))
+        let from: String.Index = text.utf16.index(text.startIndex, offsetBy: lower)
+        let to: String.Index = text.utf16.index(from, offsetBy: upper - lower)
+        return String(text[from..<to])
     }
 }
 
