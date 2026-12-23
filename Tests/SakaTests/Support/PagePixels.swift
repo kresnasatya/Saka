@@ -9,7 +9,7 @@ struct PagePixels {
 
     init(_ ops: [DisplayOp], width: Int, height: Int) {
         let size: CGSize = CGSize(width: width, height: height)
-        let image: (any BrowserImage)? = CGRenderer.renderBitmap(size: size, target: RasterTarget(scale: 1)) { renderer in
+        let image: (any BrowserImage)? = BitmapRenderer.render(size: size, target: RasterTarget(scale: 1)) { renderer in
             renderDisplayList(ops, renderer: renderer)
         }
         var bytes: [UInt8] = Array(repeating: 0, count: width * height * 4)

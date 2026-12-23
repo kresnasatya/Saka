@@ -1,6 +1,7 @@
 import CoreGraphics
 import CoreText
 import CoreImage
+import Foundation
 
 public final class CGRenderer: Renderer {
     private let cg: CGContext
@@ -12,26 +13,6 @@ public final class CGRenderer: Renderer {
         self.cg = cg
         self.canvasSize = canvasSize
         self.target = target
-    }
-
-    public static func renderBitmap(size: CGSize, target: RasterTarget, backgroundColor: BrowserColor? = nil, _ context: (CGRenderer) -> Void) -> (any BrowserImage)? {
-        let scale: CGFloat = target.scale
-        let pxW: Int = Int((size.width * scale).rounded())
-        let pxH: Int = Int((size.height * scale).rounded())
-        guard pxW > 0, pxH > 0,
-            let ctx = CGContext(data: nil, width: pxW, height: pxH, bitsPerComponent: 8, bytesPerRow: 0, space: target.colorSpace.cgColorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            else { return nil }
-
-        ctx.scaleBy(x: scale, y: scale)
-        ctx.translateBy(x: 0, y: size.height)
-        ctx.scaleBy(x: 1, y: -1)
-
-        let r: CGRenderer = CGRenderer(cg: ctx, canvasSize: CGSize(width: size.width, height: size.height), target: target)
-        if let bg = backgroundColor {
-            r.fillRect(Rect(left: 0, top: 0, right: size.width, bottom: size.height), color: bg)
-        }
-        context(r)
-        return ctx.makeImage().map({ CGBrowserImage($0) })
     }
 
     public func saveState() { cg.saveGState() }
@@ -101,6 +82,39 @@ public final class CGRenderer: Renderer {
         cg.stroke(rect.cgRect)
     }
 
+    public func clearRect(_ rect: Rect) { cg.clear(rect.cgRect) }
+    public func concatenate(_ transform: AffineTransform) { cg.concatenate(transform.cgAffineTransform) }
+
+    public func fillPath(_ path: BrowserPath, paint: RenderPaint) {
+        cg.saveGState()
+        cg.addPath(path)
+        switch paint {
+        case .color(let color):
+            cg.setFillColor(color.cgColor)
+            cg.fillPath()
+        case .gradient(let gradient):
+            cg.clip()
+            cg.drawGradient(gradient)
+        }
+        cg.restoreGState()
+    }
+
+    public func strokePath(_ path: BrowserPath, paint: RenderPaint, lineWidth: CGFloat) {
+        cg.saveGState()
+        cg.setLineWidth(lineWidth)
+        cg.addPath(path)
+        switch paint {
+        case .color(let color):
+            cg.setStrokeColor(color.cgColor)
+            cg.strokePath()
+        case .gradient(let gradient):
+            cg.replacePathWithStrokedPath()
+            cg.clip()
+            cg.drawGradient(gradient)
+        }
+        cg.restoreGState()
+    }
+
     public func drawText(_ text: String, font: BrowserFont, color: BrowserColor, at point: Point) {
         let attrs: NSAttributedString = NSAttributedString(string: text, attributes: [
             NSAttributedString.Key(kCTFontAttributeName as String): font.ctFont,
@@ -138,12 +152,9 @@ public final class CGRenderer: Renderer {
 
     public func drawLayer(_ options: LayerOptions, content: (any Renderer) -> Void) {
         if let blur = options.blur, blur > 0 {
-            guard let layerImage = Self.renderBitmap(
-                size: canvasSize,
-                target: target,
-                backgroundColor: nil, content
-            )
-                else { return }
+            guard let surface: CGBitmapSurface = CGBitmapSurface(size: canvasSize, target: target) else { return }
+            content(surface.renderer)
+            guard let layerImage: any BrowserImage = surface.makeImage() else { return }
             var ci: CIImage = CIImage(cgImage: layerImage.cgImage)
             let extent: CGRect = ci.extent
             ci = ci.clampedToExtent()

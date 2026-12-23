@@ -1,48 +1,27 @@
-import CoreGraphics
+import Foundation
 
 // MARK: - CanvasGradient
 final class CanvasGradient {
     let id: Int
-    let kind: CanvasGradientKind
+    let shape: BrowserGradient.Shape
     private(set) var stops: [CanvasGradientStop] = []
 
-    init(id: Int, kind: CanvasGradientKind) {
+    init(id: Int, shape: BrowserGradient.Shape) {
         self.id = id
-        self.kind = kind
+        self.shape = shape
     }
 
     func addStop(_ stop: CanvasGradientStop) {
         stops.append(stop)
     }
 
-    func cgGradient() -> CGGradient? {
-        let stops: [CanvasGradientStop] = self.stops
-            .map { CanvasGradientStop(offset: max(0, min(1, $0.offset)), color: $0.color) }
-            .sorted { $0.offset < $1.offset }
+    func resolved() -> BrowserGradient? {
         guard stops.count >= 2 else { return nil }
-        let colors: [CGColor] = stops.map { BrowserColor(cssName: $0.color).cgColor }
-        let locations: [CGFloat] = stops.map { CGFloat($0.offset) }
-        return CGGradient(
-            colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
-            colors: colors as CFArray,
-            locations: locations
-        )
+        let sorted: [BrowserGradient.Stop] = stops
+            .map({ BrowserGradient.Stop(offset: CGFloat(max(0, min(1, $0.offset))), color: BrowserColor(cssName: $0.color)) })
+            .sorted(by: { $0.offset < $1.offset })
+        return BrowserGradient(shape: shape, stops: sorted)
     }
-
-    func draw(_ cgGradient: CGGradient, cg: CGContext) {
-        switch kind {
-            case .linear(let start, let end):
-                cg.drawLinearGradient(cgGradient, start: start.cgPoint, end: end.cgPoint, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-            case .radial(let start, let startRadius, let end, let endRadius):
-                cg.drawRadialGradient(cgGradient, startCenter: start.cgPoint, startRadius: startRadius, endCenter: end.cgPoint, endRadius: endRadius, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-        }
-    }
-}
-
-// MARK: - CanvasGradientKind
-enum CanvasGradientKind {
-    case linear(start: Point, end: Point)
-    case radial(start: Point, startRadius: CGFloat, end: Point, endRadius: CGFloat)
 }
 
 // MARK: - CanvasGradientStop

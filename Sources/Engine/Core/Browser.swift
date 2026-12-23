@@ -619,7 +619,7 @@ public class Browser: ObservableObject {
                         let regionHeight: CGFloat = plan.batch.tabHeight
                         measure.start("raster.bitmap")
                         contentImage = inputs.settings.flags.needsDraw
-                            ? CGRenderer.renderBitmap(
+                            ? BitmapRenderer.render(
                                 size: CGSize(
                                     width: inputs.settings.viewport.windowSize.width,
                                     height: regionHeight

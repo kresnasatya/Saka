@@ -16,7 +16,7 @@ enum RasterEffectCache {
         let bounds: Rect = layer.compositedBounds()
         let size: CGSize = CGSize(width: bounds.right - bounds.left, height: bounds.bottom - bounds.top)
         guard size.width > 0, size.height > 0 else { return nil }
-        return CGRenderer.renderBitmap(size: size, target: target, { renderer in
+        return BitmapRenderer.render(size: size, target: target, { renderer in
             if blur > 0 {
                 renderer.drawLayer(LayerOptions(blur: blur), content: { inner in
                     layer.raster(renderer: inner)

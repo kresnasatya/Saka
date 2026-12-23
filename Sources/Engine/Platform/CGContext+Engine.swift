@@ -19,16 +19,33 @@ extension CGContext {
         }
     }
 
-    func concatenate(_ transform: CanvasTransform) {
-        let matrix: AffineTransform = transform.matrix
-        concatenate(CGAffineTransform(
-            a: matrix.m11,
-            b: matrix.m12,
-            c: matrix.m21,
-            d: matrix.m22,
-            tx: matrix.tX,
-            ty: matrix.tY
-        ))
+    func drawGradient(_ gradient: BrowserGradient) {
+        let colors: [CGColor] = gradient.stops.map({ $0.color.cgColor })
+        guard let cgGradient: CGGradient = CGGradient(
+            colorsSpace: BrowserColorSpace.sRGB.cgColorSpace,
+            colors: colors as CFArray,
+            locations: gradient.stops.map({ $0.offset })
+        ) else { return }
+        let options: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        switch gradient.shape {
+        case .linear(let start, let end):
+            drawLinearGradient(cgGradient, start: start.cgPoint, end: end.cgPoint, options: options)
+        case .radial(let start, let startRadius, let end, let endRadius):
+            drawRadialGradient(
+                cgGradient,
+                startCenter: start.cgPoint,
+                startRadius: startRadius,
+                endCenter: end.cgPoint,
+                endRadius: endRadius,
+                options: options
+            )
+        }
+    }
+}
+
+extension AffineTransform {
+    var cgAffineTransform: CGAffineTransform {
+        CGAffineTransform(a: m11, b: m12, c: m21, d: m22, tx: tX, ty: tY)
     }
 }
 

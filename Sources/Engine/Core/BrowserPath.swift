@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - BrowserPath
 
-struct BrowserPath: Equatable, Sendable {
+public struct BrowserPath: Equatable, Sendable {
     enum Element: Equatable, Sendable {
         case move(to: Point)
         case line(to: Point)

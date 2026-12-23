@@ -1,5 +1,3 @@
-import CoreGraphics
-
 // MARK: - CanvasPaint
 enum CanvasPaint {
     case color(String)
@@ -33,42 +31,10 @@ extension CanvasPaint {
         }
     }
 
-    func fill(_ path: BrowserPath, cg: CGContext) {
+    func resolved() -> RenderPaint? {
         switch self {
-            case .color(let value):
-                cg.saveGState()
-                cg.setFillColor(BrowserColor(cssName: value).cgColor)
-                cg.addPath(path)
-                cg.fillPath()
-                cg.restoreGState()
-            case .gradient(let gradient):
-                guard let cgGradient: CGGradient = gradient.cgGradient() else { return }
-                cg.saveGState()
-                cg.addPath(path)
-                cg.clip()
-                gradient.draw(cgGradient, cg: cg)
-                cg.restoreGState()
-        }
-    }
-
-    func stroke(_ path: BrowserPath, width: CGFloat, cg: CGContext) {
-        switch self {
-            case .color(let value):
-                cg.saveGState()
-                cg.setStrokeColor(BrowserColor(cssName: value).cgColor)
-                cg.setLineWidth(width)
-                cg.addPath(path)
-                cg.strokePath()
-                cg.restoreGState()
-            case .gradient(let gradient):
-                guard let cgGradient: CGGradient = gradient.cgGradient() else { return }
-                cg.saveGState()
-                cg.setLineWidth(width)
-                cg.addPath(path)
-                cg.replacePathWithStrokedPath()
-                cg.clip()
-                gradient.draw(cgGradient, cg: cg)
-                cg.restoreGState()
+            case .color(let value): return .color(BrowserColor(cssName: value))
+            case .gradient(let gradient): return gradient.resolved().map({ RenderPaint.gradient($0) })
         }
     }
 }

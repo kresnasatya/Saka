@@ -98,6 +98,72 @@ import Testing
         #expect(pixels.matches(Self.blue, x: 38, y: 20))
     }
 
+    @Test func gradientCanFillAStroke() throws {
+        let pixels: PagePixels = try Self.draw({ context in
+            let id: Int = context.createGradient(kind: "linear", nums: [0, 0, 40, 0])
+            _ = context.addColorStop(id: id, offset: 0, color: "red")
+            _ = context.addColorStop(id: id, offset: 1, color: "blue")
+            context.setStyle("strokeStyle", "\(gradientMarker)\(id)")
+            context.setStyle("lineWidth", "10")
+            context.beginPath()
+            context.moveTo(Point(x: 0, y: 20))
+            context.lineTo(Point(x: 40, y: 20))
+            context.stroke()
+        })
+        #expect(pixels.matches(Self.red, x: 1, y: 20))
+        #expect(pixels.matches(Self.blue, x: 38, y: 20))
+        #expect(pixels.isClear(x: 20, y: 10))
+    }
+
+    @Test func radialGradientSpreadsFromItsCenter() throws {
+        let pixels: PagePixels = try Self.draw({ context in
+            let id: Int = context.createGradient(kind: "radial", nums: [20, 20, 0, 20, 20, 20])
+            _ = context.addColorStop(id: id, offset: 1, color: "blue")
+            _ = context.addColorStop(id: id, offset: 0, color: "red")
+            context.setStyle("fillStyle", "\(gradientMarker)\(id)")
+            context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 40))
+        })
+        #expect(pixels.matches(Self.red, x: 20, y: 20))
+        #expect(pixels.matches(Self.blue, x: 1, y: 1))
+    }
+
+    @Test func gradientWithOneStopDrawsNothing() throws {
+        let pixels: PagePixels = try Self.draw({ context in
+            let id: Int = context.createGradient(kind: "linear", nums: [0, 0, 40, 0])
+            _ = context.addColorStop(id: id, offset: 0, color: "red")
+            context.setStyle("fillStyle", "\(gradientMarker)\(id)")
+            context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 40))
+        })
+        #expect(pixels.isClear(x: 20, y: 20))
+    }
+
+    @Test func clearRectErasesInsideTheTransform() throws {
+        let pixels: PagePixels = try Self.draw({ context in
+            context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 40))
+            context.translate(x: 20, y: 20)
+            context.clearRect(Rect(left: 0, top: 0, right: 10, bottom: 10))
+        })
+        #expect(pixels.isClear(x: 25, y: 25))
+        #expect(pixels.matches(Self.red, x: 10, y: 10))
+        #expect(pixels.matches(Self.red, x: 35, y: 35))
+    }
+
+    @Test func resizeStartsWithAnEmptyCanvas() throws {
+        let context: CanvasRenderingContext2D = try Self.context()
+        context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 40))
+        context.resize(width: 20, height: 10)
+        let image = try #require(context.image())
+        #expect(image.width == 20)
+        #expect(image.height == 10)
+        let page: Rect = Rect(left: 0, top: 0, right: 20, bottom: 10)
+        let pixels: PagePixels = PagePixels([.image(image: image, rendering: .auto, rect: page, version: 0)], width: 20, height: 10)
+        #expect(pixels.isClear(x: 5, y: 5))
+    }
+
+    @Test func canvasWithoutAreaHasNoContext() {
+        #expect(CanvasRenderingContext2D(width: 0, height: 40, scale: 1) == nil)
+    }
+
     @Test func drawImageUsesOnlyTheSourceArea() throws {
         let source: CanvasRenderingContext2D = try Self.context()
         source.setStyle("fillStyle", "blue")

@@ -6,7 +6,7 @@ enum TileStripRasterizer {
             width: strip.bounds.right - strip.bounds.left,
             height: strip.bounds.bottom - strip.bounds.top
         )
-        return CGRenderer.renderBitmap(size: size, target: target, { r in
+        return BitmapRenderer.render(size: size, target: target, { r in
             r.translateBy(x: -strip.bounds.left, y: -strip.bounds.top)
             for clip in strip.content.clips {
                 r.clipRRect(clip.rect, radii: clip.radii)

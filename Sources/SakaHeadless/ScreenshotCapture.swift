@@ -14,7 +14,7 @@ func capture(_ browser: Browser, scale: CGFloat, to path: String) -> Bool {
 @MainActor
 private func renderImage(_ browser: Browser, scale: CGFloat) -> (any BrowserImage)? {
     let size: CGSize = browser.windowSize
-    return CGRenderer.renderBitmap(
+    return BitmapRenderer.render(
         size: size,
         target: RasterTarget(scale: scale),
         backgroundColor: browser.canvasColor

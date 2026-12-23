@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 // MARK: - CanvasRenderingContext2D
@@ -6,8 +5,7 @@ final class CanvasRenderingContext2D {
     private(set) var width: CGFloat
     private(set) var height: CGFloat
 
-    private var cg: CGContext
-    private var renderer: CGRenderer
+    private var surface: any BitmapSurface
     private(set) var scale: CGFloat
     private var commands: [CanvasCommand] = []
     private(set) var revision: UInt64 = 0
@@ -19,34 +17,18 @@ final class CanvasRenderingContext2D {
     private var nextGradientID: Int = 1
 
     init?(width: CGFloat, height: CGFloat, scale: CGFloat) {
-        guard let cg: CGContext = Self.makeContext(width: width, height: height, scale: scale) else { return nil }
+        guard let surface: any BitmapSurface = Self.makeSurface(width: width, height: height, scale: scale) else { return nil }
 
         self.width = width
         self.height = height
         self.scale = scale
-        self.cg = cg
-        self.renderer = CGRenderer(cg: cg, canvasSize: CGSize(width: width, height: height), target: RasterTarget(scale: scale))
+        self.surface = surface
     }
 
-    private static func makeContext(width: CGFloat, height: CGFloat, scale: CGFloat) -> CGContext? {
-        let pxWidth: Int = Int((width * scale).rounded())
-        let pxHeight: Int = Int((height * scale).rounded())
-        guard pxWidth > 0, pxHeight > 0,
-            let cg: CGContext = CGContext(
-                data: nil,
-                width: pxWidth,
-                height: pxHeight,
-                bitsPerComponent: 8,
-                bytesPerRow: 0,
-                space: BrowserColorSpace.sRGB.cgColorSpace,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            )
-        else { return nil }
-
-        cg.scaleBy(x: scale, y: scale)
-        cg.translateBy(x: 0, y: height)
-        cg.scaleBy(x: 1, y: -1)
-        return cg
+    private static func makeSurface(width: CGFloat, height: CGFloat, scale: CGFloat) -> (any BitmapSurface)? {
+        return PlatformServices.makeBitmapSurface(
+            size: CGSize(width: width, height: height), target: RasterTarget(scale: scale)
+        )
     }
 
     private static func defaultState() -> CanvasState {
@@ -63,23 +45,21 @@ final class CanvasRenderingContext2D {
 
     func setScale(_ newScale: CGFloat) {
         guard abs(newScale - scale) > 0.001 else { return }
-        guard let next: CGContext = Self.makeContext(width: width, height: height, scale: newScale) else { return }
+        guard let next: any BitmapSurface = Self.makeSurface(width: width, height: height, scale: newScale) else { return }
         scale = newScale
-        cg = next
-        renderer = CGRenderer(cg: next, canvasSize: CGSize(width: width, height: height), target: RasterTarget(scale: newScale))
+        surface = next
         revision += 1
         for command in commands {
-            command.draw(cg: cg, renderer: renderer)
+            command.draw(on: surface.renderer)
         }
     }
 
     func resize(width: CGFloat, height: CGFloat) {
         guard width != self.width || height != self.height else { return }
-        guard let next: CGContext = Self.makeContext(width: width, height: height, scale: scale) else { return }
+        guard let next: any BitmapSurface = Self.makeSurface(width: width, height: height, scale: scale) else { return }
         self.width = width
         self.height = height
-        cg = next
-        renderer = CGRenderer(cg: next, canvasSize: CGSize(width: width, height: height), target: RasterTarget(scale: scale))
+        surface = next
         commands.removeAll()
         path = BrowserPath()
         stateStack.removeAll()
@@ -88,7 +68,7 @@ final class CanvasRenderingContext2D {
     }
 
     func image() -> (any BrowserImage)? {
-        cg.makeImage().map({ CGBrowserImage($0) })
+        surface.makeImage()
     }
 
     func fillRect(_ rect: Rect) {
@@ -101,7 +81,7 @@ final class CanvasRenderingContext2D {
             op: .fillRect(rect, state.style.fillStyle)
         )
         commands.append(command)
-        command.draw(cg: cg, renderer: renderer)
+        command.draw(on: surface.renderer)
     }
 
     func clearRect(_ rect: Rect) {
@@ -114,7 +94,7 @@ final class CanvasRenderingContext2D {
             op: .clearRect(rect)
         )
         commands.append(command)
-        command.draw(cg: cg, renderer: renderer)
+        command.draw(on: surface.renderer)
     }
 
     func strokeRect(_ rect: Rect) {
@@ -124,7 +104,7 @@ final class CanvasRenderingContext2D {
             op: .strokeRect(rect, state.style.strokeStyle, state.style.lineWidth)
         )
         commands.append(command)
-        command.draw(cg: cg, renderer: renderer)
+        command.draw(on: surface.renderer)
     }
 
     func fillText(_ text: String, at point: Point) {
@@ -134,7 +114,7 @@ final class CanvasRenderingContext2D {
             op: .fillText(text, point, state.style.fillStyle, canvasFont())
         )
         commands.append(command)
-        command.draw(cg: cg, renderer: renderer)
+        command.draw(on: surface.renderer)
     }
 
     func beginPath() {
@@ -156,7 +136,7 @@ final class CanvasRenderingContext2D {
             op: .strokePath(path, state.style.strokeStyle, state.style.lineWidth)
         )
         commands.append(command)
-        command.draw(cg: cg, renderer: renderer)
+        command.draw(on: surface.renderer)
     }
 
     func fill() {
@@ -166,7 +146,7 @@ final class CanvasRenderingContext2D {
             op: .fillPath(path, state.style.fillStyle)
         )
         commands.append(command)
-        command.draw(cg: cg, renderer: renderer)
+        command.draw(on: surface.renderer)
     }
 
     func drawImage(_ image: any BrowserImage, source: Rect?, dest: Rect) {
@@ -184,7 +164,7 @@ final class CanvasRenderingContext2D {
             op: .drawImage(cropped, dest)
         )
         commands.append(command)
-        command.draw(cg: cg, renderer: renderer)
+        command.draw(on: surface.renderer)
     }
 
     func save() {
@@ -221,17 +201,17 @@ final class CanvasRenderingContext2D {
     }
 
     func createGradient(kind: String, nums: [Double]) -> Int {
-        let gradientKind: CanvasGradientKind
+        let shape: BrowserGradient.Shape
         switch kind {
             case "linear":
                 guard nums.count == 4 else { return -1 }
-                gradientKind = .linear(
+                shape = .linear(
                     start: Point(x: CGFloat(nums[0]), y: CGFloat(nums[1])),
                     end: Point(x: CGFloat(nums[2]), y: CGFloat(nums[3]))
                 )
             case "radial":
                 guard nums.count == 6 else { return -1 }
-                gradientKind = .radial(
+                shape = .radial(
                     start: Point(x: CGFloat(nums[0]), y: CGFloat(nums[1])),
                     startRadius: CGFloat(nums[2]),
                     end: Point(x: CGFloat(nums[3]), y: CGFloat(nums[4])),
@@ -242,7 +222,7 @@ final class CanvasRenderingContext2D {
 
         let id: Int = nextGradientID
         nextGradientID += 1
-        gradients[id] = CanvasGradient(id: id, kind: gradientKind)
+        gradients[id] = CanvasGradient(id: id, shape: shape)
         return id
     }
 

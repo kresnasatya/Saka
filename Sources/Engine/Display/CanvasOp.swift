@@ -1,4 +1,4 @@
-import CoreGraphics
+import Foundation
 
 // MARK: - CanvasOp
 enum CanvasOp {
@@ -10,22 +10,32 @@ enum CanvasOp {
     case fillText(String, Point, CanvasPaint, BrowserFont)
     case drawImage(any BrowserImage, Rect)
 
-    func draw(cg: CGContext, renderer: CGRenderer) {
+    func draw(on renderer: any Renderer) {
         switch self {
             case .fillRect(let rect, let paint):
-                paint.fill(BrowserPath(rect: rect), cg: cg)
+                Self.fill(BrowserPath(rect: rect), paint, on: renderer)
             case .clearRect(let rect):
-                cg.clear(rect.cgRect)
+                renderer.clearRect(rect)
             case .strokeRect(let rect, let paint, let width):
-                paint.stroke(BrowserPath(rect: rect), width: width, cg: cg)
+                Self.stroke(BrowserPath(rect: rect), paint, width: width, on: renderer)
             case .fillPath(let path, let paint):
-                paint.fill(path, cg: cg)
+                Self.fill(path, paint, on: renderer)
             case .strokePath(let path, let paint, let width):
-                paint.stroke(path, width: width, cg: cg)
+                Self.stroke(path, paint, width: width, on: renderer)
             case .fillText(let text, let point, let paint, let font):
                 renderer.drawText(text, font: font, color: BrowserColor(cssName: paint.solidColor), at: Point(x: point.x, y: point.y - font.ascent))
             case .drawImage(let image, let rect):
                 renderer.drawImage(image, in: rect)
         }
+    }
+
+    private static func fill(_ path: BrowserPath, _ paint: CanvasPaint, on renderer: any Renderer) {
+        guard let resolved: RenderPaint = paint.resolved() else { return }
+        renderer.fillPath(path, paint: resolved)
+    }
+
+    private static func stroke(_ path: BrowserPath, _ paint: CanvasPaint, width: CGFloat, on renderer: any Renderer) {
+        guard let resolved: RenderPaint = paint.resolved() else { return }
+        renderer.strokePath(path, paint: resolved, lineWidth: width)
     }
 }
