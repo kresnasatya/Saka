@@ -3,7 +3,7 @@ import Foundation
 struct LayerEffectStrategy: Sendable {
     enum Kind: Comparable {
         case flat
-        case ca
+        case window
         case blendFallback
         case scrollFallback
     }
@@ -45,14 +45,14 @@ extension LayerEffectStrategy {
                 let updatedMode: BrowserBlendMode? = update.map({ $0.style.blendMode }) ?? scopeMode
                 opacity *= updatedOpacity
                 if let updatedMode, updatedMode != .normal {
-                    if updatedMode.compositingFilterName != nil {
-                        kind = max(kind, .ca)
+                    if updatedMode.blendsInWindow {
+                        kind = max(kind, .window)
                         if blendMode == nil { blendMode = updatedMode }
                     } else {
                         kind = max(kind, .blendFallback)
                     }
                 } else if updatedOpacity < 1 {
-                    kind = max(kind, .ca)
+                    kind = max(kind, .window)
                 }
                 if key == nil { key = scope.placement.node }
             case .transform(let scopeTranslation):
@@ -60,15 +60,15 @@ extension LayerEffectStrategy {
                 if let updatedTranslation {
                     translation.x += updatedTranslation.x
                     translation.y += updatedTranslation.y
-                    kind = max(kind, .ca)
+                    kind = max(kind, .window)
                 }
-                if animated { kind = max(kind, .ca) }
+                if animated { kind = max(kind, .window) }
                 if key == nil { key = scope.placement.node }
             case .blur(let scopeRadius):
                 let updatedRadius: CGFloat = update?.style.blurRadius ?? scopeRadius
                 if updatedRadius > 0 {
                     blur = max(blur, updatedRadius)
-                    kind = max(kind, .ca)
+                    kind = max(kind, .window)
                     if key == nil { key = scope.placement.node }
                 }
             case .clip(let shape):
@@ -81,10 +81,10 @@ extension LayerEffectStrategy {
                 clipRect = clipRect.map({ $0.intersect(local) }) ?? local
             }
         }
-        if insideScroll && kind == .ca {
+        if insideScroll && kind == .window {
             kind = .scrollFallback
         }
-        let effect: LayerEffect? = kind == .ca
+        let effect: LayerEffect? = kind == .window
             ? LayerEffect(
                 key: key,
                 opacity: opacity,
@@ -96,12 +96,12 @@ extension LayerEffectStrategy {
         return LayerEffectStrategy(kind: kind, effect: effect, blur: blur)
     }
 
-    static func updatesAreCA(_ updates: [NodeID: EffectUpdate]) -> Bool {
+    static func windowCanApply(_ updates: [NodeID: EffectUpdate]) -> Bool {
         return updates.values.allSatisfy({ update in
             update.style.blurRadius == 0
                 && (update.style.blendMode == nil
                     || update.style.blendMode == .normal
-                    || update.style.blendMode?.compositingFilterName != nil)
+                    || update.style.blendMode?.blendsInWindow == true)
         })
     }
 }

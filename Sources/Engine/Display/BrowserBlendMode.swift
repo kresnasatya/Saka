@@ -1,6 +1,4 @@
-import Foundation
-
-public enum BrowserBlendMode: String, Sendable {
+public enum BrowserBlendMode: String, CaseIterable, Sendable {
     case normal
     case multiply
     case difference
@@ -19,11 +17,10 @@ func browserBlendMode(_ css: String?) -> BrowserBlendMode? {
 }
 
 extension BrowserBlendMode {
-    public var compositingFilterName: String? {
+    var blendsInWindow: Bool {
         switch self {
-        case .normal, .destinationIn: return nil
-        case .multiply: return "CIMultiplyBlendMode"
-        case .difference: return "CIDifferenceBlendMode"
+        case .normal, .destinationIn: return false
+        case .multiply, .difference: return true
         }
     }
 }

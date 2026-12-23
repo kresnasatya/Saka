@@ -348,7 +348,7 @@ public class Browser {
         if let updates = data.display.updates, !updates.isEmpty,
             activePresentation.render.content.usesSublayers,
             !needsComposite, !needsRaster, !needsDraw, !compositeInFlight,
-            LayerEffectStrategy.updatesAreCA(updates),
+            LayerEffectStrategy.windowCanApply(updates),
             applyEffectFastPath(updates)
         {
             return
@@ -368,7 +368,7 @@ public class Browser {
         let effectStrategies: [LayerEffectStrategy] = layers.map({ LayerEffectStrategy.resolve($0, updates: updates) })
         let keys: Set<NodeID> = Set(effectStrategies.compactMap({ $0.effect?.key }))
         guard updates.keys.allSatisfy({ keys.contains($0) }) else { return false }
-        for (index, info) in effectStrategies.enumerated() where info.kind == .ca {
+        for (index, info) in effectStrategies.enumerated() where info.kind == .window {
             if layers[index].effect.image == nil { return false }
         }
         activePresentation.render.content.placements = RasterDrawList.placements(layers, effectStrategies: effectStrategies)
@@ -612,7 +612,7 @@ public class Browser {
                             store.markDeferred()
                         }
                         measure.start("raster.effect", category: .raster, frame: frameID)
-                        for index in layers.indices where effectStrategies[index].kind == .ca {
+                        for index in layers.indices where effectStrategies[index].kind == .window {
                             RasterEffectCache.update(
                                 &layers[index],
                                 target: inputs.settings.viewport.target(

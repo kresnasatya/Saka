@@ -68,7 +68,7 @@ enum RasterDrawList {
                         )
                     )
                 }
-            case .ca:
+            case .window:
                 guard let image = layer.effect.image else { break }
                 let bounds: Rect = layer.compositedBounds()
                 placements.append(
