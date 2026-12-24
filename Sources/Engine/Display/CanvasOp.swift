@@ -25,7 +25,7 @@ enum CanvasOp {
             case .fillText(let text, let point, let paint, let font):
                 renderer.drawText(text, font: font, color: BrowserColor(cssName: paint.solidColor), at: Point(x: point.x, y: point.y - font.ascent))
             case .drawImage(let image, let rect):
-                renderer.drawImage(image, in: rect)
+                image.draw(on: renderer, in: rect, rendering: .auto)
         }
     }
 

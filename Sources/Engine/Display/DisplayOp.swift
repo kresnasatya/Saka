@@ -69,11 +69,11 @@ extension DisplayOp {
         case .text(let text, let font, let color, let rect):
             renderer.drawText(text, font: font, color: color, at: Point(x: rect.left, y: rect.top))
         case .image(let image, let rendering, let rect, _):
-            renderer.drawImage(image, in: rect, rendering: rendering)
+            image.draw(on: renderer, in: rect, rendering: rendering)
         case .clippedImage(let image, let rendering, let rect, let clip):
             renderer.saveState()
             renderer.clip(to: clip)
-            renderer.drawImage(image, in: rect, rendering: rendering)
+            image.draw(on: renderer, in: rect, rendering: rendering)
             renderer.restoreState()
         case .compositedLayer(let layer, _, let visibleTop, let visibleBottom):
             executeCompositedLayer(layer, visibleTop: visibleTop, visibleBottom: visibleBottom, renderer: renderer)
