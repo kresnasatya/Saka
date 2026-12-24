@@ -4,9 +4,8 @@ laravel.com answers Saka with Cloudflare's "Just a moment..." page. Its inline s
 `document.getElementsByTagName`, and several more gaps behind that would have stopped it anyway. They are
 all ordinary web features, so they were fixed as such; nothing in Saka knows about Cloudflare.
 
-The challenge still does not pass. Its main script now loads and runs, then stops at `atob`, which Saka
-does not have. Cloudflare lists custom browser engines as having limited support, so passing is not
-guaranteed even with more features.
+The challenge still does not pass, though its main script now loads and runs. Cloudflare lists custom
+browser engines as having limited support, so passing is not guaranteed even with more features.
 
 ## Change
 
