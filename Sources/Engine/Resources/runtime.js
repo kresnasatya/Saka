@@ -872,57 +872,79 @@ function Storage() {
   throw new TypeError("Illegal constructor");
 }
 
+var __storageKinds = new WeakMap();
+
+function __kindOfStorage(storage) {
+  var kind = __storageKinds.get(storage);
+  if (kind === undefined) throw new TypeError("This is not a Storage object");
+  return kind;
+}
+
+function __storageRead(kind, key) {
+  return __storageText(_storageGet(kind, __storageEncode(key)));
+}
+
+function __storageWrite(kind, key, value) {
+  if (!_storageSet(kind, __storageEncode(key), __storageEncode(value))) {
+    throw __domException("QuotaExceededError", "The storage of this site is full.");
+  }
+}
+
 Object.defineProperty(Storage.prototype, "length", {
   get: function () {
-    return _storageLength();
+    return _storageLength(__kindOfStorage(this));
   },
 });
 
 Storage.prototype.key = function (index) {
   __needArguments(arguments, 1);
-  return __storageText(_storageKey(index >>> 0));
+  return __storageText(_storageKey(__kindOfStorage(this), index >>> 0));
 };
 
 Storage.prototype.getItem = function (key) {
   __needArguments(arguments, 1);
-  return __storageText(_storageGet(__storageEncode(key)));
+  return __storageRead(__kindOfStorage(this), key);
 };
 
 Storage.prototype.setItem = function (key, value) {
   __needArguments(arguments, 2);
-  if (!_storageSet(__storageEncode(key), __storageEncode(value))) {
-    throw __domException("QuotaExceededError", "The storage of this site is full.");
-  }
+  __storageWrite(__kindOfStorage(this), key, value);
 };
 
 Storage.prototype.removeItem = function (key) {
   __needArguments(arguments, 1);
-  _storageRemove(__storageEncode(key));
+  _storageRemove(__kindOfStorage(this), __storageEncode(key));
 };
 
 Storage.prototype.clear = function () {
-  _storageClear();
+  _storageClear(__kindOfStorage(this));
 };
 
 // HTML §12.2.1: every item is also a property of the storage object. Web IDL §3.9 decides
 // what happens when an item has the name of a method: the method stays visible.
-var __localStorage = __namedProperties(Object.create(Storage.prototype), {
-  hidesBuiltIns: false,
-  read: function (name) {
-    return Storage.prototype.getItem(name);
-  },
-  write: function (name, value) {
-    Storage.prototype.setItem(name, value);
-  },
-  remove: function (name) {
-    Storage.prototype.removeItem(name);
-  },
-  names: function () {
-    var names = [];
-    for (var i = 0; i < _storageLength(); i++) names.push(Storage.prototype.key(i));
-    return names;
-  },
-});
+function __makeStorage(kind) {
+  var storage = __namedProperties(Object.create(Storage.prototype), {
+    hidesBuiltIns: false,
+    read: function (name) {
+      return __storageRead(kind, name);
+    },
+    write: function (name, value) {
+      __storageWrite(kind, name, value);
+    },
+    remove: function (name) {
+      _storageRemove(kind, __storageEncode(name));
+    },
+    names: function () {
+      var names = [];
+      for (var i = 0; i < _storageLength(kind); i++) names.push(__storageText(_storageKey(kind, i)));
+      return names;
+    },
+  });
+  __storageKinds.set(storage, kind);
+  return storage;
+}
+
+var __storages = { local: __makeStorage("local"), session: __makeStorage("session") };
 
 // Web IDL §3.9: an object whose properties are named items kept somewhere else. read gives
 // null for a name that has no item.
@@ -971,14 +993,16 @@ function __namedProperties(target, items) {
   });
 }
 
-// HTML §12.2.3: a page without an origin of its own gets a SecurityError.
-Object.defineProperty(window, "localStorage", {
-  configurable: true,
-  enumerable: true,
-  get: function () {
-    if (!_storageAllowed()) throw __domException("SecurityError", "This page cannot store data.");
-    return __localStorage;
-  },
+// HTML §12.2.2 and §12.2.3: a page without an origin of its own gets a SecurityError.
+["local", "session"].forEach(function (kind) {
+  Object.defineProperty(window, kind + "Storage", {
+    configurable: true,
+    enumerable: true,
+    get: function () {
+      if (!_storageAllowed(kind)) throw __domException("SecurityError", "This page cannot store data.");
+      return __storages[kind];
+    },
+  });
 });
 
 function StorageEvent(type, init) {
@@ -994,13 +1018,13 @@ function StorageEvent(type, init) {
 StorageEvent.prototype = Object.create(Event.prototype);
 StorageEvent.prototype.constructor = StorageEvent;
 
-function __dispatchStorage(change) {
+function __dispatchStorage(change, kind) {
   window.dispatchEvent(new StorageEvent("storage", {
     key: __storageText(change.key),
     oldValue: __storageText(change.oldValue),
     newValue: __storageText(change.newValue),
     url: change.url,
-    storageArea: __localStorage,
+    storageArea: __storages[kind],
   }));
 }
 

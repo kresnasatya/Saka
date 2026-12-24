@@ -1,17 +1,19 @@
 // MARK: - StorageBridge
 
 final class StorageBridge {
+    private typealias Access = (store: any StorageStore, origin: String, url: WebURL)
+
     private let engine: any ScriptEngine
-    private let page: @MainActor () -> WebURL?
-    private let announce: @MainActor (StorageChange) -> Void
+    private let frame: @MainActor () -> Frame?
+    private let announce: @MainActor (StorageChange, StorageKind) -> Void
 
     init(
         engine: any ScriptEngine,
-        page: @escaping @MainActor () -> WebURL?,
-        announce: @escaping @MainActor (StorageChange) -> Void
+        frame: @escaping @MainActor () -> Frame?,
+        announce: @escaping @MainActor (StorageChange, StorageKind) -> Void
     ) {
         self.engine = engine
-        self.page = page
+        self.frame = frame
         self.announce = announce
     }
 
@@ -22,66 +24,79 @@ final class StorageBridge {
 
     private func registerReads() {
         engine.define("_storageAllowed", {
-            [page] () -> Bool in
-            MainActor.assumeIsolated({ LocalStorage.origin(of: page()) != nil })
+            [frame] (kind: String) -> Bool in
+            MainActor.assumeIsolated({ Self.access(kind, frame()) != nil })
         })
 
         engine.define("_storageLength", {
-            [page] () -> Int in
-            MainActor.assumeIsolated({ Self.area(of: page()).count })
+            [frame] (kind: String) -> Int in
+            MainActor.assumeIsolated({ Self.area(kind, frame()).count })
         })
 
         engine.define("_storageKey", {
-            [page] (index: Int) -> String? in
-            MainActor.assumeIsolated({ Self.area(of: page()).key(at: index) })
+            [frame] (kind: String, index: Int) -> String? in
+            MainActor.assumeIsolated({ Self.area(kind, frame()).key(at: index) })
         })
 
         engine.define("_storageGet", {
-            [page] (key: String) -> String? in
-            MainActor.assumeIsolated({ Self.area(of: page())[key] })
+            [frame] (kind: String, key: String) -> String? in
+            MainActor.assumeIsolated({ Self.area(kind, frame())[key] })
         })
     }
 
     // HTML §12.2.1: a call that changes nothing sends no storage event.
     private func registerWrites() {
         engine.define("_storageSet", {
-            [page, announce] (key: String, value: String) -> Bool in
+            [frame, announce] (name: String, key: String, value: String) -> Bool in
             MainActor.assumeIsolated({
-                guard let url: WebURL = page(), let origin: String = LocalStorage.origin(of: url) else { return false }
-                let old: String? = LocalStorage.shared.area(origin)[key]
+                guard let kind: StorageKind = StorageKind(rawValue: name), let access: Access = Self.access(name, frame()) else { return false }
+                let old: String? = access.store.area(access.origin)[key]
                 if old == value { return true }
-                guard LocalStorage.shared.update(origin, { $0.set(value, for: key) }) else { return false }
-                announce(StorageChange(key: key, oldValue: old, newValue: value, url: url.toString()))
+                guard access.store.update(access.origin, { $0.set(value, for: key) }) else { return false }
+                announce(StorageChange(key: key, oldValue: old, newValue: value, url: access.url.toString()), kind)
                 return true
             })
         })
 
         engine.define("_storageRemove", {
-            [page, announce] (key: String) -> Void in
+            [frame, announce] (name: String, key: String) -> Void in
             MainActor.assumeIsolated({
-                guard let url: WebURL = page(), let origin: String = LocalStorage.origin(of: url),
-                    LocalStorage.shared.area(origin)[key] != nil
+                guard let kind: StorageKind = StorageKind(rawValue: name), let access: Access = Self.access(name, frame()),
+                    access.store.area(access.origin)[key] != nil
                 else { return }
-                let old: String? = LocalStorage.shared.update(origin, { $0.remove(key) })
-                announce(StorageChange(key: key, oldValue: old, newValue: nil, url: url.toString()))
+                let old: String? = access.store.update(access.origin, { $0.remove(key) })
+                announce(StorageChange(key: key, oldValue: old, newValue: nil, url: access.url.toString()), kind)
             })
         })
 
         engine.define("_storageClear", {
-            [page, announce] () -> Void in
+            [frame, announce] (name: String) -> Void in
             MainActor.assumeIsolated({
-                guard let url: WebURL = page(), let origin: String = LocalStorage.origin(of: url),
-                    LocalStorage.shared.area(origin).count > 0
+                guard let kind: StorageKind = StorageKind(rawValue: name), let access: Access = Self.access(name, frame()),
+                    access.store.area(access.origin).count > 0
                 else { return }
-                LocalStorage.shared.update(origin, { $0.removeAll() })
-                announce(StorageChange(key: nil, oldValue: nil, newValue: nil, url: url.toString()))
+                access.store.update(access.origin, { $0.removeAll() })
+                announce(StorageChange(key: nil, oldValue: nil, newValue: nil, url: access.url.toString()), kind)
             })
         })
     }
 
+    // MARK: - Finding the store
+
     @MainActor
-    private static func area(of url: WebURL?) -> StorageArea {
-        guard let origin: String = LocalStorage.origin(of: url) else { return StorageArea() }
-        return LocalStorage.shared.area(origin)
+    private static func access(_ name: String, _ frame: Frame?) -> Access? {
+        guard let kind: StorageKind = StorageKind(rawValue: name), let frame: Frame, let url: WebURL = frame.url,
+            let origin: String = LocalStorage.origin(of: url)
+        else { return nil }
+        switch kind {
+        case .local: return (LocalStorage.shared, origin, url)
+        case .session: return frame.tab.map({ ($0.sessionStorage, origin, url) })
+        }
+    }
+
+    @MainActor
+    private static func area(_ name: String, _ frame: Frame?) -> StorageArea {
+        guard let access: Access = access(name, frame) else { return StorageArea() }
+        return access.store.area(access.origin)
     }
 }

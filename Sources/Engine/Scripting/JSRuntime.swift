@@ -18,8 +18,13 @@ class JSRuntime: @unchecked Sendable {
         MainActor.assumeIsolated({ StorageListeners.shared.add(self) })
     }
 
+    // HTML §12.2.1 "broadcast": local storage is shared by origin, session storage only inside
+    // one tab.
     @MainActor
-    var storageOrigin: String? { LocalStorage.origin(of: frame?.url) }
+    func sharesStorage(_ kind: StorageKind, with other: JSRuntime) -> Bool {
+        guard let origin: String = LocalStorage.origin(of: frame?.url), origin == LocalStorage.origin(of: other.frame?.url) else { return false }
+        return kind == .local || frame?.tab === other.frame?.tab
+    }
 
     func evaluate<T: ScriptArgument>(_ code: String) -> T? {
         return try? engine.evaluate(code)
@@ -59,9 +64,10 @@ class JSRuntime: @unchecked Sendable {
         report("message event", { try engine.run("window.dispatchEvent(new window.MessageEvent(__data))") })
     }
 
-    func dispatchStorage(_ change: StorageChange) {
+    func dispatchStorage(_ change: StorageChange, _ kind: StorageKind) {
         engine.setGlobal("__storageChange", change.scriptValue)
-        report("storage event", { try engine.run("__dispatchStorage(__storageChange)") })
+        engine.setGlobal("__storageKind", kind.rawValue.scriptValue)
+        report("storage event", { try engine.run("__dispatchStorage(__storageChange, __storageKind)") })
     }
 
     func dispatchLoad(_ element: DOMRef) {
@@ -681,10 +687,10 @@ class JSRuntime: @unchecked Sendable {
 
         StorageBridge(
             engine: engine,
-            page: { [weak self] in self?.frame?.url },
-            announce: { [weak self] change in
+            frame: { [weak self] in self?.frame },
+            announce: { [weak self] change, kind in
                 guard let self else { return }
-                StorageListeners.shared.broadcast(change, from: self)
+                StorageListeners.shared.broadcast(change, kind, from: self)
             }
         ).register()
 

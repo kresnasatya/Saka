@@ -55,6 +55,7 @@ public class BrowserTab: Identifiable {
     public var canGoBack: Bool { nearestLiveIndex(from: historyIndex - 1, direction: -1) != nil }
     public var canGoForward: Bool { nearestLiveIndex(from: historyIndex + 1, direction: 1) != nil }
 
+    let sessionStorage: SessionStorage = SessionStorage()
     private(set) var taskRunner: TaskRunner = TaskRunner()
     var networkTaskRunner: NetworkTaskRunner?
     weak var browser: Browser?

@@ -48,7 +48,7 @@ The process divided into 4 parts:
 - **Accessibility**: A11y tree, highlight bounds, and the speech queue.
 - **Networking**: Fetching pages and files, and the browser rules around it: cookies, HSTS, redirects, and the response cache. The platform only sends the request.
 - **Text**: `BrowserFont`, the font cache, and measured text widths.
-- **Scripting**: Page scripts: `JSRuntime` and `CanvasBridge` connect JavaScript to the DOM and the canvas. `LocalStorage` keeps what sites save with `localStorage`.
+- **Scripting**: Page scripts: `JSRuntime` and `CanvasBridge` connect JavaScript to the DOM and the canvas. `LocalStorage` and `SessionStorage` keep what sites save.
 - **PlatformInterface**: What a platform must supply to run the engine: drawing (`Renderer`, `BitmapSurface`), images, fonts, scripts, speech, and HTTP requests, plus the types passed through those protocols. `PlatformServices` holds the one the app installed.
 - **Scheduling**: Work execution.
 - **Diagnostic**: Instrumentation: `MeasureTime` (trace spans), `Profiler`

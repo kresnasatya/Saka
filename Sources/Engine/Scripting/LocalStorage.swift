@@ -3,7 +3,7 @@ import Foundation
 // MARK: - LocalStorage
 
 @MainActor
-public final class LocalStorage {
+public final class LocalStorage: StorageStore {
     public static let shared: LocalStorage = LocalStorage()
 
     private static let saveDelay: UInt64 = 500_000_000
@@ -17,8 +17,8 @@ public final class LocalStorage {
         self.folder = folder
     }
 
-    // HTML §12.2.3: a page with an opaque origin has no local storage. Saka gives all local
-    // files one shared area.
+    // HTML §12.2.2 and §12.2.3: a page with an opaque origin has no storage. Saka gives all
+    // local files one shared area.
     static func origin(of url: WebURL?) -> String? {
         guard let url: WebURL else { return nil }
         switch url.scheme {

@@ -22,7 +22,7 @@ The code is in `Scripting/`: `StorageArea` holds one origin's items, `LocalStora
 - A character outside ASCII counts as 3 to 6 bytes toward the 5 MB.
 - There is no way to clear a site's data in the app yet.
 - A frame from another site inside a page uses the same storage as when that site is opened directly.
-- No `sessionStorage`, and no `window.onstorage`; use `addEventListener`.
+- No `window.onstorage`; use `addEventListener`.
 
 ## Tests
 

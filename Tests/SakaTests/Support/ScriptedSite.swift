@@ -41,8 +41,10 @@ struct ScriptedSite: Sendable {
         return true
     }
 
-    private func reply(_ path: String) -> (status: Int, headers: [String: String], content: String) {
-        guard let body: String = files[path] else { return (404, ["content-type": "text/html"], "") }
+    private func reply(_ path: String) -> (status: Int, headers: [String: String], content: String)? {
+        guard let body: String = files[path] else {
+            return path.hasPrefix("/missing") ? (404, ["content-type": "text/html"], "") : nil
+        }
         if path == url.path {
             return (200, pageHeaders.merging(["content-type": "text/html"], uniquingKeysWith: { old, _ in old }), body)
         }
