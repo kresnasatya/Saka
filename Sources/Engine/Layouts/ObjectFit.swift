@@ -17,8 +17,8 @@ struct ObjectFit {
         return Rect(
             left: box.left + dx,
             top: box.top + dy,
-            right: box.right + dx + size.width,
-            bottom: box.bottom + dy + size.height
+            right: box.left + dx + size.width,
+            bottom: box.top + dy + size.height
         )
     }
 
