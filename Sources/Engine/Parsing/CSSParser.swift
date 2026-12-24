@@ -21,7 +21,6 @@ class CSSParser {
         "double", "groove", "ridge", "inset", "outset",
     ]
     private static let borderWidthKeywords: Set<String> = ["thin", "medium", "thick"]
-    private static let screenMediaTypes: Set<String> = ["all", "screen"]
 
     init(_ s: String, origin: CascadeOrigin = .author) {
         self.chars = Array(s)
@@ -534,62 +533,6 @@ class CSSParser {
         return selectors
     }
 
-    private func mediaQuery() throws -> String {
-        try literal("@")
-        skipWhitespace()
-        guard (try? word())?.lowercased() == "media" else { throw CSSParseError.parseError }
-        skipWhitespace()
-        if i < chars.count && chars[i] == "(" {
-            return try mediaFeature()
-        }
-        var mediaType: String = try word().lowercased()
-        if mediaType == "only" {
-            skipWhitespace()
-            mediaType = try word().lowercased()
-        }
-        guard CSSParser.screenMediaTypes.contains(mediaType) else { throw CSSParseError.parseError }
-        skipWhitespace()
-        if i < chars.count && chars[i] == "{" {
-            return MediaFeatures.anyScreen
-        }
-        guard try word().lowercased() == "and" else { throw CSSParseError.parseError }
-        skipWhitespace()
-        return try mediaFeature()
-    }
-
-    private func mediaFeature() throws -> String {
-        try literal("(")
-        skipWhitespace()
-        let prop: String = try word().lowercased()
-        skipWhitespace()
-        try literal(":")
-        skipWhitespace()
-        let val: String = try word().lowercased()
-        skipWhitespace()
-        try literal(")")
-        switch prop {
-            case "prefers-color-scheme":
-                return val
-            case "max-width", "min-width", "width":
-                return "\(prop):\(try mediaLength(val))"
-            case "forced-colors":
-                guard val == "active" || val == "none" else {
-                    throw CSSParseError.parseError
-                }
-                return "forced-colors:\(val)"
-            default:
-                throw CSSParseError.parseError
-        }
-    }
-
-    // Media Queries 4 §1.3: relative units use the initial font size, never the page's.
-    private func mediaLength(_ value: String) throws -> Double {
-        if Double(value) == 0 { return 0 }
-        let units: RelativeLengths = RelativeLengths(font: TextStyle.initial.font, document: .initial)
-        guard !RelativeLengths.isViewportRelative(value), let px: CGFloat = units.px(value) else { throw CSSParseError.parseError }
-        return Double(px)
-    }
-
     private func parseKeyframeOffset() throws -> Double {
         skipWhitespace()
         let w: String = try word()
@@ -674,27 +617,26 @@ class CSSParser {
     private static let deepestGroup: Int = 64
 
     private struct RuleGroup {
-        var media: String? = nil
+        var media: MediaQuery? = nil
         var layer: CascadeLayer? = nil
     }
 
     private struct Sheet {
-        var rules: [(String?, any CSSSelector, [String: String])] = []
+        var rules: [RuleIndex.Rule] = []
         var keyframes: [String: [Keyframe]] = [:]
         var groups: [RuleGroup] = []
     }
 
     private func readAtRule(in group: RuleGroup, into sheet: inout Sheet) throws {
-        let start: Int = i
         i += 1
         skipWhitespace()
         let keyword: String = ((try? word()) ?? "").lowercased()
         var inner: RuleGroup = group
         switch keyword {
         case "media":
-            i = start
-            inner.media = MediaFeatures.nested(try mediaQuery(), in: group.media)
-            skipWhitespace()
+            let query: MediaQuery = MediaQuery.parse(prelude())
+            guard !query.isNever else { throw CSSParseError.parseError }
+            if !query.isAlways { inner.media = query.nested(in: group.media) }
         case "supports":
             guard SupportsCondition.evaluate(prelude()) == true else { throw CSSParseError.parseError }
         case "layer":
@@ -797,7 +739,7 @@ class CSSParser {
     // MARK: - Stylesheet
 
     func parse() -> (
-        rules: [(String?, any CSSSelector, [String: String])], keyframes: [String: [Keyframe]]
+        rules: [RuleIndex.Rule], keyframes: [String: [Keyframe]]
     ) {
         var sheet: Sheet = Sheet()
         skipWhitespace()

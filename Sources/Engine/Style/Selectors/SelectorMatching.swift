@@ -10,7 +10,7 @@ func isDescendantRule(_ selector: any CSSSelector) -> Bool {
 }
 
 @MainActor
-func precomputeHas(node: DOMRef, rules: [(String?, any CSSSelector, [String: String])]) {
+func precomputeHas(node: DOMRef, rules: [RuleIndex.Rule]) {
     let allHasSelectors: [HasSelector] = rules.flatMap({ $0.1.hasSelectors })
     guard !allHasSelectors.isEmpty else { return }
 

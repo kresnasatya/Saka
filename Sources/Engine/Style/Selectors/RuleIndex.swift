@@ -1,7 +1,7 @@
 import Foundation
 
 struct RuleIndex {
-    typealias Rule = (String?, any CSSSelector, [String: String])
+    typealias Rule = (MediaQuery?, any CSSSelector, [String: String])
 
     let orderedRules: [Rule]
     let hoverAncestorSelectors: [any CSSSelector]

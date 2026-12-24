@@ -433,7 +433,7 @@ class Frame {
     private func applyStyles(bodies: [(index: Int, url: WebURL, body: String)]) {
         for (_, styleURL, body) in bodies.sorted(by: { $0.index < $1.index }) {
             state.document.resources.loadedStylesheets[styleURL.toString()] = body
-            let parsed: (rules: [(String?, any CSSSelector, [String : String])], keyframes: [String : [Keyframe]]) = CSSParser(body).parse()
+            let parsed: (rules: [RuleIndex.Rule], keyframes: [String : [Keyframe]]) = CSSParser(body).parse()
             appendStyleRules(parsed.rules)
             mergeKeyframes(parsed.keyframes)
         }
@@ -442,7 +442,7 @@ class Frame {
             $0.tag == "style"
         }) {
             let css: String = styleNode.children.compactMap({ $0.text }).map(\.text).joined()
-            let parsed: (rules: [(String?, any CSSSelector, [String : String])], keyframes: [String : [Keyframe]]) = CSSParser(css).parse()
+            let parsed: (rules: [RuleIndex.Rule], keyframes: [String : [Keyframe]]) = CSSParser(css).parse()
             appendStyleRules(parsed.rules)
             mergeKeyframes(parsed.keyframes)
         }
@@ -817,13 +817,13 @@ class Frame {
             {
                 let styleURL: WebURL = url.resolve(href)
                 guard allowedRequest(styleURL), let body: String = stylesheetText(at: styleURL) else { continue }
-                let parsed: (rules: [(String?, any CSSSelector, [String : String])], keyframes: [String : [Keyframe]]) = CSSParser(body).parse()
+                let parsed: (rules: [RuleIndex.Rule], keyframes: [String : [Keyframe]]) = CSSParser(body).parse()
                 appendStyleRules(parsed.rules)
                 mergeKeyframes(parsed.keyframes)
             }
             if el.tag == "style" {
                 let css: String = el.children.compactMap({ $0.text }).map(\.text).joined()
-                let parsed: (rules: [(String?, any CSSSelector, [String : String])], keyframes: [String : [Keyframe]]) = CSSParser(css).parse()
+                let parsed: (rules: [RuleIndex.Rule], keyframes: [String : [Keyframe]]) = CSSParser(css).parse()
                 appendStyleRules(parsed.rules)
                 mergeKeyframes(parsed.keyframes)
             }
@@ -891,7 +891,7 @@ class Frame {
 
             browser?.measure.start("BrowserTab.style.apply")
             let media: MediaFeatures = currentMedia()
-            let flipped: Set<String> = flippedMediaQueries(media)
+            let flipped: Set<MediaQuery> = flippedMediaQueries(media)
             recordMediaMatches(media)
             browser?.measure.start("BrowserTab.style.scope")
             let scoped: (scope: StyleScope?, snapshot: StyleSnapshot?) =
@@ -2338,8 +2338,8 @@ class Frame {
         )
     }
 
-    private func flippedMediaQueries(_ media: MediaFeatures) -> Set<String> {
-        var flipped: Set<String> = []
+    private func flippedMediaQueries(_ media: MediaFeatures) -> Set<MediaQuery> {
+        var flipped: Set<MediaQuery> = []
         for query in state.document.sheets.index.media.queries where state.document.sheets.index.media.matches[query] != media.matches(query) {
             flipped.insert(query)
         }
@@ -2368,11 +2368,11 @@ class Frame {
     }
 
     private func scopedStyleScope(
-        _ flipped: Set<String>
+        _ flipped: Set<MediaQuery>
     ) -> (scope: StyleScope?, snapshot: StyleSnapshot?) {
         var selectors: [any CSSSelector] = []
         for rule in state.document.sheets.index.list.sorted {
-            guard let query: String = rule.0, flipped.contains(query) else { continue }
+            guard let query: MediaQuery = rule.0, flipped.contains(query) else { continue }
             selectors.append(rule.1)
         }
         profiler.count("style.scope.rules", by: selectors.count)
@@ -2399,7 +2399,7 @@ class Frame {
     }
 }
 
-let defaultStyleSheet: [(String?, any CSSSelector, [String: String])] = {
+let defaultStyleSheet: [RuleIndex.Rule] = {
     guard let url = EngineResources.bundle.url(forResource: "browser", withExtension: "css"),
         let source = try? String(contentsOf: url, encoding: .utf8)
     else { return [] }

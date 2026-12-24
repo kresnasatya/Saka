@@ -8,7 +8,7 @@ struct SVGStylesheet {
 
     init(_ document: SVGDocument) {
         let usable: [RuleIndex.Rule] = CSSParser(document.css).parse().rules
-            .filter({ ($0.0 == nil || $0.0 == MediaFeatures.anyScreen) && $0.1.hasSelectors.isEmpty })
+            .filter({ $0.0 == nil && $0.1.hasSelectors.isEmpty })
         self.rules = CascadeOrder.sorted(usable).map({ (selector: $0.1, body: $0.2) })
         self.snapshot = Self.snapshot(of: rules.isEmpty ? [] : document.elements)
     }

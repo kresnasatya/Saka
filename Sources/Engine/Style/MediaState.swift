@@ -1,8 +1,8 @@
 import Foundation
 
 struct MediaState {
-    var queries: Set<String>
-    var matches: [String: Bool]
+    var queries: Set<MediaQuery>
+    var matches: [MediaQuery: Bool]
 
     init() {
         self.queries = []
