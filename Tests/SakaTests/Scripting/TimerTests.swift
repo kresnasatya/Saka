@@ -98,6 +98,65 @@ struct TimerTests {
         }
     }
 
+    @Test func aStringRunsAsAGlobalScript() async throws {
+        try await open { tab in
+            tab.rootFrame.js.run(script: "test", code: """
+                (function () {
+                    var hidden = 1;
+                    setTimeout("var scope = typeof hidden; const kept = 'yes'; var ran = true;", 1, 'ignored');
+                })();
+            """)
+            #expect(await wait(tab, "typeof ran !== 'undefined'"))
+            #expect(tab.rootFrame.js.evaluate("[scope, kept].join('|')") == "undefined|yes")
+        }
+    }
+
+    @Test func aStringIntervalRepeatsUntilCleared() async throws {
+        try await open { tab in
+            tab.rootFrame.js.run(script: "test", code: """
+                var count = 0;
+                var id = setInterval("count += 1; if (count === 3) clearInterval(id);", 1);
+            """)
+            #expect(await wait(tab, "count >= 3"))
+        }
+    }
+
+    @Test func aClearedStringTimeoutNeverRuns() async throws {
+        try await open { tab in
+            tab.rootFrame.js.run(script: "test", code: """
+                var ran = false, done = false;
+                clearTimeout(setTimeout("ran = true", 1));
+                setTimeout("done = true", 100);
+            """)
+            #expect(await wait(tab, "done"))
+            #expect(tab.rootFrame.js.evaluate("ran") == false)
+        }
+    }
+
+    @Test func anObjectIsTurnedIntoCodeWhenTheTimerIsSet() async throws {
+        try await open { tab in
+            tab.rootFrame.js.run(script: "test", code: """
+                var got = '', text = "got = 'first'";
+                setTimeout({ toString: function () { return text; } }, 1);
+                text = "got = 'second'";
+            """)
+            #expect(await wait(tab, "got !== ''"))
+            #expect(tab.rootFrame.js.evaluate("got") == "first")
+        }
+    }
+
+    @Test(arguments: ["'if ('", "'missingName()'", "\"throw new Error('expected by TimerTests')\"", "''", "null", "undefined"])
+    func aBadStringDoesNotStopTheNextTimer(handler: String) async throws {
+        try await open { tab in
+            tab.rootFrame.js.run(script: "test", code: """
+                var ran = false;
+                setTimeout(\(handler), 1);
+                setTimeout("ran = true", 20);
+            """)
+            #expect(await wait(tab, "ran"))
+        }
+    }
+
     @Test func aTimeoutThatThrowsDoesNotStopTheNextOne() async throws {
         try await open { tab in
             tab.rootFrame.js.run(script: "test", code: """

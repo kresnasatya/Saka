@@ -110,6 +110,18 @@ struct ContentSecurityPolicyTests {
         #expect(policy.allows(WebURL("https://b.com/x"), for: .script(nonce: "", isParserInserted: false)))
     }
 
+    @Test(arguments: [
+        ("", true), ("img-src 'none'", true), ("script-src 'unsafe-eval'", true), ("script-src 'UNSAFE-EVAL'", true),
+        ("script-src 'self'", false), ("script-src *", false), ("script-src 'none'", false), ("script-src", false),
+        ("default-src 'self'", false), ("default-src 'unsafe-eval'", true),
+        ("default-src 'none'; script-src 'unsafe-eval'", true), ("default-src 'unsafe-eval'; script-src 'self'", false),
+        ("script-src-elem 'none'", true), ("script-src-elem 'unsafe-eval'; script-src 'self'", false),
+        ("script-src 'unsafe-eval', script-src 'self'", false), ("script-src unsafe-eval", false),
+    ])
+    func runningTextAsCode(header: String, expected: Bool) {
+        #expect(Self.policy(header).allowsStringCompilation == expected)
+    }
+
     private static func policy(_ header: String) -> ContentSecurityPolicyList {
         return ContentSecurityPolicyList(header: header, page: WebURL(page))
     }

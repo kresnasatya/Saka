@@ -732,6 +732,10 @@ class Frame {
         return state.document.resources.network.contentSecurityPolicy.allows(url, for: destination)
     }
 
+    var allowsStringCompilation: Bool {
+        return state.document.resources.network.contentSecurityPolicy.allowsStringCompilation
+    }
+
     private func frameBlockMessage(headers: [String: String]) -> String? {
         guard let parentFrame else { return nil }
         let options: XFrameOptions = XFrameOptions(header: headers["x-frame-options"])

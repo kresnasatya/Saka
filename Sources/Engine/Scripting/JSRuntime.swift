@@ -552,6 +552,17 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
+        engine.define("__allowsStringCompilation", {
+            [weak self] () -> Bool in
+            guard let frame = self?.frame else { return false }
+            return MainActor.assumeIsolated({ frame.allowsStringCompilation })
+        })
+
+        engine.define("__runTimerCode", {
+            [weak self] (code: String) -> Void in
+            self?.run(script: "timer string", code: code)
+        })
+
         engine.define("__setTimeout", {
             [weak self] (handle: Int, time: Double) -> Void in
             let delay: Double = time / 1000.0

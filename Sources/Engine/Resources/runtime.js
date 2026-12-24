@@ -1036,19 +1036,27 @@ function requestAnimationFrame(callback) {
 var __timers = { __proto__: null };
 var __timerHandleCounter = 0;
 
-function __addTimer(callback, args) {
+function __timerCallback(handler) {
+  if (typeof handler === "function") return handler;
+  var code = `${handler}`;
+  return __allowsStringCompilation() ? function () { __runTimerCode(code); } : null;
+}
+
+function __addTimer(handler, args) {
+  var callback = __timerCallback(handler);
+  if (!callback) return 0;
   var handle = ++__timerHandleCounter;
   __timers[handle] = { callback: callback, args: args };
   return handle;
 }
 
 function __callTimer(timer) {
-  if (timer && timer.callback) timer.callback.apply(window, timer.args);
+  if (timer) timer.callback.apply(window, timer.args);
 }
 
-function setTimeout(callback, time_delta, ...args) {
-  var handle = __addTimer(callback, args);
-  __setTimeout(handle, Math.max(0, time_delta | 0));
+function setTimeout(handler, time_delta, ...args) {
+  var handle = __addTimer(handler, args);
+  if (handle) __setTimeout(handle, Math.max(0, time_delta | 0));
   return handle;
 }
 
@@ -1062,9 +1070,9 @@ function __runSetTimeout(handle) {
   __callTimer(timer);
 }
 
-function setInterval(callback, time_delta, ...args) {
-  var handle = __addTimer(callback, args);
-  __setInterval(handle, Math.max(4, time_delta | 0));
+function setInterval(handler, time_delta, ...args) {
+  var handle = __addTimer(handler, args);
+  if (handle) __setInterval(handle, Math.max(4, time_delta | 0));
   return handle;
 }
 

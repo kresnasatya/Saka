@@ -31,4 +31,10 @@ struct ContentSecurityPolicy {
         }
         return sources.contains(where: { $0.matches(url, from: page) })
     }
+
+    // CSP Level 3 §4.4.1: script-src decides, or default-src when there is no script-src.
+    var allowsStringCompilation: Bool {
+        guard let sources: [CSPSourceExpression] = directives["script-src"] ?? directives["default-src"] else { return true }
+        return sources.contains(.unsafeEval)
+    }
 }

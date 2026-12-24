@@ -6,6 +6,7 @@ enum CSPSourceExpression: Equatable {
     case any
     case selfOrigin
     case strictDynamic
+    case unsafeEval
     case nonce(String)
     case scheme(String)
     case host(CSPHostSource)
@@ -20,6 +21,8 @@ enum CSPSourceExpression: Equatable {
             self = .selfOrigin
         } else if lowered == "'strict-dynamic'" {
             self = .strictDynamic
+        } else if lowered == "'unsafe-eval'" {
+            self = .unsafeEval
         } else if lowered.hasPrefix("'nonce-"), lowered.hasSuffix("'") {
             let value: String = String(text.dropFirst("'nonce-".count).dropLast())
             guard !value.isEmpty else { return nil }
@@ -44,7 +47,7 @@ enum CSPSourceExpression: Equatable {
             return CSPHostSource.scheme(scheme, matches: url.scheme)
         case .host(let host):
             return host.matches(url, from: page)
-        case .strictDynamic, .nonce:
+        case .strictDynamic, .unsafeEval, .nonce:
             return false
         }
     }

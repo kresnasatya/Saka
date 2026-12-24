@@ -67,6 +67,20 @@ struct ContentSecurityPolicyLoadTests {
         }
     }
 
+    @Test(arguments: [("script-src 'self'", false), ("script-src 'self' 'unsafe-eval'", true)], ["setTimeout", "setInterval"])
+    func stringsGivenToTimers(policy: (String, Bool), timer: String) async throws {
+        try await open("<html><body><p>x</p></body></html>", policy: policy.0) { tab in
+            tab.rootFrame.js.run(script: "test", code: """
+                var ran = false, done = false;
+                var id = \(timer)("ran = true; clearInterval(id)", 1);
+                setTimeout(function () { done = true; }, 100);
+            """)
+            #expect(await ScriptedSite.wait({ tab.rootFrame.js.evaluate("done") == true }))
+            #expect(tab.rootFrame.js.evaluate("ran") == policy.1)
+            #expect(tab.rootFrame.js.evaluate("id > 0") == policy.1)
+        }
+    }
+
     @Test func thePolicyDoesNotFollowToTheNextPage() async throws {
         let site: ScriptedSite = ScriptedSite(
             files: [

@@ -22,4 +22,9 @@ struct ContentSecurityPolicyList {
         guard let page: WebURL, url.scheme != "about" else { return true }
         return policies.allSatisfy({ $0.allows(url, for: destination, from: page) })
     }
+
+    // CSP Level 3 §4.4.1: every policy has to allow running text as code.
+    var allowsStringCompilation: Bool {
+        return policies.allSatisfy({ $0.allowsStringCompilation })
+    }
 }
