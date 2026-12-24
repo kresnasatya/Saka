@@ -14,7 +14,7 @@ enum RasterEffectCache {
 
     private static func bitmap(_ layer: RasterLayer, target: RasterTarget, blur: CGFloat) -> (any BrowserImage)? {
         let bounds: Rect = layer.compositedBounds()
-        let size: CGSize = CGSize(width: bounds.right - bounds.left, height: bounds.bottom - bounds.top)
+        let size: Size = Size(width: bounds.width, height: bounds.height)
         guard size.width > 0, size.height > 0 else { return nil }
         return BitmapRenderer.render(size: size, target: target, { renderer in
             if blur > 0 {

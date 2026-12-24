@@ -85,7 +85,7 @@ public class BrowserTab: Identifiable {
         guard let focused = focusedFrame.focus else { return nil }
         return focusedFrame.dom.ref(focused).element
     }
-    var pendingHover: CGPoint? = nil
+    var pendingHover: Point? = nil
     public private(set) var cursor: CursorKind = .auto
     var presentation: TabPresentation = .empty
     private(set) var accessibilityTree: AccessibilityNode? = nil
@@ -528,7 +528,7 @@ public class BrowserTab: Identifiable {
 
     public func hover(x: CGFloat, y: CGFloat) {
         let zoom: CGFloat = rootFrame.pageZoom
-        pendingHover = CGPoint(x: x / zoom, y: y / zoom)
+        pendingHover = Point(x: x / zoom, y: y / zoom)
         rootFrame.setNeedsHoverCheck()
     }
 

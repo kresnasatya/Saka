@@ -24,8 +24,8 @@ class Frame {
     private var layoutJobKey: LayoutJobKey?
     private var viewportGeometryPending: Bool = false
     private var hoversText: Bool = false
-    private var layoutSize: CGSize = .zero
-    private(set) var paintedLayoutSize: CGSize = .zero
+    private var layoutSize: Size = .zero
+    private(set) var paintedLayoutSize: Size = .zero
     private(set) var textSelection: TextSelection?
 
     var tab: BrowserTab? { links.tab }
@@ -848,7 +848,7 @@ class Frame {
     // MARK: - Render
 
     var isLayoutInFlight: Bool { layoutInFlight }
-    var installedLayoutSize: CGSize { layoutSize }
+    var installedLayoutSize: Size { layoutSize }
     var needsPaint: Bool { state.display.paint.isNeeded }
 
     var layoutBlocksPaint: Bool {
@@ -1060,7 +1060,7 @@ class Frame {
                     pageZoom: pageZoom
                 )
             })
-            layoutSize = CGSize(width: frameWidth, height: frameHeight)
+            layoutSize = Size(width: frameWidth, height: frameHeight)
             profiler.measure("layout.effects", {
                 applyLayoutEffects(box.tree.takeEffects())
             })
@@ -1390,7 +1390,7 @@ class Frame {
         let width: CGFloat = frameWidth
         let pageZoom: CGFloat = self.pageZoom
         layoutJobKey = LayoutJobKey(
-            size: CGSize(width: width, height: frameHeight),
+            size: Size(width: width, height: frameHeight),
             zoom: pageZoom,
             targetsRevision: state.layout.targets.revision
         )
@@ -1436,7 +1436,7 @@ class Frame {
             return false
         }
         let viewportMoved: Bool = job.isStale(
-            currentSize: CGSize(width: frameWidth, height: frameHeight),
+            currentSize: Size(width: frameWidth, height: frameHeight),
             currentZoom: pageZoom
         )
         layoutSize = job.size
@@ -2334,7 +2334,7 @@ class Frame {
                 prefersDark: tab?.prefersDark ?? false,
                 usesForcedColors: tab?.forcedColors ?? false
             ),
-            viewport: CGSize(width: frameWidth, height: frameHeight)
+            viewport: Size(width: frameWidth, height: frameHeight)
         )
     }
 

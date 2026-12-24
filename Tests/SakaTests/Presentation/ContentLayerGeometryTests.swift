@@ -5,8 +5,8 @@ import Testing
 
 @Suite
 struct ContentLayerGeometryTests {
-    private let view: CGSize = CGSize(width: 1440, height: 703)
-    private let smallerView: CGSize = CGSize(width: 1300, height: 703)
+    private let view: Size = Size(width: 1440, height: 703)
+    private let smallerView: Size = Size(width: 1300, height: 703)
 
     private func shownState(page: CGFloat) -> ContentPresentationState {
         var state = ContentPresentationState()

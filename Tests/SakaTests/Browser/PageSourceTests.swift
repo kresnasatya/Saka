@@ -26,7 +26,7 @@ struct PageSourceTests {
         }) {
             let browser: Browser = Browser()
             browser.usesAsyncLayout = false
-            browser.resize(to: CGSize(width: 800, height: 600))
+            browser.resize(to: Size(width: 800, height: 600))
             browser.newTab(WebURL("https://\(host)\(pagePath)"))
             browser.pauseAnimationTimer()
             let tab: BrowserTab = try #require(browser.activeTab)

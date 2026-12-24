@@ -13,7 +13,7 @@ extension LayoutTree {
         var x: CGFloat = x
         var y: CGFloat = y
 
-        if let t: CGPoint = inputs.style(domID(of: id)).visual.effects.translation {
+        if let t: Point = inputs.style(domID(of: id)).visual.effects.translation {
             x -= t.x
             y -= t.y
         }

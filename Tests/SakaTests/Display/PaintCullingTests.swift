@@ -137,8 +137,8 @@ struct PaintCullingTests {
         let moved: ElementRef = try #require(page.firstElement(id: "moved"))
         page.frame.addAnimation(TransformAnimation(
             animatedProperty: .transform,
-            oldPoint: CGPoint.zero,
-            newPoint: CGPoint(x: 0, y: 3700),
+            oldPoint: Point.zero,
+            newPoint: Point(x: 0, y: 3700),
             timing: FrameTiming(totalFrames: 60, easing: .linear)
         ), to: moved.ref)
         page.frame.setNeedsPaint()

@@ -35,6 +35,26 @@ import Testing
         #expect(!r.containsPoint(200, 25))
     }
 
+    // MARK: - origin and size
+    @Test func originAndSizeBecomeEdges() {
+        let r: Rect = Rect(origin: Point(x: 256, y: 10), size: Size(width: 256, height: 40))
+        #expect(r == Rect(left: 256, top: 10, right: 512, bottom: 50))
+    }
+
+    @Test func sizeAndCentreAwayFromTheOrigin() {
+        let r: Rect = Rect(left: 256, top: 10, right: 512, bottom: 50)
+        #expect(r.width == 256)
+        #expect(r.height == 40)
+        #expect(r.midX == 384)
+        #expect(r.midY == 30)
+    }
+
+    @Test func intersectionOfSeparateRectsIsEmpty() {
+        let r: Rect = Rect(left: 0, top: 0, right: 100, bottom: 10).intersect(Rect(left: 200, top: 0, right: 300, bottom: 10))
+        #expect(r.isEmpty)
+        #expect(r.width == -100)
+    }
+
     // MARK: - cgRect (convert conversion to CoreGraphics)
     @Test func cgRectConversion() {
         let r = Rect(left: 10, top: 20, right: 60, bottom: 80)

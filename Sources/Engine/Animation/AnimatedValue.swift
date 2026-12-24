@@ -4,7 +4,7 @@ enum AnimatedValue: Equatable {
     case number(Double)
     case length(CGFloat)
     case color(BrowserColor)
-    case transform(CGPoint)
+    case transform(Point)
 
     init?(css: String, property: StyleProperty) {
         switch property {

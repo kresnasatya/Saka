@@ -9,7 +9,7 @@ struct BrowserChangeNoticeTests {
     private func makeBrowser() -> Browser {
         let browser: Browser = Browser(tracePath: NSTemporaryDirectory() + "notice-\(UUID().uuidString).trace")
         browser.usesAsyncLayout = false
-        browser.resize(to: CGSize(width: 400, height: 300))
+        browser.resize(to: Size(width: 400, height: 300))
         return browser
     }
 

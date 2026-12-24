@@ -670,7 +670,7 @@ struct LayoutTree: @unchecked Sendable {
         for field in Self.textMetricFields where used & field.mask == 0 {
             markUsed(field, at: id)
         }
-        let oldSize: CGSize = self[node: id].state.fields.geometry.size
+        let oldSize: Size = self[node: id].state.fields.geometry.size
         let oldAscent: CGFloat = self[node: id].state.fields.inlineText.ascent
         let oldDescent: CGFloat = self[node: id].state.fields.inlineText.descent
 
@@ -909,7 +909,7 @@ extension LayoutTree {
         var rect: Rect = selfRect(id)
         var current: NodeID? = domID(of: id)
         while let node = current {
-            if let t: CGPoint = inputs.style(node).visual.effects.translation {
+            if let t: Point = inputs.style(node).visual.effects.translation {
                 rect = Rect(
                     left: rect.left + t.x,
                     top: rect.top + t.y,

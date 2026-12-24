@@ -2,9 +2,9 @@ import Foundation
 
 public struct PreviewFit: Equatable, Sendable {
     public let scale: CGFloat
-    public let scaledSize: CGSize
+    public let scaledSize: Size
 
-    public init(old: CGSize, new: CGSize, scale contentScale: ContentScale) {
+    public init(old: Size, new: Size, scale contentScale: ContentScale) {
         guard old.width > 0, old.height > 0, new.width > 0, new.height > 0 else {
             self.scale = 1
             self.scaledSize = old
@@ -16,7 +16,7 @@ public struct PreviewFit: Equatable, Sendable {
             tileDevicePixels: TileGrid(scale: contentScale).devicePixels
         )
         self.scale = scale
-        self.scaledSize = CGSize(width: old.width * scale, height: old.height * scale)
+        self.scaledSize = Size(width: old.width * scale, height: old.height * scale)
     }
 
     private static func wholeTileScale(_ scale: CGFloat, tileDevicePixels: CGFloat) -> CGFloat {

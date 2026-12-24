@@ -3,10 +3,10 @@ import Foundation
 public struct ContentPresentationState {
     public enum Decision: Equatable {
         case bind
-        case preview(from: CGSize)
+        case preview(from: Size)
     }
 
-    public private(set) var baseViewSize: CGSize?
+    public private(set) var baseViewSize: Size?
     public private(set) var shownContentWidth: CGFloat?
     public private(set) var shownPage: CGFloat?
     private var lastRevision: PresentedRevision?
@@ -15,8 +15,8 @@ public struct ContentPresentationState {
 
     public mutating func decide(
         revision: PresentedRevision,
-        viewSize: CGSize,
-        layoutSize: CGSize,
+        viewSize: Size,
+        layoutSize: Size,
         stagingLayers: Bool
     ) -> Decision {
         if !Self.fitsView(layoutSize: layoutSize, viewSize: viewSize) {
@@ -24,13 +24,13 @@ public struct ContentPresentationState {
             lastRevision = revision
             let shownWidth: CGFloat = shownContentWidth ?? contentWidth
             return .preview(
-                from: CGSize(width: shownWidth, height: viewSize.height)
+                from: Size(width: shownWidth, height: viewSize.height)
             )
         }
         if stagingLayers, let shownWidth: CGFloat = shownContentWidth, !Self.sameWidth(shownWidth, viewSize.width) {
             lastRevision = revision
             return .preview(
-                from: CGSize(width: shownWidth, height: viewSize.height)
+                from: Size(width: shownWidth, height: viewSize.height)
             )
         }
         lastRevision = revision
@@ -38,7 +38,7 @@ public struct ContentPresentationState {
         return .bind
     }
 
-    public mutating func didShow(layoutSize: CGSize, viewSize: CGSize, page: CGFloat) {
+    public mutating func didShow(layoutSize: Size, viewSize: Size, page: CGFloat) {
         shownContentWidth = Self.contentWidth(layoutSize: layoutSize, viewSize: viewSize)
         shownPage = page
     }
@@ -48,7 +48,7 @@ public struct ContentPresentationState {
         return shownPage
     }
 
-    public static func fitsView(layoutSize: CGSize, viewSize: CGSize) -> Bool {
+    public static func fitsView(layoutSize: Size, viewSize: Size) -> Bool {
         return sameWidth(contentWidth(layoutSize: layoutSize, viewSize: viewSize), viewSize.width)
     }
 
@@ -61,11 +61,11 @@ public struct ContentPresentationState {
         return abs(a - b) < 0.5
     }
 
-    private static func contentWidth(layoutSize: CGSize, viewSize: CGSize) -> CGFloat {
+    private static func contentWidth(layoutSize: Size, viewSize: Size) -> CGFloat {
         return layoutSize.width > 0 ? layoutSize.width : viewSize.width
     }
 
-    public mutating func decide(revision: PresentedRevision, viewSize: CGSize) -> Decision {
+    public mutating func decide(revision: PresentedRevision, viewSize: Size) -> Decision {
         let sameContent: Bool = lastRevision?.content == revision.content
         if sameContent, let baseViewSize, baseViewSize != viewSize {
             lastRevision = revision

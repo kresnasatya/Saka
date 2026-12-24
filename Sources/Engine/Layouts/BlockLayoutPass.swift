@@ -560,7 +560,7 @@ extension LayoutTree {
 
         var frameY: CGFloat
         var besideFloats: Bool = false
-        let anchor: CGPoint? = floating.side != .none ? self[document: rootID].floats.anchors[id] : nil
+        let anchor: Point? = floating.side != .none ? self[document: rootID].floats.anchors[id] : nil
         if isAbsolute, let t = style.flags.top {
             let padTop: CGFloat = !hasExtraNodes(id)
                 ? style.box.padding.left * zoomValue
@@ -590,7 +590,7 @@ extension LayoutTree {
                 let flowTop: CGFloat = frameY - ownTop - ownBorder.top - padTop
                 let marginBoxWidth: CGFloat = marginLeft + ownBorder.horizontal + padHorizontal
                     + frameWidth + marginRight
-                let origin: CGPoint = anchor ?? floatPlacer(for: id, top: flowTop).origin(
+                let origin: Point = anchor ?? floatPlacer(for: id, top: flowTop).origin(
                     side: floating.side,
                     width: marginBoxWidth,
                     top: flowTop,
@@ -1118,7 +1118,7 @@ extension LayoutTree {
             }
         }
         let floating: LayoutStyle.Floating = blockFloating(float)
-        let origin: CGPoint = floatPlacer(inside: id, top: top, own: own).origin(
+        let origin: Point = floatPlacer(inside: id, top: top, own: own).origin(
             side: floating.side,
             width: marginBoxWidth,
             top: top,

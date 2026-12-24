@@ -27,7 +27,7 @@ final class CanvasRenderingContext2D {
 
     private static func makeSurface(width: CGFloat, height: CGFloat, scale: CGFloat) -> (any BitmapSurface)? {
         return PlatformServices.backend.makeBitmapSurface(
-            size: CGSize(width: width, height: height), target: RasterTarget(scale: scale)
+            size: Size(width: width, height: height), target: RasterTarget(scale: scale)
         )
     }
 
@@ -152,7 +152,7 @@ final class CanvasRenderingContext2D {
     func drawImage(_ image: any BrowserImage, source: Rect?, dest: Rect) {
         let cropped: (any BrowserImage)?
         if let source: Rect = source {
-            cropped = image.cropped(to: source.cgRect)
+            cropped = image.cropped(to: source)
         } else {
             cropped = image
         }

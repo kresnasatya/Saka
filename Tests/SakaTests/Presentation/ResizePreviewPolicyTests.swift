@@ -7,7 +7,7 @@ import Testing
 struct ResizePreviewPolicyTests {
 
     private let start: Date = Date(timeIntervalSinceReferenceDate: 1000)
-    private let initialSize: CGSize = CGSize(width: 800, height: 600)
+    private let initialSize: Size = Size(width: 800, height: 600)
 
     @Test func fastFrameLaysOutImmediately() {
         var policy: ResizePreviewPolicy = ResizePreviewPolicy()
@@ -29,7 +29,7 @@ struct ResizePreviewPolicyTests {
         let first: Bool = policy.presentPreview(size: initialSize, now: now.addingTimeInterval(0.01))
         let repeated: Bool = policy.presentPreview(size: initialSize, now: now.addingTimeInterval(0.02))
         let resized: Bool = policy.presentPreview(
-            size: CGSize(width: 820, height: 600),
+            size: Size(width: 820, height: 600),
             now: now.addingTimeInterval(0.03)
         )
         let allowed: Bool = policy.allowsLayout(now: now.addingTimeInterval(0.04))

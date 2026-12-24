@@ -10,9 +10,9 @@ struct ScrollbarTrackTests {
     @Test func pressBelowTheThumbScrollsDownOnePage() async throws {
         let page: ScrollbarTestPage = try await ScrollbarTestPage.open()
         defer { page.close() }
-        let thumb: CGRect = try #require(page.browser.activeSidebar?.frame)
+        let thumb: Rect = try #require(page.browser.activeSidebar?.frame)
 
-        #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.maxY + 100))
+        #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.bottom + 100))
 
         #expect(page.frame.scroll == 560)
     }
@@ -22,9 +22,9 @@ struct ScrollbarTrackTests {
         defer { page.close() }
         page.browser.activeTab?.scrollTo(offset: 2000)
         try #require(await page.settle())
-        let thumb: CGRect = try #require(page.browser.activeSidebar?.frame)
+        let thumb: Rect = try #require(page.browser.activeSidebar?.frame)
 
-        #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.minY - 10))
+        #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.top - 10))
 
         #expect(page.frame.scroll == 1440)
     }
@@ -34,8 +34,8 @@ struct ScrollbarTrackTests {
         defer { page.close() }
         page.browser.activeTab?.scrollTo(offset: page.frame.maxScroll - 100)
         try #require(await page.settle())
-        let thumb: CGRect = try #require(page.browser.activeSidebar?.frame)
-        try #require(thumb.maxY < 599)
+        let thumb: Rect = try #require(page.browser.activeSidebar?.frame)
+        try #require(thumb.bottom < 599)
 
         #expect(page.browser.pressScrollbar(x: thumb.midX, y: 599))
 
@@ -45,7 +45,7 @@ struct ScrollbarTrackTests {
     @Test func pressesFasterThanTheRepaintEachAddAPage() async throws {
         let page: ScrollbarTestPage = try await ScrollbarTestPage.open()
         defer { page.close() }
-        let thumb: CGRect = try #require(page.browser.activeSidebar?.frame)
+        let thumb: Rect = try #require(page.browser.activeSidebar?.frame)
 
         for _ in 0..<5 {
             #expect(page.browser.pressScrollbar(x: thumb.midX, y: 590))
@@ -58,9 +58,9 @@ struct ScrollbarTrackTests {
     @Test func draggingAfterATrackPressDoesNotMoveThePage() async throws {
         let page: ScrollbarTestPage = try await ScrollbarTestPage.open()
         defer { page.close() }
-        let thumb: CGRect = try #require(page.browser.activeSidebar?.frame)
+        let thumb: Rect = try #require(page.browser.activeSidebar?.frame)
 
-        #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.maxY + 100))
+        #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.bottom + 100))
         page.browser.dragScrollbar(y: 0)
 
         #expect(page.browser.isPressingScrollbar)
@@ -76,9 +76,9 @@ struct ScrollbarTrackTests {
         defer { page.close() }
         page.browser.setZoom(2)
         try #require(await page.settle())
-        let thumb: CGRect = try #require(page.browser.activeSidebar?.frame)
+        let thumb: Rect = try #require(page.browser.activeSidebar?.frame)
 
-        #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.maxY + 100))
+        #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.bottom + 100))
 
         #expect(page.frame.scroll == 280)
     }

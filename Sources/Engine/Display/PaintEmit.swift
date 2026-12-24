@@ -364,7 +364,7 @@ func openIframeScopes(
     ops.append(.beginEffect(blend))
 
     let transform: EffectScope = session.makeScope(
-        .transform(CGPoint(x: iframe.inner.left, y: iframe.inner.top - scroll)),
+        .transform(Point(x: iframe.inner.left, y: iframe.inner.top - scroll)),
         node: node.links.dom,
         animatedTransform: false
     ).placed(rect: rect)

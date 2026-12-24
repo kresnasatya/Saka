@@ -19,14 +19,14 @@ struct SelectionPaintTests {
         }
     }
 
-    private func press(_ page: LayoutTestPage, _ point: CGPoint, clickCount: Int = 1) {
+    private func press(_ page: LayoutTestPage, _ point: Point, clickCount: Int = 1) {
         page.frame.pressText(x: point.x, y: point.y, clickCount: clickCount)
     }
 
     @Test func selectedWordPaintsAHighlightBehindItsText() throws {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>hello world</p>", rules: Self.rules)
-        let start: CGPoint = page.textPoint("world", offset: 0)
-        let end: CGPoint = page.textPoint("world", offset: 5)
+        let start: Point = page.textPoint("world", offset: 0)
+        let end: Point = page.textPoint("world", offset: 5)
 
         press(page, start, clickCount: 2)
         page.frame.paint()
@@ -50,8 +50,8 @@ struct SelectionPaintTests {
 
     @Test func highlightCoversTheSpaceBetweenSelectedWords() {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>hello world</p>", rules: Self.rules)
-        let helloEnd: CGPoint = page.textPoint("hello", offset: 5)
-        let worldStart: CGPoint = page.textPoint("world", offset: 0)
+        let helloEnd: Point = page.textPoint("hello", offset: 5)
+        let worldStart: Point = page.textPoint("world", offset: 0)
 
         press(page, page.textPoint("hello", offset: 0))
         page.frame.dragText(x: worldStart.x + 1, y: worldStart.y)
@@ -95,8 +95,8 @@ struct SelectionPaintTests {
         try #require(lines.contains(where: { line in
             page.tree.currentInlineBoxes(line) != nil && !page.tree.childrenIDs(of: line).contains(where: { page.tree.isText($0) })
         }))
-        let start: CGPoint = page.textPoint("gamma", offset: 0)
-        let end: CGPoint = page.textPoint("gamma", offset: 5)
+        let start: Point = page.textPoint("gamma", offset: 0)
+        let end: Point = page.textPoint("gamma", offset: 5)
 
         press(page, page.textPoint("gamma", offset: 2), clickCount: 2)
         page.frame.paint()

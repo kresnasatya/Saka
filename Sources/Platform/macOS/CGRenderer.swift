@@ -6,11 +6,11 @@ import Foundation
 
 public final class CGRenderer: Renderer {
     private let cg: CGContext
-    private let canvasSize: CGSize
+    private let canvasSize: Size
     private let target: RasterTarget
     private static let ciContext: CIContext = CIContext(options: nil)
 
-    init(cg: CGContext, canvasSize: CGSize, target: RasterTarget) {
+    init(cg: CGContext, canvasSize: Size, target: RasterTarget) {
         self.cg = cg
         self.canvasSize = canvasSize
         self.target = target

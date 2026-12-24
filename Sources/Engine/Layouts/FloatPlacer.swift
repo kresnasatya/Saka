@@ -14,7 +14,7 @@ struct FloatPlacer {
         width: CGFloat,
         top: CGFloat,
         clear: LayoutStyle.ClearSide
-    ) -> CGPoint {
+    ) -> Point {
         var y: CGFloat = top
         for box in earlier {
             y = max(y, box.rect.top)
@@ -23,7 +23,7 @@ struct FloatPlacer {
             }
         }
         let found: FloatRoom = room(top: y, width: width)
-        return CGPoint(x: side == .right ? found.right - width : found.left, y: found.top)
+        return Point(x: side == .right ? found.right - width : found.left, y: found.top)
     }
 
     func room(top: CGFloat, width: CGFloat) -> FloatRoom {

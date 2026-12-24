@@ -4,7 +4,7 @@ struct MediaFeatures {
     static let anyScreen: String = "media-type:screen"
 
     let preferences: ColorPreferences
-    let viewport: CGSize
+    let viewport: Size
 
     func matches(_ query: String?) -> Bool {
         guard let m = query else { return true }

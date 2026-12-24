@@ -6,9 +6,9 @@ public struct PresentedFrame {
     public let content: RenderedContent
     public let viewport: PresentedViewport
 
-    public var displayedLayoutSize: CGSize {
-        let layoutSize: CGSize = content.source.layoutSize
-        return CGSize(
+    public var displayedLayoutSize: Size {
+        let layoutSize: Size = content.source.layoutSize
+        return Size(
             width: layoutSize.width * viewport.scale.page,
             height: layoutSize.height * viewport.scale.page
         )

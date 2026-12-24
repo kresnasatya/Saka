@@ -12,8 +12,8 @@ struct HoverTests {
         return page.tree.absoluteBounds(id)
     }
 
-    private func center(_ rect: Rect) -> CGPoint {
-        return CGPoint(x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2)
+    private func center(_ rect: Rect) -> Point {
+        return Point(x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2)
     }
 
     private func textLayout(of element: ElementRef, in page: LayoutTestPage) throws -> LayoutID {
@@ -40,7 +40,7 @@ struct HoverTests {
         )
         let a: ElementRef = try #require(page.firstElement(id: "a"))
         let b: ElementRef = try #require(page.firstElement(id: "b"))
-        let point: CGPoint = center(try bounds(a, in: page))
+        let point: Point = center(try bounds(a, in: page))
 
         page.tab.hover(x: point.x, y: point.y)
         page.frame.render()
@@ -71,7 +71,7 @@ struct HoverTests {
         let heading: ElementRef = try #require(page.firstElement(id: "heading"))
         let link: ElementRef = try #require(page.firstElement(id: "link"))
         let headingText: LayoutID = try textLayout(of: heading, in: page)
-        let point: CGPoint = center(page.tree.absoluteBounds(headingText))
+        let point: Point = center(page.tree.absoluteBounds(headingText))
         let beforeSize: CGFloat = link.style.computed.text.font.size
         let beforeStyle: TextStyle.Style = link.style.computed.text.font.style
         #expect(beforeStyle == .normal)
@@ -98,7 +98,7 @@ struct HoverTests {
         )
         let link: ElementRef = try #require(page.firstElement(id: "link"))
         let textID: LayoutID = try textLayout(of: link, in: page)
-        let point: CGPoint = center(page.tree.absoluteBounds(textID))
+        let point: Point = center(page.tree.absoluteBounds(textID))
         let beforeSize: CGFloat = link.style.computed.text.font.size
         let beforeStyle: TextStyle.Style = link.style.computed.text.font.style
         #expect(beforeSize == 20)
@@ -128,8 +128,8 @@ struct HoverTests {
         )
         let a: ElementRef = try #require(page.firstElement(id: "a"))
         let b: ElementRef = try #require(page.firstElement(id: "b"))
-        let pointA: CGPoint = center(try bounds(a, in: page))
-        let pointB: CGPoint = center(try bounds(b, in: page))
+        let pointA: Point = center(try bounds(a, in: page))
+        let pointB: Point = center(try bounds(b, in: page))
 
         page.tab.hover(x: pointA.x, y: pointA.y)
         page.frame.render()
@@ -168,7 +168,7 @@ struct HoverTests {
         let label: ElementRef = try #require(page.firstElement(id: "label"))
         let body: ElementRef = try #require(page.firstElement(tag: "body"))
         let labelLayout: LayoutID = try textLayout(of: label, in: page)
-        let point: CGPoint = center(page.tree.absoluteBounds(labelLayout))
+        let point: Point = center(page.tree.absoluteBounds(labelLayout))
 
         page.tab.hover(x: point.x, y: point.y)
         page.frame.render()
@@ -198,9 +198,9 @@ struct HoverTests {
         let label: ElementRef = try #require(page.firstElement(id: "label"))
         let after: ElementRef = try #require(page.firstElement(id: "after"))
         let labelLayout: LayoutID = try textLayout(of: label, in: page)
-        let labelPoint: CGPoint = center(page.tree.absoluteBounds(labelLayout))
-        let cardPoint: CGPoint = center(try bounds(card, in: page))
-        let afterPoint: CGPoint = center(try bounds(after, in: page))
+        let labelPoint: Point = center(page.tree.absoluteBounds(labelLayout))
+        let cardPoint: Point = center(try bounds(card, in: page))
+        let afterPoint: Point = center(try bounds(after, in: page))
 
         page.tab.hover(x: cardPoint.x, y: cardPoint.y)
         page.frame.render()
@@ -225,7 +225,7 @@ struct HoverTests {
         let page: LayoutTestPage = nestedHoverPage()
         let pointer: ElementRef = try #require(page.firstElement(id: "pointer"))
         let styled: ElementRef = try #require(page.firstElement(id: "styled"))
-        let point: CGPoint = center(try bounds(pointer, in: page))
+        let point: Point = center(try bounds(pointer, in: page))
 
         page.tab.hover(x: point.x, y: point.y)
         page.frame.render()
@@ -240,8 +240,8 @@ struct HoverTests {
         let pointer: ElementRef = try #require(page.firstElement(id: "pointer"))
         let styled: ElementRef = try #require(page.firstElement(id: "styled"))
         let outside: ElementRef = try #require(page.firstElement(id: "outside"))
-        let inside: CGPoint = center(try bounds(pointer, in: page))
-        let away: CGPoint = center(try bounds(outside, in: page))
+        let inside: Point = center(try bounds(pointer, in: page))
+        let away: Point = center(try bounds(outside, in: page))
 
         page.tab.hover(x: inside.x, y: inside.y)
         page.frame.render()
@@ -266,7 +266,7 @@ struct HoverTests {
         )
         let box: ElementRef = try #require(page.firstElement(id: "box"))
         let before: Rect = try bounds(box, in: page)
-        let stalePoint: CGPoint = center(before)
+        let stalePoint: Point = center(before)
 
         InlineStyle.set(box, property: "margin-top", value: "120px")
         page.frame.setNeedsRender()
@@ -278,7 +278,7 @@ struct HoverTests {
         #expect(after.top > before.top + 100)
         #expect(!box.isHovered)
 
-        let fresh: CGPoint = center(after)
+        let fresh: Point = center(after)
         page.tab.hover(x: fresh.x, y: fresh.y)
         page.frame.render()
 

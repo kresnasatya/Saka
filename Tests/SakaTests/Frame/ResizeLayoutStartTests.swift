@@ -16,7 +16,7 @@ struct ResizeLayoutStartTests {
         defer { try? FileManager.default.removeItem(atPath: pagePath) }
         let frame: Frame = try #require(browser.activeTab?.rootFrame)
 
-        browser.resize(to: CGSize(width: 500, height: 600), deferLayout: true)
+        browser.resize(to: Size(width: 500, height: 600), deferLayout: true)
 
         #expect(frame.isLayoutInFlight, "the pass waited for the animation tick")
         #expect(await Self.pump({ !frame.isLayoutInFlight }))
@@ -40,8 +40,8 @@ struct ResizeLayoutStartTests {
         }
         let frame: Frame = try #require(browser.activeTab?.rootFrame)
 
-        browser.resize(to: CGSize(width: 500, height: 600), deferLayout: true)
-        browser.resize(to: CGSize(width: 450, height: 600), deferLayout: true)
+        browser.resize(to: Size(width: 500, height: 600), deferLayout: true)
+        browser.resize(to: Size(width: 450, height: 600), deferLayout: true)
         #expect(await Self.pump({ !frame.isLayoutInFlight }))
         #expect(frame.installedLayoutSize.width == 450)
 
@@ -62,7 +62,7 @@ struct ResizeLayoutStartTests {
         defer { try? FileManager.default.removeItem(atPath: pagePath) }
         let frame: Frame = try #require(browser.activeTab?.rootFrame)
 
-        browser.resize(to: CGSize(width: 500, height: 600), deferLayout: true)
+        browser.resize(to: Size(width: 500, height: 600), deferLayout: true)
         #expect(frame.paintedLayoutSize.width == 800, "a synchronous layout ran inside the resize event")
 
         #expect(await Self.pump({
@@ -84,7 +84,7 @@ struct ResizeLayoutStartTests {
         try html.write(toFile: pagePath, atomically: true, encoding: .utf8)
         let browser: Browser = Browser(tracePath: tracePath)
         browser.usesAsyncLayout = asyncLayout
-        browser.resize(to: CGSize(width: 800, height: 600))
+        browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL("file://" + pagePath))
         browser.pauseAnimationTimer()
         try #require(await pump({ browser.activeTab?.isLoaded == true }))

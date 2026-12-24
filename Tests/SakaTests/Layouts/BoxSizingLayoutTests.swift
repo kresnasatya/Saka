@@ -12,9 +12,9 @@ struct BoxSizingLayoutTests {
         div { display: block; }
         """
 
-    private func outerSize(_ page: LayoutTestPage, _ box: LayoutID) -> CGSize {
+    private func outerSize(_ page: LayoutTestPage, _ box: LayoutID) -> Size {
         let rect: Rect = page.tree.selfRect(box)
-        return CGSize(width: rect.right - rect.left, height: rect.bottom - rect.top)
+        return Size(width: rect.right - rect.left, height: rect.bottom - rect.top)
     }
 
     @Test func borderBoxWidthAndHeightIncludePaddingAndBorder() throws {
@@ -29,7 +29,7 @@ struct BoxSizingLayoutTests {
 
         #expect(page.tree.width(box) == 170)
         #expect(page.tree.height(box) == 70)
-        #expect(outerSize(page, box) == CGSize(width: 200, height: 100))
+        #expect(outerSize(page, box) == Size(width: 200, height: 100))
     }
 
     @Test func contentBoxAddsPaddingAndBorderOutsideTheSize() throws {
@@ -43,7 +43,7 @@ struct BoxSizingLayoutTests {
         for id in ["implicit", "explicit"] {
             let box: LayoutID = try #require(page.firstElement(id: id)?.ref.layoutID)
             #expect(page.tree.width(box) == 200)
-            #expect(outerSize(page, box) == CGSize(width: 230, height: 130))
+            #expect(outerSize(page, box) == Size(width: 230, height: 130))
         }
     }
 
@@ -71,7 +71,7 @@ struct BoxSizingLayoutTests {
 
         #expect(page.tree.width(box) == 0)
         #expect(page.tree.height(box) == 0)
-        #expect(outerSize(page, box) == CGSize(width: 40, height: 40))
+        #expect(outerSize(page, box) == Size(width: 40, height: 40))
     }
 
     @Test func borderBoxSubtractsOnlyTheSidesOfEachAxis() throws {
@@ -86,7 +86,7 @@ struct BoxSizingLayoutTests {
 
         #expect(page.tree.width(box) == 190)
         #expect(page.tree.height(box) == 46)
-        #expect(outerSize(page, box) == CGSize(width: 200, height: 50))
+        #expect(outerSize(page, box) == Size(width: 200, height: 50))
     }
 
     @Test func borderBoxWithoutAWidthStillFillsTheParent() throws {
@@ -143,7 +143,7 @@ struct BoxSizingLayoutTests {
         let box: LayoutID = try #require(element.ref.layoutID)
         #expect(page.tree.width(box) == 150)
         #expect(page.tree.height(box) == 50)
-        #expect(outerSize(page, box) == CGSize(width: 200, height: 100))
+        #expect(outerSize(page, box) == Size(width: 200, height: 100))
         expectIncrementalMatchesFull(page)
     }
 }

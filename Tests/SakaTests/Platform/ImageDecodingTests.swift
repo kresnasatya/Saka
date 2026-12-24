@@ -26,13 +26,13 @@ import Testing
     @Test func croppingKeepsTheAreaInsideTheImage() throws {
         let image: any BrowserImage = makeTestImage(width: 10, height: 8)
 
-        let inside: any BrowserImage = try #require(image.cropped(to: CGRect(x: 2, y: 2, width: 4, height: 3)))
+        let inside: any BrowserImage = try #require(image.cropped(to: Rect(left: 2, top: 2, right: 6, bottom: 5)))
         #expect(inside.width == 4)
         #expect(inside.height == 3)
-        let overhanging: any BrowserImage = try #require(image.cropped(to: CGRect(x: 6, y: 6, width: 10, height: 10)))
+        let overhanging: any BrowserImage = try #require(image.cropped(to: Rect(left: 6, top: 6, right: 16, bottom: 16)))
         #expect(overhanging.width == 4)
         #expect(overhanging.height == 2)
-        #expect(image.cropped(to: CGRect(x: 50, y: 50, width: 4, height: 4)) == nil)
+        #expect(image.cropped(to: Rect(left: 50, top: 50, right: 54, bottom: 54)) == nil)
     }
 
     private static let redPNG: Data = Data(

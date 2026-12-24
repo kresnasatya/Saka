@@ -137,7 +137,7 @@ private struct ScrollTestBrowser {
 
         let browser: Browser = Browser(tracePath: tracePath)
         browser.usesAsyncLayout = false
-        browser.resize(to: CGSize(width: 800, height: 600))
+        browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL("file://" + pagePath))
         browser.pauseAnimationTimer()
 

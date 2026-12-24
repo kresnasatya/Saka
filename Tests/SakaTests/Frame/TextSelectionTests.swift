@@ -12,18 +12,18 @@ struct TextSelectionTests {
         p { display: block; }
         """
 
-    private func screen(_ page: LayoutTestPage, _ point: CGPoint) -> CGPoint {
+    private func screen(_ page: LayoutTestPage, _ point: Point) -> Point {
         let zoom: CGFloat = page.tab.pageZoom
-        return CGPoint(x: point.x * zoom, y: (point.y - page.frame.scroll) * zoom)
+        return Point(x: point.x * zoom, y: (point.y - page.frame.scroll) * zoom)
     }
 
-    private func press(_ page: LayoutTestPage, _ point: CGPoint, clickCount: Int = 1) {
-        let at: CGPoint = screen(page, point)
+    private func press(_ page: LayoutTestPage, _ point: Point, clickCount: Int = 1) {
+        let at: Point = screen(page, point)
         page.tab.pressText(x: at.x, y: at.y, clickCount: clickCount)
     }
 
-    private func drag(_ page: LayoutTestPage, _ point: CGPoint) {
-        let at: CGPoint = screen(page, point)
+    private func drag(_ page: LayoutTestPage, _ point: Point) {
+        let at: Point = screen(page, point)
         page.tab.dragText(x: at.x, y: at.y)
     }
 
@@ -56,7 +56,7 @@ struct TextSelectionTests {
 
     @Test func doubleClickSelectsTheWord() {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>say hello world now</p>", rules: Self.rules)
-        let point: CGPoint = page.textPoint("world", offset: 2)
+        let point: Point = page.textPoint("world", offset: 2)
 
         press(page, point)
         page.tab.releaseText()
@@ -129,7 +129,7 @@ struct TextSelectionTests {
             html: filler + "<p>far below the fold</p>",
             rules: Self.rules
         )
-        let target: CGPoint = page.textPoint("below", offset: 0)
+        let target: Point = page.textPoint("below", offset: 0)
         page.frame.setScroll(target.y - 100)
 
         press(page, target)

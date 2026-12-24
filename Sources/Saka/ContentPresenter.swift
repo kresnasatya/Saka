@@ -30,12 +30,12 @@ final class ContentPresenter: @unchecked Sendable {
     private static let uploadsPerPresent: Int = 6
     private static let pixelsPerPresent: Int = 400_000
     private let lock = NSLock()
-    private var latest: (frame: PresentedFrame, viewSize: CGSize)?
-    private var applied: (revision: PresentedRevision, size: CGSize)?
+    private var latest: (frame: PresentedFrame, viewSize: Size)?
+    private var applied: (revision: PresentedRevision, size: Size)?
     private var presentationState: ContentPresentationState = ContentPresentationState()
     private var presenting = false
     private var coalesced = 0
-    private var lastApplied: (frame: PresentedFrame, viewSize: CGSize)?
+    private var lastApplied: (frame: PresentedFrame, viewSize: Size)?
     private var lastDeferred: Int = 0
     private var lastBoundGeneration: UInt64 = 0
     private var staging: GenerationStaging<PresentedFrame> = GenerationStaging()
@@ -50,7 +50,7 @@ final class ContentPresenter: @unchecked Sendable {
         self.measure = measure
     }
 
-    func enqueue(_ frame: PresentedFrame, viewSize: CGSize) {
+    func enqueue(_ frame: PresentedFrame, viewSize: Size) {
         lock.lock()
         if applied?.revision == frame.revision, applied?.size == viewSize {
             lock.unlock()
@@ -115,7 +115,7 @@ final class ContentPresenter: @unchecked Sendable {
         }
     }
 
-    private func present(_ frame: PresentedFrame, viewSize: CGSize) {
+    private func present(_ frame: PresentedFrame, viewSize: Size) {
         lastPresentStart = CACurrentMediaTime()
         lastApplied = (frame, viewSize)
         frameNumber += 1
@@ -148,7 +148,7 @@ final class ContentPresenter: @unchecked Sendable {
             stagingLayers: staging.current != nil
         )
         let preview: Bool
-        let previousSize: CGSize?
+        let previousSize: Size?
         switch decision {
         case .bind:
             preview = false
@@ -181,11 +181,11 @@ final class ContentPresenter: @unchecked Sendable {
         measure.stop("view.commit")
     }
 
-    private func applyScrollbar(_ scrollbar: (frame: CGRect, color: BrowserColor)?) {
+    private func applyScrollbar(_ scrollbar: (frame: Rect, color: BrowserColor)?) {
         if let scrollbar {
             scrollbarLayer.isHidden = false
             scrollbarLayer.backgroundColor = scrollbar.color.cgColor
-            scrollbarLayer.frame = scrollbar.frame
+            scrollbarLayer.frame = scrollbar.frame.cgRect
         } else {
             scrollbarLayer.isHidden = true
         }
@@ -193,9 +193,9 @@ final class ContentPresenter: @unchecked Sendable {
 
     private func applySublayers(
         _ frame: PresentedFrame,
-        viewSize: CGSize,
+        viewSize: Size,
         preview: Bool,
-        previousSize: CGSize?
+        previousSize: Size?
     ) {
         let scale: ContentScale = frame.viewport.scale
         lastDeferred = 0
@@ -346,7 +346,7 @@ final class ContentPresenter: @unchecked Sendable {
         _ = staging.offer(frame, generation: generation)
     }
 
-    private func skipStaleGeneration(viewSize: CGSize, budget: PresentUploadBudget) -> Bool {
+    private func skipStaleGeneration(viewSize: Size, budget: PresentUploadBudget) -> Bool {
         let skipped: Bool = staging.skipStale(
             settled: resizeSettle.isSettled(at: lastPresentStart),
             currentFinishesNow: { self.finishesThisPresent($0, budget: budget) },
@@ -384,7 +384,7 @@ final class ContentPresenter: @unchecked Sendable {
         let layer: CALayer = slot.layer
         let shown: ShownLayer = ShownLayer(
             image: layer.contents as AnyObject?,
-            frame: layer.frame,
+            frame: Rect(cgRect: layer.frame),
             scale: layer.contentsScale,
             isVisibleWithoutEffect: !slot.hidden && layer.opacity == 1
                 && layer.compositingFilter == nil && !layer.masksToBounds
@@ -393,7 +393,7 @@ final class ContentPresenter: @unchecked Sendable {
         return shown.canStay(for: placed, scale: scale) ? slot : nil
     }
 
-    private func stageGeneration(viewSize: CGSize, skipped: Bool, budget: PresentUploadBudget) {
+    private func stageGeneration(viewSize: Size, skipped: Bool, budget: PresentUploadBudget) {
         guard let entry: GenerationStaging<PresentedFrame>.Entry = staging.current else { return }
         let frame: PresentedFrame = entry.frame
         let scale: ContentScale = frame.viewport.scale
@@ -534,14 +534,14 @@ final class ContentPresenter: @unchecked Sendable {
         guard let clip = placed.effect?.clipRect else {
             layer.contentsRect = CGRect(x: 0, y: 0, width: 1, height: 1)
             layer.masksToBounds = false
-            return placed.frame
+            return placed.frame.cgRect
         }
         guard !clip.isEmpty else {
             layer.contentsRect = CGRect(x: 0, y: 0, width: 1, height: 1)
             layer.masksToBounds = false
             return .zero
         }
-        let bounds: CGRect = placed.frame
+        let bounds: CGRect = placed.frame.cgRect
         let visible: CGRect = bounds.intersection(clip.cgRect)
         guard bounds.width > 0, bounds.height > 0,
             visible.width > 0, visible.height > 0
@@ -571,7 +571,7 @@ final class ContentPresenter: @unchecked Sendable {
 
     private func applyImage(
         _ frame: PresentedFrame,
-        viewSize: CGSize,
+        viewSize: Size,
         preview: Bool
     ) {
         let scale: ContentScale = frame.viewport.scale
@@ -623,7 +623,7 @@ final class ContentPresenter: @unchecked Sendable {
         )
     }
 
-    private func placeContentLayer(_ geometry: ContentLayerGeometry, viewSize: CGSize) {
+    private func placeContentLayer(_ geometry: ContentLayerGeometry, viewSize: Size) {
         let scale: CGFloat = geometry.scale
         contentLayer.anchorPoint = CGPoint(x: 0, y: 0)
         contentLayer.transform = CATransform3DMakeScale(scale, scale, 1)

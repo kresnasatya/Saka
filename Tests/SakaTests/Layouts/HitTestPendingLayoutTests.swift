@@ -43,7 +43,7 @@ struct HitTestPendingLayoutTests {
         )
         let element: ElementRef = try #require(page.firstElement(id: "box"))
         let box: LayoutID = try #require(element.ref.layoutID)
-        let point: CGPoint = page.textPoint("next", offset: 1)
+        let point: Point = page.textPoint("next", offset: 1)
 
         page.withTree({ (tree: inout LayoutTree) in
             tree.noteStyleChange(element.id, .width)

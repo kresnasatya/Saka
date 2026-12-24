@@ -206,8 +206,8 @@ struct LayoutInvalidationTests {
         let fixture = makeFixture()
         fixture.frame.addAnimation(TransformAnimation(
             animatedProperty: .transform,
-            oldPoint: CGPoint.zero,
-            newPoint: CGPoint(x: 20, y: 0),
+            oldPoint: Point.zero,
+            newPoint: Point(x: 20, y: 0),
             timing: FrameTiming(totalFrames: 60, easing: .linear)
         ), to: fixture.narrow.ref)
         fixture.frame.setNeedsRender()

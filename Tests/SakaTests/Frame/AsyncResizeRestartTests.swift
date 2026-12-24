@@ -22,8 +22,8 @@ struct AsyncResizeRestartTests {
         page.tab.resize(width: 300, height: 600)
         try await Self.settle(page)
 
-        let installed: CGSize = page.frame.installedLayoutSize
-        let painted: CGSize = page.frame.paintedLayoutSize
+        let installed: Size = page.frame.installedLayoutSize
+        let painted: Size = page.frame.paintedLayoutSize
         #expect(installed.width == 300, "no pass ran for the latest width")
         #expect(painted.width == 300, "the latest width was not painted")
 
@@ -52,7 +52,7 @@ struct AsyncResizeRestartTests {
         page.tab.resize(width: 300, height: 600)
         page.tab.resize(width: 400, height: 600)
         try await Self.settle(page)
-        let installed: CGSize = page.frame.installedLayoutSize
+        let installed: Size = page.frame.installedLayoutSize
         #expect(installed.width == 400, "a pass for the current width was not installed")
 
         page.frame.runAnimationFrame()

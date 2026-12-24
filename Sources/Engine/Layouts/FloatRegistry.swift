@@ -6,7 +6,7 @@ struct FloatRegistry {
     var boxes: [LayoutID: FloatBox] = [:]
     var positioned: Set<LayoutID> = []
     var wrapped: [LayoutID: [FloatBox]] = [:]
-    var anchors: [LayoutID: CGPoint] = [:]
+    var anchors: [LayoutID: Point] = [:]
 
     mutating func forget(_ removed: Set<LayoutID>) {
         guard !removed.isEmpty else { return }

@@ -9,8 +9,8 @@ struct PreviewFitTests {
 
     @Test func fitsWideContentIntoNarrowViewport() {
         let fit: PreviewFit = PreviewFit(
-            old: CGSize(width: 1024, height: 700),
-            new: CGSize(width: 768, height: 700),
+            old: Size(width: 1024, height: 700),
+            new: Size(width: 768, height: 700),
             scale: retina
         )
         #expect(abs(fit.scale - 0.75) < 0.0001)
@@ -20,28 +20,28 @@ struct PreviewFitTests {
 
     @Test func doesNotStretchWhenHeightHasRoom() {
         let fit: PreviewFit = PreviewFit(
-            old: CGSize(width: 1000, height: 700),
-            new: CGSize(width: 1000, height: 900),
+            old: Size(width: 1000, height: 700),
+            new: Size(width: 1000, height: 900),
             scale: retina
         )
         #expect(fit.scale == 1)
-        #expect(fit.scaledSize == CGSize(width: 1000, height: 700))
+        #expect(fit.scaledSize == Size(width: 1000, height: 700))
     }
 
     @Test func doesNotMagnifyWhenViewportGrows() {
         let fit: PreviewFit = PreviewFit(
-            old: CGSize(width: 1000, height: 700),
-            new: CGSize(width: 1600, height: 1000),
+            old: Size(width: 1000, height: 700),
+            new: Size(width: 1600, height: 1000),
             scale: retina
         )
         #expect(fit.scale == 1)
-        #expect(fit.scaledSize == CGSize(width: 1000, height: 700))
+        #expect(fit.scaledSize == Size(width: 1000, height: 700))
     }
 
     @Test func ignoresInvalidPreviousSize() {
         let fit: PreviewFit = PreviewFit(
             old: .zero,
-            new: CGSize(width: 800, height: 700),
+            new: Size(width: 800, height: 700),
             scale: retina
         )
         #expect(fit.scale == 1)
@@ -49,8 +49,8 @@ struct PreviewFitTests {
 
     @Test func previewTileCoversWholeDevicePixels() {
         let fit: PreviewFit = PreviewFit(
-            old: CGSize(width: 1000, height: 700),
-            new: CGSize(width: 975, height: 700),
+            old: Size(width: 1000, height: 700),
+            new: Size(width: 975, height: 700),
             scale: retina
         )
         let tilePixels: CGFloat = TileGrid(scale: retina).devicePixels * fit.scale
@@ -63,8 +63,8 @@ struct PreviewFitTests {
     @Test func zoomedPreviewTileCoversWholeDevicePixels() {
         let zoomed: ContentScale = ContentScale(display: 2, page: 1.25)
         let fit: PreviewFit = PreviewFit(
-            old: CGSize(width: 1000, height: 700),
-            new: CGSize(width: 970, height: 700),
+            old: Size(width: 1000, height: 700),
+            new: Size(width: 970, height: 700),
             scale: zoomed
         )
         let tilePixels: CGFloat = TileGrid(scale: zoomed).devicePixels * fit.scale
@@ -75,8 +75,8 @@ struct PreviewFitTests {
 
     @Test func tinyWindowStillShowsTheContent() {
         let fit: PreviewFit = PreviewFit(
-            old: CGSize(width: 1000, height: 700),
-            new: CGSize(width: 1, height: 700),
+            old: Size(width: 1000, height: 700),
+            new: Size(width: 1, height: 700),
             scale: retina
         )
         #expect(fit.scale > 0)

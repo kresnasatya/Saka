@@ -18,7 +18,7 @@ struct PageTextTests {
     private func range(
         _ page: LayoutTestPage,
         _ unit: TextUnit,
-        at point: CGPoint
+        at point: Point
     ) throws -> TextRange {
         return try #require(PageText(tree: page.tree).range(of: unit, atX: point.x, y: point.y))
     }
@@ -49,9 +49,9 @@ struct PageTextTests {
     @Test func pointLeftOfALineLandsOnItsStart() throws {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>hello world</p>", rules: Self.rules)
         let node: NodeID = try textNode(of: try #require(page.firstElement(tag: "p")))
-        let inside: CGPoint = page.textPoint("hello", offset: 0)
+        let inside: Point = page.textPoint("hello", offset: 0)
 
-        let gap: TextRange = try range(page, .character, at: CGPoint(x: inside.x - 50, y: inside.y))
+        let gap: TextRange = try range(page, .character, at: Point(x: inside.x - 50, y: inside.y))
 
         #expect(gap.start == TextPosition(node: node, offset: 0))
     }
@@ -59,9 +59,9 @@ struct PageTextTests {
     @Test func pointBelowAllTextLandsOnTheEndOfTheLastLine() throws {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>one</p><p>two three</p>", rules: Self.rules)
         let node: NodeID = try textNode(of: try lastElement(page, tag: "p"))
-        let inside: CGPoint = page.textPoint("two", offset: 0)
+        let inside: Point = page.textPoint("two", offset: 0)
 
-        let gap: TextRange = try range(page, .character, at: CGPoint(x: inside.x + 500, y: inside.y + 400))
+        let gap: TextRange = try range(page, .character, at: Point(x: inside.x + 500, y: inside.y + 400))
 
         #expect(gap.start == TextPosition(node: node, offset: 9))
     }
@@ -76,10 +76,10 @@ struct PageTextTests {
 
     @Test func wordUnitOnTheLastLetterStillCoversTheWord() throws {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>hello world</p>", rules: Self.rules)
-        let start: CGPoint = page.textPoint("hello", offset: 4)
-        let end: CGPoint = page.textPoint("hello", offset: 5)
+        let start: Point = page.textPoint("hello", offset: 4)
+        let end: Point = page.textPoint("hello", offset: 5)
 
-        let word: TextRange = try range(page, .word, at: CGPoint(x: (start.x + end.x) / 2 + 1, y: start.y))
+        let word: TextRange = try range(page, .word, at: Point(x: (start.x + end.x) / 2 + 1, y: start.y))
 
         #expect(try string(page, covering: [word]) == "hello")
     }

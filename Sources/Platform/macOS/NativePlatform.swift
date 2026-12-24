@@ -16,7 +16,7 @@ private struct MacOSBackend: PlatformBackend {
     let fontProvider: any FontProvider = CTFontProvider()
     let httpTransport: any HTTPTransport = URLSessionHTTPTransport()
 
-    func makeBitmapSurface(size: CGSize, target: RasterTarget) -> (any BitmapSurface)? {
+    func makeBitmapSurface(size: Size, target: RasterTarget) -> (any BitmapSurface)? {
         return CGBitmapSurface(size: size, target: target)
     }
 

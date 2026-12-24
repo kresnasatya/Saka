@@ -29,7 +29,7 @@ enum CSSValueParser {
     }
 
     // MARK: - CSS transform parsing
-    static func transform(_ value: String) -> CGPoint? {
+    static func transform(_ value: String) -> Point? {
         guard value.contains("translate("), let regex = translatePattern,
             let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
             let xRange = Range(match.range(at: 1), in: value),
@@ -37,7 +37,7 @@ enum CSSValueParser {
             let x = Double(value[xRange]),
             let y = Double(value[yRange])
         else { return nil }
-        return CGPoint(x: x, y: y)
+        return Point(x: x, y: y)
     }
 
     static func blur(_ value: String) -> CGFloat {

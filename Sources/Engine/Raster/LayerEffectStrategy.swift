@@ -28,7 +28,7 @@ extension LayerEffectStrategy {
     ) -> LayerEffectStrategy {
         var kind: Kind = .flat
         var opacity: Double = 1
-        var translation: CGPoint = CGPoint.zero
+        var translation: Point = Point.zero
         var blur: CGFloat = 0
         var key: NodeID?
         var blendMode: BrowserBlendMode?
@@ -56,7 +56,7 @@ extension LayerEffectStrategy {
                 }
                 if key == nil { key = scope.placement.node }
             case .transform(let scopeTranslation):
-                let updatedTranslation: CGPoint? = update.map({ $0.style.translation }) ?? scopeTranslation
+                let updatedTranslation: Point? = update.map({ $0.style.translation }) ?? scopeTranslation
                 if let updatedTranslation {
                     translation.x += updatedTranslation.x
                     translation.y += updatedTranslation.y

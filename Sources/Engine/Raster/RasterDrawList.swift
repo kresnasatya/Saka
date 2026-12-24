@@ -75,7 +75,7 @@ enum RasterDrawList {
                     LayerPlacement(
                         key: .composited(zIndex: z),
                         image: image,
-                        frame: CGRect(x: bounds.left, y: bounds.top, width: bounds.right - bounds.left, height: bounds.bottom - bounds.top),
+                        frame: bounds,
                         effect: effectStrategies[z].effect
                     )
                 )

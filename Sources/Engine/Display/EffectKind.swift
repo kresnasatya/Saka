@@ -4,7 +4,7 @@ public enum EffectKind: Sendable {
     case blend(opacity: Double, mode: BrowserBlendMode?)
     case blur(radius: CGFloat)
     case clip(ClipShape)
-    case transform(CGPoint?)
+    case transform(Point?)
     case scroll(ClipShape, offset: CGFloat)
 
     var description: String {

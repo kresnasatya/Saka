@@ -5,7 +5,7 @@ import Foundation
 struct PaintEffectStyle: Sendable {
     let opacity: Double
     let blendMode: BrowserBlendMode?
-    let translation: CGPoint?
+    let translation: Point?
     let blurRadius: CGFloat
 }
 

@@ -9,7 +9,7 @@ struct PresentedFrameTests {
     @Test func displayedLayoutSizeIncludesPageZoom() {
         let frame: PresentedFrame = PresentedFrame(
             content: RenderedContent(
-                source: RenderedSource(layoutSize: CGSize(width: 500, height: 300))
+                source: RenderedSource(layoutSize: Size(width: 500, height: 300))
             ),
             viewport: PresentedViewport(
                 contentOffset: ContentOffset(scroll: 0),
@@ -19,6 +19,6 @@ struct PresentedFrameTests {
             )
         )
 
-        #expect(frame.displayedLayoutSize == CGSize(width: 1000, height: 600))
+        #expect(frame.displayedLayoutSize == Size(width: 1000, height: 600))
     }
 }

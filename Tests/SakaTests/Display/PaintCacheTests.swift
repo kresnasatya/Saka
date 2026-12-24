@@ -153,7 +153,7 @@ struct PaintCacheTests {
 }
 
 private func renderDisplayList(_ items: [DisplayOp]) -> (any BrowserImage)? {
-    BitmapRenderer.render(size: CGSize(width: 200, height: 100), target: RasterTarget(scale: 1), { renderer in
+    BitmapRenderer.render(size: Size(width: 200, height: 100), target: RasterTarget(scale: 1), { renderer in
         for item in items {
             item.execute(renderer: renderer)
         }

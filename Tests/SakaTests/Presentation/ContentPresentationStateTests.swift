@@ -10,78 +10,78 @@ struct ContentPresentationStateTests {
         var state = ContentPresentationState()
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 100, height: 50)
+            viewSize: Size(width: 100, height: 50)
         )
 
         #expect(decision == .bind)
-        #expect(state.baseViewSize == CGSize(width: 100, height: 50))
+        #expect(state.baseViewSize == Size(width: 100, height: 50))
     }
 
     @Test func sizeChangePreviewsFromBaseViewSize() {
         var state = ContentPresentationState()
         _ = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 100, height: 50)
+            viewSize: Size(width: 100, height: 50)
         )
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 1, sequence: 2),
-            viewSize: CGSize(width: 120, height: 50)
+            viewSize: Size(width: 120, height: 50)
         )
 
-        #expect(decision == .preview(from: CGSize(width: 100, height: 50)))
-        #expect(state.baseViewSize == CGSize(width: 100, height: 50))
+        #expect(decision == .preview(from: Size(width: 100, height: 50)))
+        #expect(state.baseViewSize == Size(width: 100, height: 50))
     }
 
     @Test func repeatedPreviewsUseTheBaseViewSize() {
         var state = ContentPresentationState()
         _ = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 100, height: 50)
+            viewSize: Size(width: 100, height: 50)
         )
         _ = state.decide(
             revision: PresentedRevision(content: 1, sequence: 2),
-            viewSize: CGSize(width: 120, height: 50)
+            viewSize: Size(width: 120, height: 50)
         )
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 1, sequence: 3),
-            viewSize: CGSize(width: 140, height: 50)
+            viewSize: Size(width: 140, height: 50)
         )
 
-        #expect(decision == .preview(from: CGSize(width: 100, height: 50)))
-        #expect(state.baseViewSize == CGSize(width: 100, height: 50))
+        #expect(decision == .preview(from: Size(width: 100, height: 50)))
+        #expect(state.baseViewSize == Size(width: 100, height: 50))
     }
 
     @Test func sameSizeAfterPreviewStillPreviews() {
         var state = ContentPresentationState()
         _ = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 100, height: 50)
+            viewSize: Size(width: 100, height: 50)
         )
         _ = state.decide(
             revision: PresentedRevision(content: 1, sequence: 2),
-            viewSize: CGSize(width: 120, height: 50)
+            viewSize: Size(width: 120, height: 50)
         )
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 1, sequence: 3),
-            viewSize: CGSize(width: 120, height: 50)
+            viewSize: Size(width: 120, height: 50)
         )
 
-        #expect(decision == .preview(from: CGSize(width: 100, height: 50)))
+        #expect(decision == .preview(from: Size(width: 100, height: 50)))
     }
 
     @Test func sameSizeAtBaseBinds() {
         var state = ContentPresentationState()
         _ = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 100, height: 50)
+            viewSize: Size(width: 100, height: 50)
         )
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 1, sequence: 2),
-            viewSize: CGSize(width: 100, height: 50)
+            viewSize: Size(width: 100, height: 50)
         )
 
         #expect(decision == .bind)
@@ -91,44 +91,44 @@ struct ContentPresentationStateTests {
         var state = ContentPresentationState()
         _ = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 100, height: 50)
+            viewSize: Size(width: 100, height: 50)
         )
         _ = state.decide(
             revision: PresentedRevision(content: 1, sequence: 2),
-            viewSize: CGSize(width: 120, height: 50)
+            viewSize: Size(width: 120, height: 50)
         )
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 2, sequence: 3),
-            viewSize: CGSize(width: 120, height: 50)
+            viewSize: Size(width: 120, height: 50)
         )
 
         #expect(decision == .bind)
-        #expect(state.baseViewSize == CGSize(width: 120, height: 50))
+        #expect(state.baseViewSize == Size(width: 120, height: 50))
     }
 
     @Test func newRevisionPreviewsUntilLayoutMatchesViewport() {
         var state = ContentPresentationState()
         let first: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 100, height: 50),
-            layoutSize: CGSize(width: 100, height: 50),
+            viewSize: Size(width: 100, height: 50),
+            layoutSize: Size(width: 100, height: 50),
             stagingLayers: false
         )
         #expect(first == .bind)
 
         let whileResizing: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 2, sequence: 2),
-            viewSize: CGSize(width: 120, height: 50),
-            layoutSize: CGSize(width: 100, height: 50),
+            viewSize: Size(width: 120, height: 50),
+            layoutSize: Size(width: 100, height: 50),
             stagingLayers: false
         )
-        #expect(whileResizing == .preview(from: CGSize(width: 100, height: 50)))
+        #expect(whileResizing == .preview(from: Size(width: 100, height: 50)))
 
         let finished: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 2, sequence: 3),
-            viewSize: CGSize(width: 120, height: 50),
-            layoutSize: CGSize(width: 120, height: 50),
+            viewSize: Size(width: 120, height: 50),
+            layoutSize: Size(width: 120, height: 50),
             stagingLayers: false
         )
         #expect(finished == .bind)
@@ -138,69 +138,69 @@ struct ContentPresentationStateTests {
         var state = ContentPresentationState()
         _ = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 1440, height: 703),
-            layoutSize: CGSize(width: 1440, height: 703),
+            viewSize: Size(width: 1440, height: 703),
+            layoutSize: Size(width: 1440, height: 703),
             stagingLayers: false
         )
         state.didShow(
-            layoutSize: CGSize(width: 1440, height: 703),
-            viewSize: CGSize(width: 1440, height: 703),
+            layoutSize: Size(width: 1440, height: 703),
+            viewSize: Size(width: 1440, height: 703),
             page: 1
         )
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 2, sequence: 2),
-            viewSize: CGSize(width: 1201, height: 703),
-            layoutSize: CGSize(width: 1220, height: 703),
+            viewSize: Size(width: 1201, height: 703),
+            layoutSize: Size(width: 1220, height: 703),
             stagingLayers: false
         )
 
-        #expect(decision == .preview(from: CGSize(width: 1440, height: 703)))
+        #expect(decision == .preview(from: Size(width: 1440, height: 703)))
     }
 
     @Test func bindNotYetShownKeepsPreviewingFromShownWidth() {
         var state = ContentPresentationState()
         _ = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 1440, height: 703),
-            layoutSize: CGSize(width: 1440, height: 703),
+            viewSize: Size(width: 1440, height: 703),
+            layoutSize: Size(width: 1440, height: 703),
             stagingLayers: false
         )
         state.didShow(
-            layoutSize: CGSize(width: 1440, height: 703),
-            viewSize: CGSize(width: 1440, height: 703),
+            layoutSize: Size(width: 1440, height: 703),
+            viewSize: Size(width: 1440, height: 703),
             page: 1
         )
         let staged: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 2, sequence: 2),
-            viewSize: CGSize(width: 1300, height: 703),
-            layoutSize: CGSize(width: 1300, height: 703),
+            viewSize: Size(width: 1300, height: 703),
+            layoutSize: Size(width: 1300, height: 703),
             stagingLayers: true
         )
-        #expect(staged == .preview(from: CGSize(width: 1440, height: 703)))
+        #expect(staged == .preview(from: Size(width: 1440, height: 703)))
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 3, sequence: 3),
-            viewSize: CGSize(width: 1250, height: 703),
-            layoutSize: CGSize(width: 1300, height: 703),
+            viewSize: Size(width: 1250, height: 703),
+            layoutSize: Size(width: 1300, height: 703),
             stagingLayers: true
         )
 
-        #expect(decision == .preview(from: CGSize(width: 1440, height: 703)))
+        #expect(decision == .preview(from: Size(width: 1440, height: 703)))
     }
 
     @Test func fittingFrameBindsWhenNoLayersAreStaging() {
         var state = ContentPresentationState()
         state.didShow(
-            layoutSize: CGSize(width: 1440, height: 703),
-            viewSize: CGSize(width: 1440, height: 703),
+            layoutSize: Size(width: 1440, height: 703),
+            viewSize: Size(width: 1440, height: 703),
             page: 1
         )
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 2, sequence: 2),
-            viewSize: CGSize(width: 1300, height: 703),
-            layoutSize: CGSize(width: 1300, height: 703),
+            viewSize: Size(width: 1300, height: 703),
+            layoutSize: Size(width: 1300, height: 703),
             stagingLayers: false
         )
 
@@ -210,15 +210,15 @@ struct ContentPresentationStateTests {
     @Test func stagingAtTheShownWidthBinds() {
         var state = ContentPresentationState()
         state.didShow(
-            layoutSize: CGSize(width: 1300, height: 703),
-            viewSize: CGSize(width: 1300, height: 703),
+            layoutSize: Size(width: 1300, height: 703),
+            viewSize: Size(width: 1300, height: 703),
             page: 1
         )
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 2, sequence: 2),
-            viewSize: CGSize(width: 1300, height: 703),
-            layoutSize: CGSize(width: 1300, height: 703),
+            viewSize: Size(width: 1300, height: 703),
+            layoutSize: Size(width: 1300, height: 703),
             stagingLayers: true
         )
 
@@ -229,8 +229,8 @@ struct ContentPresentationStateTests {
         var state = ContentPresentationState()
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 900, height: 766),
-            layoutSize: CGSize(width: 900, height: 700),
+            viewSize: Size(width: 900, height: 766),
+            layoutSize: Size(width: 900, height: 700),
             stagingLayers: false
         )
         #expect(decision == .bind)
@@ -240,33 +240,33 @@ struct ContentPresentationStateTests {
         var state = ContentPresentationState()
         _ = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 900, height: 766),
-            layoutSize: CGSize(width: 900, height: 700),
+            viewSize: Size(width: 900, height: 766),
+            layoutSize: Size(width: 900, height: 700),
             stagingLayers: false
         )
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 2, sequence: 2),
-            viewSize: CGSize(width: 500, height: 766),
-            layoutSize: CGSize(width: 900, height: 700),
+            viewSize: Size(width: 500, height: 766),
+            layoutSize: Size(width: 900, height: 700),
             stagingLayers: false
         )
-        #expect(decision == .preview(from: CGSize(width: 900, height: 766)))
+        #expect(decision == .preview(from: Size(width: 900, height: 766)))
     }
 
     @Test func newContentRevisionAtNewSizeBindsThere() {
         var state = ContentPresentationState()
         _ = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 100, height: 50)
+            viewSize: Size(width: 100, height: 50)
         )
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 2, sequence: 2),
-            viewSize: CGSize(width: 160, height: 80)
+            viewSize: Size(width: 160, height: 80)
         )
 
         #expect(decision == .bind)
-        #expect(state.baseViewSize == CGSize(width: 160, height: 80))
+        #expect(state.baseViewSize == Size(width: 160, height: 80))
     }
 
     // MARK: - Zoom rounding
@@ -279,8 +279,8 @@ struct ContentPresentationStateTests {
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 425, height: 705),
-            layoutSize: CGSize(width: layoutWidth, height: 705),
+            viewSize: Size(width: 425, height: 705),
+            layoutSize: Size(width: layoutWidth, height: 705),
             stagingLayers: false
         )
 
@@ -291,15 +291,15 @@ struct ContentPresentationStateTests {
         let zoom: CGFloat = 1.1 * 1.1
         var state = ContentPresentationState()
         state.didShow(
-            layoutSize: CGSize(width: 425 / zoom * zoom, height: 705),
-            viewSize: CGSize(width: 425, height: 705),
+            layoutSize: Size(width: 425 / zoom * zoom, height: 705),
+            viewSize: Size(width: 425, height: 705),
             page: zoom
         )
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 2, sequence: 2),
-            viewSize: CGSize(width: 425, height: 705),
-            layoutSize: CGSize(width: 425, height: 705),
+            viewSize: Size(width: 425, height: 705),
+            layoutSize: Size(width: 425, height: 705),
             stagingLayers: true
         )
 
@@ -311,12 +311,12 @@ struct ContentPresentationStateTests {
 
         let decision: ContentPresentationState.Decision = state.decide(
             revision: PresentedRevision(content: 1, sequence: 1),
-            viewSize: CGSize(width: 425, height: 705),
-            layoutSize: CGSize(width: 424, height: 705),
+            viewSize: Size(width: 425, height: 705),
+            layoutSize: Size(width: 424, height: 705),
             stagingLayers: false
         )
 
-        #expect(decision == .preview(from: CGSize(width: 424, height: 705)))
+        #expect(decision == .preview(from: Size(width: 424, height: 705)))
     }
 
     // MARK: - Zoom while older layers are on screen
@@ -325,8 +325,8 @@ struct ContentPresentationStateTests {
     func olderTilesStayOnDevicePixelsUntilTheNewZoomIsBound(zoom: (shown: CGFloat, frame: CGFloat)) {
         var state = ContentPresentationState()
         state.didShow(
-            layoutSize: CGSize(width: 1440, height: 703),
-            viewSize: CGSize(width: 1440, height: 703),
+            layoutSize: Size(width: 1440, height: 703),
+            viewSize: Size(width: 1440, height: 703),
             page: zoom.shown
         )
 
@@ -340,8 +340,8 @@ struct ContentPresentationStateTests {
     @Test func boundLayersFollowTheFrameZoom() {
         var state = ContentPresentationState()
         state.didShow(
-            layoutSize: CGSize(width: 1440, height: 703),
-            viewSize: CGSize(width: 1440, height: 703),
+            layoutSize: Size(width: 1440, height: 703),
+            viewSize: Size(width: 1440, height: 703),
             page: 1
         )
 

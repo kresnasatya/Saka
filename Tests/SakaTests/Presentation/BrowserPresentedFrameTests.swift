@@ -22,7 +22,7 @@ struct BrowserPresentedFrameTests {
         let browser: Browser = Browser(tracePath: tracePath)
         defer { browser.stopAnimationTimer() }
         browser.usesAsyncLayout = false
-        browser.resize(to: CGSize(width: 800, height: 600))
+        browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL("file://" + pagePath))
         browser.pauseAnimationTimer()
         let zoom: CGFloat = browser.pageZoom
@@ -30,7 +30,7 @@ struct BrowserPresentedFrameTests {
         #expect(await Self.pump({ browser.activeTab?.isLoaded == true }))
         #expect(await Self.settle(browser, untilWidth: 800 * zoom))
 
-        browser.resize(to: CGSize(width: 500, height: 600))
+        browser.resize(to: Size(width: 500, height: 600))
         browser.advanceFrame()
 
         #expect(browser.activeTab?.rootFrame.paintedLayoutSize.width == 500)

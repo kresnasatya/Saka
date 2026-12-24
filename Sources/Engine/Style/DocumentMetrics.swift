@@ -4,7 +4,7 @@ import Foundation
 
 struct DocumentMetrics: Equatable {
     var rootFontSize: CGFloat
-    var viewport: CGSize
+    var viewport: Size
 
     static let initial: DocumentMetrics = DocumentMetrics(
         rootFontSize: TextStyle.initial.font.size,

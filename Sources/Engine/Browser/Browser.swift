@@ -16,7 +16,7 @@ public class Browser {
     public private(set) var cursor: CursorKind = .auto {
         willSet { onWillChange?() }
     }
-    public var windowSize: CGSize = CGSize(width: WIDTH, height: HEIGHT)
+    public var windowSize: Size = Size(width: WIDTH, height: HEIGHT)
     public var displayScale: CGFloat = 2.0
     public var displayColorSpace: BrowserColorSpace = .sRGB
     public var usesAsyncLayout: Bool = false
@@ -32,7 +32,7 @@ public class Browser {
     private var hasSpokenDocument: Bool = false
     private var spokenAlerts: [AccessibilityNode] = []
     private var lastFocus: NodeID? = nil
-    private var pendingHover: CGPoint? = nil
+    private var pendingHover: Point? = nil
     private var hoveredA11yNode: AccessibilityNode? = nil
     private var needsSpeakHoveredNode: Bool = false
     private var accessibilityFocusNode: AccessibilityNode? = nil
@@ -94,12 +94,12 @@ public class Browser {
         )
     }
 
-    public var activeSidebar: (frame: CGRect, color: BrowserColor)? {
+    public var activeSidebar: (frame: Rect, color: BrowserColor)? {
         guard let geometry: ScrollbarGeometry = activeScrollbar,
             let bar = scrollbarBarRect(geometry, forcedColors: activePresentation.colors.preferences.usesForcedColors),
             case .rrect(let rect, _, let color) = bar
         else { return nil }
-        return (rect.cgRect, color)
+        return (rect, color)
     }
 
     private var needsComposite: Bool = false
@@ -186,7 +186,7 @@ public class Browser {
         selectTab(tabs[min(index, tabs.count - 1)])
     }
 
-    public func resize(to size: CGSize, deferLayout: Bool = false) {
+    public func resize(to size: Size, deferLayout: Bool = false) {
         windowSize = size
         for tab in tabs {
             tab.resize(width: size.width, height: size.height)
@@ -633,7 +633,7 @@ public class Browser {
                         measure.start("raster.bitmap")
                         contentImage = inputs.settings.flags.needsDraw
                             ? BitmapRenderer.render(
-                                size: CGSize(
+                                size: Size(
                                     width: inputs.settings.viewport.windowSize.width,
                                     height: regionHeight
                                 ),
@@ -1026,7 +1026,7 @@ public class Browser {
     public func handleHover(x: CGFloat, y: CGFloat) {
         activeTab?.hover(x: x, y: y)
         guard accessibilityIsOn, activeTab?.accessibilityTree != nil else { return }
-        pendingHover = CGPoint(x: x, y: y)
+        pendingHover = Point(x: x, y: y)
         setNeedsDrawOnly()
         scheduleRasterAndDraw()
     }

@@ -72,7 +72,7 @@ public struct BrowserView: View {
                 .contentShape(Rectangle())
                 .modifier(PageCursor(kind: app.cursor))
                 .onGeometryChange(for: CGSize.self, of: { $0.size }) { newSize in
-                    app.resize(to: newSize, deferLayout: true)
+                    app.resize(to: Size(cgSize: newSize), deferLayout: true)
                 }
                 .gesture(
                     SpatialTapGesture()

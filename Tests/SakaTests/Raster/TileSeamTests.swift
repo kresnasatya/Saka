@@ -17,7 +17,7 @@ struct TileSeamTests {
         for strip in strips {
             guard let image: any BrowserImage = TileStripRasterizer.render(strip, target: target) else { continue }
             for key in strip.tiles {
-                let slice: CGRect = TileStrip.sliceRect(for: key, in: strip.bounds, grid: TileGrid(scale: scale))
+                let slice: Rect = TileStrip.sliceRect(for: key, in: strip.bounds, grid: TileGrid(scale: scale))
                 layer.tiles[key.index] = image.cropped(to: slice)
             }
         }
@@ -41,7 +41,7 @@ struct TileSeamTests {
         let placed: [LayerPlacement] = placements(at: scale)
         try #require(placed.count > 1)
         for tile in placed {
-            for edge: CGFloat in [tile.frame.minX, tile.frame.maxX, tile.frame.minY, tile.frame.maxY] {
+            for edge: CGFloat in [tile.frame.left, tile.frame.right, tile.frame.top, tile.frame.bottom] {
                 let pixel: CGFloat = edge * scale.effective
                 #expect(abs(pixel - pixel.rounded()) < 1e-6)
             }

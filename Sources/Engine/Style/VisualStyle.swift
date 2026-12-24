@@ -40,6 +40,6 @@ extension VisualStyle {
         var opacity: Double
         var blendMode: BrowserBlendMode?
         var blurRadius: CGFloat
-        var translation: CGPoint?
+        var translation: Point?
     }
 }

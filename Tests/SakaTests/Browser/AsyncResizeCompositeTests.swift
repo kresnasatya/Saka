@@ -20,7 +20,7 @@ struct AsyncResizeCompositeTests {
         let frame: Frame = try #require(browser.activeTab?.rootFrame)
         try #require(Self.widestText(browser.drawList) > 500, "the page does not reach past 500 px at 800")
 
-        browser.resize(to: CGSize(width: 500, height: 600), deferLayout: true)
+        browser.resize(to: Size(width: 500, height: 600), deferLayout: true)
         #expect(await Self.pump({ !frame.isLayoutInFlight }))
         #expect(await Self.settle(browser, untilWidth: 500 * browser.pageZoom))
 
@@ -41,8 +41,8 @@ struct AsyncResizeCompositeTests {
         }
         let frame: Frame = try #require(browser.activeTab?.rootFrame)
 
-        browser.resize(to: CGSize(width: 600, height: 600), deferLayout: true)
-        browser.resize(to: CGSize(width: 450, height: 600), deferLayout: true)
+        browser.resize(to: Size(width: 600, height: 600), deferLayout: true)
+        browser.resize(to: Size(width: 450, height: 600), deferLayout: true)
         #expect(await Self.pump({ !frame.isLayoutInFlight }))
         #expect(await Self.settle(browser, untilWidth: 450 * browser.pageZoom))
 
@@ -72,7 +72,7 @@ struct AsyncResizeCompositeTests {
         try html.write(toFile: pagePath, atomically: true, encoding: .utf8)
         let browser: Browser = Browser()
         browser.usesAsyncLayout = true
-        browser.resize(to: CGSize(width: 800, height: 600))
+        browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL("file://" + pagePath))
         browser.pauseAnimationTimer()
         try #require(await pump({ browser.activeTab?.isLoaded == true }))

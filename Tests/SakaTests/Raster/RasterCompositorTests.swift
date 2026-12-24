@@ -29,7 +29,7 @@ struct RasterCompositorTests {
             scene: RasterScene(displayList: ops, compositedUpdates: [:], previousLayers: []),
             settings: RasterSettings(
                 viewport: Viewport(
-                    windowSize: CGSize(width: 800, height: 600),
+                    windowSize: Size(width: 800, height: 600),
                     scale: ContentScale(display: 1, page: 1),
                     colorSpace: .sRGB
                 ),
@@ -86,7 +86,7 @@ struct RasterCompositorTests {
             scene: RasterScene(displayList: ops, compositedUpdates: [:], previousLayers: []),
             settings: RasterSettings(
                 viewport: Viewport(
-                    windowSize: CGSize(width: 800, height: 600),
+                    windowSize: Size(width: 800, height: 600),
                     scale: ContentScale(display: 1, page: 1),
                     colorSpace: .sRGB
                 ),

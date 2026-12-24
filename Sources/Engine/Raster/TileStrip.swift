@@ -15,15 +15,16 @@ struct TileStrip: Sendable {
 }
 
 extension TileStrip {
-    static func sliceRect(for key: TileKey, in bounds: Rect, grid: TileGrid) -> CGRect {
+    static func sliceRect(for key: TileKey, in bounds: Rect, grid: TileGrid) -> Rect {
         let pixels: CGFloat = grid.devicePixels
         let stripLeft: CGFloat = (bounds.left * grid.scale.effective).rounded()
         let stripTop: CGFloat = (bounds.top * grid.scale.effective).rounded()
-        return CGRect(
-            x: CGFloat(key.index.col) * pixels - stripLeft,
-            y: CGFloat(key.index.row) * pixels - stripTop,
-            width: pixels,
-            height: pixels
+        return Rect(
+            origin: Point(
+                x: CGFloat(key.index.col) * pixels - stripLeft,
+                y: CGFloat(key.index.row) * pixels - stripTop
+            ),
+            size: Size(width: pixels, height: pixels)
         )
     }
 }

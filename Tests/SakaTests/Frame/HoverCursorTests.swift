@@ -225,7 +225,7 @@ struct HoverCursorTests {
         let browser: Browser = Browser()
         defer { browser.stopAnimationTimer() }
         browser.usesAsyncLayout = false
-        browser.resize(to: CGSize(width: 800, height: 600))
+        browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL("file://" + pagePath))
         browser.pauseAnimationTimer()
         var replaced: [CursorKind] = []
@@ -236,8 +236,8 @@ struct HoverCursorTests {
         browser.advanceFrame()
         let tab: BrowserTab = try #require(browser.activeTab)
         let zoom: CGFloat = browser.pageZoom
-        let link: CGPoint = try Self.textCenter(of: "link", in: tab.rootFrame)
-        let after: CGPoint = try Self.textCenter(of: "after", in: tab.rootFrame)
+        let link: Point = try Self.textCenter(of: "link", in: tab.rootFrame)
+        let after: Point = try Self.textCenter(of: "after", in: tab.rootFrame)
 
         browser.handleHover(x: link.x * zoom, y: link.y * zoom)
         browser.advanceFrame()
@@ -261,7 +261,7 @@ struct HoverCursorTests {
         return page
     }
 
-    private static func hover(_ page: LayoutTestPage, at point: CGPoint) {
+    private static func hover(_ page: LayoutTestPage, at point: Point) {
         page.tab.hover(x: point.x, y: point.y)
         page.frame.render()
     }
@@ -270,12 +270,12 @@ struct HoverCursorTests {
         hover(page, at: try textCenter(of: id, in: page.frame))
     }
 
-    private static func center(of element: ElementRef, in page: LayoutTestPage) throws -> CGPoint {
+    private static func center(of element: ElementRef, in page: LayoutTestPage) throws -> Point {
         let id: LayoutID = try #require(element.ref.layoutID)
         return center(page.tree.absoluteBounds(id))
     }
 
-    private static func textCenter(of id: String, in frame: Frame) throws -> CGPoint {
+    private static func textCenter(of id: String, in frame: Frame) throws -> Point {
         let doc: LayoutTree = try #require(frame.document)
         let element: ElementRef = try #require(
             treeToList(frame.nodes).compactMap({ $0.element }).first(where: { $0.attributes["id"] == id })
@@ -287,8 +287,8 @@ struct HoverCursorTests {
         return center(doc.absoluteBounds(text))
     }
 
-    private static func center(_ rect: Rect) -> CGPoint {
-        return CGPoint(x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2)
+    private static func center(_ rect: Rect) -> Point {
+        return Point(x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2)
     }
 
     private static func pump(_ condition: () -> Bool) async -> Bool {

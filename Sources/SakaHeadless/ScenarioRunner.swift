@@ -5,7 +5,7 @@ import Foundation
 func runScene(_ options: HeadlessOptions) -> Never {
     let browser: Browser = Browser(tracePath: options.output.tracePath)
     browser.forceFullLayout = options.session.forceFullLayout
-    browser.resize(to: CGSize(width: options.viewport.width, height: options.viewport.height))
+    browser.resize(to: Size(width: options.viewport.width, height: options.viewport.height))
     browser.displayScale = options.viewport.scale
     browser.newTab(options.url)
     browser.setZoom(options.viewport.zoom)
@@ -84,7 +84,7 @@ private func apply(
         tab.scrollAt(x: x, y: y, deltaY: deltaY)
         pumpRenderIdle(browser)
     case let .resize(width, height):
-        browser.resize(to: CGSize(width: width, height: height))
+        browser.resize(to: Size(width: width, height: height))
     case let .click(x, y):
         tab.click(x: x, y: y)
         pumpRenderIdle(browser)

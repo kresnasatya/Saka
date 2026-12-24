@@ -27,7 +27,7 @@ struct RasterColorSpaceTests {
         defer { browser.stopAnimationTimer() }
         browser.usesAsyncLayout = false
         browser.displayColorSpace = .display(CGDisplayProfile(displayP3))
-        browser.resize(to: CGSize(width: 800, height: 600))
+        browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL("file://" + pagePath))
         browser.pauseAnimationTimer()
 

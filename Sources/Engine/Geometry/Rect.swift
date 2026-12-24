@@ -17,15 +17,29 @@ public struct Rect: Equatable, Sendable {
         self.bottom = bottom
     }
 
+    init(origin: Point, size: Size) {
+        self.init(
+            left: origin.x,
+            top: origin.y,
+            right: origin.x + size.width,
+            bottom: origin.y + size.height
+        )
+    }
+
+    public var width: CGFloat { right - left }
+    public var height: CGFloat { bottom - top }
+    public var midX: CGFloat { (left + right) / 2 }
+    public var midY: CGFloat { (top + bottom) / 2 }
+
     public func containsPoint(_ x: CGFloat, _ y: CGFloat) -> Bool {
         return x >= left && x < right && y >= top && y < bottom
     }
 
     public var cgRect: CGRect {
-        CGRect(x: left, y: top, width: right - left, height: bottom - top)
+        CGRect(x: left, y: top, width: width, height: height)
     }
 
-    init(cgRect: CGRect) {
+    package init(cgRect: CGRect) {
         self.init(
             left: cgRect.minX,
             top: cgRect.minY,

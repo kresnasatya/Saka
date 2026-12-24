@@ -7,12 +7,10 @@ struct TileGrid: Equatable, Sendable {
 
     var size: CGFloat { RasterLayer.tileSize / scale.page }
 
-    func frame(for index: TileIndex) -> CGRect {
-        return CGRect(
-            x: CGFloat(index.col) * size,
-            y: CGFloat(index.row) * size,
-            width: size,
-            height: size
+    func frame(for index: TileIndex) -> Rect {
+        return Rect(
+            origin: Point(x: CGFloat(index.col) * size, y: CGFloat(index.row) * size),
+            size: Size(width: size, height: size)
         )
     }
 }

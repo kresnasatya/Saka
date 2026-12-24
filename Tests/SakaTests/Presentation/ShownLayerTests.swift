@@ -5,7 +5,7 @@ import Testing
 
 @Suite
 struct ShownLayerTests {
-    private static let frame: CGRect = CGRect(x: 0, y: 256, width: 256, height: 256)
+    private static let frame: Rect = Rect(left: 0, top: 256, right: 256, bottom: 512)
 
     @Test func reusedTileKeepsTheLayerOnScreen() {
         let image: any BrowserImage = makeTestImage(width: 4, height: 4)
@@ -32,9 +32,30 @@ struct ShownLayerTests {
         let moved: LayerPlacement = LayerPlacement(
             key: .tile(zIndex: 0, col: 0, row: 1),
             image: image,
-            frame: Self.frame.offsetBy(dx: 0, dy: 16)
+            frame: Self.frame.translated(dx: 0, dy: 16)
         )
         #expect(!Self.shown(image).canStay(for: moved, scale: 2))
+    }
+
+    @Test(arguments: [(1e-10, true), (0.5, false)])
+    func onlyRoundingNoiseCountsAsTheSamePlace(offset: CGFloat, stays: Bool) {
+        let image: any BrowserImage = makeTestImage(width: 4, height: 4)
+        let moved: LayerPlacement = LayerPlacement(
+            key: .tile(zIndex: 0, col: 0, row: 1),
+            image: image,
+            frame: Self.frame.translated(dx: offset, dy: 0)
+        )
+        #expect(Self.shown(image).canStay(for: moved, scale: 2) == stays)
+    }
+
+    @Test func resizedTileNeedsItsOwnLayer() {
+        let image: any BrowserImage = makeTestImage(width: 4, height: 4)
+        let taller: LayerPlacement = LayerPlacement(
+            key: .tile(zIndex: 0, col: 0, row: 1),
+            image: image,
+            frame: Rect(left: 0, top: 256, right: 256, bottom: 513)
+        )
+        #expect(!Self.shown(image).canStay(for: taller, scale: 2))
     }
 
     @Test func scaleChangeNeedsItsOwnLayer() {

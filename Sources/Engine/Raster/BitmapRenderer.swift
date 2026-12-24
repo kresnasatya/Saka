@@ -4,7 +4,7 @@ import Foundation
 
 public enum BitmapRenderer {
     public static func render(
-        size: CGSize,
+        size: Size,
         target: RasterTarget,
         backgroundColor: BrowserColor? = nil,
         _ draw: (any Renderer) -> Void

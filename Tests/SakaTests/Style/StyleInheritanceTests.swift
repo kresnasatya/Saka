@@ -55,15 +55,15 @@ struct StyleInheritanceTests {
         page.frame.render()
 
         let doc: LayoutTree = try #require(page.frame.document)
-        var point: CGPoint? = nil
+        var point: Point? = nil
         for line in treeToList(doc, doc.rootID) where doc.isLine(line) {
             guard let boxes: [InlineBox] = doc.currentInlineBoxes(line) else { continue }
             if let box: InlineBox = boxes.first(where: { doc.inlineText($0) == "Link text" }) {
-                point = CGPoint(x: box.geometry.x + 2, y: doc.y(line) + box.geometry.y + 2)
+                point = Point(x: box.geometry.x + 2, y: doc.y(line) + box.geometry.y + 2)
                 break
             }
         }
-        let hoverPoint: CGPoint = try #require(point)
+        let hoverPoint: Point = try #require(point)
 
         func sizes() -> [CGFloat] {
             var chain: [CGFloat] = []

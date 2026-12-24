@@ -112,7 +112,7 @@ struct LayoutTestPage {
 
     // MARK: - Text points
 
-    func textPoint(_ word: String, offset: Int) -> CGPoint {
+    func textPoint(_ word: String, offset: Int) -> Point {
         let tree: LayoutTree = tree
         var runs: [(string: String, font: BrowserFont, rect: Rect)] = []
         for line in treeToList(tree, tree.rootID) where tree.isLine(line) {
@@ -136,7 +136,7 @@ struct LayoutTestPage {
         for run in runs {
             guard let found: Range<String.Index> = run.string.range(of: word) else { continue }
             let prefix: String = String(run.string[..<found.lowerBound]) + String(word.prefix(offset))
-            return CGPoint(
+            return Point(
                 x: run.rect.left + run.font.measure(prefix),
                 y: (run.rect.top + run.rect.bottom) / 2
             )

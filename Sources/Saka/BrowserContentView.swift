@@ -1,5 +1,6 @@
 import CoreImage
 import Engine
+import Platform
 import SwiftUI
 
 final class ContentLayerView: NSView {
@@ -37,7 +38,7 @@ final class ContentLayerView: NSView {
     }
 
     func present(_ frame: PresentedFrame) {
-        presenter?.enqueue(frame, viewSize: bounds.size)
+        presenter?.enqueue(frame, viewSize: Size(cgSize: bounds.size))
     }
 
     func apply(_ browser: Browser) {
@@ -54,7 +55,7 @@ final class ContentLayerView: NSView {
 
     private func presentCurrentFrame() {
         guard let browser else { return }
-        presenter?.enqueue(browser.presentedFrame, viewSize: bounds.size)
+        presenter?.enqueue(browser.presentedFrame, viewSize: Size(cgSize: bounds.size))
     }
 }
 

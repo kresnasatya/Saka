@@ -10,7 +10,7 @@ struct ScrollbarDragTests {
     @Test func draggingTheThumbToTheBottomScrollsToTheEnd() async throws {
         let page: ScrollbarTestPage = try await ScrollbarTestPage.open()
         defer { page.close() }
-        let thumb: CGRect = try #require(page.browser.activeSidebar?.frame)
+        let thumb: Rect = try #require(page.browser.activeSidebar?.frame)
 
         #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.midY))
         page.browser.dragScrollbar(y: thumb.midY + 600)
@@ -22,7 +22,7 @@ struct ScrollbarDragTests {
     @Test func pressingInsideTheThumbDoesNotJumpThePage() async throws {
         let page: ScrollbarTestPage = try await ScrollbarTestPage.open()
         defer { page.close() }
-        let thumb: CGRect = try #require(page.browser.activeSidebar?.frame)
+        let thumb: Rect = try #require(page.browser.activeSidebar?.frame)
 
         #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.midY))
         page.browser.dragScrollbar(y: thumb.midY)
@@ -33,7 +33,7 @@ struct ScrollbarDragTests {
     @Test func draggingAboveTheTopClampsToTheStart() async throws {
         let page: ScrollbarTestPage = try await ScrollbarTestPage.open()
         defer { page.close() }
-        let thumb: CGRect = try #require(page.browser.activeSidebar?.frame)
+        let thumb: Rect = try #require(page.browser.activeSidebar?.frame)
 
         #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.midY))
         page.browser.dragScrollbar(y: thumb.midY + 200)
@@ -56,7 +56,7 @@ struct ScrollbarDragTests {
     @Test func movesAfterReleaseDoNotScroll() async throws {
         let page: ScrollbarTestPage = try await ScrollbarTestPage.open()
         defer { page.close() }
-        let thumb: CGRect = try #require(page.browser.activeSidebar?.frame)
+        let thumb: Rect = try #require(page.browser.activeSidebar?.frame)
 
         #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.midY))
         page.browser.releaseScrollbar()
@@ -68,7 +68,7 @@ struct ScrollbarDragTests {
     @Test func aLostReleaseDoesNotLetTheNextPagePressScroll() async throws {
         let page: ScrollbarTestPage = try await ScrollbarTestPage.open()
         defer { page.close() }
-        let thumb: CGRect = try #require(page.browser.activeSidebar?.frame)
+        let thumb: Rect = try #require(page.browser.activeSidebar?.frame)
 
         #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.midY))
         #expect(!page.browser.pressScrollbar(x: 400, y: 10))
@@ -83,7 +83,7 @@ struct ScrollbarDragTests {
         defer { page.close() }
         page.browser.setZoom(2)
         try #require(await page.settle())
-        let thumb: CGRect = try #require(page.browser.activeSidebar?.frame)
+        let thumb: Rect = try #require(page.browser.activeSidebar?.frame)
         let travel: CGFloat = page.browser.windowSize.height - thumb.height
 
         #expect(page.browser.pressScrollbar(x: thumb.midX, y: thumb.midY))

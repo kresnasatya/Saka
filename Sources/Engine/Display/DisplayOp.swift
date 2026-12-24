@@ -207,9 +207,9 @@ private func executeCompositedLayer(
     if layer.content.scroll == nil, !layer.tiles.isEmpty, let grid: TileGrid = layer.content.tileCache.grid {
         for index in layer.orderedTileIndices {
             guard let image: any BrowserImage = layer.tiles[index] else { continue }
-            let frame: CGRect = grid.frame(for: index)
-            if frame.maxY <= visibleTop || frame.minY >= visibleBottom { continue }
-            renderer.drawImage(image, in: Rect(left: frame.minX, top: frame.minY, right: frame.maxX, bottom: frame.maxY))
+            let frame: Rect = grid.frame(for: index)
+            if frame.bottom <= visibleTop || frame.top >= visibleBottom { continue }
+            renderer.drawImage(image, in: frame)
         }
     } else {
         renderer.saveState()

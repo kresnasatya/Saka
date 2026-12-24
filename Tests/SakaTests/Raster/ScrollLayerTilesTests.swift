@@ -91,7 +91,7 @@ struct ScrollLayerTilesTests {
             scene: RasterScene(displayList: ops, compositedUpdates: [:], previousLayers: []),
             settings: RasterSettings(
                 viewport: Viewport(
-                    windowSize: CGSize(width: 256, height: 256),
+                    windowSize: Size(width: 256, height: 256),
                     scale: ContentScale(display: 1, page: 1),
                     colorSpace: .sRGB
                 ),
@@ -141,11 +141,10 @@ struct ScrollLayerTilesTests {
                 guard let tile: any BrowserImage = image.cropped(
                     to: TileStrip.sliceRect(for: key, in: strip.bounds, grid: grid)
                 ) else { continue }
-                let frame: CGRect = grid.frame(for: key.index)
                 placed.append(.image(
                     image: tile,
                     rendering: .auto,
-                    rect: Rect(left: frame.minX, top: frame.minY, right: frame.maxX, bottom: frame.maxY),
+                    rect: grid.frame(for: key.index),
                     version: 0
                 ))
             }

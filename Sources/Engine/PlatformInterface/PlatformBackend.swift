@@ -7,7 +7,7 @@ package protocol PlatformBackend: Sendable {
     var fontProvider: any FontProvider { get }
     var httpTransport: any HTTPTransport { get }
 
-    func makeBitmapSurface(size: CGSize, target: RasterTarget) -> (any BitmapSurface)?
+    func makeBitmapSurface(size: Size, target: RasterTarget) -> (any BitmapSurface)?
     func makeScriptEngine() -> any ScriptEngine
     @MainActor func makeSpeechSynthesizer() -> any SpeechSynthesizer
 }

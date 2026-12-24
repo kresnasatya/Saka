@@ -15,7 +15,7 @@ struct ResizePreviewPolicy {
 
     private let delay: TimeInterval
     private var deadline: Date?
-    private var presentedSize: CGSize?
+    private var presentedSize: Size?
 
     init(delay: TimeInterval = 0.12) {
         self.delay = delay
@@ -29,7 +29,7 @@ struct ResizePreviewPolicy {
         deadline = now.addingTimeInterval(delay)
     }
 
-    mutating func presentPreview(size: CGSize, now: Date) -> Bool {
+    mutating func presentPreview(size: Size, now: Date) -> Bool {
         guard let deadline, now < deadline, presentedSize != size else {
             return false
         }

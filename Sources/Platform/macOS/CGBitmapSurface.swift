@@ -7,7 +7,7 @@ final class CGBitmapSurface: BitmapSurface {
     private let context: CGContext
     let renderer: any Renderer
 
-    init?(size: CGSize, target: RasterTarget) {
+    init?(size: Size, target: RasterTarget) {
         let pixelWidth: Int = Int((size.width * target.scale).rounded())
         let pixelHeight: Int = Int((size.height * target.scale).rounded())
         guard pixelWidth > 0, pixelHeight > 0,

@@ -1,7 +1,7 @@
 import Foundation
 
 struct Viewport: Sendable {
-    let windowSize: CGSize
+    let windowSize: Size
     let scale: ContentScale
     let colorSpace: BrowserColorSpace
 

@@ -1,5 +1,3 @@
-import Foundation
-
 // MARK: - BrowserImage
 
 public protocol BrowserImage: AnyObject, Sendable {
@@ -7,5 +5,5 @@ public protocol BrowserImage: AnyObject, Sendable {
     var height: Int { get }
     var nativeImage: AnyObject { get }
 
-    func cropped(to rect: CGRect) -> (any BrowserImage)?
+    func cropped(to rect: Rect) -> (any BrowserImage)?
 }
