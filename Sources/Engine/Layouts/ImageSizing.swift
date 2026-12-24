@@ -1,0 +1,58 @@
+import Foundation
+
+// MARK: - ImageSizing
+
+struct ImageSizing {
+    let metrics: EmbedMetrics
+    let containingWidth: CGFloat
+    let zoom: CGFloat
+    let edges: EdgeInsets
+
+    // CSS 2.1 §10.3.2 and §10.6.2: an auto width or height follows the other one through
+    // the aspect ratio, and two auto values give the image its natural size.
+    var usedSize: Size {
+        let ratio: AspectRatio? = aspectRatio
+        let specifiedWidth: CGFloat? = contentWidth(style.width)
+        let specifiedHeight: CGFloat? = contentHeight(style.height)
+        let widthFromHeight: CGFloat? = specifiedHeight.map({ (height: CGFloat) -> CGFloat in
+            ratio.map({ CGFloat($0.width(forHeight: Double(height))) }) ?? height
+        })
+        var width: CGFloat = specifiedWidth ?? widthFromHeight ?? naturalWidth
+        // CSS 2.1 §10.4: max-width replaces a larger width before the height is found.
+        if let limit: CGFloat = contentWidth(style.constraints.maxWidth) { width = min(width, limit) }
+        if let specifiedHeight: CGFloat { return Size(width: width, height: specifiedHeight) }
+        return Size(width: width, height: ratio.map({ CGFloat($0.height(forWidth: Double(width))) }) ?? width)
+    }
+
+    private var style: BoxStyle.Size { metrics.style.box.size }
+
+    private var naturalWidth: CGFloat {
+        return metrics.image.map({ CGFloat($0.width) * zoom }) ?? 0
+    }
+
+    // HTML §15.4.3: the width and height attributes also give the ratio "auto w / h", which
+    // the image's own ratio replaces once it has loaded.
+    private var aspectRatio: AspectRatio? {
+        if let ratio: AspectRatio = style.constraints.aspectRatio { return ratio }
+        if let image: any BrowserImage = metrics.image {
+            return AspectRatio(intrinsicWidth: Double(image.width), intrinsicHeight: Double(image.height))
+        }
+        guard let width: CGFloat = metrics.attributes["width"].flatMap({ PresentationalHints.dimension($0)?.fixed }),
+            let height: CGFloat = metrics.attributes["height"].flatMap({ PresentationalHints.dimension($0)?.fixed })
+        else { return nil }
+        return AspectRatio(intrinsicWidth: Double(width), intrinsicHeight: Double(height))
+    }
+
+    private func contentWidth(_ length: Length?) -> CGFloat? {
+        guard let length: Length else { return nil }
+        return style.boxSizing.contentSize(
+            specified: max(0, length.resolved(available: containingWidth, zoom: zoom)),
+            paddingAndBorder: edges.horizontal
+        )
+    }
+
+    private func contentHeight(_ height: CGFloat?) -> CGFloat? {
+        guard let height: CGFloat else { return nil }
+        return style.boxSizing.contentSize(specified: max(0, height * zoom), paddingAndBorder: edges.vertical)
+    }
+}

@@ -20,7 +20,7 @@ struct FontRelativeLengthTests {
             #outer { font-size: 10px; }
             #x { font-size: 20px; width: 10em; margin-left: 1em; padding-top: 0.5em; }
             """)
-        #expect(style.box.size.width == 200)
+        #expect(style.box.size.width == .px(200))
         #expect(style.box.spacing.margin.left == 20)
         #expect(style.box.spacing.padding.top == 10)
     }
@@ -32,27 +32,27 @@ struct FontRelativeLengthTests {
 
     @Test func emKeepsAFractionalFontSize() throws {
         let style: ComputedStyle = try box("#x { font-size: 66%; width: 10em; }")
-        let width: CGFloat = try #require(style.box.size.width)
+        let width: CGFloat = try #require(style.box.size.width?.fixed)
         #expect(abs(width - 105.6) < 0.0001)
     }
 
     @Test func exIsTheFontsXHeight() throws {
         let style: ComputedStyle = try box("#x { font-size: 100px; width: 1ex; }")
         let font: BrowserFont = getFont(size: 100, weight: "normal", style: "roman", family: "serif")
-        let width: CGFloat = try #require(style.box.size.width)
+        let width: CGFloat = try #require(style.box.size.width?.fixed)
         #expect(abs(width - font.xHeight) < 0.0001)
     }
 
     @Test func chIsTheAdvanceOfZero() throws {
         let style: ComputedStyle = try box("#x { font-size: 100px; width: 1ch; }")
         let font: BrowserFont = getFont(size: 100, weight: "normal", style: "roman", family: "serif")
-        let width: CGFloat = try #require(style.box.size.width)
+        let width: CGFloat = try #require(style.box.size.width?.fixed)
         #expect(abs(width - font.measure("0")) < 0.0001)
     }
 
     @Test func negativeMarginInEx() throws {
         let style: ComputedStyle = try box("#x { width: 1ex; margin-right: -28ex; }")
-        let ex: CGFloat = try #require(style.box.size.width)
+        let ex: CGFloat = try #require(style.box.size.width?.fixed)
         #expect(ex > 0)
         #expect(abs(style.box.spacing.margin.right + 28 * ex) < 0.0001)
     }
@@ -91,7 +91,7 @@ struct FontRelativeLengthTests {
             #outer { font-size: 30px; }
             #x { width: 3rem; font-size: 2rem; }
             """)
-        #expect(style.box.size.width == 30)
+        #expect(style.box.size.width == .px(30))
         #expect(style.text.font.size == 20)
     }
 
@@ -102,7 +102,7 @@ struct FontRelativeLengthTests {
         )
         let root: ElementRef = try #require(page.firstElement(tag: "html"))
         #expect(root.style.computed.text.font.size == 32)
-        #expect(root.style.computed.box.size.width == 320)
+        #expect(root.style.computed.box.size.width == .px(320))
     }
 
     @Test func remFollowsARootFontChangePastAFixedFontSize() throws {

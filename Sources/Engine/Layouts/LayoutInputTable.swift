@@ -275,6 +275,8 @@ enum LayoutInputTable {
                 .layout(id, .zoom),
                 .style(dom, .aspectRatio),
                 .style(dom, .maxWidth),
+                .style(dom, .width),
+                .style(dom, .height),
             ]
             if let container { keys.insert(.layout(container, .width), at: 0) }
             return keys + sizedByAttributeKeys(dom)
@@ -303,6 +305,8 @@ enum LayoutInputTable {
                 .layout(id, .zoom),
                 .layout(id, .font),
                 .style(dom, .aspectRatio),
+                .style(dom, .width),
+                .style(dom, .height),
             ] + sizedByAttributeKeys(dom)
         case .input:
             return [.layout(id, .font)]

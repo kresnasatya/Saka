@@ -30,10 +30,13 @@ import Testing
         try Data(svg.utf8).write(to: file)
         let page: String = "<img src=\"file://\(file.path)\" alt=\"logo\">"
 
-        return try await PageSourceOverride.with({ (_: String, _: String) in (200, ["content-type": "text/html"], page) }) {
+        let path: String = "/svg-\(UUID().uuidString)"
+        return try await PageSourceOverride.with({ (_: String, requested: String) in
+            requested == path ? (200, ["content-type": "text/html"], page) : nil
+        }) {
             let browser: Browser = Browser(tracePath: folder.appendingPathComponent("load.trace").path)
             defer { browser.stopAnimationTimer() }
-            browser.newTab(WebURL("https://svg-\(UUID().uuidString.lowercased()).example/"))
+            browser.newTab(WebURL("https://svg.example\(path)"))
             browser.pauseAnimationTimer()
             let tab: BrowserTab = try #require(browser.activeTab)
             let deadline: Date = Date().addingTimeInterval(10)

@@ -33,7 +33,7 @@ struct BoxStyle: Equatable {
 
 extension BoxStyle {
     struct Size: Equatable {
-        var width: CGFloat?
+        var width: Length?
         var height: CGFloat?
         var boxSizing: BoxSizing
         var constraints: Constraints

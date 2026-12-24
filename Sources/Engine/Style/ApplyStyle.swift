@@ -116,8 +116,9 @@ private func applyNodeStyle(
 
     var newStyle: [String: String] = [:]
 
-    if node.element != nil {
+    if let element: ElementRef = node.element {
         profiler.count("style.elements")
+        newStyle = PresentationalHints.declarations(tag: element.tag, attributes: element.attributes)
         if let direction = TextDirectionResolver.resolve(snapshot, index) {
             newStyle["direction"] = direction.rawValue
         }

@@ -30,16 +30,32 @@ struct RelativeLengths {
         }
     }
 
+    func length(_ raw: String?) -> Length? {
+        guard let raw else { return nil }
+        guard CalcExpression.isCalc(raw) else { return px(raw).map({ Length.px($0) }) ?? Length(css: raw) }
+        guard var length: Length = CalcExpression.evaluate(raw, units: self) else { return nil }
+        // CSS Values 4 §10.12: a result outside the allowed range is clamped to it.
+        if length.percent == 0 { length.px = max(0, length.px) }
+        return length
+    }
+
     static func isFontRelative(_ raw: String) -> Bool {
-        return raw.hasSuffix("em") || raw.hasSuffix("ex") || raw.hasSuffix("ch")
+        return uses(["em", "ex", "ch"], in: raw)
     }
 
     static func isViewportRelative(_ raw: String) -> Bool {
-        return raw.hasSuffix("vw") || raw.hasSuffix("vh")
+        return uses(["vw", "vh"], in: raw)
     }
 
     static func isRootRelative(_ raw: String) -> Bool {
-        return raw.hasSuffix("rem")
+        return uses(["rem"], in: raw)
+    }
+
+    private static func uses(_ units: [String], in raw: String) -> Bool {
+        if units.contains(where: { raw.hasSuffix($0) }) { return true }
+        guard CalcExpression.isCalc(raw) else { return false }
+        let expression: String = raw.lowercased()
+        return units.contains(where: { expression.contains($0) })
     }
 
     private func scaledMetric(_ metric: (BrowserFont) -> CGFloat) -> CGFloat {

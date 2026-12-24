@@ -28,7 +28,7 @@ struct ViewportLengthTests {
         let style: ComputedStyle = try style(page("""
             #x { width: 50vw; height: 25vh; margin-left: 10vw; font-size: 4vh; }
             """))
-        #expect(style.box.size.width == 400)
+        #expect(style.box.size.width == .px(400))
         #expect(style.box.size.height == 150)
         #expect(style.box.spacing.margin.left == 80)
         #expect(style.text.font.size == 24)
@@ -37,7 +37,7 @@ struct ViewportLengthTests {
     @Test func viewportLengthsFollowAResize() throws {
         let page: LayoutTestPage = page("#x { width: 50vw; height: 25vh; }")
         resize(page, width: 400, height: 300)
-        #expect(try style(page).box.size.width == 200)
+        #expect(try style(page).box.size.width == .px(200))
         #expect(try style(page).box.size.height == 75)
     }
 
@@ -66,6 +66,6 @@ struct ViewportLengthTests {
         let page: LayoutTestPage = page("#x { width: 50vw; }")
         page.frame.setPageZoom(2)
         page.frame.render()
-        #expect(try style(page).box.size.width == 200)
+        #expect(try style(page).box.size.width == .px(200))
     }
 }

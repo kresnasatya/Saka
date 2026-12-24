@@ -35,13 +35,13 @@ struct CustomPropertyTests {
             #mid { width: var(--w); }
             #x { --w: 80px; width: var(--w); }
             """)
-        #expect(try style(page, id: "mid").box.size.width == 50)
-        #expect(try style(page).box.size.width == 80)
+        #expect(try style(page, id: "mid").box.size.width == .px(50))
+        #expect(try style(page).box.size.width == .px(80))
     }
 
     @Test func variableNamesAreCaseSensitive() throws {
         let style: ComputedStyle = try style(page("#x { --W: 1px; --w: 2px; width: var(--W); height: var(--w); }"))
-        #expect(style.box.size.width == 1)
+        #expect(style.box.size.width == .px(1))
         #expect(style.box.size.height == 2)
     }
 
@@ -49,7 +49,7 @@ struct CustomPropertyTests {
         let style: ComputedStyle = try style(page("""
             #x { width: var(--missing, 40px); height: var(--a, var(--b, 30px)); }
             """))
-        #expect(style.box.size.width == 40)
+        #expect(style.box.size.width == .px(40))
         #expect(style.box.size.height == 30)
     }
 
@@ -72,7 +72,7 @@ struct CustomPropertyTests {
                 width: var(--a, 11px); height: var(--c); margin-left: var(--self, 3px);
             }
             """))
-        #expect(style.box.size.width == 11)
+        #expect(style.box.size.width == .px(11))
         #expect(style.box.size.height == 7)
         #expect(style.box.spacing.margin.left == 3)
     }
@@ -113,7 +113,7 @@ struct CustomPropertyTests {
             "",
             html: #"<div id="outer" style="--w: 33px"><div id="x" style="width: var(--w)">t</div></div>"#
         ))
-        #expect(style.box.size.width == 33)
+        #expect(style.box.size.width == .px(33))
     }
 
     @Test func ancestorVariableChangeReachesDescendants() throws {
@@ -123,13 +123,13 @@ struct CustomPropertyTests {
             #mid { font-size: 12px; }
             #x { width: var(--w); }
             """)
-        #expect(try style(page).box.size.width == 20)
+        #expect(try style(page).box.size.width == .px(20))
 
         page.frame.setViewport(width: 400, height: page.frame.frameHeight)
         page.frame.setNeedsViewportResize()
         page.frame.render()
 
-        #expect(try style(page).box.size.width == 10)
+        #expect(try style(page).box.size.width == .px(10))
     }
 
     @Test func runawaySubstitutionIsInvalid() throws {
@@ -141,6 +141,6 @@ struct CustomPropertyTests {
             :root { \(declarations) }
             #x { width: var(--p40, 5px); }
             """))
-        #expect(style.box.size.width == 5)
+        #expect(style.box.size.width == .px(5))
     }
 }

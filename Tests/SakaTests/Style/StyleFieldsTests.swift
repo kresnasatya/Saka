@@ -79,7 +79,7 @@ struct StyleFieldsTests {
         var (style, tree, block) = makeStyleFixture()
         tree.setFieldClean(.width, 10, for: block)
 
-        style.mutate { $0.box.size.width = 30 }
+        style.mutate { $0.box.size.width = .px(30) }
         consumeStyle(&tree)
 
         #expect(tree.isDirty(.width, at: block))
@@ -101,7 +101,7 @@ struct StyleFieldsTests {
         #expect(style.computed == .initial)
 
         style.apply(["width": "10px", "height": "5px"])
-        #expect(style.computed.box.size.width == 10)
+        #expect(style.computed.box.size.width == .px(10))
         #expect(style.computed.box.size.height == 5)
 
         style.apply(["width": "10px"])

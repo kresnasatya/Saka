@@ -84,12 +84,12 @@ extension LayoutTree {
         layoutEmbedCommon(id)
         guard sizeDirty else { return }
         guard let el = domView(id).element else { return }
-        let size: (width: CGFloat, height: CGFloat) = imageUsedSize(
-            EmbedMetrics(el),
-            available: embedContainingWidth(id),
+        let size: Size = ImageSizing(
+            metrics: EmbedMetrics(el),
+            containingWidth: embedContainingWidth(id),
             zoom: zoom(id),
             edges: embedEdges(id)
-        )
+        ).usedSize
         let usedHeight: CGFloat = size.height
         setField(.width, size.width, for: id)
         var data: ImageData
@@ -384,7 +384,8 @@ extension LayoutTree {
         let content: CGFloat
         switch node.tag {
         case "img":
-            content = imageUsedWidth(metrics, available: available, zoom: zoom)
+            let sizing: ImageSizing = ImageSizing(metrics: metrics, containingWidth: available, zoom: zoom, edges: edges)
+            return sizing.usedSize.width + edges.horizontal
         case "input":
             content = node.attributes["type"] == "checkbox"
                 ? fontFor(node.ref.id, zoom: zoom).linespace
@@ -415,12 +416,12 @@ extension LayoutTree {
         let metrics: EmbedMetrics = EmbedMetrics(node)
         switch node.tag {
         case "img":
-            let size: (width: CGFloat, height: CGFloat) = imageUsedSize(
-                metrics,
-                available: width(block),
+            let size: Size = ImageSizing(
+                metrics: metrics,
+                containingWidth: width(block),
                 zoom: embedZoom,
                 edges: edges
-            )
+            ).usedSize
             return InlineExtent(ascent: max(size.height, font.linespace) + edges.vertical, descent: 0)
         case "input":
             return InlineExtent(ascent: font.linespace + edges.vertical, descent: 0)
@@ -451,60 +452,6 @@ extension LayoutTree {
 // MARK: - Shared embed measurements
 
 let inputWidthPx: CGFloat = 200
-
-func imageDisplaySize(_ metrics: EmbedMetrics) -> (width: Double, height: Double) {
-    let intrinsicW: Double = metrics.image.map { Double($0.width) } ?? 0
-    let intrinsicH: Double = metrics.image.map { Double($0.height) } ?? 0
-    let ratio: AspectRatio? = metrics.style.box.size.constraints.aspectRatio
-        ?? AspectRatio(intrinsicWidth: intrinsicW, intrinsicHeight: intrinsicH)
-    let wAttr: Double? = metrics.attributes["width"].flatMap({ Double($0) })
-    let hAttr: Double? = metrics.attributes["height"].flatMap({ Double($0) })
-    if let w = wAttr, let h = hAttr { return (w, h) }
-    else if let w = wAttr { return (w, ratio?.height(forWidth: w) ?? w) }
-    else if let h = hAttr { return (ratio?.width(forHeight: h) ?? h, h) }
-    return (intrinsicW, intrinsicH)
-}
-
-func imageUsedWidth(_ metrics: EmbedMetrics, available: CGFloat, zoom: CGFloat) -> CGFloat {
-    let intrinsic: CGFloat = CGFloat(imageDisplaySize(metrics).width) * zoom
-    guard let maxWidth: Length = metrics.style.box.size.constraints.maxWidth else {
-        return intrinsic
-    }
-    let limit: CGFloat = maxWidth.resolved(available: available, zoom: zoom)
-    return min(intrinsic, limit)
-}
-
-func imageUsedHeight(_ metrics: EmbedMetrics, usedWidth: CGFloat, zoom: CGFloat) -> CGFloat {
-    let size: (width: Double, height: Double) = imageDisplaySize(metrics)
-    let ratio: AspectRatio? = metrics.style.box.size.constraints.aspectRatio
-        ?? AspectRatio(intrinsicWidth: size.width, intrinsicHeight: size.height)
-    guard let height = ratio?.height(forWidth: Double(usedWidth / zoom)) else {
-        return CGFloat(size.height) * zoom
-    }
-    return CGFloat(height) * zoom
-}
-
-func imageUsedSize(
-    _ metrics: EmbedMetrics,
-    available: CGFloat,
-    zoom: CGFloat,
-    edges: EdgeInsets
-) -> (width: CGFloat, height: CGFloat) {
-    let specifiedWidth: CGFloat = imageUsedWidth(metrics, available: available, zoom: zoom)
-    let usedWidth: CGFloat = metrics.specifiedContent(
-        specifiedWidth,
-        attribute: "width",
-        paddingAndBorder: edges.horizontal
-    )
-    let usedHeight: CGFloat = metrics.attributes["height"] != nil
-        ? metrics.specifiedContent(
-            imageUsedHeight(metrics, usedWidth: specifiedWidth, zoom: zoom),
-            attribute: "height",
-            paddingAndBorder: edges.vertical
-        )
-        : imageUsedHeight(metrics, usedWidth: usedWidth, zoom: zoom)
-    return (usedWidth, usedHeight)
-}
 
 func replacedUsedSize(
     _ size: (width: CGFloat, height: CGFloat),

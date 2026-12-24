@@ -81,11 +81,10 @@ enum ComputedStyleParser {
         style.layout.zIndex = Int(take("z-index") ?? "0") ?? 0
 
         // MARK: - Box
-        style.box.size.width = units.px(take("width"))
-        style.box.size.height = units.px(take("height"))
+        style.box.size.width = units.length(take("width"))
+        style.box.size.height = units.length(take("height"))?.fixed
         style.box.size.boxSizing = BoxSizing(css: take("box-sizing"))
-        let maxWidth: String? = take("max-width")
-        style.box.size.constraints.maxWidth = units.px(maxWidth).map(Length.px) ?? Length(css: maxWidth)
+        style.box.size.constraints.maxWidth = units.length(take("max-width"))
         style.box.size.constraints.aspectRatio = AspectRatio(css: take("aspect-ratio"))
         style.box.spacing.margin = EdgeInsets(
             top: units.px(take("margin-top")) ?? 0,

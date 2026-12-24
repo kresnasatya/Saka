@@ -36,7 +36,7 @@ extension LayoutTree {
         if node.element?.tag == "li" {
             outside += liIndent
         }
-        if let width: CGFloat = style.box.size.width {
+        if let width: CGFloat = style.box.size.width?.fixed {
             let content: CGFloat = style.box.size.boxSizing.contentSize(
                 specified: width * ownZoom,
                 paddingAndBorder: edges.horizontal

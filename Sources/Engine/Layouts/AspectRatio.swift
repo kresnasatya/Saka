@@ -15,7 +15,7 @@ struct AspectRatio: Equatable {
     }
 
     func height(forWidth width: Double) -> Double { width / ratio }
-    func width(forHeight height: Double) -> Double { height / ratio }
+    func width(forHeight height: Double) -> Double { height * ratio }
 
     private static func parse(_ css: String) -> Double? {
         var text: String = css.trimmingCharacters(in: .whitespaces)

@@ -86,6 +86,8 @@ extension LayoutTree {
             if let el = leaf.element {
                 inputs.append(.style(el.ref.id, .aspectRatio))
                 inputs.append(.style(el.ref.id, .maxWidth))
+                inputs.append(.style(el.ref.id, .width))
+                inputs.append(.style(el.ref.id, .height))
                 inputs.append(.style(el.ref.id, .boxSizing))
                 inputs.append(.style(el.ref.id, .display))
                 inputs.append(.style(el.ref.id, .float))
@@ -501,7 +503,7 @@ extension LayoutTree {
         let padHorizontal: CGFloat = !hasExtraNodes(id)
             ? (style.box.padding.left + style.box.padding.right) * zoomValue
             : 0
-        if let w = style.box.size.width {
+        if let w: CGFloat = style.box.size.width?.fixed {
             return style.box.size.boxSizing.contentSize(
                 specified: w * zoomValue,
                 paddingAndBorder: padHorizontal + ownBorder.horizontal
@@ -515,7 +517,7 @@ extension LayoutTree {
     }
 
     private func shrinksToFit(_ id: LayoutID, style: BlockStyle) -> Bool {
-        return style.box.size.width == nil && style.position != .absolute
+        return style.box.size.width?.fixed == nil && style.position != .absolute
             && blockFloating(id).side != .none
     }
 
@@ -614,7 +616,7 @@ extension LayoutTree {
                 if !placer.earlier.isEmpty {
                     besideFloats = true
                     let outside: CGFloat = marginLeft + ownBorder.horizontal + padHorizontal + marginRight
-                    let isAutoWidth: Bool = style.box.size.width == nil
+                    let isAutoWidth: Bool = style.box.size.width?.fixed == nil
                     let needed: CGFloat = isAutoWidth
                         ? intrinsicWidths(of: domView(id), zoom: zoomValue, available: frameWidth).minContent
                         : frameWidth

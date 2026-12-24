@@ -94,7 +94,7 @@ extension ComputedStyle {
     func value(for property: StyleProperty) -> AnimatedValue? {
         switch property {
         case .opacity: return .number(visual.effects.opacity)
-        case .width: return box.size.width.map(AnimatedValue.length)
+        case .width: return box.size.width?.fixed.map(AnimatedValue.length)
         case .height: return box.size.height.map(AnimatedValue.length)
         case .backgroundColor:
             return visual.background.color.map(AnimatedValue.color)
@@ -110,7 +110,7 @@ extension ComputedStyle {
         let before: ComputedStyle = self
         switch (property, value) {
         case (.opacity, .number(let v)): visual.effects.opacity = v
-        case (.width, .length(let v)): box.size.width = v
+        case (.width, .length(let v)): box.size.width = .px(v)
         case (.height, .length(let v)): box.size.height = v
         case (.fontSize, .length(let v)): text.font.size = v
         case (.backgroundColor, .color(let c)): visual.background.color = c
