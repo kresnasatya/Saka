@@ -1,11 +1,11 @@
 import Foundation
 
 struct NetworkPolicy {
-    var contentSecurityPolicy: ContentSecurityPolicyList
+    var contentSecurityPolicy: DocumentSecurityPolicy
     var referrerPolicy: String
 
     init() {
-        self.contentSecurityPolicy = ContentSecurityPolicyList()
+        self.contentSecurityPolicy = DocumentSecurityPolicy()
         self.referrerPolicy = ""
     }
 }

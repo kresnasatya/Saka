@@ -1,7 +1,7 @@
 // MARK: - ContentSecurityPolicyList
 
 struct ContentSecurityPolicyList {
-    private let policies: [ContentSecurityPolicy]
+    private var policies: [ContentSecurityPolicy]
     private let page: WebURL?
 
     init() {
@@ -15,6 +15,10 @@ struct ContentSecurityPolicyList {
             .map({ ContentSecurityPolicy(String($0)) })
             .filter({ !$0.isEmpty })
         self.page = page
+    }
+
+    mutating func append(_ policy: ContentSecurityPolicy) {
+        policies.append(policy)
     }
 
     // CSP Level 3 §2.2: several policies can apply to one page. A request has to pass all of them.

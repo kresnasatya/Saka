@@ -6,7 +6,7 @@ class JSRuntime: @unchecked Sendable {
     private var handleToNode: [Int: NodeID] = [:]
     private var intervalTimes: [Int: DispatchSourceTimer] = [:]
     private weak var frame: Frame?
-    private var currentScript: NodeID?
+    private(set) var currentScript: NodeID?
 
     private static let eventDispatchJS: String = "new Node(__handle).dispatchEvent(new Event(__type))"
 
@@ -230,6 +230,7 @@ class JSRuntime: @unchecked Sendable {
                 else { return }
                 let gainsSource: Bool = attr == "src" && frame.dom.attribute(attr, of: id) == nil
                 frame.dom.setAttribute(attr, value, of: id)
+                frame.attributeChanged(attr, of: id)
                 Self.attributeChanged(attr, of: id, in: frame)
                 // HTML §4.12.1: a connected script also starts when it gets a src it did not have.
                 if gainsSource, frame.dom.tag(of: id) == "script" {
@@ -517,7 +518,7 @@ class JSRuntime: @unchecked Sendable {
                 guard let self, let frame = self.frame else { return "" }
                 let fullURL: WebURL = frame.url.resolve(url)
 
-                guard frame.allowedRequest(fullURL, for: .connect) else {
+                guard frame.allowedRequest(fullURL, for: .connect, by: self.currentScript) else {
                     print("Cross-origin XHR blocked by CSP")
                     return ""
                 }
@@ -553,15 +554,15 @@ class JSRuntime: @unchecked Sendable {
         })
 
         engine.define("__allowsEventHandler", {
-            [weak self] (code: String) -> Bool in
-            guard let frame = self?.frame else { return false }
-            return MainActor.assumeIsolated({ frame.allowsInline(code, as: .eventHandler) })
+            [weak self] (handle: Int, code: String) -> Bool in
+            guard let self, let frame = self.frame, let id = self.handleToNode[handle] else { return false }
+            return MainActor.assumeIsolated({ frame.allowsInline(code, as: .eventHandler, by: id) })
         })
 
         engine.define("__allowsStringCompilation", {
             [weak self] () -> Bool in
-            guard let frame = self?.frame else { return false }
-            return MainActor.assumeIsolated({ frame.allowsStringCompilation })
+            guard let self, let frame = self.frame else { return false }
+            return MainActor.assumeIsolated({ frame.allowsStringCompilation(by: self.currentScript) })
         })
 
         engine.define("__runTimerCode", {
@@ -816,10 +817,10 @@ class JSRuntime: @unchecked Sendable {
         }
     }
 
-    // CSP Level 3 §4.4.1: Saka replaces eval and the function constructors with ones that
-    // throw an EvalError, before any script of the page runs.
-    func forbidStringCompilation() {
-        report("forbidStringCompilation", { try engine.run("__forbidStringCompilation()") })
+    // CSP Level 3 §4.4.1: Saka replaces eval and the function constructors, before any script
+    // of the page runs, with ones that throw an EvalError when the policy forbids them.
+    func guardStringCompilation() {
+        report("guardStringCompilation", { try engine.run("__guardStringCompilation()") })
     }
 
     func defineIDs() {
