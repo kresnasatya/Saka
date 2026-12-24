@@ -49,7 +49,7 @@ The process divided into 4 parts:
 - **Diagnostic**: Instrumentation: `MeasureTime` (trace spans), `Profiler`
 - **Resources**: Bundle assets and the code that finds them
 
-The folders above are in `Sources/Engine`, which has no code for a specific system. The rest of `Sources`:
+The folders above are in `Sources/Engine`, which has no code for a specific system: it imports only `Foundation`, and `EngineIndependenceTests` fails on anything else. The rest of `Sources`:
 
 - **Platform**: Fills in `PlatformInterface`, one folder per system. `macOS` uses Core Graphics, Core Text, ImageIO, JavaScriptCore, AVFoundation, and `URLSession`. The engine cannot use this target; the compiler rejects it.
 - **Saka**: The macOS app. It calls `NativePlatform.install()` before anything else, as `SakaHeadless` does.
