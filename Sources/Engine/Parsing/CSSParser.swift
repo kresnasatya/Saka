@@ -615,6 +615,55 @@ class CSSParser {
         }
     }
 
+    // CSS Syntax 3 §5.5.2: an at-rule ends at a semicolon or after its block, and a nested
+    // one also before the "}" of the rule around it. Strings and parentheses hide all three.
+    private func skipAtRule(isNested: Bool) {
+        while i < chars.count {
+            let c: Character = chars[i]
+            if c == "\"" || c == "'" {
+                skipString()
+            } else if c == "(" {
+                skipParentheses()
+            } else if c == "/", i + 1 < chars.count, chars[i + 1] == "*" {
+                skipWhitespace()
+            } else if c == "}", isNested {
+                return
+            } else {
+                i += 1
+                if c == ";" { return }
+                if c == "{" {
+                    skipBlock()
+                    return
+                }
+            }
+        }
+    }
+
+    private func skipString() {
+        let quote: Character = chars[i]
+        i += 1
+        while i < chars.count {
+            let c: Character = chars[i]
+            i = min(i + (c == "\\" ? 2 : 1), chars.count)
+            if c == quote { return }
+        }
+    }
+
+    private func skipParentheses() {
+        var depth: Int = 0
+        while i < chars.count {
+            let c: Character = chars[i]
+            if c == "\"" || c == "'" {
+                skipString()
+                continue
+            }
+            i = min(i + (c == "\\" ? 2 : 1), chars.count)
+            if c == "(" { depth += 1 }
+            if c == ")" { depth -= 1 }
+            if depth == 0 { return }
+        }
+    }
+
     func parse() -> (
         rules: [(String?, any CSSSelector, [String: String])], keyframes: [String: [Keyframe]]
     ) {
@@ -623,6 +672,7 @@ class CSSParser {
         var media: String? = nil
         while i < chars.count {
             skipWhitespace()
+            let start: Int = i
             do {
                 if i < chars.count && chars[i] == "@" && media == nil {
                     let saveI: Int = i
@@ -684,6 +734,12 @@ class CSSParser {
                     }
                 }
             } catch {
+                if start < chars.count, chars[start] == "@" {
+                    i = start
+                    skipAtRule(isNested: media != nil)
+                    skipWhitespace()
+                    continue
+                }
                 let found: Character? = ignoreUntil(["{", "}"])
                 if found == "{" {
                     _ = try? literal("{")

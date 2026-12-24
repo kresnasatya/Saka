@@ -12,7 +12,7 @@ import Testing
         ".a{fill:#f00}", " .a { fill : red ; } ", "path{fill:red}", "#p{fill:red}", "g .a{fill:red}", "g path.a{fill:red}", "*{fill:red}",
         ".z,.a{fill:red}", ".a{fill:blue}.a{fill:red}", ".a{fill:red}path{fill:blue}", "#p{fill:red}.a{fill:blue}", "path:not(.z){fill:red}",
         "/* note */.a{fill:red}", "<![CDATA[ .a{fill:red} ]]>", "<!-- x -->.a{fill:red}", "g &gt; .z{fill:blue}.a{fill:red}",
-        "@media print{.a{fill:blue}}.a{fill:red}", ".a{fill:blue}.a{fill:red!important}",
+        "@media print{.a{fill:blue}}.a{fill:red}", "@import 'x.css';.a{fill:red}", ".a{fill:blue}.a{fill:red!important}",
     ])
     func rulesPaintShapes(css: String) throws {
         let pixels: PagePixels = try SVGTestPixels.draw("<style>\(css)</style><g><path id=\"p\" class=\"a\" \(Self.square)/></g>")
