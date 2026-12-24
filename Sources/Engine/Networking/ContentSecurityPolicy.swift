@@ -1,0 +1,34 @@
+// MARK: - ContentSecurityPolicy
+
+struct ContentSecurityPolicy {
+    private let directives: [String: [CSPSourceExpression]]
+
+    var isEmpty: Bool { directives.isEmpty }
+
+    // CSP Level 3 §2.2.1: directive names are case-insensitive, and only the first directive
+    // with a given name counts.
+    init(_ serialized: String) {
+        var directives: [String: [CSPSourceExpression]] = [:]
+        for token: Substring in serialized.split(separator: ";") {
+            let words: [Substring] = token.split(whereSeparator: { (c: Character) -> Bool in c.isASCII && c.isWhitespace })
+            guard let name: String = words.first?.lowercased(), directives[name] == nil else { continue }
+            directives[name] = words.dropFirst().compactMap({ CSPSourceExpression(String($0)) })
+        }
+        self.directives = directives
+    }
+
+    // CSP Level 3 §6.8.4: only the most specific directive present decides.
+    func allows(_ url: WebURL, for destination: FetchDestination, from page: WebURL) -> Bool {
+        guard let name: String = destination.directives.first(where: { directives[$0] != nil }),
+            let sources: [CSPSourceExpression] = directives[name]
+        else { return true }
+        // CSP Level 3 §6.7.2.3: an empty nonce matches nothing.
+        if !destination.nonce.isEmpty, sources.contains(.nonce(destination.nonce)) { return true }
+        // CSP Level 3 §6.7.1.1: 'strict-dynamic' ignores the listed addresses and trusts
+        // only scripts that another script added.
+        if case .script(_, let isParserInserted) = destination, sources.contains(.strictDynamic) {
+            return !isParserInserted
+        }
+        return sources.contains(where: { $0.matches(url, from: page) })
+    }
+}

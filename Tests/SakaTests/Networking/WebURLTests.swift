@@ -110,6 +110,13 @@ import Testing
         #expect(resolved.toString() == "https://example.com/a/d")
     }
 
+    @Test(arguments: [
+        ("https://example.com/a/b?old=1", "https://example.com/a/b?new=2#c"), ("https://example.com/", "https://example.com/?new=2#c"),
+    ])
+    func resolveQueryKeepsThePath(base: String, expected: String) {
+        #expect(WebURL(base).resolve("?new=2#c").toString() == expected)
+    }
+
     @Test func resolveProtocolRelative() {
         let base = WebURL("https://example.com/path")
         let resolved = base.resolve("//other.com/page")

@@ -1,11 +1,11 @@
 import Foundation
 
 struct NetworkPolicy {
-    var allowedOrigins: [String]?
+    var contentSecurityPolicy: ContentSecurityPolicyList
     var referrerPolicy: String
 
     init() {
-        self.allowedOrigins = nil
+        self.contentSecurityPolicy = ContentSecurityPolicyList()
         self.referrerPolicy = ""
     }
 }

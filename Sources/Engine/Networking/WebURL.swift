@@ -308,9 +308,26 @@ public class WebURL: @unchecked Sendable {
         return result
     }
 
+    var usesDefaultPort: Bool {
+        return port == (scheme == "https" ? 443 : (scheme == "http" ? 80 : 0))
+    }
+
+    // HTML §7.2.5 "can have its URL rewritten"
+    func canBeRewritten(to target: WebURL) -> Bool {
+        guard scheme == target.scheme, host == target.host, port == target.port else { return false }
+        if scheme == "http" || scheme == "https" { return true }
+        if scheme == "file" { return path.prefix(while: { $0 != "?" }) == target.path.prefix(while: { $0 != "?" }) }
+        return path == target.path
+    }
+
     func resolve(_ rawURL: String) -> WebURL {
         if rawURL.hasPrefix("#") {
             return WebURL("\(scheme)://\(host):\(port)\(path)\(rawURL)")
+        }
+
+        // URL Standard §4.4 "relative state": an input that starts with "?" keeps the base's path.
+        if rawURL.hasPrefix("?") {
+            return WebURL("\(scheme)://\(host):\(port)\(path.prefix(while: { $0 != "?" }))\(rawURL)")
         }
 
         if rawURL.contains("://") {

@@ -56,8 +56,17 @@ class JSRuntime: @unchecked Sendable {
     }
 
     func dispatchLoad(_ element: DOMRef) {
+        dispatchResourceEvent("load", element)
+    }
+
+    func dispatchError(_ element: DOMRef) {
+        dispatchResourceEvent("error", element)
+    }
+
+    private func dispatchResourceEvent(_ type: String, _ element: DOMRef) {
         engine.setGlobal("__handle", getHandle(element).scriptValue)
-        report("load event", { try engine.run("__dispatchLoad(__handle)") })
+        engine.setGlobal("__type", type.scriptValue)
+        report("\(type) event", { try engine.run("__dispatchResourceEvent(__handle, __type)") })
     }
 
     func dispatchWindowLoad() {
@@ -113,6 +122,43 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
+        engine.define("_documentElementsByTagName", {
+            [weak self] (name: String) -> [Int] in
+            guard let self, let frame = self.frame else { return [] }
+            return MainActor.assumeIsolated({
+                let root: NodeID = frame.dom.root
+                let matchesRoot: Bool = name == "*" || frame.dom.tag(of: root) == name.lowercased()
+                let found: [NodeID] = (matchesRoot ? [root] : []) + frame.dom.descendants(of: root, tag: name)
+                return found.map({ self.getHandle(frame.dom.ref($0)) })
+            })
+        })
+
+        engine.define("_getElementsByTagName", {
+            [weak self] (handle: Int, name: String) -> [Int] in
+            guard let self, let frame = self.frame,
+                let id = self.handleToNode[handle]
+            else { return [] }
+            return MainActor.assumeIsolated({
+                frame.dom.descendants(of: id, tag: name).map({ self.getHandle(frame.dom.ref($0)) })
+            })
+        })
+
+        engine.define("_getNonce", {
+            [weak self] (handle: Int) -> String in
+            guard let self, let frame = self.frame,
+                let id = self.handleToNode[handle]
+            else { return "" }
+            return MainActor.assumeIsolated({ frame.dom.nonce(of: id) })
+        })
+
+        engine.define("_setNonce", {
+            [weak self] (handle: Int, value: String) -> Void in
+            guard let self, let frame = self.frame,
+                let id = self.handleToNode[handle]
+            else { return }
+            MainActor.assumeIsolated({ frame.dom.setNonce(value, of: id) })
+        })
+
         engine.define("_getIDs", {
             [weak self] () -> [String: Int] in
             guard let self, let frame = self.frame else { return [:] }
@@ -153,6 +199,7 @@ class JSRuntime: @unchecked Sendable {
                     let id = self.handleToNode[handle],
                     frame.dom.isElement(id)
                 else { return }
+                let gainsSource: Bool = attr == "src" && frame.dom.attribute(attr, of: id) == nil
                 frame.dom.setAttribute(attr, value, of: id)
                 let ref: DOMRef = frame.dom.ref(id)
                 LayoutInvalidation.attributesChanged(ref)
@@ -164,6 +211,10 @@ class JSRuntime: @unchecked Sendable {
                 }
                 frame.noteStyleInvalidation("style.invalidate.js.attribute")
                 frame.setNeedsStyleSubtree(ref)
+                // HTML §4.12.1: a connected script also starts when it gets a src it did not have.
+                if gainsSource, frame.dom.tag(of: id) == "script" {
+                    frame.runNewScripts(in: ref)
+                }
             })
         })
 
@@ -287,7 +338,8 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (tag: String) -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated {
-                let id: NodeID = frame.dom.createElement(tag: tag, attributes: [:])
+                // DOM §4.5 "createElement": an HTML document stores the name in lowercase.
+                let id: NodeID = frame.dom.createElement(tag: tag.lowercased(), attributes: [:])
                 return self.getHandle(frame.dom.ref(id))
             }
         })
@@ -425,7 +477,7 @@ class JSRuntime: @unchecked Sendable {
                 guard let self, let frame = self.frame else { return "" }
                 let fullURL: WebURL = frame.url.resolve(url)
 
-                guard frame.allowedRequest(fullURL) else {
+                guard frame.allowedRequest(fullURL, for: .connect) else {
                     print("Cross-origin XHR blocked by CSP")
                     return ""
                 }
@@ -575,6 +627,11 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_setLocationHref", {
             [weak self] (raw: String) -> Void in
             MainActor.assumeIsolated({ self?.frame?.navigateToLocation(raw) })
+        })
+
+        engine.define("_replaceAddress", {
+            [weak self] (raw: String) -> Bool in
+            MainActor.assumeIsolated({ self?.frame?.replaceAddress(with: raw) ?? false })
         })
 
         engine.define("_postMessage", {

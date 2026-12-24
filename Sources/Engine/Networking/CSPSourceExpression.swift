@@ -1,0 +1,60 @@
+import Foundation
+
+// MARK: - CSPSourceExpression
+
+enum CSPSourceExpression: Equatable {
+    case any
+    case selfOrigin
+    case strictDynamic
+    case nonce(String)
+    case scheme(String)
+    case host(CSPHostSource)
+
+    // CSP Level 3 §2.3.1. Saka drops 'none', hashes and the keywords it does not act on,
+    // so they match nothing.
+    init?(_ text: String) {
+        let lowered: String = text.lowercased()
+        if lowered == "*" {
+            self = .any
+        } else if lowered == "'self'" {
+            self = .selfOrigin
+        } else if lowered == "'strict-dynamic'" {
+            self = .strictDynamic
+        } else if lowered.hasPrefix("'nonce-"), lowered.hasSuffix("'") {
+            let value: String = String(text.dropFirst("'nonce-".count).dropLast())
+            guard !value.isEmpty else { return nil }
+            self = .nonce(value)
+        } else if lowered.hasSuffix(":"), CSPHostSource.isScheme(lowered.dropLast()) {
+            self = .scheme(String(lowered.dropLast()))
+        } else if let host: CSPHostSource = CSPHostSource(text) {
+            self = .host(host)
+        } else {
+            return nil
+        }
+    }
+
+    // CSP Level 3 §6.7.2.8
+    func matches(_ url: WebURL, from page: WebURL) -> Bool {
+        switch self {
+        case .any:
+            return url.scheme == "http" || url.scheme == "https" || url.scheme == page.scheme
+        case .selfOrigin:
+            return Self.isSelf(url, page)
+        case .scheme(let scheme):
+            return CSPHostSource.scheme(scheme, matches: url.scheme)
+        case .host(let host):
+            return host.matches(url, from: page)
+        case .strictDynamic, .nonce:
+            return false
+        }
+    }
+
+    // CSP Level 3 §6.7.2.8: 'self' also covers the https copy of an http page, when both use
+    // the same port or their default ports.
+    private static func isSelf(_ url: WebURL, _ page: WebURL) -> Bool {
+        guard url.host.lowercased() == page.host.lowercased() else { return false }
+        if url.scheme == page.scheme, url.port == page.port { return true }
+        let samePort: Bool = url.port == page.port || (url.usesDefaultPort && page.usesDefaultPort)
+        return samePort && url.scheme == "https"
+    }
+}

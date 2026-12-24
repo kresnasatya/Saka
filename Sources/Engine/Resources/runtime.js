@@ -19,6 +19,11 @@ document = {
     if (handle === undefined) return null;
     return new Node(handle);
   },
+  getElementsByTagName: function (name) {
+    return _documentElementsByTagName(String(name)).map(function (h) {
+      return new Node(h);
+    });
+  },
   createElement: function (tag) {
     var handle = _createElement(tag);
     return new Node(handle);
@@ -62,6 +67,13 @@ Node.prototype.getAttribute = function (attr) {
 
 Node.prototype.appendChild = function (child) {
   _appendChild(this.handle, child.handle);
+  return child;
+};
+
+Node.prototype.getElementsByTagName = function (name) {
+  return _getElementsByTagName(this.handle, String(name)).map(function (h) {
+    return new Node(h);
+  });
 };
 
 Node.prototype.insertBefore = function (child, ref) {
@@ -117,7 +129,7 @@ Node.prototype.dispatchEvent = function (evt) {
     list[i].call(this, evt);
   }
 
-  var assigned = type === "load" ? ONLOAD_HANDLERS[handle] : undefined;
+  var assigned = RESOURCE_HANDLERS[type] ? RESOURCE_HANDLERS[type][handle] : undefined;
   var attr = assigned === undefined ? this.getAttribute("on" + type) : null;
   if (assigned) assigned.call(this, evt);
   if (attr) {
@@ -133,20 +145,23 @@ Node.prototype.dispatchEvent = function (evt) {
   return evt.do_default;
 };
 
-var ONLOAD_HANDLERS = {};
+var RESOURCE_HANDLERS = { __proto__: null, load: {}, error: {} };
 
-Object.defineProperty(Node.prototype, "onload", {
-  get: function () {
-    return ONLOAD_HANDLERS[this.handle] || null;
-  },
-  set: function (value) {
-    ONLOAD_HANDLERS[this.handle] = typeof value === "function" ? value : null;
-  },
+["load", "error"].forEach(function (type) {
+  Object.defineProperty(Node.prototype, "on" + type, {
+    get: function () {
+      return RESOURCE_HANDLERS[type][this.handle] || null;
+    },
+    set: function (value) {
+      RESOURCE_HANDLERS[type][this.handle] = typeof value === "function" ? value : null;
+    },
+  });
 });
 
-// DOM §2.9: an event that does not bubble stays on its target. Saka's load event is one.
-function __dispatchLoad(handle) {
-  var event = new Event("load");
+// DOM §2.9: an event that does not bubble stays on its target. Saka's load and error
+// events are such events.
+function __dispatchResourceEvent(handle, type) {
+  var event = new Event(type);
   event.stopPropagation();
   new Node(handle).dispatchEvent(event);
 }
@@ -338,14 +353,26 @@ Object.defineProperty(Node.prototype, "classList", {
 
 // HTML §4.6.4 href getter: no attribute gives "", an address that cannot be parsed
 // is returned as written, anything else is resolved against the page.
-Object.defineProperty(Node.prototype, "href", {
+["href", "src"].forEach(function (name) {
+  Object.defineProperty(Node.prototype, name, {
+    get: function () {
+      if (!this.hasAttribute(name)) return "";
+      var raw = this.getAttribute(name);
+      return _parseURL(raw, _getLocationHref()).href || raw;
+    },
+    set: function (value) {
+      this.setAttribute(name, String(value));
+    },
+  });
+});
+
+// HTML §2.5.6: setting nonce leaves the content attribute alone.
+Object.defineProperty(Node.prototype, "nonce", {
   get: function () {
-    if (!this.hasAttribute("href")) return "";
-    var raw = this.getAttribute("href");
-    return _parseURL(raw, _getLocationHref()).href || raw;
+    return _getNonce(this.handle);
   },
   set: function (value) {
-    this.setAttribute("href", value);
+    _setNonce(this.handle, String(value));
   },
 });
 
@@ -614,6 +641,36 @@ Object.defineProperty(location, "hash", {
     _setLocationHref(hash);
   }
 });
+
+["protocol", "host", "hostname", "port", "pathname", "search", "origin"].forEach(function (name) {
+  Object.defineProperty(location, name, {
+    get: function () {
+      return _parseURL(_getLocationHref(), "")[name] || "";
+    },
+  });
+});
+
+location.toString = function () {
+  return this.href;
+};
+
+var history = {};
+var __historyState = null;
+
+Object.defineProperty(history, "state", {
+  get: function () {
+    return __historyState;
+  },
+});
+
+// HTML §7.2.5: a missing or empty address keeps the current one.
+history.replaceState = function (data, unused, url) {
+  var address = url === undefined || url === null ? "" : String(url);
+  if (!_replaceAddress(address)) {
+    throw __domException("SecurityError", "The address '" + address + "' is not on this page's origin.");
+  }
+  __historyState = data === undefined ? null : data;
+};
 
 function URL(url, base) {
   var parts = _parseURL(String(url), base === undefined ? "" : String(base));

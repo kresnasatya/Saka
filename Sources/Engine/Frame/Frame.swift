@@ -1,6 +1,6 @@
 import Foundation
 
-typealias ResourceLoad = (index: Int, url: WebURL, ref: WebURL?)
+typealias ResourceLoad = (index: Int, url: WebURL, ref: WebURL?, destination: FetchDestination)
 
 struct ResourceLoads {
     let styleURLs: [ResourceLoad]
@@ -357,16 +357,11 @@ class Frame {
             state.document.meta.title = titleText.isEmpty ? url.toString() : titleText
 
             state.document.resources.stylesheets = StylesheetResources()
-            state.document.resources.network.allowedOrigins = nil
+            state.document.resources.scripts = ScriptResources()
             state.document.resources.network.referrerPolicy = headers["referrer-policy"] ?? ""
-            if let csp = headers["content-security-policy"] {
-                let parts: [String] = csp.split(separator: " ").map(String.init)
-                if parts.first == "default-src" {
-                    state.document.resources.network.allowedOrigins = parts.dropFirst().map {
-                        WebURL($0).origin()
-                    }
-                }
-            }
+            state.document.resources.network.contentSecurityPolicy = ContentSecurityPolicyList(
+                header: headers["content-security-policy"], page: url
+            )
 
             setStyleRules(profiler.measure("load.defaultCss") { defaultStyleSheet })
 
@@ -377,14 +372,15 @@ class Frame {
                     .filter({ Self.isStylesheetLink($0) })
                     .enumerated()
                     .map({ (i, link) in
-                        let styleURL: WebURL = url.resolve(link.attributes["href"]!)
-                        return (i, styleURL, self.effectiveReferrer(for: styleURL))
+                        let styleURL: WebURL = self.stylesheetURL(of: link, href: link.attributes["href"]!)
+                        return (i, styleURL, self.effectiveReferrer(for: styleURL), .style(nonce: self.dom.nonce(of: link.id)))
                     })
                 let scripts: [ResourceLoad] = Self.externalScripts(in: elements)
                     .enumerated()
                     .map({ (i, node) in
                         let scriptURL: WebURL = url.resolve(node.attributes["src"]!)
-                        return (i, scriptURL, self.effectiveReferrer(for: scriptURL))
+                        let destination: FetchDestination = .script(nonce: self.dom.nonce(of: node.id), isParserInserted: true)
+                        return (i, scriptURL, self.effectiveReferrer(for: scriptURL), destination)
                     })
                 let imgs: [ElementRef] = elements.filter({ $0.tag == "img" })
                 self.state.document.resources.images.lazy = imgs.filter({ ImageLoading(attributes: $0.attributes) == .lazy }).map(\.id)
@@ -393,7 +389,7 @@ class Frame {
                     .map({ (i, img) in
                         let src: String = img.attributes["src"] ?? ""
                         let imageURL: WebURL = src.isEmpty ? url : url.resolve(src)
-                        return (i, imageURL, self.effectiveReferrer(for: imageURL))
+                        return (i, imageURL, self.effectiveReferrer(for: imageURL), .image)
                     })
                 return (styles, scripts, images)
             })
@@ -402,21 +398,19 @@ class Frame {
         }
     }
 
-    private func fetchStyles(
-        urls: [(index: Int, url: WebURL, ref: WebURL?)]
-    ) async -> [(index: Int, url: WebURL, body: String)] {
+    private func fetchStyles(urls: [ResourceLoad]) async -> [(index: Int, url: WebURL, body: String)] {
         typealias Response = (url: WebURL, status: Int, headers: [String: String], content: String)
         var result: [(index: Int, url: WebURL, body: String)] = []
         var allowed: [ResourceLoad] = []
         for entry in urls {
-            guard allowedRequest(entry.url) else {
+            guard allowedRequest(entry.url, for: entry.destination) else {
                 print("Blocked style", entry.url.toString(), "due to CSP")
                 continue
             }
             allowed.append(entry)
         }
         await withTaskGroup(of: (Int, WebURL, Response?).self) { group in
-            for (i, styleURL, ref) in allowed {
+            for (i, styleURL, ref, _) in allowed {
                 group.addTask {
                     return (i, styleURL, try? await styleURL.request(referrer: ref))
                 }
@@ -440,21 +434,19 @@ class Frame {
         })
     }
 
-    private func fetchScripts(
-        urls: [(index: Int, url: WebURL, ref: WebURL?)]
-    ) async -> [(index: Int, url: WebURL, body: String)] {
+    private func fetchScripts(urls: [ResourceLoad]) async -> [(index: Int, url: WebURL, body: String)] {
         typealias Response = (url: WebURL, status: Int, headers: [String: String], content: String)
         var result: [(index: Int, url: WebURL, body: String)] = []
         var allowed: [ResourceLoad] = []
         for entry in urls {
-            guard allowedRequest(entry.url) else {
+            guard allowedRequest(entry.url, for: entry.destination) else {
                 print("Blocked script", entry.url.toString(), "due to CSP")
                 continue
             }
             allowed.append(entry)
         }
         await withTaskGroup(of: (Int, WebURL, Response?).self) { group in
-            for (i, scriptURL, ref) in allowed {
+            for (i, scriptURL, ref, _) in allowed {
                 group.addTask {
                     return (i, scriptURL, (try? await scriptURL.request(referrer: ref)))
                 }
@@ -474,9 +466,18 @@ class Frame {
         bodies: [(index: Int, url: WebURL, body: String)]
     ) {
         let externalScripts: [ElementRef] = Self.externalScripts(in: treeToList(nodes).compactMap({ $0.element }))
-        for (index, scriptURL, body) in bodies.sorted(by: { $0.index < $1.index }) {
-            js.run(script: scriptURL.toString(), code: body, element: externalScripts[index].id)
-            state.document.resources.loadedScripts.insert(scriptURL.toString())
+        state.document.resources.scripts.started.formUnion(externalScripts.map(\.id))
+        let fetched: [Int: (index: Int, url: WebURL, body: String)] = Dictionary(uniqueKeysWithValues: bodies.map({ ($0.index, $0) }))
+        // HTML §4.12.1.1 "execute the script element": a script that could not be fetched
+        // gets an error event, any other external script gets a load event once it has run.
+        for (index, element) in externalScripts.enumerated() {
+            guard let script: (index: Int, url: WebURL, body: String) = fetched[index] else {
+                js.dispatchError(element.ref)
+                continue
+            }
+            js.run(script: script.url.toString(), code: script.body, element: element.id)
+            state.document.resources.scripts.loaded.insert(script.url.toString())
+            js.dispatchLoad(element.ref)
         }
 
         js.defineIDs()
@@ -499,20 +500,18 @@ class Frame {
         return elements.filter({ $0.tag == "script" && $0.attributes["src"] != nil && ScriptType.isClassic($0.attributes) })
     }
 
-    private func fetchImages(
-        urls: [(index: Int, url: WebURL, ref: WebURL?)]
-    ) async -> [(index: Int, image: (any BrowserImage)?)] {
+    private func fetchImages(urls: [ResourceLoad]) async -> [(index: Int, image: (any BrowserImage)?)] {
         var result: [(index: Int, image: (any BrowserImage)?)] = []
         var allowed: [ResourceLoad] = []
         for entry in urls {
-            guard allowedRequest(entry.url) else {
+            guard allowedRequest(entry.url, for: entry.destination) else {
                 print("Blocked image", entry.url.toString(), "due to CSP")
                 continue
             }
             allowed.append(entry)
         }
         await withTaskGroup(of: (Int, (any BrowserImage)?).self) { group in
-            for (i, imageURL, ref) in allowed {
+            for (i, imageURL, ref, _) in allowed {
                 group.addTask(operation: {
                     return await (i, self.decodeImage(url: imageURL, referrer: ref))
                 })
@@ -558,7 +557,7 @@ class Frame {
             }
             let src: String = el.attributes["src"] ?? ""
             let imageURL: WebURL = src.isEmpty ? base : base.resolve(src)
-            guard allowedRequest(imageURL) else { continue }
+            guard allowedRequest(imageURL, for: .image) else { continue }
             let referrer: WebURL? = effectiveReferrer(for: imageURL)
             tab.loadStarted()
             Task { @MainActor [weak tab] in
@@ -593,7 +592,7 @@ class Frame {
             }
 
             let resolved: WebURL = base.resolve(raw)
-            guard allowedRequest(resolved) else { continue }
+            guard allowedRequest(resolved, for: .image) else { continue }
             let key: String = resolved.toString()
             if urlByKey[key] == nil {
                 order.append(key)
@@ -640,7 +639,7 @@ class Frame {
                 continue
             }
             let documentURL: WebURL = url.resolve(src)
-            guard allowedRequest(documentURL) else {
+            guard allowedRequest(documentURL, for: .frame) else {
                 print("Blocked iframe", documentURL.toString(), "due to CSP")
                 unloadIframe(iframe)
                 continue
@@ -729,8 +728,8 @@ class Frame {
         }
     }
 
-    func allowedRequest(_ url: WebURL) -> Bool {
-        state.document.resources.network.allowedOrigins == nil || (state.document.resources.network.allowedOrigins?.contains(url.origin()) ?? false)
+    func allowedRequest(_ url: WebURL, for destination: FetchDestination) -> Bool {
+        return state.document.resources.network.contentSecurityPolicy.allows(url, for: destination)
     }
 
     private func frameBlockMessage(headers: [String: String]) -> String? {
@@ -760,28 +759,51 @@ class Frame {
         )
         state.runtime.script = JSRuntime(frame: self)
         state.document.meta.title = "Blocked"
-        state.document.resources.network.allowedOrigins = nil
-        state.document.resources.network.referrerPolicy = ""
+        state.document.resources.network = NetworkPolicy()
         setStyleRules(defaultStyleSheet)
         return ResourceLoads(styleURLs: [], scriptURLs: [], imageURLs: [])
     }
 
+    // HTML §4.12.1.1 "prepare the script element": a script starts once, when it is connected
+    // and has a source.
     func runNewScripts(in root: DOMRef) {
+        guard dom.isInclusiveAncestor(dom.root, of: root.id) else { return }
         for node in treeToList(root) {
             guard let el = node.element, el.tag == "script",
-                let src = el.attributes["src"], ScriptType.isClassic(el.attributes)
+                let src = el.attributes["src"], ScriptType.isClassic(el.attributes),
+                !state.document.resources.scripts.started.contains(el.id)
             else { continue }
             let scriptURL: WebURL = url.resolve(src)
-            guard allowedRequest(scriptURL) else {
-                print("Blocked script", src, "due to CSP")
-                continue
-            }
             let urlStr: String = scriptURL.toString()
-            guard !state.document.resources.loadedScripts.contains(urlStr) else { continue }
-            guard let (_, status, headers, body) = scriptURL.requestSync() else { continue }
-            guard BrowserTab.isExecutableScript(status: status, headers: headers, url: scriptURL) else { continue }
-            state.document.resources.loadedScripts.insert(urlStr)
-            js.run(script: urlStr, code: body, element: el.id)
+            guard !state.document.resources.scripts.loaded.contains(urlStr) else { continue }
+            state.document.resources.scripts.started.insert(el.id)
+            let ran: Bool = runScript(el, from: scriptURL)
+            announceScript(el, ran: ran)
+        }
+    }
+
+    private func runScript(_ element: ElementRef, from scriptURL: WebURL) -> Bool {
+        guard allowedRequest(scriptURL, for: .script(nonce: dom.nonce(of: element.id), isParserInserted: false)) else {
+            print("Blocked script", scriptURL.toString(), "due to CSP")
+            return false
+        }
+        guard let (_, status, headers, body) = scriptURL.requestSync(),
+            BrowserTab.isExecutableScript(status: status, headers: headers, url: scriptURL)
+        else { return false }
+        state.document.resources.scripts.loaded.insert(scriptURL.toString())
+        js.run(script: scriptURL.toString(), code: body, element: element.id)
+        return true
+    }
+
+    private func announceScript(_ element: ElementRef, ran: Bool) {
+        let page: DOMTree = dom
+        Task { @MainActor [weak self] in
+            guard let self, dom === page else { return }
+            if ran {
+                js.dispatchLoad(element.ref)
+            } else {
+                js.dispatchError(element.ref)
+            }
         }
     }
 
@@ -804,6 +826,10 @@ class Frame {
         return element.tag == "link" && element.attributes["rel"] == "stylesheet" && element.attributes["href"] != nil
     }
 
+    private func stylesheetURL(of link: ElementRef, href: String) -> WebURL {
+        return state.document.resources.stylesheets.address(of: link.id, href: href, base: url)
+    }
+
     func reloadStylesheets() {
         setStyleRules(defaultStyleSheet)
         appendPageStylesheets(textOf: { [self] (styleURL: WebURL) -> String? in stylesheetText(at: styleURL) })
@@ -821,8 +847,10 @@ class Frame {
             if element.tag == "style" {
                 appendStylesheet(element.children.compactMap({ $0.text }).map(\.text).joined(), of: element)
             } else if Self.isStylesheetLink(element), let href: String = element.attributes["href"] {
-                let styleURL: WebURL = url.resolve(href)
-                guard allowedRequest(styleURL), let css: String = text(styleURL) else { continue }
+                let styleURL: WebURL = stylesheetURL(of: element, href: href)
+                guard allowedRequest(styleURL, for: .style(nonce: dom.nonce(of: element.id))),
+                    let css: String = text(styleURL)
+                else { continue }
                 appendStylesheet(css, of: element)
             }
         }
@@ -837,12 +865,12 @@ class Frame {
     }
 
     private func stylesheetsToAnnounce() -> [ElementRef] {
-        let stylesheets: StylesheetResources = state.document.resources.stylesheets
         return treeToList(nodes).compactMap({ $0.element }).filter({ (element: ElementRef) -> Bool in
-            guard Self.isStylesheetLink(element), !stylesheets.announced.contains(element.id),
+            guard Self.isStylesheetLink(element), !state.document.resources.stylesheets.announced.contains(element.id),
                 let href: String = element.attributes["href"]
             else { return false }
-            return stylesheets.texts[url.resolve(href).toString()] != nil
+            let styleURL: WebURL = stylesheetURL(of: element, href: href)
+            return state.document.resources.stylesheets.texts[styleURL.toString()] != nil
         })
     }
 
@@ -1695,6 +1723,18 @@ class Frame {
         } else {
             tab.load(resolved, in: self)
         }
+    }
+
+    // HTML §7.2.5 "shared history push/replace state steps": an empty address keeps the
+    // current one, and false stands for the SecurityError.
+    func replaceAddress(with raw: String) -> Bool {
+        guard let current: WebURL = url else { return false }
+        if raw.isEmpty { return true }
+        guard let target: WebURL = URLParts.resolve(raw, base: current.toString()), current.canBeRewritten(to: target) else { return false }
+        setURL(target)
+        tab?.replaceURL(current, with: target)
+        browser?.navigationStateChanged()
+        return true
     }
 
     func linkURL(at x: CGFloat, y: CGFloat) -> WebURL? {

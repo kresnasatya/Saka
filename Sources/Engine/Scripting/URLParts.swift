@@ -30,7 +30,7 @@ enum URLParts {
     // URL Standard §4.4 "scheme state": an input that starts with its own scheme ("mailto:",
     // "https:") is parsed on its own. The spec still resolves a special scheme equal to the
     // base's ("https:foo" on an https page) against the base; this resolver does not.
-    private static func resolve(_ input: String, base: String) -> WebURL? {
+    static func resolve(_ input: String, base: String) -> WebURL? {
         if base.isEmpty || hasScheme(input) { return loadable(input) }
         guard let baseURL: WebURL = loadable(base) else { return nil }
         let resolved: WebURL = baseURL.resolve(input)

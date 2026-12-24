@@ -111,6 +111,25 @@ final class DOMTree {
         return node(id)?.element?.attributes[name]
     }
 
+    func nonce(of id: NodeID) -> String {
+        guard let element: ElementData = element(id) else { return "" }
+        return element.nonce ?? element.attributes["nonce"] ?? ""
+    }
+
+    // DOM §4.4 "list of elements with qualified name": Saka's parser and createElement
+    // store every tag in lowercase.
+    func descendants(of id: NodeID, tag: String) -> [NodeID] {
+        let wanted: String = tag.lowercased()
+        var found: [NodeID] = []
+        var pending: [NodeID] = children(of: id).reversed()
+        while let candidate: NodeID = pending.popLast() {
+            guard let element: ElementData = element(candidate) else { continue }
+            if wanted == "*" || element.tag == wanted { found.append(candidate) }
+            pending.append(contentsOf: children(of: candidate).reversed())
+        }
+        return found
+    }
+
     func isChecked(_ id: NodeID) -> Bool {
         return node(id)?.element?.isChecked ?? false
     }
@@ -261,6 +280,15 @@ final class DOMTree {
         mutate(id) { node in
             guard case .element(var data) = node.kind else { return }
             data.attributes[name] = value
+            if name == "nonce" { data.nonce = nil }
+            node.kind = .element(data)
+        }
+    }
+
+    func setNonce(_ nonce: String, of id: NodeID) {
+        mutate(id) { node in
+            guard case .element(var data) = node.kind else { return }
+            data.nonce = nonce
             node.kind = .element(data)
         }
     }
