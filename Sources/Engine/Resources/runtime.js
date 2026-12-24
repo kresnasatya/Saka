@@ -117,7 +117,9 @@ Node.prototype.dispatchEvent = function (evt) {
     list[i].call(this, evt);
   }
 
-  var attr = this.getAttribute("on" + type);
+  var assigned = type === "load" ? ONLOAD_HANDLERS[handle] : undefined;
+  var attr = assigned === undefined ? this.getAttribute("on" + type) : null;
+  if (assigned) assigned.call(this, evt);
   if (attr) {
     var handler = new Function("event", attr);
     handler.call(this, evt);
@@ -130,6 +132,33 @@ Node.prototype.dispatchEvent = function (evt) {
   }
   return evt.do_default;
 };
+
+var ONLOAD_HANDLERS = {};
+
+Object.defineProperty(Node.prototype, "onload", {
+  get: function () {
+    return ONLOAD_HANDLERS[this.handle] || null;
+  },
+  set: function (value) {
+    ONLOAD_HANDLERS[this.handle] = typeof value === "function" ? value : null;
+  },
+});
+
+// DOM §2.9: an event that does not bubble stays on its target. Saka's load event is one.
+function __dispatchLoad(handle) {
+  var event = new Event("load");
+  event.stopPropagation();
+  new Node(handle).dispatchEvent(event);
+}
+
+Object.defineProperty(Node.prototype, "media", {
+  get: function () {
+    return this.getAttribute("media");
+  },
+  set: function (value) {
+    this.setAttribute("media", value);
+  },
+});
 
 Object.defineProperty(Node.prototype, "id", {
   get: function () {

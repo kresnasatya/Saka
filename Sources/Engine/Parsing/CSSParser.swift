@@ -15,6 +15,7 @@ struct Keyframe {
 class CSSParser {
     private let chars: [Character]
     private let origin: CascadeOrigin
+    private let media: MediaQuery?
     private var i: Int = 0
     private static let borderStyleKeywords: Set<String> = [
         "none", "hidden", "solid", "dashed", "dotted",
@@ -22,9 +23,10 @@ class CSSParser {
     ]
     private static let borderWidthKeywords: Set<String> = ["thin", "medium", "thick"]
 
-    init(_ s: String, origin: CascadeOrigin = .author) {
+    init(_ s: String, origin: CascadeOrigin = .author, media: MediaQuery? = nil) {
         self.chars = Array(s)
         self.origin = origin
+        self.media = media?.isAlways == true ? nil : media
     }
 
     private func ruleSelector(_ selector: any CSSSelector, isImportant: Bool, layer: CascadeLayer?) -> any CSSSelector {
@@ -745,7 +747,7 @@ class CSSParser {
         skipWhitespace()
         while i < chars.count {
             let start: Int = i
-            let group: RuleGroup = sheet.groups.last ?? RuleGroup()
+            let group: RuleGroup = sheet.groups.last ?? RuleGroup(media: media)
             do {
                 if chars[i] == "@" {
                     try readAtRule(in: group, into: &sheet)

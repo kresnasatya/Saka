@@ -55,6 +55,11 @@ class JSRuntime: @unchecked Sendable {
         report("message event", { try engine.run("window.dispatchEvent(new window.MessageEvent(__data))") })
     }
 
+    func dispatchLoad(_ element: DOMRef) {
+        engine.setGlobal("__handle", getHandle(element).scriptValue)
+        report("load event", { try engine.run("__dispatchLoad(__handle)") })
+    }
+
     func dispatchWindowLoad() {
         report("load event", { try engine.run("window.dispatchEvent(new Event(\"load\"))") })
     }
@@ -153,6 +158,9 @@ class JSRuntime: @unchecked Sendable {
                 LayoutInvalidation.attributesChanged(ref)
                 if attr == "src", frame.dom.tag(of: id) == "iframe" {
                     frame.syncIframes()
+                }
+                if attr.lowercased() == "media", frame.touchesStylesheets(ref) {
+                    frame.reloadStylesheets()
                 }
                 frame.noteStyleInvalidation("style.invalidate.js.attribute")
                 frame.setNeedsStyleSubtree(ref)

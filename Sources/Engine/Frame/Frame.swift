@@ -279,6 +279,7 @@ class Frame {
             self.execScripts(url: target, bodies: scriptBodies)
             self.browser?.measure.stop("BrowserTab.load.exec")
 
+            self.announceStylesheets()
             self.js.dispatchWindowLoad()
 
             state.document.meta.loaded = true
@@ -355,7 +356,7 @@ class Frame {
             })
             state.document.meta.title = titleText.isEmpty ? url.toString() : titleText
 
-            state.document.resources.loadedStylesheets = [:]
+            state.document.resources.stylesheets = StylesheetResources()
             state.document.resources.network.allowedOrigins = nil
             state.document.resources.network.referrerPolicy = headers["referrer-policy"] ?? ""
             if let csp = headers["content-security-policy"] {
@@ -373,7 +374,7 @@ class Frame {
             profiler.measure("load.resources", {
                 let elements: [ElementRef] = treeToList(nodes).compactMap({ $0.element })
                 let styles: [ResourceLoad] = elements
-                    .filter({ $0.tag == "link" && $0.attributes["rel"] == "stylesheet" && $0.attributes["href"] != nil })
+                    .filter({ Self.isStylesheetLink($0) })
                     .enumerated()
                     .map({ (i, link) in
                         let styleURL: WebURL = url.resolve(link.attributes["href"]!)
@@ -431,21 +432,12 @@ class Frame {
     }
 
     private func applyStyles(bodies: [(index: Int, url: WebURL, body: String)]) {
-        for (_, styleURL, body) in bodies.sorted(by: { $0.index < $1.index }) {
-            state.document.resources.loadedStylesheets[styleURL.toString()] = body
-            let parsed: (rules: [RuleIndex.Rule], keyframes: [String : [Keyframe]]) = CSSParser(body).parse()
-            appendStyleRules(parsed.rules)
-            mergeKeyframes(parsed.keyframes)
+        for (_, styleURL, body) in bodies {
+            state.document.resources.stylesheets.texts[styleURL.toString()] = body
         }
-
-        for styleNode in treeToList(nodes).compactMap({ $0.element }).filter({
-            $0.tag == "style"
-        }) {
-            let css: String = styleNode.children.compactMap({ $0.text }).map(\.text).joined()
-            let parsed: (rules: [RuleIndex.Rule], keyframes: [String : [Keyframe]]) = CSSParser(css).parse()
-            appendStyleRules(parsed.rules)
-            mergeKeyframes(parsed.keyframes)
-        }
+        appendPageStylesheets(textOf: { [self] (styleURL: WebURL) -> String? in
+            state.document.resources.stylesheets.texts[styleURL.toString()]
+        })
     }
 
     private func fetchScripts(
@@ -804,36 +796,67 @@ class Frame {
         }
         return treeToList(node).contains(where: { (candidate: DOMRef) -> Bool in
             guard let el = candidate.element else { return false }
-            return el.tag == "style" || (el.tag == "link" && el.attributes["rel"] == "stylesheet")
+            return el.tag == "style" || Self.isStylesheetLink(el)
         })
+    }
+
+    private static func isStylesheetLink(_ element: ElementRef) -> Bool {
+        return element.tag == "link" && element.attributes["rel"] == "stylesheet" && element.attributes["href"] != nil
     }
 
     func reloadStylesheets() {
         setStyleRules(defaultStyleSheet)
-        for node in treeToList(nodes) {
-            guard let el = node.element else { continue }
-            if el.tag == "link", el.attributes["rel"] == "stylesheet",
-                let href = el.attributes["href"]
-            {
+        appendPageStylesheets(textOf: { [self] (styleURL: WebURL) -> String? in stylesheetText(at: styleURL) })
+        StyleInvalidation.markDocument(nodes)
+        guard !stylesheetsToAnnounce().isEmpty else { return }
+        let page: DOMTree = dom
+        Task { @MainActor [weak self] in
+            guard let self, dom === page else { return }
+            announceStylesheets()
+        }
+    }
+
+    private func appendPageStylesheets(textOf text: (WebURL) -> String?) {
+        for element: ElementRef in treeToList(nodes).compactMap({ $0.element }) {
+            if element.tag == "style" {
+                appendStylesheet(element.children.compactMap({ $0.text }).map(\.text).joined(), of: element)
+            } else if Self.isStylesheetLink(element), let href: String = element.attributes["href"] {
                 let styleURL: WebURL = url.resolve(href)
-                guard allowedRequest(styleURL), let body: String = stylesheetText(at: styleURL) else { continue }
-                let parsed: (rules: [RuleIndex.Rule], keyframes: [String : [Keyframe]]) = CSSParser(body).parse()
-                appendStyleRules(parsed.rules)
-                mergeKeyframes(parsed.keyframes)
-            }
-            if el.tag == "style" {
-                let css: String = el.children.compactMap({ $0.text }).map(\.text).joined()
-                let parsed: (rules: [RuleIndex.Rule], keyframes: [String : [Keyframe]]) = CSSParser(css).parse()
-                appendStyleRules(parsed.rules)
-                mergeKeyframes(parsed.keyframes)
+                guard allowedRequest(styleURL), let css: String = text(styleURL) else { continue }
+                appendStylesheet(css, of: element)
             }
         }
-        StyleInvalidation.markDocument(nodes)
+    }
+
+    private func appendStylesheet(_ css: String, of element: ElementRef) {
+        let media: MediaQuery? = element.attributes["media"].map({ MediaQuery.parse($0) })
+        guard media?.isNever != true else { return }
+        let parsed: (rules: [RuleIndex.Rule], keyframes: [String : [Keyframe]]) = CSSParser(css, media: media).parse()
+        appendStyleRules(parsed.rules)
+        mergeKeyframes(parsed.keyframes)
+    }
+
+    private func stylesheetsToAnnounce() -> [ElementRef] {
+        let stylesheets: StylesheetResources = state.document.resources.stylesheets
+        return treeToList(nodes).compactMap({ $0.element }).filter({ (element: ElementRef) -> Bool in
+            guard Self.isStylesheetLink(element), !stylesheets.announced.contains(element.id),
+                let href: String = element.attributes["href"]
+            else { return false }
+            return stylesheets.texts[url.resolve(href).toString()] != nil
+        })
+    }
+
+    private func announceStylesheets() {
+        guard js != nil else { return }
+        for element: ElementRef in stylesheetsToAnnounce()
+        where state.document.resources.stylesheets.announced.insert(element.id).inserted {
+            js.dispatchLoad(element.ref)
+        }
     }
 
     private func stylesheetText(at styleURL: WebURL) -> String? {
         let key: String = styleURL.toString()
-        if let body: String = state.document.resources.loadedStylesheets[key] {
+        if let body: String = state.document.resources.stylesheets.texts[key] {
             return body
         }
         guard let (_, status, headers, body) = styleURL.requestSync(),
@@ -841,7 +864,7 @@ class Frame {
         else {
             return nil
         }
-        state.document.resources.loadedStylesheets[key] = body
+        state.document.resources.stylesheets.texts[key] = body
         return body
     }
 
