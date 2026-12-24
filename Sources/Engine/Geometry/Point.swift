@@ -11,8 +11,4 @@ public struct Point: Equatable, Sendable {
         self.x = x
         self.y = y
     }
-
-    public var cgPoint: CGPoint {
-        CGPoint(x: x, y: y)
-    }
 }

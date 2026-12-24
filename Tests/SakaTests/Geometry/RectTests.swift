@@ -54,24 +54,4 @@ import Testing
         #expect(r.isEmpty)
         #expect(r.width == -100)
     }
-
-    // MARK: - cgRect (convert conversion to CoreGraphics)
-    @Test func cgRectConversion() {
-        let r = Rect(left: 10, top: 20, right: 60, bottom: 80)
-        let cg = r.cgRect
-        #expect(cg.origin.x == 10)
-        #expect(cg.origin.y == 20)
-        #expect(cg.size.width == 50)
-        #expect(cg.size.height == 60)
-    }
-
-    // MARK: - init(cgRect:) - round trip
-    @Test func initFromCGRect() {
-        let cg = CGRect(x: 5, y: 15, width: 40, height: 30)
-        let r = Rect(cgRect: cg)
-        #expect(r.left == 5)
-        #expect(r.top == 15)
-        #expect(r.right == 45)
-        #expect(r.bottom == 45)
-    }
 }

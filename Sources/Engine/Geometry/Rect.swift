@@ -1,7 +1,4 @@
 import Foundation
-#if canImport(CoreGraphics)
-import CoreGraphics
-#endif
 
 // MARK: - Rect
 public struct Rect: Equatable, Sendable {
@@ -33,19 +30,6 @@ public struct Rect: Equatable, Sendable {
 
     public func containsPoint(_ x: CGFloat, _ y: CGFloat) -> Bool {
         return x >= left && x < right && y >= top && y < bottom
-    }
-
-    public var cgRect: CGRect {
-        CGRect(x: left, y: top, width: width, height: height)
-    }
-
-    package init(cgRect: CGRect) {
-        self.init(
-            left: cgRect.minX,
-            top: cgRect.minY,
-            right: cgRect.maxX,
-            bottom: cgRect.maxY
-        )
     }
 
     func translated(dx: CGFloat, dy: CGFloat) -> Rect {
