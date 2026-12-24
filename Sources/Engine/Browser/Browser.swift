@@ -470,12 +470,10 @@ public class Browser {
             layoutSize: activeTab?.rootFrame.paintedLayoutSize ?? .zero
         )
         compositeInFlight = true
-        if wantsComposite {
-            needsComposite = false
-            needsRaster = false
-        } else if canReuseLayers {
+        if wantsComposite || canReuseLayers {
             needsComposite = false
         }
+        needsRaster = false
         needsDraw = false
 
         let frameStart: Date = frameStartTime
