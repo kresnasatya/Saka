@@ -8,6 +8,7 @@ final class LocalPageServer: @unchecked Sendable {
         case canonicalHost(String, page: String, cookies: [String] = [])
         case signIn(cookie: String, page: String)
         case hangUp
+        case silence
     }
 
     struct Request: Equatable {
@@ -21,15 +22,19 @@ final class LocalPageServer: @unchecked Sendable {
         let cookie: String?
     }
 
+    private struct Traffic {
+        var incoming: [Incoming] = []
+        var tlsAttempts: Int = 0
+    }
+
     private let listener: NWListener
     private let lock: NSLock = NSLock()
     private var reply: Reply
-    private var log: [Incoming] = []
-    private var tlsAttempts: Int = 0
+    private var traffic: Traffic = Traffic()
 
-    var requests: [Request] { lock.withLock({ log.map(\.request) }) }
-    var cookies: [String?] { lock.withLock({ log.map(\.cookie) }) }
-    var secureAttempts: Int { lock.withLock({ tlsAttempts }) }
+    var requests: [Request] { lock.withLock({ traffic.incoming.map(\.request) }) }
+    var cookies: [String?] { lock.withLock({ traffic.incoming.map(\.cookie) }) }
+    var secureAttempts: Int { lock.withLock({ traffic.tlsAttempts }) }
 
     init(reply: Reply) throws {
         self.listener = try NWListener(using: .tcp, on: .any)
@@ -74,7 +79,7 @@ final class LocalPageServer: @unchecked Sendable {
             var received: Data = buffer
             if let data { received.append(data) }
             if received.first == Self.tlsHandshakeRecord {
-                lock.withLock({ tlsAttempts += 1 })
+                lock.withLock({ traffic.tlsAttempts += 1 })
                 connection.cancel()
             } else if let incoming: Incoming = Self.parse(received) {
                 respond(to: incoming, on: connection)
@@ -88,12 +93,14 @@ final class LocalPageServer: @unchecked Sendable {
 
     private func respond(to incoming: Incoming, on connection: NWConnection) {
         let current: Reply = lock.withLock({
-            log.append(incoming)
+            traffic.incoming.append(incoming)
             return reply
         })
         switch current {
         case .hangUp:
             connection.cancel()
+        case .silence:
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 1, completion: { (_, _, _, _) in connection.cancel() })
         case .page(let html):
             sendPage(html, cookies: [], on: connection)
         case .redirect(let location):

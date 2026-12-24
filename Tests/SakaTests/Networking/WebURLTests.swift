@@ -151,14 +151,14 @@ import Testing
     // MARK: - request URL
     @Test func requestKeepsPercentEscapesInPath() async {
         let url: WebURL = WebURL("https://example.com/_next/static/chunks/app/%5Blang%5D/page.js")
-        let request: URLRequest = await url.makeHTTPRequest(method: "GET", referrer: nil, payload: nil, extraHeaders: [:])
-        #expect(request.url?.absoluteString == "https://example.com/_next/static/chunks/app/%5Blang%5D/page.js")
+        let request: HTTPRequest = await url.makeHTTPRequest(method: "GET", referrer: nil, payload: nil, extraHeaders: [:])
+        #expect(request.url.absoluteString == "https://example.com/_next/static/chunks/app/%5Blang%5D/page.js")
     }
 
     @Test func requestWithStrayPercentInPathDoesNotTrap() async {
         let url: WebURL = WebURL("https://example.com/100%?q=1")
-        let request: URLRequest = await url.makeHTTPRequest(method: "GET", referrer: nil, payload: nil, extraHeaders: [:])
-        #expect(request.url?.absoluteString == "https://example.com/100%25?q=1")
+        let request: HTTPRequest = await url.makeHTTPRequest(method: "GET", referrer: nil, payload: nil, extraHeaders: [:])
+        #expect(request.url.absoluteString == "https://example.com/100%25?q=1")
     }
 
     // Both hosts are IP literals so no HSTS rule set by another suite can

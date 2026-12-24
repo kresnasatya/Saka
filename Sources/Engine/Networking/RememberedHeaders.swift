@@ -1,16 +1,14 @@
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
+
+// MARK: - RememberedHeaders
 
 enum RememberedHeaders {
-    static func record(from response: HTTPURLResponse) async {
-        guard let address: URL = response.url else { return }
+    static func record(_ headers: HTTPHeaders, from address: URL) async {
         let sender: WebURL = WebURL(address.absoluteString)
-        if let rule: String = response.value(forHTTPHeaderField: "Strict-Transport-Security") {
+        if let rule: String = headers["Strict-Transport-Security"] {
             await HSTSStore.shared.note(rule, from: sender)
         }
-        if let setCookie: String = response.value(forHTTPHeaderField: "Set-Cookie") {
+        if let setCookie: String = headers["Set-Cookie"] {
             await CookieJar.shared.receive(setCookie, from: sender)
         }
     }

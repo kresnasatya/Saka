@@ -41,17 +41,17 @@ The process divided into 4 parts:
 - **Presentation**: The public hand-off of a finished frame to the UI.
 - **Animation**: `AnimatedValue` interpolation, keyframe/numeric/color/transform animations, style transitions, frame timing.
 - **Accessibility**: A11y tree, highlight bounds, and the speech queue.
-- **Networking**: Fetching from network.
+- **Networking**: Fetching pages and files, and the browser rules around it: cookies, HSTS, redirects, and the response cache. The platform only sends the request.
 - **Text**: `BrowserFont`, the font cache, and measured text widths.
 - **Scripting**: Page scripts: `JSRuntime` and `CanvasBridge` connect JavaScript to the DOM and the canvas.
-- **PlatformInterface**: What a platform must supply to run the engine: drawing (`Renderer`, `BitmapSurface`), images, fonts, scripts, and speech, plus the types passed through those protocols. `PlatformServices` holds the one the app installed.
+- **PlatformInterface**: What a platform must supply to run the engine: drawing (`Renderer`, `BitmapSurface`), images, fonts, scripts, speech, and HTTP requests, plus the types passed through those protocols. `PlatformServices` holds the one the app installed.
 - **Scheduling**: Work execution.
 - **Diagnostic**: Instrumentation: `MeasureTime` (trace spans), `Profiler`
 - **Resources**: Bundle assets and the code that finds them
 
 The folders above are in `Sources/Engine`, which has no code for a specific system. The rest of `Sources`:
 
-- **Platform**: Fills in `PlatformInterface`, one folder per system. `macOS` uses Core Graphics, Core Text, ImageIO, JavaScriptCore, and AVFoundation. The engine cannot use this target; the compiler rejects it.
+- **Platform**: Fills in `PlatformInterface`, one folder per system. `macOS` uses Core Graphics, Core Text, ImageIO, JavaScriptCore, AVFoundation, and `URLSession`. The engine cannot use this target; the compiler rejects it.
 - **Saka**: The macOS app. It calls `NativePlatform.install()` before anything else, as `SakaHeadless` does.
 - **SakaHeadless**: Runs the engine without a window.
 

@@ -1,7 +1,4 @@
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 import Testing
 
 @testable import Engine
@@ -26,12 +23,12 @@ import Testing
     @Test func redirectToHTTPOnTheHostThatJustSentHSTSGoesOverHTTPS() async throws {
         let host: String = "hsts-redirect-downgrade.test"
 
-        let next: URLRequest? = await Self.follow(
+        let next: HTTPRequest = await Self.follow(
             from: "https://\(host)/", to: "http://\(host)/next", headers: ["Strict-Transport-Security": "max-age=600"]
         )
         await Self.forget(host)
 
-        #expect(next?.url?.absoluteString == "https://\(host)/next")
+        #expect(next.url.absoluteString == "https://\(host)/next")
     }
 
     @Test func hstsRuleOnAPlainHTTPRedirectIsIgnored() async throws {
@@ -49,36 +46,30 @@ import Testing
     @Test func secureCookieFollowsARedirectThatHSTSUpgradedToHTTPS() async throws {
         let host: String = "secure-cookie-hsts.test"
 
-        let next: URLRequest? = await Self.follow(
+        let next: HTTPRequest = await Self.follow(
             from: "https://\(host)/", to: "http://\(host)/next",
             headers: ["Strict-Transport-Security": "max-age=600", "Set-Cookie": "s=1; Secure"]
         )
         await Self.forget(host)
 
-        #expect(next?.value(forHTTPHeaderField: "Cookie") == "s=1")
+        #expect(next.headers["Cookie"] == "s=1")
     }
 
     @Test func secureCookieStaysOffARedirectToPlainHTTP() async throws {
         let host: String = "secure-cookie-plain.test"
 
-        let next: URLRequest? = await Self.follow(
+        let next: HTTPRequest = await Self.follow(
             from: "https://\(host)/", to: "http://\(host)/next", headers: ["Set-Cookie": "s=1; Secure"]
         )
 
-        #expect(next?.url?.scheme == "http")
-        #expect(next?.value(forHTTPHeaderField: "Cookie") == nil)
+        #expect(next.url.scheme == "http")
+        #expect(next.headers["Cookie"] == nil)
     }
 
-    private static func follow(from source: String, to target: String, headers: [String: String]) async -> URLRequest? {
-        let sourceURL: URL = URL(string: source)!
-        var redirectHeaders: [String: String] = headers
-        redirectHeaders["Location"] = target
-        let response: HTTPURLResponse = HTTPURLResponse(
-            url: sourceURL, statusCode: 308, httpVersion: "HTTP/1.1", headerFields: redirectHeaders
-        )!
-        let task: URLSessionTask = URLSession.shared.dataTask(with: sourceURL)
-        return await RedirectFollower.shared.urlSession(
-            URLSession.shared, task: task, willPerformHTTPRedirection: response, newRequest: URLRequest(url: URL(string: target)!)
+    private static func follow(from source: String, to target: String, headers: [String: String]) async -> HTTPRequest {
+        let next: HTTPRequest = HTTPRequest(method: "GET", url: URL(string: target)!, headers: HTTPHeaders(), body: nil)
+        return await RedirectFollower.follow(
+            HTTPRedirect(source: URL(string: source)!, headers: HTTPHeaders(headers), next: next)
         )
     }
 

@@ -1,30 +1,18 @@
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 
-final class RedirectFollower: NSObject, URLSessionTaskDelegate, Sendable {
-    static let shared: RedirectFollower = RedirectFollower()
+// MARK: - RedirectFollower
 
-    func urlSession(
-        _ session: URLSession,
-        task: URLSessionTask,
-        willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest
-    ) async -> URLRequest? {
-        guard let target: URL = request.url else { return request }
-        await RememberedHeaders.record(from: response)
+enum RedirectFollower {
+    @Sendable static func follow(_ redirect: HTTPRedirect) async -> HTTPRequest {
+        await RememberedHeaders.record(redirect.headers, from: redirect.source)
 
-        var nextRequest: URLRequest = request
-        let next: WebURL = await HSTSStore.shared.upgrade(WebURL(target.absoluteString))
-        if next.scheme != target.scheme, let upgradedURL: URL = URL(string: next.toString()) {
-            nextRequest.url = upgradedURL
+        var next: HTTPRequest = redirect.next
+        let target: WebURL = await HSTSStore.shared.upgrade(WebURL(next.url.absoluteString))
+        if target.scheme != next.url.scheme, let upgradedURL: URL = URL(string: target.toString()) {
+            next.url = upgradedURL
         }
-        let referrerHost: String? = request.value(forHTTPHeaderField: "Referer").map({ (referrer: String) -> String in WebURL(referrer).host })
-        let cookie: String? = await CookieJar.shared.header(
-            for: next, method: request.httpMethod ?? "GET", referrerHost: referrerHost
-        )
-        nextRequest.setValue(cookie, forHTTPHeaderField: "Cookie")
-        return nextRequest
+        let referrerHost: String? = next.headers["Referer"].map({ (referrer: String) -> String in WebURL(referrer).host })
+        next.headers["Cookie"] = await CookieJar.shared.header(for: target, method: next.method, referrerHost: referrerHost)
+        return next
     }
 }

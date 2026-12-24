@@ -1,7 +1,4 @@
 import Foundation
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
 
 // MARK: - WebURL
 
@@ -155,22 +152,13 @@ public class WebURL: @unchecked Sendable {
             }
         }
 
-        let urlRequest: URLRequest = await makeHTTPRequest(method: method, referrer: referrer, payload: payload, extraHeaders: extraHeaders)
+        let request: HTTPRequest = await makeHTTPRequest(method: method, referrer: referrer, payload: payload, extraHeaders: extraHeaders)
+        let response: HTTPResponse = try await HTTPExchange.send(request)
+        let redirectedTo: String? = response.url == request.url ? nil : response.url.absoluteString
+        let headers: [String: String] = response.headers.lowercased
+        let content: String = String(data: response.body, encoding: .utf8) ?? ""
 
-        let (data, response) = try await URLSession.shared.data(for: urlRequest, delegate: RedirectFollower.shared)
-        let redirectedTo: String? = response.url.flatMap({ (final: URL) -> String? in
-            final == urlRequest.url ? nil : final.absoluteString
-        })
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            fatalError("Invalid response type")
-        }
-
-        let headers: [String: String] = await parseHeaders(httpResponse)
-
-        let content: String = String(data: data, encoding: .utf8) ?? ""
-
-        if method == "GET" && httpResponse.statusCode == 200 {
+        if method == "GET" && response.status == 200 {
             let cacheControl: String = headers["cache-control"] ?? ""
             if cacheControl.contains("no-store") {
 
@@ -183,7 +171,7 @@ public class WebURL: @unchecked Sendable {
                 await ResponseCache.shared.set(
                     cacheKey,
                     response: CacheResponse(
-                        status: httpResponse.statusCode,
+                        status: response.status,
                         headers: headers,
                         content: content,
                         redirectedTo: redirectedTo
@@ -194,7 +182,7 @@ public class WebURL: @unchecked Sendable {
                 await ResponseCache.shared.set(
                     cacheKey,
                     response: CacheResponse(
-                        status: httpResponse.statusCode,
+                        status: response.status,
                         headers: headers,
                         content: content,
                         redirectedTo: redirectedTo
@@ -204,7 +192,7 @@ public class WebURL: @unchecked Sendable {
             }
         }
 
-        return (arrival(at: redirectedTo), httpResponse.statusCode, headers, content)
+        return (arrival(at: redirectedTo), response.status, headers, content)
     }
 
     /// Fetch §2.2.6 (location URL) step 4: a redirect target without a fragment
@@ -219,7 +207,7 @@ public class WebURL: @unchecked Sendable {
         return final
     }
 
-    func makeHTTPRequest(method: String, referrer: WebURL?, payload: String?, extraHeaders: [String: String]) async -> URLRequest {
+    func makeHTTPRequest(method: String, referrer: WebURL?, payload: String?, extraHeaders: [String: String]) async -> HTTPRequest {
         var components: URLComponents = Foundation.URLComponents()
         components.scheme = scheme
         components.host = host
@@ -236,44 +224,28 @@ public class WebURL: @unchecked Sendable {
             fatalError("Could not construct URL from components")
         }
 
-        var urlRequest: URLRequest = URLRequest(url: foundationURL)
-        urlRequest.httpMethod = method
-        urlRequest.setValue("keep-alive", forHTTPHeaderField: "Connection")
-        urlRequest.setValue(
-            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Safari/605.1.15",
-            forHTTPHeaderField: "User-Agent")
-        urlRequest.setValue("gzip", forHTTPHeaderField: "Accept-Encoding")
-        for (key, value) in extraHeaders {
-            urlRequest.setValue(value, forHTTPHeaderField: key)
+        var headers: HTTPHeaders = HTTPHeaders([
+            "Connection": "keep-alive",
+            "User-Agent":
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Safari/605.1.15",
+            "Accept-Encoding": "gzip",
+        ])
+        for (name, value) in extraHeaders {
+            headers[name] = value
         }
-        if let ref = referrer {
-            urlRequest.setValue(ref.toString(), forHTTPHeaderField: "Referer")
+        if let referrer: WebURL {
+            headers["Referer"] = referrer.toString()
         }
-
-        urlRequest.httpShouldHandleCookies = false
         if let cookie: String = await CookieJar.shared.header(for: self, method: method, referrerHost: referrer?.host) {
-            urlRequest.setValue(cookie, forHTTPHeaderField: "Cookie")
+            headers["Cookie"] = cookie
         }
 
-        if let body = payload {
-            urlRequest.httpBody = body.data(using: .utf8)
-            urlRequest.setValue("\(body.utf8.count)", forHTTPHeaderField: "Content-Length")
+        let body: Data? = payload.map({ (text: String) -> Data in Data(text.utf8) })
+        if let body: Data {
+            headers["Content-Length"] = "\(body.count)"
         }
 
-        return urlRequest
-    }
-
-    private func parseHeaders(_ httpResponse: HTTPURLResponse) async -> [String: String] {
-        var headers: [String: String] = [:]
-        for (key, value) in httpResponse.allHeaderFields {
-            if let k = key as? String, let v = value as? String {
-                headers[k.lowercased()] = v
-            }
-        }
-
-        await RememberedHeaders.record(from: httpResponse)
-
-        return headers
+        return HTTPRequest(method: method, url: foundationURL, headers: headers, body: body)
     }
 
     func requestRawBytes(referrer: WebURL? = nil) async throws -> (status: Int, headers: [String: String], data: Data) {
@@ -295,13 +267,9 @@ public class WebURL: @unchecked Sendable {
             return try await secureURL.requestRawBytes(referrer: referrer)
         }
 
-        let urlRequest: URLRequest = await makeHTTPRequest(method: "GET", referrer: referrer, payload: nil, extraHeaders: [:])
-        let (data, response) = try await URLSession.shared.data(for: urlRequest, delegate: RedirectFollower.shared)
-        guard let httpResponse = response as? HTTPURLResponse else {
-            fatalError("Invalid response type")
-        }
-        let headers: [String: String] = await parseHeaders(httpResponse)
-        return (httpResponse.statusCode, headers, data)
+        let request: HTTPRequest = await makeHTTPRequest(method: "GET", referrer: referrer, payload: nil, extraHeaders: [:])
+        let response: HTTPResponse = try await HTTPExchange.send(request)
+        return (response.status, response.headers.lowercased, response.body)
     }
 
     func requestSync(payload: String? = nil, extraHeaders: [String: String] = [:]) -> (
