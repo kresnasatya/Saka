@@ -75,7 +75,7 @@ The `<url>` can be a web page or a local file. For files in `www`, use an absolu
 swift run SakaHeadless "file://$PWD/www/ch11/index.html" --screenshot /tmp/ch11.png
 ```
 
-Without `--frame-limit` or `--run-for`, it runs every timed (`--*-at`) event first, then stops once everything has loaded, including iframes and images, and the page has not changed for 30 frames (half a second). It waits at most 30 seconds for slow loads. If the page never settles, it stops after 10 seconds of page time, or just after the last timed event if that comes later. Without `--screenshot` or `--screenshot-at`, it only writes the trace (default `./browser.trace`).
+Without `--frame-limit` or `--run-for`, it runs every timed (`--*-at`) event first, then stops once everything has loaded, including iframes and images, and the page has not changed for 30 frames (half a second). It waits at most 30 seconds for slow loads. If the page never settles, it stops after 10 seconds of page time, or just after the last timed event if that comes later. Without `--screenshot` or `--screenshot-at`, it only writes the trace (default `./browser-headless.trace`).
 
 Common options:
 
@@ -83,7 +83,7 @@ Common options:
 |---|---|
 | `--screenshot <path>` | Save a PNG when the run ends |
 | `--screenshot-at <t> <path>` | Save a PNG after `t` seconds of page time |
-| `--trace <path>` | Write the trace here instead of `./browser.trace` |
+| `--trace <path>` | Write the trace here instead of `./browser-headless.trace` |
 | `--frame-limit <n>` | Stop after `n` frames (60 frames = 1 second) |
 | `--run-for <seconds>` | Stop after this many seconds of page time |
 | `--width <px>` / `--height <px>` | Window size (default 800 × 600) |

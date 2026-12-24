@@ -33,7 +33,7 @@ Flags:
 
 | Flag | Meaning |
 |---|---|
-| `--trace <path>` | write here instead of `./browser.trace` |
+| `--trace <path>` | write here instead of `./browser-headless.trace` |
 | `--screenshot <path>` | capture when the run ends |
 | `--frame-limit <n>` | stop after `n` ticks on the 60 Hz clock |
 | `--run-for <seconds>` | `seconds × 60` ticks; `--frame-limit` wins if both are given |

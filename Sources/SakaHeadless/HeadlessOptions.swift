@@ -19,7 +19,7 @@ struct ViewportOptions {
 
 // MARK: - OutputOptions
 struct OutputOptions {
-    let tracePath: String?
+    let tracePath: String
     let screenshotPath: String?
 }
 
@@ -50,7 +50,7 @@ func usage() -> Never {
     print("""
         Usage: swift run SakaHeadless <url> [options]
 
-        --trace <path>                 write the trace here (default ./browser.trace)
+        --trace <path>                 write the trace here (default ./browser-headless.trace)
                   --run-for <seconds>            run this much animation time (60 frames per second)
                   --frame-limit <n>              stop after n frames on the 60 Hz clock
                   --screenshot <path>            capture when the run ends
@@ -75,9 +75,9 @@ func usage() -> Never {
     exit(2)
 }
 
-func parseArguments() -> HeadlessOptions? {
+func parseArguments(_ arguments: [String] = Array(CommandLine.arguments.dropFirst())) -> HeadlessOptions? {
     var urlString: String? = nil
-    var tracePath: String? = nil
+    var tracePath: String = "browser-headless.trace"
     var screenshotPath: String? = nil
     var width: CGFloat = 800
     var height: CGFloat = 600
@@ -87,7 +87,7 @@ func parseArguments() -> HeadlessOptions? {
     var frameLimit: Int? = nil
     var forceFullLayout: Bool = false
     var events: [ScheduledEvent] = []
-    var args: [String] = Array(CommandLine.arguments.dropFirst())
+    var args: [String] = arguments
 
     func next(_ name: String) -> String {
         guard let value: String = args.first else {

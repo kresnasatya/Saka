@@ -83,7 +83,7 @@ layout time instead, so a scroll just looks them up.
 
 Use two options to debugging the browser engine.
 
-1. Use `browser.trace` in the root directory.
+1. Use `browser.trace` (written by `Saka`) or `browser-headless.trace` (written by `SakaHeadless`) in the root directory.
 2. Use `SakaHeadless` to debug visual appearance. 
 
 For profiling conventions (Profiler, metric names, `--no-profile`, how to to read the trace) are documented in [profiling.md](./profiling.md).
