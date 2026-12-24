@@ -1,3 +1,4 @@
+import CryptoKit
 import Engine
 import Foundation
 
@@ -22,6 +23,14 @@ private struct MacOSBackend: PlatformBackend {
 
     func makeScriptEngine() -> any ScriptEngine {
         return JSCScriptEngine()
+    }
+
+    func digest(_ data: Data, using algorithm: DigestAlgorithm) -> Data {
+        switch algorithm {
+        case .sha256: return Data(SHA256.hash(data: data))
+        case .sha384: return Data(SHA384.hash(data: data))
+        case .sha512: return Data(SHA512.hash(data: data))
+        }
     }
 
     @MainActor

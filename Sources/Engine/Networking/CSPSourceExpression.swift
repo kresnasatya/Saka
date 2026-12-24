@@ -7,12 +7,15 @@ enum CSPSourceExpression: Equatable {
     case selfOrigin
     case strictDynamic
     case unsafeEval
+    case unsafeInline
+    case unsafeHashes
     case nonce(String)
+    case hash(CSPHashSource)
     case scheme(String)
     case host(CSPHostSource)
 
-    // CSP Level 3 §2.3.1. Saka drops 'none', hashes and the keywords it does not act on,
-    // so they match nothing.
+    // CSP Level 3 §2.3.1. Saka drops 'none' and the keywords it does not act on, so they
+    // match nothing.
     init?(_ text: String) {
         let lowered: String = text.lowercased()
         if lowered == "*" {
@@ -23,6 +26,12 @@ enum CSPSourceExpression: Equatable {
             self = .strictDynamic
         } else if lowered == "'unsafe-eval'" {
             self = .unsafeEval
+        } else if lowered == "'unsafe-inline'" {
+            self = .unsafeInline
+        } else if lowered == "'unsafe-hashes'" {
+            self = .unsafeHashes
+        } else if let hash: CSPHashSource = CSPHashSource(text) {
+            self = .hash(hash)
         } else if lowered.hasPrefix("'nonce-"), lowered.hasSuffix("'") {
             let value: String = String(text.dropFirst("'nonce-".count).dropLast())
             guard !value.isEmpty else { return nil }
@@ -47,8 +56,21 @@ enum CSPSourceExpression: Equatable {
             return CSPHostSource.scheme(scheme, matches: url.scheme)
         case .host(let host):
             return host.matches(url, from: page)
-        case .strictDynamic, .unsafeEval, .nonce:
+        case .strictDynamic, .unsafeEval, .unsafeInline, .unsafeHashes, .nonce, .hash:
             return false
+        }
+    }
+
+    func matches(_ code: String) -> Bool {
+        guard case .hash(let hash) = self else { return false }
+        return hash.matches(code)
+    }
+
+    // CSP Level 3 §6.7.3.2: a nonce, a hash, or 'strict-dynamic' switches 'unsafe-inline' off.
+    var overridesUnsafeInline: Bool {
+        switch self {
+        case .strictDynamic, .nonce, .hash: return true
+        case .any, .selfOrigin, .unsafeEval, .unsafeInline, .unsafeHashes, .scheme, .host: return false
         }
     }
 

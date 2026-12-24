@@ -19,9 +19,7 @@ struct ContentSecurityPolicy {
 
     // CSP Level 3 §6.8.4: only the most specific directive present decides.
     func allows(_ url: WebURL, for destination: FetchDestination, from page: WebURL) -> Bool {
-        guard let name: String = destination.directives.first(where: { directives[$0] != nil }),
-            let sources: [CSPSourceExpression] = directives[name]
-        else { return true }
+        guard let sources: [CSPSourceExpression] = sources(for: destination.directives) else { return true }
         // CSP Level 3 §6.7.2.3: an empty nonce matches nothing.
         if !destination.nonce.isEmpty, sources.contains(.nonce(destination.nonce)) { return true }
         // CSP Level 3 §6.7.1.1: 'strict-dynamic' ignores the listed addresses and trusts
@@ -32,9 +30,23 @@ struct ContentSecurityPolicy {
         return sources.contains(where: { $0.matches(url, from: page) })
     }
 
+    // CSP Level 3 §6.7.3.3: 'unsafe-inline', then the nonce, then hashes. Hashes cover event
+    // handlers only together with 'unsafe-hashes'.
+    func allows(_ code: String, as kind: InlineScriptKind) -> Bool {
+        guard let sources: [CSPSourceExpression] = sources(for: kind.directives) else { return true }
+        if sources.contains(.unsafeInline), !sources.contains(where: { $0.overridesUnsafeInline }) { return true }
+        if !kind.nonce.isEmpty, sources.contains(.nonce(kind.nonce)) { return true }
+        if case .eventHandler = kind, !sources.contains(.unsafeHashes) { return false }
+        return sources.contains(where: { $0.matches(code) })
+    }
+
     // CSP Level 3 §4.4.1: script-src decides, or default-src when there is no script-src.
     var allowsStringCompilation: Bool {
         guard let sources: [CSPSourceExpression] = directives["script-src"] ?? directives["default-src"] else { return true }
         return sources.contains(.unsafeEval)
+    }
+
+    private func sources(for names: [String]) -> [CSPSourceExpression]? {
+        return names.first(where: { directives[$0] != nil }).flatMap({ directives[$0] })
     }
 }

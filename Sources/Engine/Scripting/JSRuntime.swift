@@ -552,6 +552,12 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
+        engine.define("__allowsEventHandler", {
+            [weak self] (code: String) -> Bool in
+            guard let frame = self?.frame else { return false }
+            return MainActor.assumeIsolated({ frame.allowsInline(code, as: .eventHandler) })
+        })
+
         engine.define("__allowsStringCompilation", {
             [weak self] () -> Bool in
             guard let frame = self?.frame else { return false }

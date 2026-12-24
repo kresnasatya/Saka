@@ -23,6 +23,11 @@ struct ContentSecurityPolicyList {
         return policies.allSatisfy({ $0.allows(url, for: destination, from: page) })
     }
 
+    // CSP Level 3 §4.2.3: inline code is blocked when any policy blocks it.
+    func allows(_ code: String, as kind: InlineScriptKind) -> Bool {
+        return policies.allSatisfy({ $0.allows(code, as: kind) })
+    }
+
     // CSP Level 3 §4.4.1: every policy has to allow running text as code.
     var allowsStringCompilation: Bool {
         return policies.allSatisfy({ $0.allowsStringCompilation })

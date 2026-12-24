@@ -201,7 +201,7 @@ Node.prototype.dispatchEvent = function (evt) {
   var assigned = RESOURCE_HANDLERS[type] ? RESOURCE_HANDLERS[type][handle] : undefined;
   var attr = assigned === undefined ? this.getAttribute("on" + type) : null;
   if (assigned) assigned.call(this, evt);
-  if (attr) {
+  if (attr && __allowsEventHandler(attr)) {
     var handler = new Function("event", attr);
     handler.call(this, evt);
   }

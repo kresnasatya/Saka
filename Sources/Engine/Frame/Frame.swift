@@ -486,7 +486,8 @@ class Frame {
             .filter({ $0.tag == "script" && $0.attributes["src"] == nil && ScriptType.isClassic($0.attributes) })
         {
             let code: String = scriptNode.children.compactMap({ $0.text }).map(\.text).joined()
-            if !code.isEmpty { js.run(script: "inline", code: code, element: scriptNode.id) }
+            guard !code.isEmpty, allowsInline(code, as: .element(nonce: dom.nonce(of: scriptNode.id))) else { continue }
+            js.run(script: "inline", code: code, element: scriptNode.id)
         }
 
         setNeedsRender()
@@ -730,6 +731,14 @@ class Frame {
 
     func allowedRequest(_ url: WebURL, for destination: FetchDestination) -> Bool {
         return state.document.resources.network.contentSecurityPolicy.allows(url, for: destination)
+    }
+
+    func allowsInline(_ code: String, as kind: InlineScriptKind) -> Bool {
+        guard state.document.resources.network.contentSecurityPolicy.allows(code, as: kind) else {
+            print("Blocked inline script due to CSP")
+            return false
+        }
+        return true
     }
 
     var allowsStringCompilation: Bool {

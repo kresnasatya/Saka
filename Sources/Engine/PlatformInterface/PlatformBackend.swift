@@ -9,5 +9,6 @@ package protocol PlatformBackend: Sendable {
 
     func makeBitmapSurface(size: Size, target: RasterTarget) -> (any BitmapSurface)?
     func makeScriptEngine() -> any ScriptEngine
+    func digest(_ data: Data, using algorithm: DigestAlgorithm) -> Data
     @MainActor func makeSpeechSynthesizer() -> any SpeechSynthesizer
 }

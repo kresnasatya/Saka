@@ -27,7 +27,7 @@ struct ContentSecurityPolicyLoadTests {
     @Test(arguments: [("'nonce-good'", "load"), ("'nonce-other'", "error"), ("'nonce-other' 'strict-dynamic'", "load")])
     func scriptsAddedByAScript(sources: String, expected: String) async throws {
         let page: String = """
-            <html><body><script>
+            <html><body><script nonce="page">
             var outcome = '';
             var s = document.createElement('script');
             s.nonce = 'good';
@@ -37,7 +37,7 @@ struct ContentSecurityPolicyLoadTests {
             document.documentElement.appendChild(s);
             </script></body></html>
             """
-        try await open(page, policy: "script-src \(sources)") { tab in
+        try await open(page, policy: "script-src 'nonce-page' \(sources)") { tab in
             #expect(await ScriptedSite.wait({ tab.rootFrame.js.evaluate("outcome !== ''") == true }))
             #expect(tab.rootFrame.js.evaluate("outcome") == expected)
             #expect(tab.rootFrame.js.evaluate("window.ran === true") == (expected == "load"))
