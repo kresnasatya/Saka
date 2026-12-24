@@ -1,5 +1,7 @@
 // MARK: - PseudoclassSelector
 struct PseudoclassSelector: CSSSelector {
+    static let supported: Set<String> = ["focus", "focus-visible", "hover", "root"]
+
     let pseudoclass: String
     let base: any CSSSelector
     var priority: Int { base.priority }

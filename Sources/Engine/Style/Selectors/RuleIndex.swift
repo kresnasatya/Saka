@@ -132,6 +132,8 @@ private func selectorContainsHover(_ selector: any CSSSelector) -> Bool {
         return selectorContainsHover(wrapped.base)
     case let has as HasSelector:
         return selectorContainsHover(has.inner)
+    case let negation as NotSelector:
+        return negation.rejected.contains(where: selectorContainsHover)
     default:
         return false
     }

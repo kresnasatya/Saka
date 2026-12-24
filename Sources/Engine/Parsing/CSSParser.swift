@@ -454,7 +454,7 @@ class CSSParser {
             parts.append(TagSelector(tag: tag.lowercased()))
         }
 
-        while i < chars.count && (chars[i] == "." || chars[i] == "#" || chars[i] == "[") {
+        while i < chars.count, ".#[:".contains(chars[i]) {
             let marker: Character = chars[i]
             if marker == "[" {
                 guard let attr = attributeSelector() else { return TagSelector(tag: "") }
@@ -462,12 +462,11 @@ class CSSParser {
                 continue
             }
             i += 1
-            guard let name = identifier() else { return TagSelector(tag: "") }
-            parts.append(marker == "." ? ClassSelector(cls: name) : IDSelector(id: name))
-        }
-
-        while i < chars.count && chars[i] == ":" {
-            i += 1
+            guard marker == ":" else {
+                guard let name = identifier() else { return TagSelector(tag: "") }
+                parts.append(marker == "." ? ClassSelector(cls: name) : IDSelector(id: name))
+                continue
+            }
             guard let keyword = try? word() else { break }
             if keyword == "has" {
                 guard (try? literal("(")) != nil else { break }
@@ -483,10 +482,18 @@ class CSSParser {
                     return TagSelector(tag: "")
                 }
                 parts.append(IsSelector(alternatives: list, keepsSpecificity: keyword == "is"))
+            } else if keyword == "not" {
+                guard (try? literal("(")) != nil else { return TagSelector(tag: "") }
+                skipWhitespace()
+                guard let list = try? selectorList(), (try? literal(")")) != nil,
+                    let negation: NotSelector = NotSelector(rejecting: list)
+                else { return TagSelector(tag: "") }
+                parts.append(negation)
             } else {
+                let isKnown: Bool = PseudoclassSelector.supported.contains(keyword.lowercased())
                 let base: any CSSSelector =
                     parts.isEmpty
-                    ? (keyword.lowercased() == "root" ? UniversalSelector() as any CSSSelector : TagSelector(tag: ""))
+                    ? (isKnown ? UniversalSelector() as any CSSSelector : TagSelector(tag: ""))
                     : (parts.count == 1 ? parts[0] : SelectorSequence(selectors: parts))
                 parts = [PseudoclassSelector(pseudoclass: keyword.lowercased(), base: base)]
             }
