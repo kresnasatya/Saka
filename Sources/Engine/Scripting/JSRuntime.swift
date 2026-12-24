@@ -816,6 +816,12 @@ class JSRuntime: @unchecked Sendable {
         }
     }
 
+    // CSP Level 3 §4.4.1: Saka replaces eval and the function constructors with ones that
+    // throw an EvalError, before any script of the page runs.
+    func forbidStringCompilation() {
+        report("forbidStringCompilation", { try engine.run("__forbidStringCompilation()") })
+    }
+
     func defineIDs() {
         report("defineIDs", { try engine.run("__defineIDs()") })
     }

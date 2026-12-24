@@ -362,6 +362,7 @@ class Frame {
             state.document.resources.network.contentSecurityPolicy = ContentSecurityPolicyList(
                 header: headers["content-security-policy"], page: url
             )
+            if !allowsStringCompilation { js.forbidStringCompilation() }
 
             setStyleRules(profiler.measure("load.defaultCss") { defaultStyleSheet })
 

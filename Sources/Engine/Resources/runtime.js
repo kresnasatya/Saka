@@ -202,8 +202,7 @@ Node.prototype.dispatchEvent = function (evt) {
   var attr = assigned === undefined ? this.getAttribute("on" + type) : null;
   if (assigned) assigned.call(this, evt);
   if (attr && __allowsEventHandler(attr)) {
-    var handler = new Function("event", attr);
-    handler.call(this, evt);
+    __compileEventHandler(attr).call(this, evt);
   }
   if (!evt.stop_propagation) {
     var parentHandle = _getParent(this.handle);
@@ -1031,6 +1030,35 @@ function __dispatchStorage(change, kind) {
 function requestAnimationFrame(callback) {
   __RAFHandlers.push(callback);
   _requestAnimationFrame();
+}
+
+var __compileEventHandler = (function (compile) {
+  return function (code) { return compile("event", code); };
+})(Function);
+
+function __forbidStringCompilation() {
+  function refuse() {
+    throw new EvalError("the page's Content Security Policy does not allow 'unsafe-eval'");
+  }
+
+  function replaceConstructor(sample, parent) {
+    var prototype = Object.getPrototypeOf(sample);
+    var replacement = function () { refuse(); };
+    Object.defineProperty(replacement, "name", { value: prototype.constructor.name });
+    Object.defineProperty(replacement, "prototype", { value: prototype, writable: false });
+    Object.setPrototypeOf(replacement, parent);
+    Object.defineProperty(prototype, "constructor", { value: replacement });
+    return replacement;
+  }
+
+  window.Function = replaceConstructor(function () {}, Object.getPrototypeOf(Function));
+  [async function () {}, function* () {}, async function* () {}].forEach(function (sample) {
+    replaceConstructor(sample, window.Function);
+  });
+  window.eval = function eval(code) {
+    if (typeof code === "string") refuse();
+    return code;
+  };
 }
 
 var __timers = { __proto__: null };
