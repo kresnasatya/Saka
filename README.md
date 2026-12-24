@@ -36,7 +36,7 @@ The process divided into 4 parts:
 - **Frame**: One document on screen, the page itself or an iframe: loading, the style, layout, and paint passes, input, and the state each pass keeps.
 - **Geometry**: Points, rectangles, edges, paths, and scale. Used everywhere, depends on nothing.
 - **Images**: Which images to load and when, picking the decoder for a file, and the broken image picture.
-- **Images/SVG**: SVG files as images: reads `<svg>`, `<g>`, and `<path>` and draws them as paths, so they stay sharp at any size.
+- **Images/SVG**: SVG files as images: reads the shapes, `<style>` rules, gradients, and clips, and draws them as paths, so they stay sharp at any size.
 - **Parsing**: Turns text into trees. Holds the DOM tree and its `NodeID`.
 - **Style**: `ComputedStyle` parsing and cascade, media features, inline style, text direction, whitespace, forced colors.
 - **Style/Selectors**: It holds the matching machinery (tag/class/id/descendant/has/RuleIndex).

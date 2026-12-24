@@ -58,6 +58,12 @@ struct SVGNumberScanner {
         return byte == UInt8(ascii: "1")
     }
 
+    mutating func letters() -> String {
+        let start: Int = index
+        while let byte: UInt8 = peek(), (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte | 0x20) { index += 1 }
+        return String(decoding: bytes[start..<index], as: UTF8.self)
+    }
+
     // MARK: - Lexing
 
     private func peek(ahead offset: Int = 0) -> UInt8? {

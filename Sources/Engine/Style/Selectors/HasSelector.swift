@@ -1,5 +1,8 @@
+import Foundation
+
 // MARK: - HasSelector
 struct HasSelector: CSSSelector {
+    private static let counterLock: NSLock = NSLock()
     nonisolated(unsafe) private static var counter: Int = 0
     let id: Int
     let inner: any CSSSelector
@@ -8,8 +11,10 @@ struct HasSelector: CSSSelector {
     var key: SelectorKey { .universal }
 
     init(inner: any CSSSelector) {
-        self.id = HasSelector.counter
-        HasSelector.counter += 1
+        self.id = HasSelector.counterLock.withLock({
+            defer { HasSelector.counter += 1 }
+            return HasSelector.counter
+        })
         self.inner = inner
     }
 

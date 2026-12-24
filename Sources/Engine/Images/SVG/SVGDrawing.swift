@@ -5,21 +5,47 @@ import Foundation
 struct SVGDrawing: Sendable {
     struct Shape: Sendable {
         let path: BrowserPath
-        let color: BrowserColor
+        let paint: RenderPaint
+        let paintTransform: AffineTransform
+        let clip: Int?
     }
 
     let size: Size
     let viewBox: SVGViewBox
     let shapes: [Shape]
+    let clips: [[BrowserPath]]
 
     func draw(on renderer: any Renderer, in rect: Rect) {
         guard !viewBox.isEmpty, !rect.isEmpty else { return }
         renderer.saveState()
         renderer.clip(to: rect)
         viewBox.fit(on: renderer, to: rect)
+        var active: Int? = nil
         for shape: Shape in shapes {
-            renderer.fillPath(shape.path, paint: .color(shape.color))
+            if shape.clip != active {
+                if active != nil { renderer.restoreState() }
+                active = shape.clip
+                if let active: Int {
+                    renderer.saveState()
+                    for path: BrowserPath in clips[active] { renderer.clip(to: path) }
+                }
+            }
+            shape.draw(on: renderer)
         }
+        if active != nil { renderer.restoreState() }
+        renderer.restoreState()
+    }
+}
+
+extension SVGDrawing.Shape {
+    fileprivate func draw(on renderer: any Renderer) {
+        guard paintTransform != .identity else {
+            renderer.fillPath(path, paint: paint)
+            return
+        }
+        renderer.saveState()
+        renderer.concatenate(paintTransform)
+        renderer.fillPath(path, paint: paint)
         renderer.restoreState()
     }
 }

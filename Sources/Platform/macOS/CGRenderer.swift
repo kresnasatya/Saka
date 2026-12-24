@@ -22,6 +22,11 @@ public final class CGRenderer: Renderer {
     public func scaleBy(x: CGFloat, y: CGFloat) { cg.scaleBy(x: x, y: y) }
     public func clip(to rect: Rect) { cg.clip(to: rect.cgRect) }
 
+    public func clip(to path: BrowserPath) {
+        cg.addPath(path)
+        cg.clip(using: path.fillRule.cgFillRule)
+    }
+
     public func clipRRect(_ rect: Rect, radii: CornerRadii) {
         cg.addPath(roundedRectPath(rect: rect, radii: radii))
         cg.clip()
@@ -92,9 +97,9 @@ public final class CGRenderer: Renderer {
         switch paint {
         case .color(let color):
             cg.setFillColor(color.cgColor)
-            cg.fillPath()
+            cg.fillPath(using: path.fillRule.cgFillRule)
         case .gradient(let gradient):
-            cg.clip()
+            cg.clip(using: path.fillRule.cgFillRule)
             cg.drawGradient(gradient)
         }
         cg.restoreGState()

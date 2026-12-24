@@ -6,6 +6,7 @@ public protocol Renderer {
     func translateBy(x: CGFloat, y: CGFloat)
     func scaleBy(x: CGFloat, y: CGFloat)
     func clip(to rect: Rect)
+    func clip(to path: BrowserPath)
     func clipRRect(_ rect: Rect, radii: CornerRadii)
     func fillRect(_ rect: Rect, color: BrowserColor)
     func fillRRect(_ rect: Rect, radii: CornerRadii, color: BrowserColor)

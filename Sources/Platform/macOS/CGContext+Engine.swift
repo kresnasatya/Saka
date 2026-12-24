@@ -56,6 +56,15 @@ extension BrowserColor {
     }
 }
 
+extension FillRule {
+    var cgFillRule: CGPathFillRule {
+        switch self {
+        case .nonZero: return .winding
+        case .evenOdd: return .evenOdd
+        }
+    }
+}
+
 extension BrowserBlendMode {
     var cgBlendMode: CGBlendMode {
         switch self {

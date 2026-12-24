@@ -46,6 +46,25 @@ struct XMLTagScanner {
         return nil
     }
 
+    mutating func characterData() throws -> String {
+        guard !closesAtOnce else { return "" }
+        var data: String = ""
+        while let open: Int = bytes[index...].firstIndex(of: UInt8(ascii: "<")) {
+            data += Self.decodingReferences(in: text(index..<open))
+            index = open
+            if starts(with: "<![CDATA[") {
+                let start: Int = index + 9
+                try skip(past: "]]>")
+                data += text(start..<(index - 3))
+            } else if starts(with: "<!--") {
+                try skip(past: "-->")
+            } else {
+                return data
+            }
+        }
+        throw Malformed()
+    }
+
     // MARK: - Tags
 
     private mutating func startTag() throws -> XMLTag {
