@@ -22,7 +22,7 @@ public final class MeasureTime: @unchecked Sendable {
     fileprivate static let laneKey: String = "browser.trace.lane"
 
     private let lock: NSLock = NSLock()
-    private var file: FileHandle?
+    private var file: TraceFile
     private var stacks: [UInt: [OpenSpan]] = [:]
     private var namedThreads: [UInt: String] = [:]
     private var laneIDs: [String: UInt] = [:]
@@ -32,16 +32,11 @@ public final class MeasureTime: @unchecked Sendable {
 
     public init(path: String? = nil) {
         let resolved: String = path ?? FileManager.default.currentDirectoryPath + "/browser.trace"
-        let directory: URL = URL(fileURLWithPath: resolved).deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        _ = FileManager.default.createFile(atPath: resolved, contents: nil)
-        file = FileHandle(forUpdatingAtPath: resolved)
-        try? file?.truncate(atOffset: 0)
-        file?.seek(toFileOffset: 0)
         epochOffset = UInt64(Date().timeIntervalSince1970 * 1_000_000) - DispatchTime.now().uptimeNanoseconds / 1_000
         let ts: Int = Int(Date().timeIntervalSince1970 * 1_000_000)
-        writeTrace(
-            #"{"traceEvents": [{ "name": "process_name", "ph": "M", "ts": \#(ts), "pid": 1, "cat": "__metadata", "args": {"name": "Browser"}}, { "name": "trace.schema", "ph": "M", "ts": \#(ts), "pid": 1, "cat": "__metadata", "args": {"version": 1, "durationUnit": "us", "counterUnit": "count", "frameKey": "frame"}}]}"#
+        file = TraceFile(
+            path: resolved,
+            firstEvents: #"{ "name": "process_name", "ph": "M", "ts": \#(ts), "pid": 1, "cat": "__metadata", "args": {"name": "Browser"}}, { "name": "trace.schema", "ph": "M", "ts": \#(ts), "pid": 1, "cat": "__metadata", "args": {"version": 1, "durationUnit": "us", "counterUnit": "count", "frameKey": "frame"}}"#
         )
     }
 
@@ -56,9 +51,8 @@ public final class MeasureTime: @unchecked Sendable {
         stacks[tid, default: []].append(
             OpenSpan(name: name, category: resolved, frame: frameID, start: ts)
         )
-        seekBeforeClose()
-        writeTrace(
-            ", { \"ph\": \"B\", \"cat\": \"\(resolved.rawValue)\", \"name\": \"\(name)\", \"ts\": \(ts), \"pid\": 1, \"tid\": \(tid), \"args\": {\"frame\": \(frameID)} }]}"
+        file.append(
+            "{ \"ph\": \"B\", \"cat\": \"\(resolved.rawValue)\", \"name\": \"\(name)\", \"ts\": \(ts), \"pid\": 1, \"tid\": \(tid), \"args\": {\"frame\": \(frameID)} }"
         )
     }
 
@@ -74,10 +68,9 @@ public final class MeasureTime: @unchecked Sendable {
             writeWarningLocked(kind: "nameMismatch", frame: top.frame)
         }
         stacks[tid] = stack
-        seekBeforeClose()
         let ts: UInt64 = now()
-        writeTrace(
-            ", { \"ph\": \"E\", \"cat\": \"\(top.category.rawValue)\", \"name\": \"\(top.name)\", \"ts\": \(ts), \"pid\": 1, \"tid\": \(tid), \"args\": {\"frame\": \(top.frame)} }]}"
+        file.append(
+            "{ \"ph\": \"E\", \"cat\": \"\(top.category.rawValue)\", \"name\": \"\(top.name)\", \"ts\": \(ts), \"pid\": 1, \"tid\": \(tid), \"args\": {\"frame\": \(top.frame)} }"
         )
     }
 
@@ -101,14 +94,13 @@ public final class MeasureTime: @unchecked Sendable {
         defer { lock.unlock() }
         let tid: UInt = threadID()
         noteThreadLocked(tid: tid, name: nil)
-        seekBeforeClose()
         var all: [String: Int] = args
         all["frame"] = span.frame
         let body: String = all
             .map({ "\"\($0.key)\": \($0.value)" })
             .joined(separator: ", ")
-        writeTrace(
-             ", { \"ph\": \"X\", \"cat\": \"\(span.category.rawValue)\", \"name\": \"\(name)\", \"ts\": \(span.start), \"dur\": \(span.end >= span.start ? span.end - span.start : 0), \"pid\": 1, \"tid\": \(tid), \"args\": {\(body)} }]}"
+        file.append(
+             "{ \"ph\": \"X\", \"cat\": \"\(span.category.rawValue)\", \"name\": \"\(name)\", \"ts\": \(span.start), \"dur\": \(span.end >= span.start ? span.end - span.start : 0), \"pid\": 1, \"tid\": \(tid), \"args\": {\(body)} }"
         )
     }
 
@@ -116,40 +108,36 @@ public final class MeasureTime: @unchecked Sendable {
         if let name {
             guard namedThreads[tid] != name else { return }
             namedThreads[tid] = name
-            seekBeforeClose()
-            writeTrace(
-                ", { \"name\": \"thread_name\", \"ph\": \"M\", \"pid\": 1, \"tid\": \(tid), \"cat\": \"__metadata\", \"args\": {\"name\": \"\(name)\"} }]}"
+            file.append(
+                "{ \"name\": \"thread_name\", \"ph\": \"M\", \"pid\": 1, \"tid\": \(tid), \"cat\": \"__metadata\", \"args\": {\"name\": \"\(name)\"} }"
             )
             return
         }
         guard namedThreads[tid] == nil else { return }
         let label: String = Thread.isMainThread ? "main" : "worker"
         namedThreads[tid] = label
-        seekBeforeClose()
-        writeTrace(
-            ", { \"name\": \"thread_name\", \"ph\": \"M\", \"pid\": 1, \"tid\": \(tid), \"cat\": \"__metadata\", \"args\": {\"name\": \"\(label)\"} }]}"
+        file.append(
+            "{ \"name\": \"thread_name\", \"ph\": \"M\", \"pid\": 1, \"tid\": \(tid), \"cat\": \"__metadata\", \"args\": {\"name\": \"\(label)\"} }"
         )
     }
 
     private func writeWarningLocked(kind: String, frame: Int) {
-        seekBeforeClose()
         let ts: UInt64 = now()
-        writeTrace(
-            ", { \"ph\": \"i\", \"cat\": \"trace\", \"name\": \"trace.warning\", \"s\": \"t\", \"ts\": \(ts), \"pid\": 1, \"tid\": \(threadID()), \"args\": {\"kind\": \"\(kind)\", \"frame\": \(frame)} }]}"
+        file.append(
+            "{ \"ph\": \"i\", \"cat\": \"trace\", \"name\": \"trace.warning\", \"s\": \"t\", \"ts\": \(ts), \"pid\": 1, \"tid\": \(threadID()), \"args\": {\"kind\": \"\(kind)\", \"frame\": \(frame)} }"
         )
     }
 
     public func counter(_ name: String, _ args: [String: Int], frame: Int? = nil) {
         lock.lock()
         defer { lock.unlock() }
-        seekBeforeClose()
         let ts: UInt64 = now()
         let tid: UInt = threadID()
         var all: [String: Int] = args
         all["frame"] = frame ?? currentFrame
         let body: String = all.map { "\"\($0.key)\": \($0.value)"}.joined(separator: ", ")
-        writeTrace(
-            ", { \"ph\": \"C\", \"cat\": \"\(category(for: name).rawValue)\", \"name\": \"\(name)\", \"ts\": \(ts), \"pid\": 1, \"tid\": \(tid), \"args\": {\(body)}}]}"
+        file.append(
+            "{ \"ph\": \"C\", \"cat\": \"\(category(for: name).rawValue)\", \"name\": \"\(name)\", \"ts\": \(ts), \"pid\": 1, \"tid\": \(tid), \"args\": {\(body)}}"
         )
     }
 
@@ -159,25 +147,13 @@ public final class MeasureTime: @unchecked Sendable {
         let ts: UInt64 = now()
         for (tid, stack) in stacks {
             for span in stack.reversed() {
-                seekBeforeClose()
-                writeTrace(
-                    ", { \"ph\": \"E\", \"cat\": \"\(span.category.rawValue)\", \"name\": \"\(span.name)\", \"ts\": \(ts), \"pid\": 1, \"tid\": \(tid), \"args\": {\"frame\": \(span.frame), \"clipped\": 1} }]}"
+                file.append(
+                    "{ \"ph\": \"E\", \"cat\": \"\(span.category.rawValue)\", \"name\": \"\(span.name)\", \"ts\": \(ts), \"pid\": 1, \"tid\": \(tid), \"args\": {\"frame\": \(span.frame), \"clipped\": 1} }"
                 )
             }
         }
         stacks.removeAll()
-        try? file?.close()
-        file = nil
-    }
-
-    private func seekBeforeClose() {
-        let end: UInt64 = file?.seekToEndOfFile() ?? 2
-        file?.seek(toFileOffset: end - 2)
-    }
-
-    private func writeTrace(_ s: String) {
-        guard let data = s.data(using: .utf8) else { return }
-        file?.write(data)
+        file.close()
     }
 
     public func timestamp() -> UInt64 {
