@@ -112,6 +112,20 @@ class JSRuntime: @unchecked Sendable {
         return el.children.map { self.textContent(of: $0) }.joined()
     }
 
+    @MainActor
+    private static func attributeChanged(_ attr: String, of id: NodeID, in frame: Frame) {
+        let ref: DOMRef = frame.dom.ref(id)
+        LayoutInvalidation.attributesChanged(ref)
+        if attr == "src", frame.dom.tag(of: id) == "iframe" {
+            frame.syncIframes()
+        }
+        if attr.lowercased() == "media", frame.touchesStylesheets(ref) {
+            frame.reloadStylesheets()
+        }
+        frame.noteStyleInvalidation("style.invalidate.js.attribute")
+        frame.setNeedsStyleSubtree(ref)
+    }
+
     private func registerCallbacks() {
         engine.define("_log", {
             (msg: String) -> Void in print(msg)
@@ -210,21 +224,32 @@ class JSRuntime: @unchecked Sendable {
                 else { return }
                 let gainsSource: Bool = attr == "src" && frame.dom.attribute(attr, of: id) == nil
                 frame.dom.setAttribute(attr, value, of: id)
-                let ref: DOMRef = frame.dom.ref(id)
-                LayoutInvalidation.attributesChanged(ref)
-                if attr == "src", frame.dom.tag(of: id) == "iframe" {
-                    frame.syncIframes()
-                }
-                if attr.lowercased() == "media", frame.touchesStylesheets(ref) {
-                    frame.reloadStylesheets()
-                }
-                frame.noteStyleInvalidation("style.invalidate.js.attribute")
-                frame.setNeedsStyleSubtree(ref)
+                Self.attributeChanged(attr, of: id, in: frame)
                 // HTML §4.12.1: a connected script also starts when it gets a src it did not have.
                 if gainsSource, frame.dom.tag(of: id) == "script" {
-                    frame.runNewScripts(in: ref)
+                    frame.runNewScripts(in: frame.dom.ref(id))
                 }
             })
+        })
+
+        engine.define("_removeAttribute", {
+            [weak self] (handle: Int, attr: String) -> Void in
+            MainActor.assumeIsolated({
+                guard let self, let frame = self.frame,
+                    let id = self.handleToNode[handle],
+                    frame.dom.attribute(attr, of: id) != nil
+                else { return }
+                frame.dom.removeAttribute(attr, of: id)
+                Self.attributeChanged(attr, of: id, in: frame)
+            })
+        })
+
+        engine.define("_attributes", {
+            [weak self] (handle: Int) -> [String: String] in
+            guard let self, let frame = self.frame,
+                let id = self.handleToNode[handle]
+            else { return [:] }
+            return MainActor.assumeIsolated({ frame.dom.attributes(of: id) ?? [:] })
         })
 
         engine.define("_getCookie", {

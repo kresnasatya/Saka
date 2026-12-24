@@ -127,6 +127,59 @@ Node.prototype.hasAttribute = function (attr) {
   return _hasAttribute(this.handle, attr);
 };
 
+// DOM §4.9 "get an attribute by name": an HTML element looks the name up in lowercase.
+Node.prototype.removeAttribute = function (attr) {
+  _removeAttribute(this.handle, String(attr).toLowerCase());
+};
+
+function DOMStringMap() {
+  throw new TypeError("Illegal constructor");
+}
+
+function __dataAttribute(name) {
+  return "data-" + name.replace(/[A-Z]/g, function (letter) {
+    return "-" + letter.toLowerCase();
+  });
+}
+
+// HTML §3.2.6.6: data-user-id on the element is dataset.userId.
+Object.defineProperty(Node.prototype, "dataset", {
+  get: function () {
+    var element = this;
+    if (element.nodeType !== 1) return undefined;
+    return __namedProperties(Object.create(DOMStringMap.prototype), {
+      hidesBuiltIns: true,
+      read: function (name) {
+        var attr = __dataAttribute(name);
+        return !/-[a-z]/.test(name) && element.hasAttribute(attr) ? element.getAttribute(attr) : null;
+      },
+      write: function (name, value) {
+        if (/-[a-z]/.test(name)) {
+          throw __domException("SyntaxError", "'" + name + "' has a hyphen before a lowercase letter.");
+        }
+        // DOM §1.4 "valid attribute local name"
+        if (/[\t\n\f\r \u0000\/=>]/.test(name)) {
+          throw __domException("InvalidCharacterError", "'" + name + "' cannot be part of an attribute name.");
+        }
+        element.setAttribute(__dataAttribute(name), String(value));
+      },
+      remove: function (name) {
+        element.removeAttribute(__dataAttribute(name));
+      },
+      names: function () {
+        var attrs = Object.keys(_attributes(element.handle)).filter(function (attr) {
+          return /^data-[^A-Z]*$/.test(attr);
+        });
+        return attrs.map(function (attr) {
+          return attr.slice(5).replace(/-([a-z])/g, function (match, letter) {
+            return letter.toUpperCase();
+          });
+        }).sort();
+      },
+    });
+  },
+});
+
 var LISTENERS = {};
 
 Node.prototype.addEventListener = function (type, listener) {
@@ -853,21 +906,43 @@ Storage.prototype.clear = function () {
 
 // HTML §12.2.1: every item is also a property of the storage object. Web IDL §3.9 decides
 // what happens when an item has the name of a method: the method stays visible.
-var __localStorage = (function () {
-  var proto = Storage.prototype;
+var __localStorage = __namedProperties(Object.create(Storage.prototype), {
+  hidesBuiltIns: false,
+  read: function (name) {
+    return Storage.prototype.getItem(name);
+  },
+  write: function (name, value) {
+    Storage.prototype.setItem(name, value);
+  },
+  remove: function (name) {
+    Storage.prototype.removeItem(name);
+  },
+  names: function () {
+    var names = [];
+    for (var i = 0; i < _storageLength(); i++) names.push(Storage.prototype.key(i));
+    return names;
+  },
+});
 
-  function item(target, name) {
-    return typeof name === "string" && !(name in target) ? proto.getItem(name) : null;
+// Web IDL §3.9: an object whose properties are named items kept somewhere else. read gives
+// null for a name that has no item.
+function __namedProperties(target, items) {
+  function isVisible(target, name) {
+    return items.hidesBuiltIns || !(name in target);
   }
 
-  return new Proxy(Object.create(proto), {
+  function item(target, name) {
+    return typeof name === "string" && isVisible(target, name) ? items.read(name) : null;
+  }
+
+  return new Proxy(target, {
     get: function (target, name, receiver) {
       var value = item(target, name);
       return value === null ? Reflect.get(target, name, receiver) : value;
     },
     set: function (target, name, value) {
       if (typeof name !== "string") return Reflect.set(target, name, value);
-      proto.setItem(name, value);
+      items.write(name, value);
       return true;
     },
     has: function (target, name) {
@@ -875,13 +950,12 @@ var __localStorage = (function () {
     },
     deleteProperty: function (target, name) {
       if (item(target, name) === null) return Reflect.deleteProperty(target, name);
-      proto.removeItem(name);
+      items.remove(name);
       return true;
     },
     ownKeys: function (target) {
-      var names = [];
-      for (var i = 0; i < _storageLength(); i++) names.push(proto.key(i));
-      return names.filter(function (name) { return !(name in target); }).concat(Reflect.ownKeys(target));
+      var names = items.names().filter(function (name) { return isVisible(target, name); });
+      return names.concat(Reflect.ownKeys(target));
     },
     getOwnPropertyDescriptor: function (target, name) {
       var value = item(target, name);
@@ -891,11 +965,11 @@ var __localStorage = (function () {
     defineProperty: function (target, name, descriptor) {
       if (typeof name !== "string") return Reflect.defineProperty(target, name, descriptor);
       if (!("value" in descriptor)) return false;
-      proto.setItem(name, descriptor.value);
+      items.write(name, descriptor.value);
       return true;
     },
   });
-})();
+}
 
 // HTML §12.2.3: a page without an origin of its own gets a SecurityError.
 Object.defineProperty(window, "localStorage", {

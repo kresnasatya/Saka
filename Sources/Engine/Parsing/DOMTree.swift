@@ -285,6 +285,15 @@ final class DOMTree {
         }
     }
 
+    func removeAttribute(_ name: String, of id: NodeID) {
+        mutate(id) { node in
+            guard case .element(var data) = node.kind else { return }
+            data.attributes[name] = nil
+            if name == "nonce" { data.nonce = nil }
+            node.kind = .element(data)
+        }
+    }
+
     func setNonce(_ nonce: String, of id: NodeID) {
         mutate(id) { node in
             guard case .element(var data) = node.kind else { return }
