@@ -38,6 +38,14 @@ A computer operator using the Hypertext Editing System in 1969.
 - File: `Sources/Engine/Resources/tlds-alpha-by-domain.txt`
 - Source: IANA, https://data.iana.org/TLD/tlds-alpha-by-domain.txt
 
+### HTML named character references
+
+- File: `Sources/Engine/Resources/html-entities.txt`
+- Source: HTML Standard, https://html.spec.whatwg.org/entities.json
+- Copyright © WHATWG (Apple, Google, Mozilla, Microsoft)
+- License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Changes: converted from JSON to one name per line
+
 ## Slide deck
 
 Everything in this section is in `browser-engine-is-hard-2026/`. The engine does not use it.

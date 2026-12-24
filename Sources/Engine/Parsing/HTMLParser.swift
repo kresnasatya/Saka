@@ -23,6 +23,9 @@ class HTMLParser {
         "title", "style", "script",
     ]
 
+    // HTML §13.2.5.3 and §13.2.5.4: "&" is an ordinary character in raw text and in scripts.
+    static let rawTextTags: Set<String> = ["script", "style", "xmp", "iframe", "noembed", "noframes"]
+
     static let formattingTags: Set<String> = [
         "b", "i", "u", "em", "strong", "small",
         "s", "span", "code", "cite", "mark",
@@ -149,12 +152,8 @@ class HTMLParser {
     }
 
     private func appendText(_ text: String, to parent: NodeID) {
-        let processedText: String =
-            text
-            .replacingOccurrences(of: "&lt;", with: "<")
-            .replacingOccurrences(of: "&gt;", with: ">")
-            .replacingOccurrences(of: "&shy;", with: "\u{00AD}")
-        let node: NodeID = dom.createText(processedText)
+        let isRaw: Bool = HTMLParser.rawTextTags.contains(dom.tag(of: parent) ?? "")
+        let node: NodeID = dom.createText(isRaw ? text : CharacterReferences.decode(text, inAttribute: false))
         dom.append(node, to: parent)
     }
 
@@ -261,7 +260,7 @@ class HTMLParser {
                 {
                     value = String(value.dropFirst().dropLast())
                 }
-                attributes[key] = value
+                attributes[key] = CharacterReferences.decode(value, inAttribute: true)
             } else {
                 attributes[pair.lowercased()] = ""
             }

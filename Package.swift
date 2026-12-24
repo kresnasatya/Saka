@@ -32,6 +32,7 @@ let package = Package(
                 .process("Resources/browser.css"),
                 .process("Resources/Broken_Image.png"),
                 .process("Resources/tlds-alpha-by-domain.txt"),
+                .process("Resources/html-entities.txt"),
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v5)

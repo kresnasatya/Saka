@@ -192,7 +192,7 @@ extension LayoutTree {
         for node in nodes {
             if let textNode = node.text {
                 let font: BrowserFont = fontFor(node.id, zoom: zoom)
-                for word in textNode.text.split(whereSeparator: { $0.isWhitespace }) {
+                for word in textNode.text.split(whereSeparator: { $0.separatesWords }) {
                     let text: String = String(word)
                     let piece: ButtonLabelPiece = ButtonLabelPiece(
                         kind: .word(text, font),

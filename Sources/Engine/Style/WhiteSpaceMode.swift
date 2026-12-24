@@ -29,3 +29,13 @@ enum WhiteSpaceMode: Equatable {
         self == .normal || self == .preWrap || self == .preLine
     }
 }
+
+// MARK: - Spaces
+
+extension Character {
+    // CSS Text 3 §4: a no-break space is not a white space character, so it neither
+    // collapses nor ends a line. The others are U+2007 and U+202F.
+    var separatesWords: Bool {
+        return isWhitespace && self != "\u{A0}" && self != "\u{2007}" && self != "\u{202F}"
+    }
+}

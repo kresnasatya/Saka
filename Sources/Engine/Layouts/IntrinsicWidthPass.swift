@@ -87,7 +87,7 @@ extension LayoutTree {
             }
             let words: [Substring] = mode.keepSpaces
                 ? (segment.isEmpty ? [] : [Substring(segment)])
-                : segment.split(whereSeparator: { $0.isWhitespace })
+                : segment.split(whereSeparator: { $0.separatesWords })
             for word in words {
                 line.addPiece(font.measure(String(word)) + font.spaceWidth, breaks: mode.wraps, textFont: font)
             }

@@ -1503,7 +1503,7 @@ extension LayoutTree {
         if run.whiteSpace.keepSpaces {
             if !text.isEmpty { addWord(id, text, run: run, into: &items) }
         } else {
-            for word in text.split(whereSeparator: { $0.isWhitespace }) {
+            for word in text.split(whereSeparator: { $0.separatesWords }) {
                 addWord(id, String(word), run: run, into: &items)
             }
         }
