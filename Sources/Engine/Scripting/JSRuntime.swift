@@ -15,7 +15,11 @@ class JSRuntime: @unchecked Sendable {
         self.engine = profiler.measure("jsc.context", { PlatformServices.backend.makeScriptEngine() })
         profiler.measure("jsc.callbacks", { registerCallbacks() })
         profiler.measure("jsc.runtime", { loadRuntime() })
+        MainActor.assumeIsolated({ StorageListeners.shared.add(self) })
     }
+
+    @MainActor
+    var storageOrigin: String? { LocalStorage.origin(of: frame?.url) }
 
     func evaluate<T: ScriptArgument>(_ code: String) -> T? {
         return try? engine.evaluate(code)
@@ -53,6 +57,11 @@ class JSRuntime: @unchecked Sendable {
     func dispatchPostMessage(message: String) {
         engine.setGlobal("__data", message.scriptValue)
         report("message event", { try engine.run("window.dispatchEvent(new window.MessageEvent(__data))") })
+    }
+
+    func dispatchStorage(_ change: StorageChange) {
+        engine.setGlobal("__storageChange", change.scriptValue)
+        report("storage event", { try engine.run("__dispatchStorage(__storageChange)") })
     }
 
     func dispatchLoad(_ element: DOMRef) {
@@ -644,6 +653,15 @@ class JSRuntime: @unchecked Sendable {
                 )
             }
         })
+
+        StorageBridge(
+            engine: engine,
+            page: { [weak self] in self?.frame?.url },
+            announce: { [weak self] change in
+                guard let self else { return }
+                StorageListeners.shared.broadcast(change, from: self)
+            }
+        ).register()
 
         CanvasBridge(
             engine: engine,

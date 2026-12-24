@@ -798,6 +798,138 @@ function MessageEvent(data) {
   this.do_default = true;
 }
 
+var __storageEscape = escape;
+var __storageDecode = unescape;
+
+function __storageEncode(text) {
+  return String(text).replace(/[%\u0080-\uffff]/g, function (unit) {
+    return __storageEscape(unit);
+  });
+}
+
+function __storageText(stored) {
+  return stored === undefined ? null : __storageDecode(stored);
+}
+
+function __needArguments(args, count) {
+  if (args.length < count) throw new TypeError("Not enough arguments");
+}
+
+function Storage() {
+  throw new TypeError("Illegal constructor");
+}
+
+Object.defineProperty(Storage.prototype, "length", {
+  get: function () {
+    return _storageLength();
+  },
+});
+
+Storage.prototype.key = function (index) {
+  __needArguments(arguments, 1);
+  return __storageText(_storageKey(index >>> 0));
+};
+
+Storage.prototype.getItem = function (key) {
+  __needArguments(arguments, 1);
+  return __storageText(_storageGet(__storageEncode(key)));
+};
+
+Storage.prototype.setItem = function (key, value) {
+  __needArguments(arguments, 2);
+  if (!_storageSet(__storageEncode(key), __storageEncode(value))) {
+    throw __domException("QuotaExceededError", "The storage of this site is full.");
+  }
+};
+
+Storage.prototype.removeItem = function (key) {
+  __needArguments(arguments, 1);
+  _storageRemove(__storageEncode(key));
+};
+
+Storage.prototype.clear = function () {
+  _storageClear();
+};
+
+// HTML §12.2.1: every item is also a property of the storage object. Web IDL §3.9 decides
+// what happens when an item has the name of a method: the method stays visible.
+var __localStorage = (function () {
+  var proto = Storage.prototype;
+
+  function item(target, name) {
+    return typeof name === "string" && !(name in target) ? proto.getItem(name) : null;
+  }
+
+  return new Proxy(Object.create(proto), {
+    get: function (target, name, receiver) {
+      var value = item(target, name);
+      return value === null ? Reflect.get(target, name, receiver) : value;
+    },
+    set: function (target, name, value) {
+      if (typeof name !== "string") return Reflect.set(target, name, value);
+      proto.setItem(name, value);
+      return true;
+    },
+    has: function (target, name) {
+      return name in target || item(target, name) !== null;
+    },
+    deleteProperty: function (target, name) {
+      if (item(target, name) === null) return Reflect.deleteProperty(target, name);
+      proto.removeItem(name);
+      return true;
+    },
+    ownKeys: function (target) {
+      var names = [];
+      for (var i = 0; i < _storageLength(); i++) names.push(proto.key(i));
+      return names.filter(function (name) { return !(name in target); }).concat(Reflect.ownKeys(target));
+    },
+    getOwnPropertyDescriptor: function (target, name) {
+      var value = item(target, name);
+      if (value === null) return Reflect.getOwnPropertyDescriptor(target, name);
+      return { value: value, writable: true, enumerable: true, configurable: true };
+    },
+    defineProperty: function (target, name, descriptor) {
+      if (typeof name !== "string") return Reflect.defineProperty(target, name, descriptor);
+      if (!("value" in descriptor)) return false;
+      proto.setItem(name, descriptor.value);
+      return true;
+    },
+  });
+})();
+
+// HTML §12.2.3: a page without an origin of its own gets a SecurityError.
+Object.defineProperty(window, "localStorage", {
+  configurable: true,
+  enumerable: true,
+  get: function () {
+    if (!_storageAllowed()) throw __domException("SecurityError", "This page cannot store data.");
+    return __localStorage;
+  },
+});
+
+function StorageEvent(type, init) {
+  Event.call(this, type);
+  init = init || {};
+  this.key = init.key === undefined ? null : init.key;
+  this.oldValue = init.oldValue === undefined ? null : init.oldValue;
+  this.newValue = init.newValue === undefined ? null : init.newValue;
+  this.url = init.url === undefined ? "" : init.url;
+  this.storageArea = init.storageArea || null;
+}
+
+StorageEvent.prototype = Object.create(Event.prototype);
+StorageEvent.prototype.constructor = StorageEvent;
+
+function __dispatchStorage(change) {
+  window.dispatchEvent(new StorageEvent("storage", {
+    key: __storageText(change.key),
+    oldValue: __storageText(change.oldValue),
+    newValue: __storageText(change.newValue),
+    url: change.url,
+    storageArea: __localStorage,
+  }));
+}
+
 function requestAnimationFrame(callback) {
   __RAFHandlers.push(callback);
   _requestAnimationFrame();

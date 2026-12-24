@@ -3,6 +3,10 @@ import Platform
 import SwiftUI
 
 class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationWillTerminate(_ notification: Notification) {
+        LocalStorage.shared.flush()
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
@@ -303,6 +307,7 @@ public struct BrowserView: View {
             }
             if let support: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
                 await HSTSStore.shared.persist(to: support.appendingPathComponent("Saka/hsts.json"))
+                LocalStorage.shared.persist(to: support.appendingPathComponent("Saka/LocalStorage"))
             }
             app.newTab(WebURL("https://browser.engineering"))
         }
