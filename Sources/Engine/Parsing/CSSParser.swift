@@ -560,21 +560,18 @@ class CSSParser {
     private func mediaFeature() throws -> String {
         try literal("(")
         skipWhitespace()
-        let prop: String = try word()
+        let prop: String = try word().lowercased()
         skipWhitespace()
         try literal(":")
         skipWhitespace()
-        let val: String = try word()
+        let val: String = try word().lowercased()
         skipWhitespace()
         try literal(")")
         switch prop {
             case "prefers-color-scheme":
                 return val
             case "max-width", "min-width", "width":
-                guard val.hasSuffix("px"), let px = Double(val.dropLast(2)) else {
-                    throw CSSParseError.parseError
-                }
-                return "\(prop):\(px)"
+                return "\(prop):\(try mediaLength(val))"
             case "forced-colors":
                 guard val == "active" || val == "none" else {
                     throw CSSParseError.parseError
@@ -583,6 +580,14 @@ class CSSParser {
             default:
                 throw CSSParseError.parseError
         }
+    }
+
+    // Media Queries 4 §1.3: relative units use the initial font size, never the page's.
+    private func mediaLength(_ value: String) throws -> Double {
+        if Double(value) == 0 { return 0 }
+        let units: RelativeLengths = RelativeLengths(font: TextStyle.initial.font, document: .initial)
+        guard !RelativeLengths.isViewportRelative(value), let px: CGFloat = units.px(value) else { throw CSSParseError.parseError }
+        return Double(px)
     }
 
     private func parseKeyframeOffset() throws -> Double {
