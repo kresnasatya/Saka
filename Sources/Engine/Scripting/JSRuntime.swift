@@ -554,15 +554,15 @@ class JSRuntime: @unchecked Sendable {
 
         engine.define("__setTimeout", {
             [weak self] (handle: Int, time: Double) -> Void in
-            guard let frame = self?.frame else { return }
             let delay: Double = time / 1000.0
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                 Task { @MainActor in
-                    guard let tab = frame.tab else { return }
+                    guard let self, let frame = self.frame, let tab = frame.tab else { return }
                     let task: BrowserTask = BrowserTask(
                         name: "runSetTimeout", priority: .low, measure: tab.browser?.measure
                     ) {
-                        frame.js.run(script: "setTimeout", code: "__runSetTimeout(\(handle))")
+                        guard frame.js === self else { return }
+                        self.run(script: "setTimeout", code: "__runSetTimeout(\(handle))")
                     }
                     tab.taskRunner.scheduleTask(task)
                 }

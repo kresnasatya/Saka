@@ -1033,35 +1033,46 @@ function requestAnimationFrame(callback) {
   _requestAnimationFrame();
 }
 
-SET_TIMEOUT_REQUESTS = {};
+var __timers = { __proto__: null };
+var __timerHandleCounter = 0;
 
-function setTimeout(callback, time_delta) {
-  var handle = Object.keys(SET_TIMEOUT_REQUESTS).length;
-  SET_TIMEOUT_REQUESTS[handle] = callback;
-  __setTimeout(handle, time_delta);
+function __addTimer(callback, args) {
+  var handle = ++__timerHandleCounter;
+  __timers[handle] = { callback: callback, args: args };
+  return handle;
+}
+
+function __callTimer(timer) {
+  if (timer && timer.callback) timer.callback.apply(window, timer.args);
+}
+
+function setTimeout(callback, time_delta, ...args) {
+  var handle = __addTimer(callback, args);
+  __setTimeout(handle, Math.max(0, time_delta | 0));
+  return handle;
+}
+
+function clearTimeout(handle) {
+  clearInterval(handle);
 }
 
 function __runSetTimeout(handle) {
-  var callback = SET_TIMEOUT_REQUESTS[handle];
-  if (callback) callback();
+  var timer = __timers[handle];
+  delete __timers[handle];
+  __callTimer(timer);
 }
 
-var SET_INTERVAL_REQUESTS = {};
-var __intervalHandleCounter = 0;
-
-function setInterval(callback, time_delta) {
-  var handle = __intervalHandleCounter++;
-  SET_INTERVAL_REQUESTS[handle] = callback;
-  __setInterval(handle, time_delta);
+function setInterval(callback, time_delta, ...args) {
+  var handle = __addTimer(callback, args);
+  __setInterval(handle, Math.max(4, time_delta | 0));
   return handle;
 }
 
 function clearInterval(handle) {
-  delete SET_INTERVAL_REQUESTS[handle];
+  delete __timers[handle];
   __clearInterval(handle);
 }
 
 function __runSetInterval(handle) {
-  var callback = SET_INTERVAL_REQUESTS[handle];
-  if (callback) callback();
+  __callTimer(__timers[handle]);
 }
