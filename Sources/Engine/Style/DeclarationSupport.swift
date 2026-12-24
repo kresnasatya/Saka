@@ -1,0 +1,60 @@
+import Foundation
+
+// MARK: - DeclarationSupport
+
+enum DeclarationSupport {
+    private static let lineStyles: Set<String> = [
+        "none", "hidden", "solid", "dashed", "dotted", "double", "groove", "ridge", "inset", "outset",
+    ]
+    private static let animated: Set<String> = ["transition", "animation"]
+    private static let unreadable: String = "?"
+
+    // CSS Conditional 3 §6.1: a declaration is supported when it is accepted and works to a
+    // usable level. Saka lays flex and grid out as plain blocks, so it does not claim them.
+    static func supports(_ name: String, _ value: String) -> Bool {
+        if CustomProperties.isCustom(name) { return true }
+        let property: String = name.lowercased()
+        guard !value.isEmpty else { return false }
+        if animated.contains(property) { return true }
+        if let longhands: [String: String] = CSSParser.longhands(of: property, value: value) {
+            return !longhands.isEmpty && longhands.allSatisfy({ supports($0.key, $0.value) })
+        }
+        guard let known: StyleProperty = StyleProperty(cssName: property) else { return false }
+        return accepts(value.lowercased(), for: known, named: property)
+    }
+
+    private static func accepts(_ value: String, for property: StyleProperty, named name: String) -> Bool {
+        switch property {
+        case .display: return ["inline", "block", "none"].contains(value)
+        case .position: return ["static", "relative", "absolute"].contains(value)
+        case .overflow: return ["visible", "hidden", "clip", "scroll", "auto"].contains(value)
+        case .borderStyle, .outlineStyle: return lineStyles.contains(value)
+        case .color, .backgroundColor, .borderColor, .outlineColor: return BrowserColor.parse(value) != nil
+        case .fontFamily: return true
+        default: return initialValues(of: property).contains(value) || changesStyle(value, named: name)
+        }
+    }
+
+    private static func changesStyle(_ value: String, named name: String) -> Bool {
+        return style(name, value) != style(name, unreadable)
+    }
+
+    private static func style(_ name: String, _ value: String) -> ComputedStyle {
+        return ComputedStyleParser.parse([name: value], parent: nil, document: .initial).style
+    }
+
+    private static func initialValues(of property: StyleProperty) -> Set<String> {
+        switch property {
+        case .marginTop, .marginRight, .marginBottom, .marginLeft, .paddingTop, .paddingRight, .paddingBottom, .paddingLeft:
+            return ["0", "0px"]
+        case .opacity: return ["1"]
+        case .objectFit: return ["fill"]
+        case .boxSizing: return ["content-box"]
+        case .direction: return ["ltr"]
+        case .fontStyle, .fontWeight, .whiteSpace, .mixBlendMode, .zoom: return ["normal"]
+        case .width, .height, .aspectRatio, .left, .top, .zIndex, .backgroundSize, .imageRendering: return ["auto"]
+        case .maxWidth, .float, .clear, .backgroundImage, .transform, .filter: return ["none"]
+        default: return []
+        }
+    }
+}

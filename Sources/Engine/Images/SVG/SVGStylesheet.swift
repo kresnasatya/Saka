@@ -7,10 +7,9 @@ struct SVGStylesheet {
     private let snapshot: StyleSnapshot
 
     init(_ document: SVGDocument) {
-        self.rules = CSSParser(document.css).parse().rules
+        let usable: [RuleIndex.Rule] = CSSParser(document.css).parse().rules
             .filter({ ($0.0 == nil || $0.0 == MediaFeatures.anyScreen) && $0.1.hasSelectors.isEmpty })
-            .map({ (selector: $0.1, body: $0.2) })
-            .sorted(by: { $0.selector.priority < $1.selector.priority })
+        self.rules = CascadeOrder.sorted(usable).map({ (selector: $0.1, body: $0.2) })
         self.snapshot = Self.snapshot(of: rules.isEmpty ? [] : document.elements)
     }
 

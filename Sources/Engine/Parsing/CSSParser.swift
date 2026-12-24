@@ -28,9 +28,9 @@ class CSSParser {
         self.origin = origin
     }
 
-    private func ruleSelector(_ selector: any CSSSelector, isImportant: Bool) -> any CSSSelector {
-        if origin == .author, !isImportant { return selector }
-        return OriginSelector(base: selector, origin: origin, isImportant: isImportant)
+    private func ruleSelector(_ selector: any CSSSelector, isImportant: Bool, layer: CascadeLayer?) -> any CSSSelector {
+        if origin == .author, !isImportant, layer == nil { return selector }
+        return OriginSelector(base: selector, origin: origin, isImportant: isImportant, layer: layer)
     }
 
     private func skipWhitespace() {
@@ -537,7 +537,7 @@ class CSSParser {
     private func mediaQuery() throws -> String {
         try literal("@")
         skipWhitespace()
-        guard (try? word()) == "media" else { throw CSSParseError.parseError }
+        guard (try? word())?.lowercased() == "media" else { throw CSSParseError.parseError }
         skipWhitespace()
         if i < chars.count && chars[i] == "(" {
             return try mediaFeature()
@@ -664,95 +664,167 @@ class CSSParser {
         }
     }
 
+    // MARK: - Groups
+
+    private static let deepestGroup: Int = 64
+
+    private struct RuleGroup {
+        var media: String? = nil
+        var layer: CascadeLayer? = nil
+    }
+
+    private struct Sheet {
+        var rules: [(String?, any CSSSelector, [String: String])] = []
+        var keyframes: [String: [Keyframe]] = [:]
+        var groups: [RuleGroup] = []
+    }
+
+    private func readAtRule(in group: RuleGroup, into sheet: inout Sheet) throws {
+        let start: Int = i
+        i += 1
+        skipWhitespace()
+        let keyword: String = ((try? word()) ?? "").lowercased()
+        var inner: RuleGroup = group
+        switch keyword {
+        case "media":
+            i = start
+            inner.media = MediaFeatures.nested(try mediaQuery(), in: group.media)
+            skipWhitespace()
+        case "supports":
+            guard SupportsCondition.evaluate(prelude()) == true else { throw CSSParseError.parseError }
+        case "layer":
+            let layers: [CascadeLayer] = try layerNames().map({ $0.nested(in: group.layer) })
+            let opensBlock: Bool = i < chars.count && chars[i] == "{"
+            guard opensBlock ? layers.count < 2 : !layers.isEmpty else { throw CSSParseError.parseError }
+            let declared: [CascadeLayer] = layers.isEmpty ? [CascadeLayer.unnamed().nested(in: group.layer)] : layers
+            if !opensBlock { try literal(";") }
+            for layer: CascadeLayer in declared {
+                let nothing: any CSSSelector = ruleSelector(TagSelector(tag: ""), isImportant: false, layer: layer)
+                sheet.rules.append((group.media, nothing, [:]))
+            }
+            guard opensBlock else { return }
+            inner.layer = declared[0]
+        case "keyframes":
+            try readKeyframes(into: &sheet)
+            return
+        default:
+            throw CSSParseError.parseError
+        }
+        guard sheet.groups.count < Self.deepestGroup else { throw CSSParseError.parseError }
+        try literal("{")
+        sheet.groups.append(inner)
+    }
+
+    // CSS Cascade 5 §6.4.2: a layer name is identifiers joined by periods.
+    private func layerNames() throws -> [CascadeLayer] {
+        var layers: [CascadeLayer] = []
+        skipWhitespace()
+        guard i < chars.count, chars[i] != "{", chars[i] != ";" else { return [] }
+        while true {
+            var path: [String] = []
+            repeat {
+                if !path.isEmpty { i += 1 }
+                guard let name: String = identifier(), path.count < Self.deepestGroup else { throw CSSParseError.parseError }
+                path.append(name)
+            } while i < chars.count && chars[i] == "."
+            layers.append(CascadeLayer(path: path))
+            skipWhitespace()
+            guard i < chars.count, chars[i] == "," else { return layers }
+            i += 1
+            skipWhitespace()
+        }
+    }
+
+    private func prelude() -> String {
+        var text: String = ""
+        while i < chars.count, chars[i] != "{", chars[i] != ";" {
+            let start: Int = i
+            if chars[i] == "(" {
+                skipParentheses()
+            } else if chars[i] == "/", i + 1 < chars.count, chars[i + 1] == "*" {
+                skipWhitespace()
+                text += " "
+                continue
+            } else {
+                i += 1
+            }
+            text += String(chars[start..<i])
+        }
+        return text
+    }
+
+    private func readKeyframes(into sheet: inout Sheet) throws {
+        skipWhitespace()
+        let name: String = try word()
+        skipWhitespace()
+        try literal("{")
+        var frames: [Keyframe] = []
+        while i < chars.count && chars[i] != "}" {
+            let offset: Double = try parseKeyframeOffset()
+            skipWhitespace()
+            try literal("{")
+            skipWhitespace()
+            let parts: (normal: [String : String], important: [String : String]) = bodyParts()
+            try literal("}")
+            skipWhitespace()
+            frames.append(Keyframe(offset: offset, body: parts.normal))
+        }
+        try literal("}")
+        sheet.keyframes[name] = frames
+    }
+
+    private func readStyleRule(in group: RuleGroup, into sheet: inout Sheet) throws {
+        let selectors: [any CSSSelector] = try selectorList()
+        try literal("{")
+        skipWhitespace()
+        let parts: (normal: [String : String], important: [String : String]) = bodyParts()
+        try literal("}")
+        for sel in selectors {
+            if !parts.normal.isEmpty {
+                sheet.rules.append((group.media, ruleSelector(sel, isImportant: false, layer: group.layer), parts.normal))
+            }
+            if !parts.important.isEmpty {
+                sheet.rules.append((group.media, ruleSelector(sel, isImportant: true, layer: group.layer), parts.important))
+            }
+        }
+    }
+
+    // MARK: - Stylesheet
+
     func parse() -> (
         rules: [(String?, any CSSSelector, [String: String])], keyframes: [String: [Keyframe]]
     ) {
-        var rules: [(String?, any CSSSelector, [String: String])] = []
-        var keyframes: [String: [Keyframe]] = [:]
-        var media: String? = nil
+        var sheet: Sheet = Sheet()
+        skipWhitespace()
         while i < chars.count {
-            skipWhitespace()
             let start: Int = i
+            let group: RuleGroup = sheet.groups.last ?? RuleGroup()
             do {
-                if i < chars.count && chars[i] == "@" && media == nil {
-                    let saveI: Int = i
+                if chars[i] == "@" {
+                    try readAtRule(in: group, into: &sheet)
+                } else if chars[i] == "}", !sheet.groups.isEmpty {
                     i += 1
-                    skipWhitespace()
-                    let keyword: String = (try? word()) ?? ""
-                    if keyword == "media" {
-                        i = saveI
-                        media = try mediaQuery()
-                        skipWhitespace()
-                        do {
-                            try literal("{")
-                        } catch {
-                            media = nil
-                            throw error
-                        }
-                        skipWhitespace()
-                    } else if keyword == "keyframes" {
-                        skipWhitespace()
-                        let name: String = try word()
-                        skipWhitespace()
-                        try literal("{")
-                        var frames: [Keyframe] = []
-                        while i < chars.count && chars[i] != "}" {
-                            let offset: Double = try parseKeyframeOffset()
-                            skipWhitespace()
-                            try literal("{")
-                            skipWhitespace()
-                            let parts: (normal: [String : String], important: [String : String]) = bodyParts()
-                            try literal("}")
-                            skipWhitespace()
-                            frames.append(Keyframe(offset: offset, body: parts.normal))
-                        }
-                        try literal("}")
-                        skipWhitespace()
-                        keyframes[name] = frames
-                    } else {
-                        i = saveI
-                        throw CSSParseError.parseError
-                    }
-                } else if i < chars.count && chars[i] == "}" && media != nil {
-                    try literal("}")
-                    media = nil
-                    skipWhitespace()
+                    sheet.groups.removeLast()
                 } else {
-                    let selectors: [any CSSSelector] = try selectorList()
-                    try literal("{")
-                    skipWhitespace()
-                    let parts: (normal: [String : String], important: [String : String]) = bodyParts()
-                    try literal("}")
-                    skipWhitespace()
-                    for sel in selectors {
-                        if !parts.normal.isEmpty {
-                            rules.append((media, ruleSelector(sel, isImportant: false), parts.normal))
-                        }
-                        if !parts.important.isEmpty {
-                            rules.append((media, ruleSelector(sel, isImportant: true), parts.important))
-                        }
-                    }
+                    try readStyleRule(in: group, into: &sheet)
                 }
             } catch {
-                if start < chars.count, chars[start] == "@" {
-                    i = start
-                    skipAtRule(isNested: media != nil)
-                    skipWhitespace()
-                    continue
-                }
-                let found: Character? = ignoreUntil(["{", "}"])
-                if found == "{" {
-                    _ = try? literal("{")
-                    skipBlock()
-                    skipWhitespace()
-                } else if found == "}" {
-                    _ = try? literal("}")
-                    skipWhitespace()
-                } else {
-                    break
-                }
+                recover(from: start, isNested: !sheet.groups.isEmpty)
             }
+            skipWhitespace()
         }
-        return (rules, keyframes)
+        return (sheet.rules, sheet.keyframes)
+    }
+
+    private func recover(from start: Int, isNested: Bool) {
+        if chars[start] == "@" {
+            i = start
+            skipAtRule(isNested: isNested)
+            return
+        }
+        guard let found: Character = ignoreUntil(["{", "}"]) else { return }
+        if found == "}", isNested { return }
+        i += 1
+        if found == "{" { skipBlock() }
     }
 }

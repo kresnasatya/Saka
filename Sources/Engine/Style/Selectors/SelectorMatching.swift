@@ -1,8 +1,3 @@
-// MARK: - Cascade Priority
-func cascadePriority(_ rule: (String?, any CSSSelector, [String: String])) -> Int {
-    rule.1.priority
-}
-
 func isDescendantRule(_ selector: any CSSSelector) -> Bool {
     if selector is DescendantSelector { return true }
     if let wrapped = selector as? OriginSelector {

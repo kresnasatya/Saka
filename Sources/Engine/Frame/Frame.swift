@@ -874,7 +874,7 @@ class Frame {
 
             browser?.measure.start("BrowserTab.style.rules")
             if state.document.sheets.index.list.indexedRevision != state.document.sheets.index.list.rulesRevision {
-                state.document.sheets.index.list.sorted = state.document.sheets.rules.sorted(by: { cascadePriority($0) < cascadePriority($1) })
+                state.document.sheets.index.list.sorted = CascadeOrder.sorted(state.document.sheets.rules)
                 state.document.sheets.index.list.index = RuleIndex(rules: state.document.sheets.index.list.sorted)
                 state.document.sheets.index.media.queries = Set(state.document.sheets.index.list.sorted.compactMap({ $0.0 }))
                 state.document.sheets.index.list.indexedRevision = state.document.sheets.index.list.rulesRevision

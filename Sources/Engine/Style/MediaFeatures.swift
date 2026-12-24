@@ -2,6 +2,8 @@ import Foundation
 
 struct MediaFeatures {
     static let anyScreen: String = "media-type:screen"
+    private static let separator: Character = "&"
+    private static let separatorByte: UInt8 = UInt8(ascii: "&")
 
     let preferences: ColorPreferences
     let viewport: Size
@@ -15,8 +17,15 @@ struct MediaFeatures {
         case "forced-colors:active": return preferences.usesForcedColors
         case "forced-colors:none": return !preferences.usesForcedColors
         default:
-            return matchesWidth(m)
+            guard m.utf8.contains(Self.separatorByte) else { return matchesWidth(m) }
+            return m.split(separator: Self.separator).allSatisfy({ matches(String($0)) })
         }
+    }
+
+    // CSS Conditional 3 §2: rules inside nested groups apply when every group applies.
+    static func nested(_ query: String, in outer: String?) -> String {
+        guard let outer: String else { return query }
+        return "\(outer)\(separator)\(query)"
     }
 
     private func matchesWidth(_ query: String) -> Bool {
