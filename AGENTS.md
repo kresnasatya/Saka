@@ -52,7 +52,7 @@ Example:
 
 8. Reference existing code by file:line so I can navigate to it.
 
-9. After implementation finish, save it in markdown file in the `result` directory.
+9. After implementation finish, save it in markdown file in the `reports` directory.
 
 ## Commit Style
 
