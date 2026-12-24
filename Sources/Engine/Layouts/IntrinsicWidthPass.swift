@@ -12,7 +12,7 @@ extension LayoutTree {
         }
         var widths: IntrinsicWidths = .zero
         var line: IntrinsicLine = IntrinsicLine()
-        for child in node.children {
+        for child: LayoutDOMView in inputs.boxChildren(node.id).map({ domView($0) }) {
             let layout: LayoutStyle = child.style.computed.layout
             if layout.position.kind == .absolute { continue }
             if layout.display == .block {

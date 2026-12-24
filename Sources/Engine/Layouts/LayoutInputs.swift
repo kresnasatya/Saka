@@ -53,10 +53,35 @@ struct LayoutInputs {
     }
 
     func hasBlockChild(_ id: NodeID) -> Bool {
-        for child in children(id) where isInFlowBlock(child) {
-            return true
-        }
-        return false
+        return allChildren(id).contains(where: { isInFlowBlock($0) || isSplitByBlock($0) })
+    }
+
+    // MARK: - Blocks inside inline elements
+
+    static let replacedTags: Set<String> = ["input", "button", "img", "iframe", "canvas"]
+
+    // CSS 2.1 §9.2.1.1: an inline box that contains an in-flow block is broken around it, so
+    // its children become boxes of the block that holds the inline box.
+    func boxChildren(_ id: NodeID) -> [NodeID] {
+        let children: [NodeID] = children(id)
+        guard children.contains(where: { isSplitByBlock($0) }) else { return children }
+        return children.flatMap({ expanded($0) })
+    }
+
+    func expanded(_ id: NodeID) -> [NodeID] {
+        return isSplitByBlock(id) ? boxChildren(id) : [id]
+    }
+
+    func isSplitByBlock(_ id: NodeID) -> Bool {
+        guard isInlineContainer(id) else { return false }
+        return allChildren(id).contains(where: { (child: NodeID) -> Bool in
+            isInFlowBlock(child) && style(child).layout.position.kind != .absolute || isSplitByBlock(child)
+        })
+    }
+
+    func isInlineContainer(_ id: NodeID) -> Bool {
+        guard let tag: String = tag(id), tag != "br", !Self.replacedTags.contains(tag) else { return false }
+        return style(id).layout.display == .inline
     }
 
     func isInFlowBlock(_ id: NodeID) -> Bool {

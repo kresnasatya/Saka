@@ -138,9 +138,10 @@ struct PaintSceneBuilder {
         boxes: [InlineBox]?
     ) -> PaintNode {
         let node: DOMRef = tree.domRef(id)
-        let style: ComputedStyle = node.style.computed
-        let animatedTransform: Bool = node.animations[.property(.transform)] != nil
-        let animatedOpacity: Bool = node.animations[.property(.opacity)] != nil
+        let isAnonymous: Bool = isAnonymousRun(tree, id)
+        let style: ComputedStyle = isAnonymous ? .inheriting(from: node.style.computed) : node.style.computed
+        let animatedTransform: Bool = !isAnonymous && node.animations[.property(.transform)] != nil
+        let animatedOpacity: Bool = !isAnonymous && node.animations[.property(.opacity)] != nil
         return PaintNode(
             geometry: PaintGeometry(
                 rect: tree.selfRect(id),
@@ -179,6 +180,19 @@ struct PaintSceneBuilder {
         )
     }
 
+    // CSS 2.1 §9.2.1.1: an anonymous block inherits from the block around it, and every
+    // property that does not inherit has its initial value.
+    private func isAnonymousRun(_ tree: LayoutTree, _ id: LayoutID) -> Bool {
+        return tree.isBlock(id) && tree.hasExtraNodes(id) && tree.domRef(id).style.computed.layout.display != .block
+    }
+
+    private func containingNode(of line: LayoutID, in tree: LayoutTree) -> NodeID {
+        guard let block: LayoutID = tree.parentID(of: line), isAnonymousRun(tree, block),
+            let container: LayoutID = tree.parentID(of: block)
+        else { return tree.domID(of: line) }
+        return tree.domID(of: container)
+    }
+
     private func font(of tree: LayoutTree, _ id: LayoutID) -> BrowserFont {
         switch tree.kind(id) {
         case .text, .embed(.input):
@@ -205,7 +219,7 @@ struct PaintSceneBuilder {
                 isListItem: node.element?.tag == "li",
                 scrollOffset: tree.blockScrollOffset(id),
                 extras: PaintBlockExtras(
-                    backgroundImage: node.element?.backgroundImage,
+                    backgroundImage: isAnonymousRun(tree, id) ? nil : node.element?.backgroundImage,
                     trailing: trailing
                 )
             ))
@@ -404,7 +418,7 @@ struct PaintSceneBuilder {
         line: (id: LayoutID, tree: LayoutTree),
         into areas: inout [NodeID: InlineArea]
     ) {
-        let block: NodeID = line.tree.domID(of: line.id)
+        let block: NodeID = containingNode(of: line.id, in: line.tree)
         var current: DOMRef? = start
         while let ancestor = current, ancestor.id != block {
             let style: ComputedStyle = ancestor.style.computed
@@ -422,7 +436,7 @@ struct PaintSceneBuilder {
     }
 
     private func inlineDepth(_ node: DOMRef, line: LayoutID, tree: LayoutTree) -> Int {
-        let block: NodeID = tree.domID(of: line)
+        let block: NodeID = containingNode(of: line, in: tree)
         var depth: Int = 0
         var current: DOMRef? = node.parent
         while let ancestor = current, ancestor.id != block {
@@ -437,8 +451,9 @@ struct PaintSceneBuilder {
         line: LayoutID,
         tree: LayoutTree
     ) -> DOMRef? {
+        let block: NodeID = containingNode(of: line, in: tree)
         var current: DOMRef? = start.parent
-        while let ancestor = current, ancestor.id != tree.domID(of: line) {
+        while let ancestor = current, ancestor.id != block {
             if ancestor.isFocusVisible { return ancestor }
             current = ancestor.parent
         }

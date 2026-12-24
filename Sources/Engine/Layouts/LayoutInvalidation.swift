@@ -9,7 +9,7 @@ enum LayoutInvalidation {
 
     static func childrenAppend(_ parent: DOMRef, _ child: DOMRef) {
         guard !child.dom.isComment(child.id) else { return }
-        guard let block = nearestBlock(parent), block.box.tree.isBlock(block.id) else {
+        guard let block = ownBlock(parent) else {
             childrenChanged(parent)
             return
         }
@@ -23,12 +23,17 @@ enum LayoutInvalidation {
         before reference: DOMRef
     ) {
         guard !child.dom.isComment(child.id) else { return }
-        guard let block = nearestBlock(parent), block.box.tree.isBlock(block.id) else {
+        guard let block = ownBlock(parent) else {
             childrenChanged(parent)
             return
         }
         block.box.record(.childrenChanged(parent.id))
         block.box.tree.blockNoteInsertedChildren(block.id, [child.id], before: reference.id)
+    }
+
+    private static func ownBlock(_ node: DOMRef) -> (box: LayoutBox, id: LayoutID)? {
+        guard let block = nearestBlock(node), block.box.tree.domID(of: block.id) == node.id else { return nil }
+        return block
     }
 
     static func textChanged(_ node: DOMRef) {
