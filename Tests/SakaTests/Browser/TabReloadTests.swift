@@ -80,6 +80,7 @@ struct TabReloadTests {
         defer { server.stop() }
         let address: String = try await server.start()
         let (_, tab): (Browser, BrowserTab) = try Self.open("about:blank")
+        try #require(await Self.pump({ tab.isLoaded }))
         tab.load(WebURL(address), payload: "q=1")
         #expect(await Self.pump({ Self.pageText(tab).contains("thanks") }))
         var prompts: [String] = []
@@ -102,6 +103,7 @@ struct TabReloadTests {
         defer { server.stop() }
         let address: String = try await server.start()
         let (browser, tab): (Browser, BrowserTab) = try Self.open("about:blank")
+        try #require(await Self.pump({ tab.isLoaded }))
         tab.load(WebURL(address), payload: "q=1")
         #expect(await Self.pump({ Self.pageText(tab).contains("thanks") }))
         let original: (String, String) -> Bool = BrowserTab.showConfirm
