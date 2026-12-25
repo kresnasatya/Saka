@@ -10,7 +10,8 @@ final class StyleFields {
     private var canReinheritText: Bool = false
     private(set) var dependencies: StyleDependencies = []
 
-    var computed: ComputedStyle { return storage.computed }
+    var shared: SharedStyle { return storage.shared }
+    var computed: ComputedStyle { return storage.shared.value }
     var unknown: [String: String] { return storage.unknown }
 
     var customProperties: CustomProperties {
@@ -69,13 +70,14 @@ final class StyleFields {
         textDeclarations: [String: String]?,
         document: DocumentMetrics
     ) {
-        let old: ComputedStyle = storage.computed
+        let old: SharedStyle = storage.shared
         let oldUnknown: [String: String] = storage.unknown
         let parsed: (style: ComputedStyle, unknown: [String: String]) =
             ComputedStyleParser.parse(newValues, parent: parent, document: document)
-        let changed: Set<StyleProperty> = parsed.style.changed(from: old)
+        let new: SharedStyle = profiler.measure("style.table.share", { StyleTable.shared.share(parsed.style) })
+        let changed: Set<StyleProperty> = new === old ? [] : new.value.changed(from: old.value)
 
-        storage.computed = parsed.style
+        storage.shared = new
         storage.unknown = parsed.unknown
         inheritedText = textDeclarations ?? [:]
         canReinheritText = textDeclarations.map({ text in
@@ -97,7 +99,7 @@ final class StyleFields {
 
     func reapplyInherited(parent: ComputedStyle?, document: DocumentMetrics) -> Bool? {
         guard canReinheritText else { return nil }
-        let oldText: TextStyle = storage.computed.text
+        let oldText: TextStyle = computed.text
         let newText: TextStyle
         if inheritedText.isEmpty {
             newText = ComputedStyle.inheritingText(from: parent)
@@ -114,7 +116,9 @@ final class StyleFields {
         }
         guard changedCount > 0 else { return false }
 
-        storage.computed.text = newText
+        var style: ComputedStyle = computed
+        style.text = newText
+        storage.shared = StyleTable.shared.share(style)
         invalidation.needsRestyle = false
         revision += 1
         StyleRevision.bump()
@@ -128,7 +132,9 @@ final class StyleFields {
     }
 
     func set(_ value: AnimatedValue, for property: StyleProperty) {
-        guard storage.computed.set(value, for: property) else { return }
+        var style: ComputedStyle = computed
+        guard style.set(value, for: property) else { return }
+        storage.shared = SharedStyle(style)
         invalidation.dirtyKeys.remove(property)
         canReinheritText = false
         revision += 1
@@ -137,10 +143,11 @@ final class StyleFields {
     }
 
     func mutate(_ body: (inout ComputedStyle) -> Void) {
-        let old: ComputedStyle = storage.computed
-        body(&storage.computed)
-        let changed: Set<StyleProperty> = storage.computed.changed(from: old)
+        var style: ComputedStyle = computed
+        body(&style)
+        let changed: Set<StyleProperty> = style.changed(from: computed)
         guard !changed.isEmpty else { return }
+        storage.shared = StyleTable.shared.share(style)
         canReinheritText = false
         invalidation.dirtyKeys.subtract(changed)
         revision += 1
@@ -157,7 +164,7 @@ final class StyleFields {
 // MARK: - StyleStorage
 
 private struct StyleStorage {
-    var computed: ComputedStyle = .initial
+    var shared: SharedStyle = .initial
     var unknown: [String: String] = [:]
     var custom: CustomProperties = .none
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-enum WhiteSpaceMode: Equatable {
+enum WhiteSpaceMode: Hashable {
     case normal
     case nowrap
     case pre

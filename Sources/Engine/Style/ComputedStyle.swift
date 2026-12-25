@@ -1,6 +1,6 @@
 // MARK: - ComputedStyle
 
-struct ComputedStyle: Equatable {
+struct ComputedStyle: Hashable {
     var layout: LayoutStyle
     var box: BoxStyle
     var text: TextStyle
@@ -118,5 +118,20 @@ extension ComputedStyle {
         default: return false
         }
         return !matches(before, for: property)
+    }
+}
+
+// MARK: - Hashing
+
+extension ComputedStyle {
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(layout.display)
+        hasher.combine(box.size.width)
+        hasher.combine(box.size.height)
+        hasher.combine(box.spacing)
+        hasher.combine(text.color)
+        hasher.combine(text.font.size)
+        hasher.combine(text.font.weight)
+        hasher.combine(visual.background.color)
     }
 }

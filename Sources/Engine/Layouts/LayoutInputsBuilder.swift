@@ -55,7 +55,7 @@ enum LayoutInputsBuilder {
             }
             if unchanged, let old: LayoutInput = nodes[index] {
                 let style: LayoutInputStyle = LayoutInputStyle(
-                    computed: node.base.style.computed,
+                    shared: node.base.style.shared,
                     font: font,
                     revision: node.base.style.revision
                 )
@@ -81,7 +81,7 @@ enum LayoutInputsBuilder {
                     isChecked: element?.isChecked ?? false
                 ),
                 style: LayoutInputStyle(
-                    computed: node.base.style.computed,
+                    shared: node.base.style.shared,
                     font: font,
                     revision: node.base.style.revision
                 ),

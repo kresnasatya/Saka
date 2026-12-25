@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - BoxSizing
 
-enum BoxSizing: Equatable {
+enum BoxSizing: Hashable {
     case contentBox
     case borderBox
 

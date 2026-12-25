@@ -1,6 +1,6 @@
 // MARK: - BackgroundSizeSpec
 
-enum BackgroundSizeSpec: Equatable {
+enum BackgroundSizeSpec: Hashable {
     case auto
     case cover
     case contain

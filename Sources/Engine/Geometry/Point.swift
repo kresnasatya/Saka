@@ -1,7 +1,7 @@
 import Foundation
 
 // MARK: - Point
-public struct Point: Equatable, Sendable {
+public struct Point: Hashable, Sendable {
     public var x: CGFloat
     public var y: CGFloat
 

@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - VisualStyle
 
-struct VisualStyle: Equatable {
+struct VisualStyle: Hashable {
     var background: Background
     var image: Image
     var effects: Effects
@@ -17,7 +17,7 @@ struct VisualStyle: Equatable {
 // MARK: - Background
 
 extension VisualStyle {
-    struct Background: Equatable {
+    struct Background: Hashable {
         var color: BrowserColor?
         var image: String?
         var size: BackgroundSizeSpec
@@ -27,7 +27,7 @@ extension VisualStyle {
 // MARK: - Image
 
 extension VisualStyle {
-    struct Image: Equatable {
+    struct Image: Hashable {
         var rendering: ImageRendering
         var fit: ObjectFitKind
     }
@@ -36,7 +36,7 @@ extension VisualStyle {
 // MARK: - Effects
 
 extension VisualStyle {
-    struct Effects: Equatable {
+    struct Effects: Hashable {
         var opacity: Double
         var blendMode: BrowserBlendMode?
         var blurRadius: CGFloat

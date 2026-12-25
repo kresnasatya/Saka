@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - EdgeInsets
 
-struct EdgeInsets: Equatable {
+struct EdgeInsets: Hashable {
     let top: CGFloat
     let right: CGFloat
     let bottom: CGFloat

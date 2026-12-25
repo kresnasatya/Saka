@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - LayoutStyle
 
-struct LayoutStyle: Equatable {
+struct LayoutStyle: Hashable {
     var display: Display
     var position: Positioning
     var overflow: Overflow
@@ -19,7 +19,7 @@ struct LayoutStyle: Equatable {
 // MARK: - Display
 
 extension LayoutStyle {
-    enum Display: Equatable {
+    enum Display: Hashable {
         case inline
         case block
         case none
@@ -43,7 +43,7 @@ extension LayoutStyle {
 // MARK: - Position
 
 extension LayoutStyle {
-    enum Position: Equatable {
+    enum Position: Hashable {
         case staticFlow
         case relative
         case absolute
@@ -64,7 +64,7 @@ extension LayoutStyle {
         }
     }
 
-    struct Positioning: Equatable {
+    struct Positioning: Hashable {
         var kind: Position
         var left: CGFloat?
         var top: CGFloat?
@@ -77,14 +77,14 @@ extension LayoutStyle {
 extension LayoutStyle {
     /// CSS 2.1 §9.3: floats are one of the three positioning schemes, so they
     /// live beside `position` rather than beside `display`.
-    struct Floating: Equatable {
+    struct Floating: Hashable {
         var side: FloatSide
         var clear: ClearSide
 
         static let none: Floating = Floating(side: .none, clear: .none)
     }
 
-    enum FloatSide: Equatable {
+    enum FloatSide: Hashable {
         case none
         case left
         case right
@@ -98,7 +98,7 @@ extension LayoutStyle {
         }
     }
 
-    enum ClearSide: Equatable {
+    enum ClearSide: Hashable {
         case none
         case left
         case right
@@ -125,7 +125,7 @@ extension LayoutStyle {
 // MARK: - Overflow
 
 extension LayoutStyle {
-    enum Overflow: Equatable {
+    enum Overflow: Hashable {
         case visible
         case hidden
         case clip

@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - TextStyle
 
-struct TextStyle: Equatable {
+struct TextStyle: Hashable {
     var color: BrowserColor
     var font: Font
     var whiteSpace: WhiteSpaceMode
@@ -44,14 +44,14 @@ extension TextStyle {
 // MARK: - Font
 
 extension TextStyle {
-    struct Font: Equatable {
+    struct Font: Hashable {
         var family: String
         var size: CGFloat
         var style: TextStyle.Style
         var weight: TextStyle.Weight
     }
 
-    enum Style: Equatable {
+    enum Style: Hashable {
         case normal
         case italic
         case oblique
@@ -73,7 +73,7 @@ extension TextStyle {
         }
     }
 
-    enum Weight: Equatable {
+    enum Weight: Hashable {
         case normal
         case bold
         case number(Int)

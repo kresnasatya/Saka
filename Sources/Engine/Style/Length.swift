@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - Length
 
-struct Length: Equatable {
+struct Length: Hashable {
     var px: CGFloat
     var percent: CGFloat
 

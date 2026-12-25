@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - BoxStyle
 
-struct BoxStyle: Equatable {
+struct BoxStyle: Hashable {
     var size: Size
     var spacing: Spacing
     var decoration: Decoration
@@ -32,13 +32,13 @@ struct BoxStyle: Equatable {
 // MARK: - Size
 
 extension BoxStyle {
-    struct Size: Equatable {
+    struct Size: Hashable {
         var width: Length?
         var height: CGFloat?
         var boxSizing: BoxSizing
         var constraints: Constraints
 
-        struct Constraints: Equatable {
+        struct Constraints: Hashable {
             var maxWidth: Length?
             var aspectRatio: AspectRatio?
         }
@@ -48,7 +48,7 @@ extension BoxStyle {
 // MARK: - Spacing
 
 extension BoxStyle {
-    struct Spacing: Equatable {
+    struct Spacing: Hashable {
         var margin: EdgeInsets
         var padding: EdgeInsets
     }
@@ -57,11 +57,11 @@ extension BoxStyle {
 // MARK: - Decoration
 
 extension BoxStyle {
-    struct Decoration: Equatable {
+    struct Decoration: Hashable {
         var border: Border
         var outline: Outline
 
-        struct Border: Equatable {
+        struct Border: Hashable {
             var sides: Sides
             var radii: CornerRadii
 
@@ -74,7 +74,7 @@ extension BoxStyle {
                 )
             }
 
-            struct Sides: Equatable {
+            struct Sides: Hashable {
                 var top: Side
                 var right: Side
                 var bottom: Side
@@ -104,7 +104,7 @@ extension BoxStyle {
                 }
             }
 
-            struct Side: Equatable {
+            struct Side: Hashable {
                 var width: CGFloat
                 var color: BrowserColor
                 var style: LineStyle
@@ -123,13 +123,13 @@ extension BoxStyle {
             }
         }
 
-        struct Outline: Equatable {
+        struct Outline: Hashable {
             var width: CGFloat
             var color: BrowserColor?
             var style: LineStyle
         }
 
-        enum LineStyle: Equatable {
+        enum LineStyle: Hashable {
             case none
             case hidden
             case solid

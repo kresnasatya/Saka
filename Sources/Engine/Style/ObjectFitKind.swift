@@ -1,6 +1,6 @@
 // MARK: - ObjectFitKind
 
-enum ObjectFitKind: Equatable {
+enum ObjectFitKind: Hashable {
     case fill
     case contain
     case cover

@@ -1,7 +1,7 @@
 import Foundation
 
 // MARK: - AspectRatio
-struct AspectRatio: Equatable {
+struct AspectRatio: Hashable {
     let ratio: Double
 
     init?(css: String?) {

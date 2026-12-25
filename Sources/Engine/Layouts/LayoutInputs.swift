@@ -169,9 +169,11 @@ final class LayoutInput {
 }
 
 struct LayoutInputStyle {
-    var computed: ComputedStyle
+    var shared: SharedStyle
     var font: TextStyle.Font
     var revision: UInt64
+
+    var computed: ComputedStyle { return shared.value }
 }
 
 struct LayoutInputMedia {
