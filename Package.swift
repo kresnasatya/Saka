@@ -31,6 +31,8 @@ let package = Package(
                 .process("Resources/events.js"),
                 .process("Resources/nodes.js"),
                 .process("Resources/runtime.js"),
+                .process("Resources/structured-data.js"),
+                .process("Resources/windows.js"),
                 .process("Resources/rejection-log.js"),
                 .process("Resources/browser.css"),
                 .process("Resources/Broken_Image.png"),

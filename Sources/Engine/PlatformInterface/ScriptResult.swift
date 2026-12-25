@@ -31,3 +31,11 @@ extension Array: ScriptResult where Element == Int {
 extension Dictionary: ScriptResult where Key == String, Value: ScriptResult {
     var scriptValue: ScriptValue { .object(mapValues({ $0.scriptValue })) }
 }
+
+// MARK: - ScriptGlobal
+
+struct ScriptGlobal: ScriptResult {
+    let engine: (any ScriptEngine)?
+
+    var scriptValue: ScriptValue { engine.map({ .global($0) }) ?? .undefined }
+}

@@ -22,10 +22,11 @@ struct PerformanceTests {
     }
 
     @Test func theOriginStaysTheSame() async throws {
-        let js: JSRuntime = makeRuntime()
-        js.run(script: "test", code: "var firstOrigin = performance.timeOrigin")
+        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
+        page.frame.js.run(script: "test", code: "var firstOrigin = performance.timeOrigin")
         try await Task.sleep(nanoseconds: 5_000_000)
-        #expect(js.evaluate("performance.timeOrigin === firstOrigin") == true)
+        #expect(page.frame.js.evaluate("performance.timeOrigin === firstOrigin") == true)
     }
 
     @Test func timesAreNoFinerThanATenthOfAMillisecond() {

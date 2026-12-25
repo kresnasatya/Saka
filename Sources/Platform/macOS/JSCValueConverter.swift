@@ -120,6 +120,8 @@ struct JSCValueConverter {
                 })
             }
             return object
+        case .global(let engine):
+            return (engine as? JSCScriptEngine)?.global(readableFrom: context) ?? JSValueMakeUndefined(context)
         }
     }
 

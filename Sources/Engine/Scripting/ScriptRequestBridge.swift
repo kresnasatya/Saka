@@ -76,9 +76,8 @@ final class ScriptRequestBridge {
 
     @MainActor
     private func prepare(_ id: Int, body: String?, withCredentials: Bool) -> ScriptRequest? {
-        guard let draft: RequestDraft = drafts.removeValue(forKey: id), let (frame, script): Page = page(), let pageURL: WebURL = frame.url else {
-            return nil
-        }
+        guard let draft: RequestDraft = drafts.removeValue(forKey: id), let (frame, script): Page = page() else { return nil }
+        let pageURL: WebURL = frame.origin.address ?? WebURL("about:blank")
         guard frame.allowedRequest(draft.url, for: .connect, by: script) else {
             print("Blocked request to", draft.url.toString(), "due to CSP")
             return nil

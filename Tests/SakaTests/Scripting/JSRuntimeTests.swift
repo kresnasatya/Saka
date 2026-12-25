@@ -31,22 +31,6 @@ struct JSRuntimeTests {
         #expect(result == 2)
     }
 
-    @Test func windowStillReceivesPostedMessages() {
-        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        js.run(script: "listener", code: "var got = null; window.addEventListener('message', function (e) { got = e.data; })")
-        js.dispatchPostMessage(message: "hello")
-        let result: String? = js.evaluate("got")
-        #expect(result == "hello")
-    }
-
-    @Test func topWindowHasNoParent() {
-        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        let result: Bool? = js.evaluate("window.parent === undefined")
-        #expect(result == true)
-    }
-
     @Test func currentScriptIsTheRunningScriptAndNullAfterward() throws {
         let page: LayoutTestPage = LayoutTestPage(html: #"<script id="s"></script><p>x</p>"#, rules: "")
         let js: JSRuntime = JSRuntime(frame: page.frame)

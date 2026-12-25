@@ -4,6 +4,8 @@ package protocol ScriptEngine: AnyObject {
     func evaluate(_ code: String, as type: ScriptValueType, source: String?) throws -> ScriptValue
     func setGlobal(_ name: String, _ value: ScriptValue)
     func setFunction(_ name: String, parameters: [ScriptValueType], _ body: @escaping ([ScriptValue]) -> ScriptValue)
+
+    func makeRelated() -> any ScriptEngine
 }
 
 extension ScriptEngine {

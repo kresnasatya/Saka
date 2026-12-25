@@ -98,7 +98,18 @@ class Frame {
     }
 
     func setJSRuntime(_ runtime: JSRuntime?) {
+        guard state.runtime.script !== runtime else { return }
+        state.runtime.script?.detach()
         state.runtime.script = runtime
+    }
+
+    func openScripts() -> JSRuntime {
+        if let js { return js }
+        let runtime: JSRuntime = JSRuntime(frame: self)
+        setJSRuntime(runtime)
+        if !allowsStringCompilation(by: nil) { runtime.guardStringCompilation() }
+        runtime.openBlankDocument()
+        return runtime
     }
     var document: LayoutTree? { state.layout.tree.box?.tree }
 
@@ -255,7 +266,10 @@ class Frame {
             let parsedPage: ResourceLoads? = self.parseHTML(url: target, result: result)
             self.browser?.measure.stop("BrowserTab.load.parseHTML")
             profiler.emitProfile(into: self.browser?.measure, named: "profile.load")
-            guard let resources = parsedPage else { return }
+            guard let resources = parsedPage else {
+                announceToContainer()
+                return
+            }
             let runtime: JSRuntime = js
 
             self.browser?.measure.start("BrowserTab.load.styles")
@@ -263,7 +277,7 @@ class Frame {
                 await self.fetchStyles(urls: resources.styleURLs)
             }
             self.browser?.measure.stop("BrowserTab.load.styles")
-            guard js === runtime else { return }
+            guard isShowing(runtime) else { return }
 
             self.browser?.measure.start("BrowserTab.load.applyStyles")
             self.applyStyles(bodies: styleBodies)
@@ -274,30 +288,47 @@ class Frame {
                 await self.fetchScripts(urls: resources.scriptURLs)
             }
             self.browser?.measure.stop("BrowserTab.load.scripts")
-            guard js === runtime else { return }
+            guard isShowing(runtime) else { return }
 
             self.browser?.measure.start("BrowserTab.load.images")
             let images: [(index: Int, image: (any BrowserImage)?)] = await networkTaskRunner.schedule(name: "fetch-images") {
                 await self.fetchImages(urls: resources.imageURLs)
             }
-            if js === runtime { self.applyImages(images) }
+            if isShowing(runtime) { self.applyImages(images) }
             self.browser?.measure.stop("BrowserTab.load.images")
-            guard js === runtime else { return }
+            guard isShowing(runtime) else { return }
 
             self.browser?.measure.start("BrowserTab.load.iframes")
-            self.syncIframes()
+            let blankFrames: [Frame] = self.updateIframes()
             self.browser?.measure.stop("BrowserTab.load.iframes")
 
             self.browser?.measure.start("BrowserTab.load.exec")
             self.execScripts(url: target, bodies: scriptBodies)
             self.browser?.measure.stop("BrowserTab.load.exec")
 
+            self.announceBlankFrames(blankFrames)
             self.js.finishParsing()
             self.announceStylesheets()
             self.js.finishLoading()
 
             state.document.meta.loaded = true
+            announceToContainer()
         }
+    }
+
+    private func isShowing(_ runtime: JSRuntime) -> Bool {
+        return js === runtime && runtime.isAttached
+    }
+
+    // HTML §4.8.5 "iframe load event steps": the element hears about its page in a later task, also
+    // when the page could not be fetched.
+    private func announceToContainer() {
+        guard let tab, let parentFrame, let element: NodeID = links.element, let runtime: JSRuntime = parentFrame.js else { return }
+        let task: BrowserTask = BrowserTask(name: "iframeLoad", priority: .low, measure: browser?.measure) { [weak self] in
+            guard let self, tab.frame(links.id) === self else { return }
+            runtime.dispatchLoad(parentFrame.dom.ref(element))
+        }
+        tab.taskRunner.scheduleTask(task)
     }
 
     private func fetchPage(url: WebURL, referrer: WebURL?, payload: String?, bypassingCache: Bool) async -> (
@@ -334,6 +365,7 @@ class Frame {
             state.runtime.animation.tween = nil
             state.layout.scroll.interestTop = 0
             setURL(url)
+            state.document.resources.network.sandbox = sandboxFromContainer
             tab?.markVisited(url.toString())
             discardChildFrames()
             if let message = frameBlockMessage(headers: headers) {
@@ -358,7 +390,7 @@ class Frame {
                 }
             })
 
-            state.runtime.script = profiler.measure("load.jsInit", { JSRuntime(frame: self) })
+            setJSRuntime(profiler.measure("load.jsInit", { JSRuntime(frame: self) }))
 
             let titleText: String = profiler.measure("load.title", {
                 treeToList(nodes)
@@ -372,14 +404,19 @@ class Frame {
 
             state.document.resources.stylesheets = StylesheetResources()
             state.document.resources.scripts = ScriptResources()
-            state.document.resources.network.referrerPolicy = headers["referrer-policy"] ?? ""
-            state.document.resources.network.contentSecurityPolicy = DocumentSecurityPolicy(
-                header: headers["content-security-policy"], url: url, document: nodes
-            )
+            if url.scheme == "about", let parentFrame {
+                inheritPolicies(of: parentFrame)
+            } else {
+                state.document.resources.network.referrerPolicy = headers["referrer-policy"] ?? ""
+                state.document.resources.network.contentSecurityPolicy = DocumentSecurityPolicy(
+                    header: headers["content-security-policy"], url: url, document: nodes
+                )
+            }
             if !allowsStringCompilation(by: nil) { js.guardStringCompilation() }
 
             setStyleRules(profiler.measure("load.defaultCss") { defaultStyleSheet })
 
+            let base: WebURL = baseURL
             let (styleURLs, scriptURLs, imageURLs): ([ResourceLoad], [ResourceLoad], [ResourceLoad]) =
             profiler.measure("load.resources", {
                 let elements: [ElementRef] = treeToList(nodes).compactMap({ $0.element })
@@ -395,7 +432,7 @@ class Frame {
                 let scripts: [ResourceLoad] = Self.externalScripts(in: elements)
                     .enumerated()
                     .compactMap({ (i, node) -> ResourceLoad? in
-                        let scriptURL: WebURL = url.resolve(node.attributes["src"]!)
+                        let scriptURL: WebURL = base.resolve(node.attributes["src"]!)
                         let destination: FetchDestination = .script(nonce: self.dom.nonce(of: node.id), isParserInserted: true)
                         guard self.allowedLoad(scriptURL, for: destination, by: node.id) else { return nil }
                         return (i, scriptURL, self.effectiveReferrer(for: scriptURL))
@@ -406,7 +443,7 @@ class Frame {
                     .filter({ ImageLoading(attributes: $0.element.attributes) == .eager })
                     .compactMap({ (i, img) -> ResourceLoad? in
                         let src: String = img.attributes["src"] ?? ""
-                        let imageURL: WebURL = src.isEmpty ? url : url.resolve(src)
+                        let imageURL: WebURL = src.isEmpty ? url : base.resolve(src)
                         guard self.allowedLoad(imageURL, for: .image, by: img.id) else { return nil }
                         return (i, imageURL, self.effectiveReferrer(for: imageURL))
                     })
@@ -536,7 +573,7 @@ class Frame {
     }
 
     private func loadLazyImages() {
-        guard let tab, let runner = tab.networkTaskRunner, let base = url else { return }
+        guard let tab, let runner = tab.networkTaskRunner, let base = baseURL else { return }
         let region: ImageLoadingRegion = ImageLoadingRegion(
             scroll: scroll,
             viewportHeight: frameHeight,
@@ -573,7 +610,7 @@ class Frame {
     }
 
     private func loadBackgroundImages(_ nodes: [DOMRef]) {
-        guard let tab, let runner = tab.networkTaskRunner, let base = url else { return }
+        guard let tab, let runner = tab.networkTaskRunner, let base = baseURL else { return }
 
         var order: [String] = []
         var urlByKey: [String: WebURL] = [:]
@@ -625,70 +662,122 @@ class Frame {
     }
 
     func syncIframes() {
-        guard let tab else { return }
+        announceBlankFrames(updateIframes())
+    }
+
+    // HTML §4.8.5: setting src loads the page again, even when the address stays the same.
+    func iframeSourceChanged(_ iframe: NodeID) {
+        dom.side.embeds.frameSources[iframe] = nil
+        syncIframes()
+    }
+
+    private func updateIframes() -> [Frame] {
+        guard let tab else { return [] }
 
         var live: Set<NodeID> = []
-        var pending: [(iframe: ElementRef, documentURL: WebURL, source: String)] = []
+        var added: [IframeSource] = []
+        var changed: [IframeSource] = []
         for id in dom.side.embeds.iframes {
             profiler.count("iframes.examined")
             guard dom.isInclusiveAncestor(dom.root, of: id), let iframe: ElementRef = dom.ref(id).element else { continue }
-            guard let src: String = iframe.attributes["src"] else {
-                unloadIframe(iframe)
-                continue
-            }
-            let documentURL: WebURL = url.resolve(src)
-            guard allowedRequest(documentURL, for: .frame) else {
-                print("Blocked iframe", documentURL.toString(), "due to CSP")
-                unloadIframe(iframe)
+            let source: IframeSource = iframeSource(of: iframe)
+            guard source.isBlank || allowedRequest(source.address, for: .frame) else {
+                print("Blocked iframe", source.address.toString(), "due to CSP")
                 continue
             }
             live.insert(id)
-            if iframe.frame != nil, iframe.frameSource != src {
-                unloadIframe(iframe)
-            }
             if iframe.frame == nil {
-                pending.append((iframe: iframe, documentURL: documentURL, source: src))
+                added.append(source)
+            } else if iframe.frameSource != source.attribute {
+                changed.append(source)
             }
         }
 
-        if pending.count > 1 {
-            pending.sort(by: {
+        let gone: [Frame] = tab.allFrames.filter({ (frame: Frame) -> Bool in
+            frame.links.parent == links.id && frame.links.element.map({ !live.contains($0) }) ?? true
+        })
+        if !gone.isEmpty { js?.rememberFrames() }
+        for child in gone { unload(child) }
+
+        if added.count > 1 {
+            added.sort(by: {
                 dom.treeIndexPath(of: $0.iframe.id).lexicographicallyPrecedes(dom.treeIndexPath(of: $1.iframe.id))
             })
         }
-        for load in pending {
-            loadIframe(load.iframe, documentURL: load.documentURL, source: load.source)
+        let blank: [Frame] = added.compactMap({ (source: IframeSource) -> Frame? in
+            openIframe(source, in: tab)
+            return source.isBlank ? source.iframe.frame : nil
+        })
+        if !gone.isEmpty || !added.isEmpty {
+            markStructureChanged()
+            js?.defineFrames()
         }
-
-        let children: [Frame] = tab.allFrames.filter({ $0.links.parent == links.id })
-        for child in children {
-            guard let el = child.frameElement, live.contains(el) else {
-                unload(child)
-                continue
-            }
+        for source in changed {
+            source.iframe.frameSource = source.attribute
+            source.iframe.frame?.load(source.address)
         }
+        return blank
     }
 
-    private func loadIframe(_ iframe: ElementRef, documentURL: WebURL, source: String) {
-        guard let tab else { return }
-        markStructureChanged()
+    // HTML §4.8.5 "shared attribute processing steps for iframe and frame elements": an address that
+    // is missing, empty, unreadable, or already open here or above gives a blank page.
+    private func iframeSource(of iframe: ElementRef) -> IframeSource {
+        let attribute: String = iframe.attributes["src"] ?? ""
+        let resolved: WebURL? = attribute.isEmpty ? nil : URLParts.resolve(attribute, base: baseURL?.toString() ?? "")
+        let address: WebURL? = resolved.flatMap({ isOpenHereOrAbove($0) ? nil : $0 })
+        return IframeSource(iframe: iframe, attribute: attribute, address: address ?? WebURL("about:blank"))
+    }
+
+    // HTML §7.3.1.3 "create a new child navigable": every frame starts with a blank page, and keeps
+    // the same window for the pages after it.
+    private func openIframe(_ source: IframeSource, in tab: BrowserTab) {
         let child: Frame = Frame(
             tab: tab,
             parentID: links.id,
-            element: iframe.id,
+            element: source.iframe.id,
             frameWidth: 0,
             frameHeight: 0
         )
         child.pageZoom = pageZoom
-        iframe.frame = child
-        iframe.frameSource = source
-        child.load(documentURL)
+        source.iframe.frame = child
+        source.iframe.frameSource = source.attribute
+        child.setURL(source.isBlank ? source.address : WebURL("about:blank"))
+        child.replaceDOM(HTMLParser(body: "<html><head></head><body></body></html>").parse())
+        child.state.document.resources.network.sandbox = child.sandboxFromContainer
+        child.inheritPolicies(of: self)
+        if source.isBlank {
+            child.showBlankDocument()
+        } else {
+            child.load(source.address)
+        }
     }
 
-    private func unloadIframe(_ iframe: ElementRef) {
-        guard let child = iframe.frame else { return }
-        markStructureChanged()
-        unload(child)
+    private func showBlankDocument() {
+        setStyleRules(defaultStyleSheet)
+        state.document.meta.loaded = true
+        _ = openScripts()
+        setNeedsRender()
+    }
+
+    // HTML §7.1.7: a blank page takes over the policies of the page that made it.
+    private func inheritPolicies(of creator: Frame) {
+        let policies: NetworkPolicy = creator.state.document.resources.network
+        state.document.resources.network.referrerPolicy = policies.referrerPolicy
+        state.document.resources.network.contentSecurityPolicy = policies.contentSecurityPolicy.inherited
+    }
+
+    // HTML §4.8.5 "process the iframe attributes": a new blank frame sends its load event at once,
+    // and a listener may already change the frames again.
+    private func announceBlankFrames(_ frames: [Frame]) {
+        for child in frames {
+            guard let tab, tab.frame(child.links.id) === child, let element: NodeID = child.links.element else { continue }
+            js?.dispatchLoad(dom.ref(element))
+        }
+    }
+
+    private func close() {
+        cancelPageLoad()
+        js?.detach()
     }
 
     private func unload(_ frame: Frame) {
@@ -697,6 +786,7 @@ class Frame {
             parentDOM.side.embeds.frameSources.removeValue(forKey: element)
         }
         frame.discardChildFrames()
+        frame.close()
         tab?.removeFrame(frame.links.id)
         if let tab, tab.frame(tab.focusedFrameID) == nil {
             tab.setFocusedFrame(self)
@@ -708,6 +798,7 @@ class Frame {
         let children: [Frame] = tab.allFrames.filter({ $0.links.parent == links.id })
         for child in children {
             child.discardChildFrames()
+            child.close()
             tab.removeFrame(child.links.id)
         }
         if tab.frame(tab.focusedFrameID) == nil {
@@ -715,7 +806,9 @@ class Frame {
         }
     }
 
+    // Referrer Policy §8.4 "strip url for use as a referrer": an about: address is never sent.
     func effectiveReferrer(for targetURL: WebURL) -> WebURL? {
+        guard url?.scheme != "about" else { return nil }
         switch state.document.resources.network.referrerPolicy {
         case "no-referrer":
             return nil
@@ -761,11 +854,11 @@ class Frame {
         var ancestorOrigins: [String] = []
         var ancestor: Frame? = parentFrame
         while let frame = ancestor {
-            ancestorOrigins.append(frame.url.origin())
+            ancestorOrigins.append(frame.origin.serialized)
             ancestor = frame.parentFrame
         }
 
-        guard !options.allowsEmbedding(documentOrigin: url.origin(), ancestorOrigins: ancestorOrigins)
+        guard !options.allowsEmbedding(documentOrigin: url.serializedOrigin, ancestorOrigins: ancestorOrigins)
             else { return nil }
 
         return "This content is blocked. Visit \(url.origin()) to view it."
@@ -779,9 +872,10 @@ class Frame {
                 </html>
                 """).parse()
         )
-        state.runtime.script = JSRuntime(frame: self)
-        state.document.meta.title = "Blocked"
         state.document.resources.network = NetworkPolicy()
+        state.document.resources.network.sandbox = .origin
+        setJSRuntime(JSRuntime(frame: self))
+        state.document.meta.title = "Blocked"
         setStyleRules(defaultStyleSheet)
         return ResourceLoads(styleURLs: [], scriptURLs: [], imageURLs: [])
     }
@@ -795,7 +889,7 @@ class Frame {
                 let src = el.attributes["src"], ScriptType.isClassic(el.attributes),
                 !state.document.resources.scripts.started.contains(el.id)
             else { continue }
-            let scriptURL: WebURL = url.resolve(src)
+            let scriptURL: WebURL = baseURL.resolve(src)
             let urlStr: String = scriptURL.toString()
             guard !state.document.resources.scripts.loaded.contains(urlStr) else { continue }
             state.document.resources.scripts.started.insert(el.id)
@@ -851,7 +945,7 @@ class Frame {
     }
 
     private func stylesheetURL(of link: ElementRef, href: String) -> WebURL {
-        return state.document.resources.stylesheets.address(of: link.id, href: href, base: url)
+        return state.document.resources.stylesheets.address(of: link.id, href: href, base: baseURL)
     }
 
     func reloadStylesheets() {
@@ -1065,7 +1159,7 @@ class Frame {
                     else {
                         continue
                     }
-                    if tab?.hasVisited(url.resolve(href).toString()) == true {
+                    if tab?.hasVisited(baseURL.resolve(href).toString()) == true {
                         let color: BrowserColor = BrowserColor(
                             cssName: (tab?.forcedColors ?? false) ? ForcedColor.visitedText : "purple"
                         )
@@ -1772,12 +1866,19 @@ class Frame {
     }
 
     func navigateToLocation(_ raw: String) {
+        guard let base: WebURL = baseURL else { return }
+        navigate(to: base.resolve(raw), replacing: false)
+    }
+
+    // HTML §7.4.2.2 "navigate": the first page of a frame is replaced, not kept as a back step.
+    func navigate(to target: WebURL, replacing: Bool) {
         guard let tab, let current = url else { return }
-        let resolved: WebURL = current.resolve(raw)
-        if tab.isSameDocument(current, resolved) {
-            tab.navigateToFragment(resolved, in: self)
+        if replacing || (current.scheme == "about" && parentFrame != nil) {
+            tab.replacePage(with: target, in: self)
+        } else if tab.isSameDocument(current, target) {
+            tab.navigateToFragment(target, in: self)
         } else {
-            tab.load(resolved, in: self)
+            tab.load(target, in: self)
         }
     }
 
@@ -1797,7 +1898,7 @@ class Frame {
         guard let doc = document,
             let href = doc.linkHref(doc.rootID, x: x, y: y + scroll)
         else { return nil }
-        return url?.resolve(href)
+        return baseURL?.resolve(href)
     }
 
     func scrollbarCommands() -> [DisplayOp] {
@@ -2119,7 +2220,7 @@ class Frame {
                     return
                 } else if let el = node.element, el.tag == "a", let href = el.attributes["href"]
                 {
-                    let resolved: WebURL = url.resolve(href)
+                    let resolved: WebURL = baseURL.resolve(href)
                     if href.hasPrefix("#") {
                         tab?.navigateToFragment(resolved, in: self)
                     } else {
@@ -2239,7 +2340,7 @@ class Frame {
             return "\(name)=\(value)"
         }).joined(separator: "&")
 
-        let action: WebURL = url.resolve(el.attributes["action"]!)
+        let action: WebURL = baseURL.resolve(el.attributes["action"]!)
         let method: String = el.attributes["method"]?.lowercased() ?? "get"
 
         if method == "post" {

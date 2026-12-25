@@ -12,6 +12,18 @@ final class JSCScriptEngine: ScriptEngine {
         JSContextGroupRelease(group)
     }
 
+    private init(relatedTo other: JSCScriptEngine) {
+        self.context = JSGlobalContextCreateInGroup(JSContextGetGroup(other.context), nil)
+    }
+
+    func makeRelated() -> any ScriptEngine {
+        return JSCScriptEngine(relatedTo: self)
+    }
+
+    func global(readableFrom reader: JSContextRef) -> JSObjectRef? {
+        return JSContextGetGroup(context) == JSContextGetGroup(reader) ? JSContextGetGlobalObject(context) : nil
+    }
+
     deinit {
         JSGlobalContextRelease(context)
     }

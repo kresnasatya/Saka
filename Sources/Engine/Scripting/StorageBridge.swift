@@ -85,7 +85,7 @@ final class StorageBridge {
 
     @MainActor
     private static func access(_ name: String, _ frame: Frame?) -> Access? {
-        guard let kind: StorageKind = StorageKind(rawValue: name), let frame: Frame, let url: WebURL = frame.url,
+        guard let kind: StorageKind = StorageKind(rawValue: name), let frame: Frame, let url: WebURL = frame.origin.address,
             let origin: String = LocalStorage.origin(of: url)
         else { return nil }
         switch kind {

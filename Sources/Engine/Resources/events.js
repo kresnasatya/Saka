@@ -1,6 +1,13 @@
 // MARK: - Event
 
-var __eventStates = new WeakMap();
+// DOM §2.9: an event made by one page can be dispatched in another page of the same origin, so both
+// have to know its state.
+var __eventStates = (function () {
+  var own = _windowID();
+  var parent = _parentWindow(own);
+  var global = parent === own ? undefined : _windowGlobal(parent);
+  return global ? global.__eventStates : new WeakMap();
+})();
 
 function __eventState(event) {
   var state = __eventStates.get(event);
@@ -73,7 +80,12 @@ __exposeClass(class CustomEvent extends Event {
 __exposeClass(class MessageEvent extends Event {
   constructor(type, init) {
     super(...arguments);
-    this.data = init && init.data !== undefined ? init.data : null;
+    init = init || {};
+    this.data = init.data === undefined ? null : init.data;
+    this.origin = init.origin === undefined ? "" : String(init.origin);
+    this.lastEventId = init.lastEventId === undefined ? "" : String(init.lastEventId);
+    this.source = init.source || null;
+    this.ports = Object.freeze(Array.from(init.ports || []));
   }
 });
 

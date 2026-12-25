@@ -7,6 +7,10 @@ private struct NavigationLocation {
     func replacing(_ requested: WebURL, with loaded: WebURL) -> NavigationLocation {
         url === requested ? NavigationLocation(url: loaded, payload: payload) : self
     }
+
+    func replacing(_ old: WebURL, withPage new: WebURL) -> NavigationLocation {
+        url === old ? NavigationLocation(url: new, payload: nil) : self
+    }
 }
 
 private struct HistoryEntry {
@@ -179,6 +183,26 @@ public class BrowserTab: Identifiable {
                 from: entry.from?.replacing(requested, with: loaded)
             )
         })
+    }
+
+    // HTML §7.4.2.2 "navigate" with history handling "replace"
+    func replacePage(with url: WebURL, in frame: Frame) {
+        if let old: WebURL = frame.url {
+            history = history.map({ (entry: HistoryEntry) -> HistoryEntry in
+                guard entry.frame == frame.links.id else { return entry }
+                return HistoryEntry(
+                    state: entry.state.replacing(old, withPage: url), frame: entry.frame, from: entry.from?.replacing(old, withPage: url)
+                )
+            })
+            if isSameDocument(old, url), url.fragment != nil {
+                frame.setURL(url)
+                frame.jumpTo(url.fragment)
+                return
+            }
+        }
+        if frame === rootFrame { startTopLevelNavigation() }
+        frame.load(url)
+        browser?.navigationStateChanged()
     }
 
     private func recordNavigation(url: WebURL, payload: String?, frame: Frame) {
@@ -472,16 +496,15 @@ public class BrowserTab: Identifiable {
         pendingLoads -= 1
     }
 
-    func postMessage(message: String, targetWindowID: Int, targetOrigin: String) {
-        guard let target = framesByID[FrameID(raw: targetWindowID)] else { return }
-        guard matchesTargetOrigin(targetOrigin, frame: target) else { return }
-        target.js.dispatchPostMessage(message: message)
-    }
-
-    private func matchesTargetOrigin(_ targetOrigin: String, frame: Frame) -> Bool {
-        guard targetOrigin != "*" else { return true }
-        guard let targetURL = frame.url else { return false }
-        return WebURL(targetOrigin).origin() == targetURL.origin()
+    // HTML §9.3.3 "window post message steps": the message is for the page that is open now, and its
+    // origin is compared in the task that delivers it.
+    func postMessage(_ message: WindowMessage, to windowID: Int, targetOrigin: String) {
+        guard let target: Frame = framesByID[FrameID(raw: windowID)], let runtime: JSRuntime = target.js else { return }
+        let task: BrowserTask = BrowserTask(name: "postMessage", priority: .low, measure: browser?.measure) {
+            guard target.js === runtime, message.isMeant(for: target.origin, targetOrigin: targetOrigin) else { return }
+            runtime.dispatchMessage(message)
+        }
+        taskRunner.scheduleTask(task)
     }
 
     @discardableResult

@@ -1,7 +1,7 @@
 import Foundation
 
 class JSRuntime: @unchecked Sendable {
-    private let engine: any ScriptEngine
+    let engine: any ScriptEngine
     private var intervalTimes: [Int: DispatchSourceTimer] = [:]
     private weak var frame: Frame?
     private(set) var currentScript: NodeID?
@@ -10,18 +10,40 @@ class JSRuntime: @unchecked Sendable {
 
     init(frame: Frame) {
         self.frame = frame
-        self.engine = profiler.measure("jsc.context", { PlatformServices.backend.makeScriptEngine() })
+        self.engine = profiler.measure("jsc.context", { MainActor.assumeIsolated({ Self.makeEngine(for: frame) }) })
         profiler.measure("jsc.callbacks", { registerCallbacks() })
         profiler.measure("jsc.runtime", { loadRuntime() })
         if RejectionLog.isEnabled { logRejections() }
         MainActor.assumeIsolated({ StorageListeners.shared.add(self) })
     }
 
+    // HTML §8.1.2.2: only frames of one origin can use each other's objects. Saka gives any other
+    // frame an engine that cannot hold them.
+    @MainActor
+    private static func makeEngine(for frame: Frame) -> any ScriptEngine {
+        let origin: DocumentOrigin = frame.origin
+        let related: Frame? = frame.tab?.allFrames.first(where: { (other: Frame) -> Bool in
+            other !== frame && other.js != nil && other.origin.isSameOrigin(as: origin)
+        })
+        return related?.js.engine.makeRelated() ?? PlatformServices.backend.makeScriptEngine()
+    }
+
+    var isAttached: Bool { frame != nil }
+
+    // HTML §7.3.3: a page that is no longer shown runs no more scripts, and what other frames still
+    // hold of it must not reach the page that came after it.
+    func detach() {
+        frame = nil
+        stopIntervals()
+    }
+
     // HTML §12.2.1 "broadcast": local storage is shared by origin, session storage only inside
     // one tab.
     @MainActor
     func sharesStorage(_ kind: StorageKind, with other: JSRuntime) -> Bool {
-        guard let origin: String = LocalStorage.origin(of: frame?.url), origin == LocalStorage.origin(of: other.frame?.url) else { return false }
+        guard let origin: String = LocalStorage.origin(of: frame?.origin.address),
+            origin == LocalStorage.origin(of: other.frame?.origin.address)
+        else { return false }
         return kind == .local || frame?.tab === other.frame?.tab
     }
 
@@ -40,6 +62,7 @@ class JSRuntime: @unchecked Sendable {
     }
 
     private func report(_ script: String, _ body: () throws -> Void) {
+        guard isAttached else { return }
         do {
             try body()
         } catch let error as ScriptError {
@@ -58,9 +81,21 @@ class JSRuntime: @unchecked Sendable {
         return !runsDefault
     }
 
-    func dispatchPostMessage(message: String) {
-        engine.setGlobal("__data", message.scriptValue)
-        report("message event", { try engine.run("__dispatchMessage(__data)") })
+    func dispatchMessage(_ message: WindowMessage) {
+        engine.setGlobal("__message", message.scriptValue)
+        report("message event", { try engine.run("__dispatchMessage(__message)") })
+    }
+
+    func openBlankDocument() {
+        report("about:blank", { try engine.run("__openBlankDocument()") })
+    }
+
+    func rememberFrames() {
+        report("rememberFrames", { try engine.run("__windows.rememberPages()") })
+    }
+
+    func defineFrames() {
+        report("defineFrames", { try engine.run("__defineFrames()") })
     }
 
     func dispatchStorage(_ change: StorageChange, _ kind: StorageKind) {
@@ -166,7 +201,7 @@ class JSRuntime: @unchecked Sendable {
         let ref: DOMRef = frame.dom.ref(id)
         LayoutInvalidation.attributesChanged(ref)
         if attr == "src", frame.dom.tag(of: id) == "iframe" {
-            frame.syncIframes()
+            frame.iframeSourceChanged(id)
         }
         if attr.lowercased() == "media", frame.touchesStylesheets(ref) {
             frame.reloadStylesheets()
@@ -334,7 +369,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_getCookie", {
             [weak self] () -> String in
             guard let self, let frame = self.frame else { return "" }
-            guard let url: WebURL = MainActor.assumeIsolated({ frame.url }), !url.host.isEmpty else { return "" }
+            guard let url: WebURL = MainActor.assumeIsolated({ frame.origin.address }), !url.host.isEmpty else { return "" }
             var result: String = ""
             let semaphore: DispatchSemaphore = DispatchSemaphore(value: 0)
             Task {
@@ -348,7 +383,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_setCookie", {
             [weak self] (cookieStr: String) -> Void in
             guard let self, let frame = self.frame else { return }
-            guard let url: WebURL = MainActor.assumeIsolated({ frame.url }), !url.host.isEmpty else { return }
+            guard let url: WebURL = MainActor.assumeIsolated({ frame.origin.address }), !url.host.isEmpty else { return }
             let semaphore: DispatchSemaphore = DispatchSemaphore(value: 0)
             Task {
                 await CookieJar.shared.receiveFromScript(cookieStr, page: url)
@@ -698,26 +733,14 @@ class JSRuntime: @unchecked Sendable {
             }
         })
 
-        engine.define("_getWindowID", {
-            [weak self] () -> Int in
-            return MainActor.assumeIsolated { self?.frame?.windowID ?? -1 }
-        })
-
-        engine.define("_parent", {
-            [weak self] (_: Int) -> Int in
-            return MainActor.assumeIsolated { self?.frame?.parentFrame?.windowID ?? -1 }
-        })
-
-        engine.define("_getOrigin", {
-            [weak self] () -> String in
-            MainActor.assumeIsolated({
-                self?.frame?.url?.origin() ?? ""
-            })
-        })
-
         engine.define("_getLocationHref", {
             [weak self] () -> String in
             MainActor.assumeIsolated({ self?.frame?.url?.toString() ?? "" })
+        })
+
+        engine.define("_baseURL", {
+            [weak self] () -> String in
+            MainActor.assumeIsolated({ self?.frame?.baseURL?.toString() ?? "" })
         })
 
         engine.define("_parseURL", {
@@ -755,16 +778,13 @@ class JSRuntime: @unchecked Sendable {
             MainActor.assumeIsolated({ self?.frame?.replaceAddress(with: raw) ?? false })
         })
 
-        engine.define("_postMessage", {
-            [weak self] (targetID: Int, message: String, targetOrigin: String) -> Void in
-            MainActor.assumeIsolated {
-                self?.frame?.tab?.postMessage(
-                    message: message,
-                    targetWindowID: targetID,
-                    targetOrigin: targetOrigin
-                )
+        WindowBridge(
+            frame: { [weak self] in self?.frame },
+            element: { [weak self] handle in
+                guard let self, let frame = self.frame, let id = self.nodeID(handle) else { return nil }
+                return frame.dom.ref(id).element
             }
-        })
+        ).register(on: engine)
 
         StorageBridge(
             engine: engine,
@@ -897,10 +917,15 @@ class JSRuntime: @unchecked Sendable {
     }
 
     deinit {
+        stopIntervals()
+    }
+
+    private func stopIntervals() {
         for timer in intervalTimes.values {
             timer.setEventHandler(handler: nil)
             timer.cancel()
         }
+        intervalTimes.removeAll()
     }
 
     // CSP Level 3 §4.4.1: Saka replaces eval and the function constructors, before any script
@@ -921,6 +946,8 @@ class JSRuntime: @unchecked Sendable {
         runResource("events")
         runResource("nodes")
         runResource("runtime")
+        runResource("structured-data")
+        runResource("windows")
     }
 
     private func runResource(_ name: String) {

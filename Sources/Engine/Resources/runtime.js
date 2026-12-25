@@ -70,6 +70,12 @@ function __setReadyState(state) {
   __fire(document, new Event("readystatechange"));
 }
 
+// HTML §7.3.2.1 "create a new browsing context and document": the first about:blank page is ready
+// from the start and sends no events of its own.
+function __openBlankDocument() {
+  __readyState = "complete";
+}
+
 // HTML §13.2.7 "the end": the page is interactive once its scripts have run.
 function __finishParsing() {
   __setReadyState("interactive");
@@ -154,10 +160,21 @@ Node.prototype.getAttribute = function (attr) {
   return _getAttribute(this.handle, attr);
 };
 
+// DOM §4.5 "adopt": Saka cannot move a node between documents yet. A number means another node in
+// another document, so a node from there is refused.
+function __handleOf(node) {
+  if (node instanceof Node) return node.handle;
+  if (node && typeof node === "object" && "handle" in node) {
+    throw __domException("NotSupportedError", "Saka cannot move a node to another document yet.");
+  }
+  throw new TypeError("The argument is not a Node");
+}
+
 Node.prototype.appendChild = function (child) {
+  var handle = __handleOf(child);
   __nodes.pin(this);
   __nodes.pin(child);
-  _appendChild(this.handle, child.handle);
+  _appendChild(this.handle, handle);
   return child;
 };
 
@@ -179,15 +196,17 @@ Node.prototype.querySelector = function (selectors) {
 
 Node.prototype.insertBefore = function (child, ref) {
   if (ref === null || ref === undefined) return this.appendChild(child);
+  var handle = __handleOf(child);
+  var next = __handleOf(ref);
   __nodes.pin(this);
   __nodes.pin(child);
-  _insertBefore(this.handle, child.handle, ref.handle);
+  _insertBefore(this.handle, handle, next);
   return child;
 };
 
 Node.prototype.removeChild = function (child) {
   // DOM §4.2.3 "pre-remove"
-  if (_removeChild(this.handle, child.handle) === -1) {
+  if (_removeChild(this.handle, __handleOf(child)) === -1) {
     throw __domException("NotFoundError", "The node is not a child of this node.");
   }
   return child;
@@ -201,11 +220,7 @@ Node.prototype.remove = function () {
 Node.prototype.replaceChildren = function () {
   var handles = [];
   for (var i = 0; i < arguments.length; i++) {
-    var child = arguments[i];
-    if (!(child instanceof Node)) {
-      throw new TypeError("replaceChildren only accepts Node arguments");
-    }
-    handles.push(child.handle);
+    handles.push(__handleOf(arguments[i]));
   }
 
   __nodes.pin(this);
@@ -524,7 +539,7 @@ Object.defineProperty(Node.prototype, "classList", {
     get: function () {
       if (!this.hasAttribute(name)) return "";
       var raw = this.getAttribute(name);
-      return _parseURL(raw, _getLocationHref()).href || raw;
+      return _parseURL(raw, _baseURL()).href || raw;
     },
     set: function (value) {
       this.setAttribute(name, String(value));
@@ -627,7 +642,7 @@ XMLHttpRequest.prototype.open = function (method, url, is_async) {
   var state = __requestState(this);
   var checked = _requestMethod(String(method));
   if (checked.error) throw __domException(checked.error, "The method cannot be used.");
-  var address = _parseURL(String(url), _getLocationHref()).href;
+  var address = _parseURL(String(url), _baseURL()).href;
   if (address === undefined) throw __domException("SyntaxError", "The address is not valid.");
 
   __stopRequest(state);
@@ -976,15 +991,9 @@ function __runRAFHandlers() {
   }
 }
 
-function Window(id) {
-  this._id = id;
-}
+var __location = {};
 
-var WINDOWS = {};
-
-var location = {};
-
-Object.defineProperty(location, "href", {
+Object.defineProperty(__location, "href", {
   get: function () {
     return _getLocationHref();
   },
@@ -993,7 +1002,7 @@ Object.defineProperty(location, "href", {
   }
 });
 
-Object.defineProperty(location, "hash", {
+Object.defineProperty(__location, "hash", {
   get: function () {
     var href = _getLocationHref();
     var index = href.indexOf("#");
@@ -1007,29 +1016,41 @@ Object.defineProperty(location, "hash", {
 });
 
 ["protocol", "host", "hostname", "port", "pathname", "search", "origin"].forEach(function (name) {
-  Object.defineProperty(location, name, {
+  Object.defineProperty(__location, name, {
     get: function () {
       return _parseURL(_getLocationHref(), "")[name] || "";
     },
   });
 });
 
-location.toString = function () {
+__location.toString = function () {
   return this.href;
 };
 
-location.reload = function () {
+__location.reload = function () {
   _reload();
 };
 
-// HTML §7.2.4: assigning to document.location navigates, like assigning to its href.
-Object.defineProperty(document, "location", {
-  get: function () {
-    return location;
-  },
-  set: function (value) {
-    location.href = value;
-  },
+__location.assign = function (address) {
+  __navigate(__windows.ownID, address, false);
+};
+
+__location.replace = function (address) {
+  __navigate(__windows.ownID, address, true);
+};
+
+// HTML §7.2.4: assigning to window.location or document.location navigates, like assigning to its
+// href.
+[document, __globalThis].forEach(function (object) {
+  Object.defineProperty(object, "location", {
+    enumerable: true,
+    get: function () {
+      return __location;
+    },
+    set: function (value) {
+      __location.href = value;
+    },
+  });
 });
 
 var history = {};
@@ -1064,45 +1085,17 @@ URL.prototype.toJSON = URL.prototype.toString;
 
 var window = __globalThis;
 var self = __globalThis;
-window._id = _getWindowID();
-WINDOWS[window._id] = window;
 
 Object.defineProperty(window, "origin", {
   get: function () {
-    return _getOrigin();
+    return _windowOrigin();
   }
 });
-
-Object.setPrototypeOf(Window.prototype, EventTarget.prototype);
 
 ["addEventListener", "removeEventListener", "dispatchEvent"].forEach(function (name) {
   window[name] = EventTarget.prototype[name];
 });
-__defineHandlers(window, __pageHandlers.concat("message", "storage"));
-
-Window.prototype.postMessage = function (message, targetOrigin) {
-  _postMessage(this._id, message.toString(), targetOrigin.toString());
-}
-
-Object.defineProperty(Window.prototype, "parent", {
-  configurable: true,
-  get: function () {
-    var parentID = _parent(this._id);
-    if (parentID === -1) return undefined;
-    var parent = WINDOWS[parentID];
-    if (parent === undefined) parent = new Window(parentID);
-    return parent;
-  },
-});
-
-Object.getOwnPropertyNames(Window.prototype).forEach(function (name) {
-  if (name === "constructor") return;
-  Object.defineProperty(window, name, Object.getOwnPropertyDescriptor(Window.prototype, name));
-});
-
-function __dispatchMessage(data) {
-  __fire(window, new MessageEvent("message", { data: data }));
-}
+__defineHandlers(window, __pageHandlers.concat("message", "messageerror", "storage"));
 
 var __storageEscape = escape;
 var __storageDecode = unescape;

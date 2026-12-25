@@ -25,6 +25,12 @@ struct DocumentSecurityPolicy {
         }
     }
 
+    private init(_ list: ContentSecurityPolicyList) {
+        self.current = list
+    }
+
+    var inherited: DocumentSecurityPolicy { DocumentSecurityPolicy(current) }
+
     func list(for element: NodeID?) -> ContentSecurityPolicyList {
         return element.flatMap({ earlier[$0] }) ?? current
     }

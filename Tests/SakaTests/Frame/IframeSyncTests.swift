@@ -107,26 +107,26 @@ struct IframeSyncTests {
         }
     }
 
-    @Test func iframeWithoutSourceUnloads() async throws {
+    @Test func iframeWithoutSourceGoesBackToABlankPage() async throws {
         try await withPage("""
             <html><body><iframe id="f" src="/child.html"></iframe><div id="box"></div></body></html>
             """) { tab in
             let iframe: ElementRef = try #require(element("f", in: tab))
-            let child: FrameID = try #require(iframe.frame?.links.id)
+            let child: Frame = try #require(iframe.frame)
 
             iframe.attributes = ["id": "f"]
             tab.rootFrame.js.run(
                 script: "append",
                 code: "document.getElementById('box').appendChild(document.createElement('p'));"
             )
-            #expect(iframe.frame == nil)
-            #expect(tab.frame(child) == nil)
+            #expect(iframe.frame === child)
+            #expect(await ScriptedSite.wait({ child.loaded && child.url.toString() == "about:blank" }))
         }
     }
 
     // MARK: - Helpers
 
-    private func withPage(_ html: String, _ body: (BrowserTab) throws -> Void) async throws {
+    private func withPage(_ html: String, _ body: (BrowserTab) async throws -> Void) async throws {
         let host: String = "iframe-sync-\(UUID().uuidString.lowercased()).example"
         try await PageSourceOverride.with({ (scheme: String, path: String) in
             switch path {
@@ -146,7 +146,7 @@ struct IframeSyncTests {
                 try? await Task.sleep(nanoseconds: 2_000_000)
             }
             try #require(tab.isLoaded)
-            try body(tab)
+            try await body(tab)
         }
     }
 

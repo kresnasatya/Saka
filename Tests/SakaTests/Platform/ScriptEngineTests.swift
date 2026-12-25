@@ -123,6 +123,35 @@ import Testing
         #expect(try text("__type + __handle") == "click4")
     }
 
+    // MARK: - Related engines
+
+    @Test func relatedEnginesHaveTheirOwnGlobalsAndCanShareObjects() throws {
+        let other: any ScriptEngine = engine.makeRelated()
+        engine.define("other", { (_: Int) -> ScriptGlobal in ScriptGlobal(engine: other) })
+        try other.run("var mine = { n: 7 }")
+        #expect(try text("typeof mine + other(0).mine.n + (other(0) === other(0)) + (other(0).Array !== Array)") == "undefined7truetrue")
+        try engine.run("other(0).mine.n = 8")
+        let changed: Int = try other.evaluate("mine.n")
+        #expect(changed == 8)
+    }
+
+    @Test func aGlobalOfAnUnrelatedOrMissingEngineIsNeverPassed() throws {
+        let stranger: any ScriptEngine = PlatformServices.backend.makeScriptEngine()
+        engine.define("stranger", { (_: Int) -> ScriptGlobal in ScriptGlobal(engine: stranger) })
+        engine.define("missing", { (_: Int) -> ScriptGlobal in ScriptGlobal(engine: nil) })
+        #expect(try text("typeof stranger(0) + typeof missing(0)") == "undefinedundefined")
+    }
+
+    @Test func objectsOutliveTheRelatedEngineTheyCameFrom() throws {
+        var other: (any ScriptEngine)? = engine.makeRelated()
+        try other?.run("var kept = { list: [1, 2], add: function (x) { return x + this.list.length; } }")
+        engine.define("other", { (_: Int) -> ScriptGlobal in ScriptGlobal(engine: other) })
+        try engine.run("var kept = other(0).kept")
+        other = nil
+        try engine.run("for (var i = 0, junk = []; i < 200000; i++) junk.push({ i: i })")
+        #expect(try text("typeof other(0) + kept.add(5)") == "undefined7")
+    }
+
     @Test func functionsAreReleasedWithTheEngine() {
         final class Token {}
         weak var released: Token?
