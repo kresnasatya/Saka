@@ -4,9 +4,8 @@ import Foundation
 enum PathPercentEncoding {
     private static let percentSign: UInt8 = UInt8(ascii: "%")
     private static let hexDigits: [UInt8] = Array("0123456789ABCDEF".utf8)
-    private static let allowed: CharacterSet = .urlPathAllowed
 
-    static func encode(_ path: String) -> String {
+    static func encode(_ path: String, allowed: CharacterSet = .urlPathAllowed) -> String {
         let bytes: [UInt8] = Array(path.utf8)
         var output: [UInt8] = []
         output.reserveCapacity(bytes.count)

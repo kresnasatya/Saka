@@ -152,7 +152,7 @@ public class WebURL: @unchecked Sendable {
             }
         }
 
-        let request: HTTPRequest = await makeHTTPRequest(method: method, referrer: referrer, payload: payload, extraHeaders: extraHeaders)
+        let request: HTTPRequest = try await makeHTTPRequest(method: method, referrer: referrer, payload: payload, extraHeaders: extraHeaders)
         let response: HTTPResponse = try await HTTPExchange.send(request)
         let redirectedTo: String? = response.url == request.url ? nil : response.url.absoluteString
         let headers: [String: String] = response.headers.lowercased
@@ -207,7 +207,7 @@ public class WebURL: @unchecked Sendable {
         return final
     }
 
-    func makeHTTPRequest(method: String, referrer: WebURL?, payload: String?, extraHeaders: [String: String]) async -> HTTPRequest {
+    func makeHTTPRequest(method: String, referrer: WebURL?, payload: String?, extraHeaders: [String: String]) async throws -> HTTPRequest {
         var components: URLComponents = Foundation.URLComponents()
         components.scheme = scheme
         components.host = host
@@ -215,14 +215,12 @@ public class WebURL: @unchecked Sendable {
             (scheme == "https" && port == 443) || (scheme == "http" && port == 80) ? nil : port
         if let questionIdx = path.firstIndex(of: "?") {
             components.percentEncodedPath = PathPercentEncoding.encode(String(path[path.startIndex..<questionIdx]))
-            components.percentEncodedQuery = String(path[path.index(after: questionIdx)...])
+            components.percentEncodedQuery = PathPercentEncoding.encode(String(path[path.index(after: questionIdx)...]), allowed: .urlQueryAllowed)
         } else {
             components.percentEncodedPath = PathPercentEncoding.encode(path)
         }
 
-        guard let foundationURL = components.url else {
-            fatalError("Could not construct URL from components")
-        }
+        guard !host.isEmpty, let foundationURL: URL = components.url else { throw URLError(.badURL) }
 
         var headers: HTTPHeaders = HTTPHeaders([
             "Connection": "keep-alive",
@@ -267,7 +265,7 @@ public class WebURL: @unchecked Sendable {
             return try await secureURL.requestRawBytes(referrer: referrer)
         }
 
-        let request: HTTPRequest = await makeHTTPRequest(method: "GET", referrer: referrer, payload: nil, extraHeaders: [:])
+        let request: HTTPRequest = try await makeHTTPRequest(method: "GET", referrer: referrer, payload: nil, extraHeaders: [:])
         let response: HTTPResponse = try await HTTPExchange.send(request)
         return (response.status, response.headers.lowercased, response.body)
     }

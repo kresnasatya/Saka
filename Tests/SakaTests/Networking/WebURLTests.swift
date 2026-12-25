@@ -156,16 +156,27 @@ import Testing
     }
 
     // MARK: - request URL
-    @Test func requestKeepsPercentEscapesInPath() async {
+    @Test func requestKeepsPercentEscapesInPath() async throws {
         let url: WebURL = WebURL("https://example.com/_next/static/chunks/app/%5Blang%5D/page.js")
-        let request: HTTPRequest = await url.makeHTTPRequest(method: "GET", referrer: nil, payload: nil, extraHeaders: [:])
+        let request: HTTPRequest = try await url.makeHTTPRequest(method: "GET", referrer: nil, payload: nil, extraHeaders: [:])
         #expect(request.url.absoluteString == "https://example.com/_next/static/chunks/app/%5Blang%5D/page.js")
     }
 
-    @Test func requestWithStrayPercentInPathDoesNotTrap() async {
+    @Test func requestWithStrayPercentInPathDoesNotTrap() async throws {
         let url: WebURL = WebURL("https://example.com/100%?q=1")
-        let request: HTTPRequest = await url.makeHTTPRequest(method: "GET", referrer: nil, payload: nil, extraHeaders: [:])
+        let request: HTTPRequest = try await url.makeHTTPRequest(method: "GET", referrer: nil, payload: nil, extraHeaders: [:])
         #expect(request.url.absoluteString == "https://example.com/100%25?q=1")
+    }
+
+    @Test(arguments: [("a b", "a%20b"), ("a[]=1", "a%5B%5D=1"), ("100%", "100%25"), ("a=%20&b=?/", "a=%20&b=?/")])
+    func aQueryWithUnusualCharactersDoesNotTrap(query: String, expected: String) async throws {
+        let request: HTTPRequest = try await WebURL("https://example.com/x?\(query)").makeHTTPRequest(method: "GET", referrer: nil, payload: nil, extraHeaders: [:])
+        #expect(request.url.absoluteString == "https://example.com/x?" + expected)
+    }
+
+    @Test(arguments: ["https://a b/", "https:///x"])
+    func anImpossibleHostIsAnErrorNotACrash(address: String) async {
+        await #expect(throws: URLError.self) { try await WebURL(address).makeHTTPRequest(method: "GET", referrer: nil, payload: nil, extraHeaders: [:]) }
     }
 
     // Both hosts are IP literals so no HSTS rule set by another suite can
