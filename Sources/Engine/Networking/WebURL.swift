@@ -220,8 +220,7 @@ public class WebURL: @unchecked Sendable {
 
         var headers: HTTPHeaders = HTTPHeaders([
             "Connection": "keep-alive",
-            "User-Agent":
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Safari/605.1.15",
+            "User-Agent": UserAgent.value,
             "Accept-Encoding": "gzip",
         ])
         for (name, value) in content.headers.values {
