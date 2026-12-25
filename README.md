@@ -135,7 +135,7 @@ To see every browser function a page calls, with what it got back, use:
 SAKA_API_CALL_LOG=1 swift run Saka
 ```
 
-It writes `api-calls.log` in the current folder. Each line has the time in seconds, the number of the page or iframe, the call, and its result or error, also an error the page hides. What a call sets off is shown inside it. Together with `SAKA_MISSING_API_LOG=1` it also shows when each missing feature is looked for. The file can contain private data from the pages you open, such as cookies, so look at it before you share it.
+It writes `api-calls.log` in the current folder. Each line has the time in seconds, the number of the page or iframe, the call, and its result or error, also an error the page hides. What a call sets off is shown inside it. Together with `SAKA_MISSING_API_LOG=1` it also shows every time a missing feature is looked for. The file can contain private data from the pages you open, such as cookies, so look at it before you share it.
 
 ## License
 

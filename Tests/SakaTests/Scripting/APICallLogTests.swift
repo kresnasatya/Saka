@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import Engine
@@ -79,9 +80,30 @@ struct APICallLogTests {
             frame: page.frame, missingAPIs: MissingAPILog(output: { missing.append($0) }), calls: APICallLog(output: { calls.append($0) })
         )
         js.run(script: "test", code: "btoa('a'); typeof WebTransport; document.fonts; btoa('b'); window.closed; new XMLHttpRequest()")
-        #expect(calls == [
+        #expect(calls.filter({ !$0.hasPrefix("(the same") }) == [
             #"btoa("a") → "YQ==""#, "missing WebTransport", "missing document.fonts", #"btoa("b") → "Yg==""#, "window.closed → false",
             "new XMLHttpRequest() → object",
+        ])
+        #expect(missing == ["WebTransport", "document.fonts"])
+    }
+
+    @Test func startingAWorkerFromABlobIsShownStepByStep() {
+        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+        var calls: [String] = []
+        var missing: [String] = []
+        let js: JSRuntime = JSRuntime(
+            frame: page.frame, missingAPIs: MissingAPILog(output: { missing.append($0) }), calls: APICallLog(output: { calls.append($0) })
+        )
+        js.run(script: "test", code: """
+            typeof WebTransport; document.fonts;
+            var address = URL.createObjectURL(new Blob(['1']));
+            try { new WebTransport(address); } catch (error) {}
+            document.fonts; URL.revokeObjectURL(address);
+        """)
+        let shown: [String] = calls.filter({ !$0.hasPrefix("(the same") })
+        #expect(shown.map({ $0.replacingOccurrences(of: #""blob:[^"]*""#, with: "ADDRESS", options: .regularExpression) }) == [
+            "missing WebTransport", "missing document.fonts", "new Blob(Array(1)) → object", "URL.createObjectURL(object) → ADDRESS",
+            "missing WebTransport", "missing document.fonts", "URL.revokeObjectURL(ADDRESS) → undefined",
         ])
         #expect(missing == ["WebTransport", "document.fonts"])
     }

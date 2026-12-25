@@ -9,10 +9,12 @@ final class MissingAPILog {
     private static let globals: Set<String> = Set((names["window"] ?? "").split(separator: " ").map({ String($0) }))
 
     private let output: (String) -> Void
+    private let calls: APICallLog?
     private var seen: Set<String> = []
     private var isWatching: Bool = false
 
-    init(output: @escaping (String) -> Void) {
+    init(calls: APICallLog? = nil, output: @escaping (String) -> Void) {
+        self.calls = calls
         self.output = output
     }
 
@@ -22,11 +24,7 @@ final class MissingAPILog {
     }
 
     func alsoWriting(to calls: APICallLog?) -> MissingAPILog {
-        guard let calls: APICallLog else { return self }
-        return MissingAPILog(output: { [output] (name: String) -> Void in
-            output(name)
-            calls.note("missing \(name)")
-        })
+        return MissingAPILog(calls: calls, output: output)
     }
 
     var globalWatch: GlobalWatch {
@@ -38,8 +36,9 @@ final class MissingAPILog {
     }
 
     func note(_ name: String) {
-        guard isWatching, seen.insert(name).inserted else { return }
-        output(name)
+        guard isWatching else { return }
+        calls?.note("missing \(name)")
+        if seen.insert(name).inserted { output(name) }
     }
 
     private static func load() -> [String: String] {
