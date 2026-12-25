@@ -690,6 +690,10 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
+        let clock: PageClock = PageClock()
+        engine.define("_timeOrigin", { () -> Double in clock.timeOrigin })
+        engine.define("_performanceNow", { () -> Double in clock.milliseconds })
+
         engine.define("_setLocationHref", {
             [weak self] (raw: String) -> Void in
             MainActor.assumeIsolated({ self?.frame?.navigateToLocation(raw) })

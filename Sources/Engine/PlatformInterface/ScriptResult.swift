@@ -12,6 +12,10 @@ extension Int: ScriptResult {
     var scriptValue: ScriptValue { .number(Double(self)) }
 }
 
+extension Double: ScriptResult {
+    var scriptValue: ScriptValue { .number(self) }
+}
+
 extension String: ScriptResult {
     var scriptValue: ScriptValue { .string(self) }
 }
