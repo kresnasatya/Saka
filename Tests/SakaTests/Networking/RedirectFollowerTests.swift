@@ -70,7 +70,7 @@ import Testing
         let next: HTTPRequest = HTTPRequest(method: "GET", url: URL(string: target)!, headers: HTTPHeaders(), body: nil)
         return await RedirectFollower.follow(
             HTTPRedirect(source: URL(string: source)!, headers: HTTPHeaders(headers), next: next)
-        )
+        )!
     }
 
     private static func forget(_ host: String) async {

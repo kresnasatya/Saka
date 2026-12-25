@@ -47,9 +47,9 @@ private final class RedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable
             headers: HTTPHeaders(newRequest.allHTTPHeaderFields ?? [:]),
             body: newRequest.httpBody
         )
-        let answer: HTTPRequest = await onRedirect(
+        guard let answer: HTTPRequest = await onRedirect(
             HTTPRedirect(source: source, headers: HTTPHeaders(response), next: proposed)
-        )
+        ) else { return nil }
         return Self.apply(answer, replacing: proposed, to: newRequest)
     }
 

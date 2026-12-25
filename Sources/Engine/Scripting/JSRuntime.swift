@@ -88,6 +88,17 @@ class JSRuntime: @unchecked Sendable {
         report("load event", { try engine.run("window.dispatchEvent(new Event(\"load\"))") })
     }
 
+    @MainActor
+    private func finishRequest(_ id: Int, _ response: [String: String]) {
+        guard let frame, let tab = frame.tab else { return }
+        let task: BrowserTask = BrowserTask(name: "finishRequest", priority: .low, measure: tab.browser?.measure) { [weak self] in
+            guard let self, frame.js === self else { return }
+            self.engine.setGlobal("__response", response.scriptValue)
+            self.report("XMLHttpRequest", { try self.engine.run("__finishRequest(\(id), __response)") })
+        }
+        tab.taskRunner.scheduleTask(task)
+    }
+
     private func getHandle(_ node: DOMRef) -> Int {
         let id: NodeID = node.id
         if let handle = nodeToHandle[id] { return handle }
@@ -525,38 +536,6 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_XHRSend", {
-            [weak self] (method: String, url: String, body: String?) -> String in
-            return MainActor.assumeIsolated({
-                guard let self, let frame = self.frame else { return "" }
-                let fullURL: WebURL = frame.url.resolve(url)
-
-                guard frame.allowedRequest(fullURL, for: .connect, by: self.currentScript) else {
-                    print("Cross-origin XHR blocked by CSP")
-                    return ""
-                }
-
-                if fullURL.origin() == frame.url.origin() {
-                    guard let (_, _, _, out) = fullURL.requestSync(payload: body) else { return "" }
-                    return out
-                }
-
-                let origin: String = frame.url.origin()
-                guard
-                    let (_, _, headers, out) = fullURL.requestSync(
-                        payload: body,
-                        extraHeaders: ["Origin": origin]
-                    )
-                else { return "" }
-                let allowed: String = headers["access-control-allow-origin"] ?? ""
-                guard allowed == "*" || allowed == origin else {
-                    print("Cross-origin XHR request not allowed")
-                    return ""
-                }
-                return out
-            })
-        })
-
         engine.define("_requestAnimationFrame", {
             [weak self] () -> Void in
             guard let frame = self?.frame else { return }
@@ -744,6 +723,14 @@ class JSRuntime: @unchecked Sendable {
                 StorageListeners.shared.broadcast(change, kind, from: self)
             }
         ).register()
+
+        ScriptRequestBridge(
+            page: { [weak self] in
+                guard let self, let frame = self.frame else { return nil }
+                return (frame, self.currentScript)
+            },
+            deliver: { [weak self] id, response in self?.finishRequest(id, response) }
+        ).register(on: engine)
 
         CanvasBridge(
             engine: engine,

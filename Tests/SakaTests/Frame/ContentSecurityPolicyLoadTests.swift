@@ -54,16 +54,23 @@ struct ContentSecurityPolicyLoadTests {
         }
     }
 
-    @Test(arguments: [("connect-src 'self'", "body"), ("default-src 'self'; connect-src 'none'", "")])
+    @Test(arguments: [("connect-src 'self'", "body"), ("default-src 'self'; connect-src 'none'", "NetworkError")])
     func scriptRequests(policy: String, expected: String) async throws {
         let page: String = "<html><body><p>x</p></body></html>"
         try await open(page, policy: policy) { tab in
             #expect(tab.rootFrame.js.evaluate("""
                 var x = new XMLHttpRequest();
                 x.open('GET', '/data.txt', false);
-                x.send();
-                x.responseText
+                var got; try { x.send(); got = x.responseText; } catch (e) { got = e.name; }
+                got
             """) == expected)
+            tab.rootFrame.js.run(script: "test", code: """
+                var later = '', y = new XMLHttpRequest();
+                y.onload = function () { later = y.responseText; };
+                y.onerror = function () { later = 'NetworkError'; };
+                y.open('GET', '/data.txt'); y.send();
+            """)
+            #expect(await ScriptedSite.wait({ tab.rootFrame.js.evaluate("later") == expected }))
         }
     }
 

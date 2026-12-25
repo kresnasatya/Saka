@@ -107,7 +107,7 @@ public class WebURL: @unchecked Sendable {
     }
 
     func request(
-        referrer: WebURL? = nil, payload: String? = nil, extraHeaders: [String: String] = [:], bypassingCache: Bool = false
+        referrer: WebURL? = nil, content outgoing: RequestContent = .get, bypassingCache: Bool = false
     ) async throws -> (
         url: WebURL, status: Int, headers: [String: String], content: String
     ) {
@@ -138,27 +138,23 @@ public class WebURL: @unchecked Sendable {
 
         let secureURL: WebURL = await HSTSStore.shared.upgrade(self)
         if secureURL !== self {
-            return try await secureURL.request(
-                referrer: referrer, payload: payload, extraHeaders: extraHeaders, bypassingCache: bypassingCache
-            )
+            return try await secureURL.request(referrer: referrer, content: outgoing, bypassingCache: bypassingCache)
         }
 
-        let method: String = payload != nil ? "POST" : "GET"
-
         let cacheKey: String = toString()
-        if method == "GET" && !bypassingCache {
+        if outgoing.isCacheable && !bypassingCache {
             if let cached = await ResponseCache.shared.get(cacheKey) {
                 return (arrival(at: cached.redirectedTo), cached.status, cached.headers, cached.content)
             }
         }
 
-        let request: HTTPRequest = try await makeHTTPRequest(method: method, referrer: referrer, payload: payload, extraHeaders: extraHeaders)
-        let response: HTTPResponse = try await HTTPExchange.send(request)
+        let request: HTTPRequest = try await makeHTTPRequest(outgoing, referrer: referrer)
+        let response: HTTPResponse = try await HTTPExchange.send(request, for: outgoing)
         let redirectedTo: String? = response.url == request.url ? nil : response.url.absoluteString
         let headers: [String: String] = response.headers.lowercased
         let content: String = String(data: response.body, encoding: .utf8) ?? ""
 
-        if method == "GET" && response.status == 200 {
+        if outgoing.isCacheable && response.status == 200 {
             let cacheControl: String = headers["cache-control"] ?? ""
             if cacheControl.contains("no-store") {
 
@@ -207,7 +203,7 @@ public class WebURL: @unchecked Sendable {
         return final
     }
 
-    func makeHTTPRequest(method: String, referrer: WebURL?, payload: String?, extraHeaders: [String: String]) async throws -> HTTPRequest {
+    func makeHTTPRequest(_ content: RequestContent, referrer: WebURL?) async throws -> HTTPRequest {
         var components: URLComponents = Foundation.URLComponents()
         components.scheme = scheme
         components.host = host
@@ -228,22 +224,24 @@ public class WebURL: @unchecked Sendable {
                 "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.3 Safari/605.1.15",
             "Accept-Encoding": "gzip",
         ])
-        for (name, value) in extraHeaders {
+        for (name, value) in content.headers.values {
             headers[name] = value
         }
         if let referrer: WebURL {
             headers["Referer"] = referrer.toString()
         }
-        if let cookie: String = await CookieJar.shared.header(for: self, method: method, referrerHost: referrer?.host) {
+        if content.credentials.allows(self),
+            let cookie: String = await CookieJar.shared.header(for: self, method: content.method, referrerHost: referrer?.host)
+        {
             headers["Cookie"] = cookie
         }
 
-        let body: Data? = payload.map({ (text: String) -> Data in Data(text.utf8) })
+        let body: Data? = content.body.map({ (text: String) -> Data in Data(text.utf8) })
         if let body: Data {
             headers["Content-Length"] = "\(body.count)"
         }
 
-        return HTTPRequest(method: method, url: foundationURL, headers: headers, body: body)
+        return HTTPRequest(method: content.method, url: foundationURL, headers: headers, body: body)
     }
 
     func requestRawBytes(referrer: WebURL? = nil) async throws -> (status: Int, headers: [String: String], data: Data) {
@@ -265,25 +263,13 @@ public class WebURL: @unchecked Sendable {
             return try await secureURL.requestRawBytes(referrer: referrer)
         }
 
-        let request: HTTPRequest = try await makeHTTPRequest(method: "GET", referrer: referrer, payload: nil, extraHeaders: [:])
+        let request: HTTPRequest = try await makeHTTPRequest(.get, referrer: referrer)
         let response: HTTPResponse = try await HTTPExchange.send(request)
         return (response.status, response.headers.lowercased, response.body)
     }
 
-    func requestSync(payload: String? = nil, extraHeaders: [String: String] = [:]) -> (
-        url: WebURL, status: Int, headers: [String: String], content: String
-    )? {
-        final class ResultBox: @unchecked Sendable {
-            var value: (url: WebURL, status: Int, headers: [String: String], content: String)?
-        }
-        let box: ResultBox = ResultBox()
-        let semaphore: DispatchSemaphore = DispatchSemaphore(value: 0)
-        Task {
-            box.value = try? await self.request(payload: payload, extraHeaders: extraHeaders)
-            semaphore.signal()
-        }
-        semaphore.wait()
-        return box.value
+    func requestSync() -> (url: WebURL, status: Int, headers: [String: String], content: String)? {
+        return BlockingCall.run({ try await self.request() })
     }
 
     public func toString() -> String {
@@ -360,5 +346,11 @@ public class WebURL: @unchecked Sendable {
 
     func origin() -> String {
         return "\(scheme)://\(host):\(port)"
+    }
+
+    // HTML §7.1.1 "serialization of an origin": a default port is left out.
+    var serializedOrigin: String {
+        guard scheme == "http" || scheme == "https" else { return "null" }
+        return usesDefaultPort ? "\(scheme)://\(host)" : "\(scheme)://\(host):\(port)"
     }
 }

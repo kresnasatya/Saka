@@ -7,6 +7,7 @@ final class LocalPageServer: @unchecked Sendable {
         case redirect(String)
         case canonicalHost(String, page: String, cookies: [String] = [])
         case signIn(cookie: String, page: String)
+        case answer(status: Int, headers: [String: String], body: String)
         case hangUp
         case silence
     }
@@ -18,6 +19,7 @@ final class LocalPageServer: @unchecked Sendable {
 
     private struct Incoming {
         let request: Request
+        let head: String
         let host: String
         let cookie: String?
     }
@@ -33,6 +35,7 @@ final class LocalPageServer: @unchecked Sendable {
     private var traffic: Traffic = Traffic()
 
     var requests: [Request] { lock.withLock({ traffic.incoming.map(\.request) }) }
+    var heads: [String] { lock.withLock({ traffic.incoming.map(\.head) }) }
     var cookies: [String?] { lock.withLock({ traffic.incoming.map(\.cookie) }) }
     var secureAttempts: Int { lock.withLock({ traffic.tlsAttempts }) }
 
@@ -103,6 +106,8 @@ final class LocalPageServer: @unchecked Sendable {
             connection.receive(minimumIncompleteLength: 1, maximumLength: 1, completion: { (_, _, _, _) in connection.cancel() })
         case .page(let html):
             sendPage(html, cookies: [], on: connection)
+        case .answer(let status, let headers, let body):
+            sendAnswer(status, headers: headers, body: Data(body.utf8), on: connection)
         case .redirect(let location):
             sendRedirect(to: location, cookies: [], on: connection)
         case .canonicalHost(let canonical, let html, let cookies):
@@ -124,6 +129,12 @@ final class LocalPageServer: @unchecked Sendable {
         let body: Data = Data(html.utf8)
         let head: String =
             "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: \(body.count)\r\n\(Self.setCookieLines(cookies))Connection: close\r\n\r\n"
+        send(Data(head.utf8) + body, on: connection)
+    }
+
+    private func sendAnswer(_ status: Int, headers: [String: String], body: Data, on connection: NWConnection) {
+        let lines: String = headers.map({ (name: String, value: String) -> String in "\(name): \(value)\r\n" }).joined()
+        let head: String = "HTTP/1.1 \(status) Answer\r\n\(lines)Content-Length: \(body.count)\r\nConnection: close\r\n\r\n"
         send(Data(head.utf8) + body, on: connection)
     }
 
@@ -158,7 +169,7 @@ final class LocalPageServer: @unchecked Sendable {
         let body: Data = data[end.upperBound...]
         guard body.count >= length else { return nil }
         let request: Request = Request(method: method, body: String(decoding: body.prefix(length), as: UTF8.self))
-        return Incoming(request: request, host: headerValue("host", in: lines) ?? "", cookie: headerValue("cookie", in: lines))
+        return Incoming(request: request, head: head, host: headerValue("host", in: lines) ?? "", cookie: headerValue("cookie", in: lines))
     }
 
     private static func headerValue(_ name: String, in lines: [Substring]) -> String? {

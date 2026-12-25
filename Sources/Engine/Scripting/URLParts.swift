@@ -13,7 +13,6 @@ enum URLParts {
         let queryStart: String.Index = url.path.firstIndex(of: "?") ?? url.path.endIndex
         let search: String = String(url.path[queryStart...])
         let fragment: String = url.fragment ?? ""
-        let isHTTP: Bool = url.scheme == "http" || url.scheme == "https"
         return [
             "href": url.toString(),
             "protocol": url.scheme + ":",
@@ -23,7 +22,7 @@ enum URLParts {
             "pathname": String(url.path[..<queryStart]),
             "search": search == "?" ? "" : search,
             "hash": fragment.isEmpty ? "" : "#" + fragment,
-            "origin": isHTTP ? url.scheme + "://" + host : "null",
+            "origin": url.serializedOrigin,
         ]
     }
 

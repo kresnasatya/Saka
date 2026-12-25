@@ -27,7 +27,7 @@ import Testing
                 headers: HTTPHeaders(["Set-Cookie": "s=hop"]),
                 next: Self.request("https://\(host)/next")
             )
-            return Self.response(to: await onRedirect(redirect), headers: [:])
+            return Self.response(to: try #require(await onRedirect(redirect)), headers: [:])
         })
 
         let response: HTTPResponse = try await HTTPExchange.send(Self.request("https://\(host)/"), over: transport)

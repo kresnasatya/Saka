@@ -292,7 +292,7 @@ class Frame {
         let target: WebURL = await HSTSStore.shared.upgrade(url)
         do {
             let response: (url: WebURL, status: Int, headers: [String: String], content: String) =
-                try await target.request(referrer: referrer, payload: payload, bypassingCache: bypassingCache)
+                try await target.request(referrer: referrer, content: RequestContent(payload: payload), bypassingCache: bypassingCache)
             return (response.url, .success((response.status, response.headers, response.content)))
         } catch {
             return (target, .failure(error))
@@ -700,7 +700,7 @@ class Frame {
         }
     }
 
-    private func effectiveReferrer(for targetURL: WebURL) -> WebURL? {
+    func effectiveReferrer(for targetURL: WebURL) -> WebURL? {
         switch state.document.resources.network.referrerPolicy {
         case "no-referrer":
             return nil
