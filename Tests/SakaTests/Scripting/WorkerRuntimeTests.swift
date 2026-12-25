@@ -116,6 +116,18 @@ struct WorkerRuntimeTests {
         worker.stop()
     }
 
+    // MARK: - Missing features
+
+    @Test func whatAWorkerLooksForInVainIsNamed() async {
+        let log: Log = Log()
+        let missing: Log = Log()
+        let worker: WorkerRuntime = WorkerRuntime(settings: Self.settings(), output: { log.add($0) })
+        worker.start("typeof WebTransport; typeof atob; typeof WebTransport; postMessage('done');", missingAPIs: MissingAPILog(output: { missing.add(.message($0)) }))
+        #expect(await log.wait(for: 1))
+        #expect(missing.data == ["WebTransport"])
+        worker.stop()
+    }
+
     // MARK: - The end
 
     @Test func closeEndsItAfterTheCurrentTask() async {

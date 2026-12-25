@@ -15,14 +15,16 @@ final class WorkerRuntime: @unchecked Sendable {
 
     // MARK: - From the page
 
-    func start(_ code: String) {
+    func start(_ code: String, missingAPIs: MissingAPILog? = nil) {
+        let log: MissingAPILog? = missingAPIs ?? MissingAPILog.ifEnabled(page: "worker " + settings.address.toString())
         thread.start(atEnd: { [self] in
             engine = nil
             BlobURLStore.shared.removeAll(of: self)
             output(.ended)
         })
         thread.perform({ [self] in
-            makeEngine()
+            makeEngine(watching: log?.globalWatch)
+            log?.start()
             run(code, source: settings.address.toString())
         })
     }
@@ -42,8 +44,8 @@ final class WorkerRuntime: @unchecked Sendable {
 
     // MARK: - On the thread
 
-    private func makeEngine() {
-        let engine: any ScriptEngine = PlatformServices.backend.makeScriptEngine()
+    private func makeEngine(watching watch: GlobalWatch?) {
+        let engine: any ScriptEngine = PlatformServices.backend.makeScriptEngine(watching: watch)
         self.engine = engine
         ScriptBasicsBridge().register(on: engine)
         WorkerTimers(run: { [weak self] (code: String) -> Void in
