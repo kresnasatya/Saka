@@ -115,7 +115,7 @@ var __startCallLog = (function () {
     watch(history, named("history"));
     [["event", Event], ["request", XMLHttpRequest], ["performance", Performance], ["crypto", Crypto], ["storage", Storage], ["port", MessagePort],
       ["canvas", CanvasRenderingContext2D], ["encoder", TextEncoder], ["decoder", TextDecoder], ["classList", DOMTokenList], ["blob", Blob],
-      ["worker", Worker]].forEach(function (pair) {
+      ["worker", Worker], ["stream", ReadableStream], ["reader", ReadableStreamDefaultReader]].forEach(function (pair) {
       watch(pair[1].prototype, named(pair[0]));
     });
     watch(URL, named("URL"));

@@ -44,6 +44,7 @@ let package = Package(
                 .process("Resources/message-ports.js"),
                 .process("Resources/structured-data.js"),
                 .process("Resources/text-encoding.js"),
+                .process("Resources/streams.js"),
                 .process("Resources/blob.js"),
                 .process("Resources/windows.js"),
                 .process("Resources/workers.js"),

@@ -5,7 +5,7 @@ import Foundation
 enum RuntimeScripts {
     static let shared: [String] = [
         "globals", "events", "console", "base64", "url", "crypto", "performance", "timers", "string-compilation", "message-ports",
-        "structured-data", "text-encoding", "blob",
+        "structured-data", "text-encoding", "streams", "blob",
     ]
     static let page: [String] = ["requests", "nodes", "page-events", "runtime", "windows", "workers"]
     static let worker: [String] = ["worker-scope"]

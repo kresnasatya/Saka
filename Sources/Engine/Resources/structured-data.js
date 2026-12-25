@@ -40,7 +40,7 @@ var __structured = (function () {
   }
 
   function isPlatformObject(value) {
-    return value instanceof EventTarget || __eventStates.has(value) || __isPageObject(value);
+    return value instanceof EventTarget || __eventStates.has(value) || __streams.has(value) || __isPageObject(value);
   }
 
   function kindOf(value) {
