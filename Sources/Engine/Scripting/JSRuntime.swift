@@ -15,6 +15,7 @@ class JSRuntime: @unchecked Sendable {
         self.engine = profiler.measure("jsc.context", { PlatformServices.backend.makeScriptEngine() })
         profiler.measure("jsc.callbacks", { registerCallbacks() })
         profiler.measure("jsc.runtime", { loadRuntime() })
+        if RejectionLog.isEnabled { logRejections() }
         MainActor.assumeIsolated({ StorageListeners.shared.add(self) })
     }
 
@@ -33,18 +34,18 @@ class JSRuntime: @unchecked Sendable {
     // HTML §4.12.1.1 "execute the script element": currentScript is the script element
     // while it runs, then goes back to its old value, so a script started inside another
     // one (appendChild of a <script src>) hands it back to the outer script.
-    func run(script: String, code: String, element: NodeID? = nil) {
+    func run(script: String, code: String, element: NodeID? = nil, source: String? = nil) {
         let outer: NodeID? = currentScript
         currentScript = element
         defer { currentScript = outer }
-        report(script, { try engine.run(code) })
+        report(script, { try engine.run(code, source: source) })
     }
 
     private func report(_ script: String, _ body: () throws -> Void) {
         do {
             try body()
         } catch let error as ScriptError {
-            print("Script", script, "crashed:", error.message)
+            print(ScriptErrorReport(script: script, error: error).text)
         } catch {
             print("Script", script, "crashed:", error)
         }
@@ -157,6 +158,11 @@ class JSRuntime: @unchecked Sendable {
     private func registerCallbacks() {
         engine.define("_log", {
             (msg: String) -> Void in print(msg)
+        })
+
+        engine.define("_reportException", {
+            (script: String, message: String, stack: String?) -> Void in
+            print(ScriptErrorReport(script: script, error: ScriptError(message: message, stack: stack)).text)
         })
 
         engine.define("_querySelectorAll", {
@@ -559,7 +565,9 @@ class JSRuntime: @unchecked Sendable {
 
         engine.define("__runTimerCode", {
             [weak self] (code: String) -> Void in
-            self?.run(script: "timer string", code: code)
+            guard let self else { return }
+            let source: String? = MainActor.assumeIsolated({ self.frame?.url?.toString() })
+            self.run(script: "timer string", code: code, source: source)
         })
 
         engine.define("__setTimeout", {
@@ -863,16 +871,24 @@ class JSRuntime: @unchecked Sendable {
         report("defineIDs", { try engine.run("__defineIDs()") })
     }
 
+    func logRejections() {
+        runResource("rejection-log")
+    }
+
     private func loadRuntime() {
+        runResource("runtime")
+    }
+
+    private func runResource(_ name: String) {
         let source: String? = profiler.measure("jsc.runtimeHead", {
-            guard let url = EngineResources.bundle.url(forResource: "runtime", withExtension: "js") else { return nil }
+            guard let url = EngineResources.bundle.url(forResource: name, withExtension: "js") else { return nil }
             return try? String(contentsOf: url, encoding: .utf8)
         })
-        guard let source else { fatalError("runtime.js not found in bundle") }
+        guard let source else { fatalError("\(name).js not found in bundle") }
         do {
             try profiler.measure("jsc.runtimeEval", { try engine.run(source) })
         } catch {
-            fatalError("runtime.js failed to evaluate: \(error)")
+            fatalError("\(name).js failed to evaluate: \(error)")
         }
     }
 }

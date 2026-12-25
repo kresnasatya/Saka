@@ -16,16 +16,19 @@ final class JSCScriptEngine: ScriptEngine {
         JSGlobalContextRelease(context)
     }
 
-    func evaluate(_ code: String, as type: ScriptValueType) throws -> ScriptValue {
+    func evaluate(_ code: String, as type: ScriptValueType, source: String?) throws -> ScriptValue {
         let values: JSCValueConverter = JSCValueConverter(context: context)
         var exception: JSValueRef? = nil
-        let result: JSValueRef? = JSCValueConverter.withJSString(code, { JSEvaluateScript(context, $0, nil, nil, 1, &exception) })
+        let result: JSValueRef? = JSCValueConverter.withJSString(code, { (script: JSStringRef) -> JSValueRef? in
+            guard let source: String else { return JSEvaluateScript(context, script, nil, nil, 1, &exception) }
+            return JSCValueConverter.withJSString(source, { JSEvaluateScript(context, script, nil, $0, 1, &exception) })
+        })
         if exception == nil, let result: JSValueRef,
             let value: ScriptValue = values.read(result, as: type, exception: &exception)
         {
             return value
         }
-        throw ScriptError(message: exception.map({ values.describe($0) }) ?? "unknown error")
+        throw exception.map({ values.error($0) }) ?? ScriptError(message: "unknown error", stack: nil)
     }
 
     func setGlobal(_ name: String, _ value: ScriptValue) {

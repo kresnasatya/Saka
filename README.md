@@ -111,6 +111,16 @@ swift run SakaHeadless "file://$PWD/www/bench/large.html" \
 
 For timing numbers, build in release mode first (`swift build -c release`) and run `.build/release/SakaHeadless` directly. See [profiling.md](profiling.md) for how to read the trace.
 
+### Finding script errors
+
+An error in a page script is printed with the file and line it came from. A promise that fails without anything handling it is not printed by default. Turn that on with:
+
+```bash
+SAKA_REJECTION_LOG=1 swift run Saka
+```
+
+Use it only for debugging: it replaces the page's `Promise`, which changes the order in which some code after `await` runs. It cannot see an `async` function that fails when nothing uses its result.
+
 ## License
 
 Saka is released under the [MIT License](LICENSE). Third-party code, images, and fonts keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The images and videos in the slide deck are not covered by the MIT License.

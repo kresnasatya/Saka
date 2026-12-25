@@ -26,8 +26,28 @@ struct JSCValueConverter {
         }
     }
 
-    func describe(_ exception: JSValueRef) -> String {
-        return string(exception, exception: nil) ?? "unknown error"
+    func error(_ exception: JSValueRef) -> ScriptError {
+        return ScriptError(message: string(exception, exception: nil) ?? "unknown error", stack: stack(of: exception))
+    }
+
+    private func stack(of exception: JSValueRef) -> String? {
+        guard JSValueIsObject(context, exception), let object: JSObjectRef = JSValueToObject(context, exception, nil) else { return nil }
+        if let stack: String = text("stack", of: object) { return stack }
+        guard let source: String = text("sourceURL", of: object),
+            let line: JSValueRef = property("line", of: object), JSValueIsNumber(context, line)
+        else { return nil }
+        return string(line, exception: nil).map({ "\(source):\($0)" })
+    }
+
+    private func text(_ name: String, of object: JSObjectRef) -> String? {
+        guard let value: JSValueRef = property(name, of: object), JSValueIsString(context, value) else { return nil }
+        return string(value, exception: nil)
+    }
+
+    private func property(_ name: String, of object: JSObjectRef) -> JSValueRef? {
+        var thrown: JSValueRef? = nil
+        let value: JSValueRef? = Self.withJSString(name, { JSObjectGetProperty(context, object, $0, &thrown) })
+        return thrown == nil ? value : nil
     }
 
     private func isMissing(_ value: JSValueRef) -> Bool {

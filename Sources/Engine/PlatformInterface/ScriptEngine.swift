@@ -1,18 +1,18 @@
 // MARK: - ScriptEngine
 
 package protocol ScriptEngine: AnyObject {
-    func evaluate(_ code: String, as type: ScriptValueType) throws -> ScriptValue
+    func evaluate(_ code: String, as type: ScriptValueType, source: String?) throws -> ScriptValue
     func setGlobal(_ name: String, _ value: ScriptValue)
     func setFunction(_ name: String, parameters: [ScriptValueType], _ body: @escaping ([ScriptValue]) -> ScriptValue)
 }
 
 extension ScriptEngine {
-    func run(_ code: String) throws {
-        _ = try evaluate(code, as: .nothing)
+    func run(_ code: String, source: String? = nil) throws {
+        _ = try evaluate(code, as: .nothing, source: source)
     }
 
     func evaluate<T: ScriptArgument>(_ code: String) throws -> T {
-        return T(scriptValue: try evaluate(code, as: T.scriptType))
+        return T(scriptValue: try evaluate(code, as: T.scriptType, source: nil))
     }
 
     func define<each A: ScriptArgument, R: ScriptResult>(_ name: String, _ body: @escaping (repeat each A) -> R) {

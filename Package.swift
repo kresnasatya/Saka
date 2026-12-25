@@ -29,6 +29,7 @@ let package = Package(
             name: "Engine",
             resources: [
                 .process("Resources/runtime.js"),
+                .process("Resources/rejection-log.js"),
                 .process("Resources/browser.css"),
                 .process("Resources/Broken_Image.png"),
                 .process("Resources/tlds-alpha-by-domain.txt"),

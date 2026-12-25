@@ -24,8 +24,10 @@ package enum ScriptValueType {
 
 package struct ScriptError: Error, Equatable {
     package let message: String
+    package let stack: String?
 
-    package init(message: String) {
+    package init(message: String, stack: String?) {
         self.message = message
+        self.stack = stack
     }
 }

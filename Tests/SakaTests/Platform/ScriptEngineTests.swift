@@ -19,12 +19,39 @@ import Testing
         #expect(try text("undefined") == "undefined")
     }
 
+    private func failure(_ code: String, source: String? = nil) -> ScriptError? {
+        return #expect(throws: ScriptError.self) { try engine.run(code, source: source) }
+    }
+
     @Test func thrownErrorsCarryTheirMessageAndLeaveTheEngineUsable() throws {
-        #expect(throws: ScriptError(message: "TypeError: broken")) {
-            try engine.run("throw new TypeError('broken')")
-        }
-        #expect(throws: ScriptError.self) { try engine.run("this is not a script") }
+        #expect(failure("throw new TypeError('broken')")?.message == "TypeError: broken")
+        #expect(failure("this is not a script") != nil)
         #expect(try text("'still ' + 'works'") == "still works")
+    }
+
+    @Test func anErrorSaysWhichScriptAndLineItCameFrom() throws {
+        try engine.run("function broken() {\n  null.x;\n}", source: "https://a.test/a.js")
+        let stack: String = try #require(failure("\nbroken()", source: "https://a.test/b.js")?.stack)
+        let calls: [Substring] = stack.split(separator: "\n")
+
+        #expect(calls.count == 2)
+        #expect(calls.first?.hasPrefix("broken@https://a.test/a.js:2:") == true)
+        #expect(calls.last?.contains("@https://a.test/b.js:2:") == true)
+    }
+
+    @Test func aScriptThatCannotBeReadSaysWhere() {
+        #expect(failure("var a = 1;\nvar b = ;", source: "https://a.test/a.js")?.stack == "https://a.test/a.js:2")
+    }
+
+    @Test(arguments: [
+        "throw 'text'", "throw null", "throw undefined", "throw { stack: 5 }", "throw { get stack() { throw 1; } }",
+        "throw Object.create(null)",
+    ])
+    func aThrownValueWithoutAStackIsStillReported(code: String) throws {
+        let error: ScriptError = try #require(failure(code, source: "https://a.test/a.js"))
+        #expect(error.stack == nil)
+        #expect(!error.message.isEmpty)
+        #expect(try text("'still works'") == "still works")
     }
 
     @Test(arguments: [
@@ -78,9 +105,7 @@ import Testing
     @Test func argumentThatThrowsStopsTheCall() throws {
         var calls: Int = 0
         engine.define("take", { (_: String) -> Void in calls += 1 })
-        #expect(throws: ScriptError(message: "Error: no")) {
-            try engine.run("take({ toString: function () { throw new Error('no'); } })")
-        }
+        #expect(failure("take({ toString: function () { throw new Error('no'); } })")?.message == "Error: no")
         #expect(calls == 0)
     }
 

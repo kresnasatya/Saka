@@ -476,8 +476,9 @@ class Frame {
                 js.dispatchError(element.ref)
                 continue
             }
-            js.run(script: script.url.toString(), code: script.body, element: element.id)
-            state.document.resources.scripts.loaded.insert(script.url.toString())
+            let address: String = script.url.toString()
+            js.run(script: address, code: script.body, element: element.id, source: address)
+            state.document.resources.scripts.loaded.insert(address)
             js.dispatchLoad(element.ref)
         }
 
@@ -489,7 +490,7 @@ class Frame {
             let code: String = scriptNode.children.compactMap({ $0.text }).map(\.text).joined()
             let kind: InlineScriptKind = .element(nonce: dom.nonce(of: scriptNode.id))
             guard !code.isEmpty, allowsInline(code, as: kind, by: scriptNode.id) else { continue }
-            js.run(script: "inline", code: code, element: scriptNode.id)
+            js.run(script: "inline", code: code, element: scriptNode.id, source: url.toString())
         }
 
         setNeedsRender()
@@ -810,8 +811,9 @@ class Frame {
         guard let (_, status, headers, body) = scriptURL.requestSync(),
             BrowserTab.isExecutableScript(status: status, headers: headers, url: scriptURL)
         else { return false }
-        state.document.resources.scripts.loaded.insert(scriptURL.toString())
-        js.run(script: scriptURL.toString(), code: body, element: element.id)
+        let address: String = scriptURL.toString()
+        state.document.resources.scripts.loaded.insert(address)
+        js.run(script: address, code: body, element: element.id, source: address)
         return true
     }
 

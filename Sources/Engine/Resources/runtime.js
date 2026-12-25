@@ -8,6 +8,14 @@ function __consoleText(value) {
   }
 }
 
+function __stackText(error) {
+  try {
+    return typeof error.stack === "string" ? error.stack : null;
+  } catch (unreadable) {
+    return null;
+  }
+}
+
 // Console Standard §2.1: a call without arguments prints nothing.
 function __consoleMethod(prefix) {
   return function () {
@@ -619,7 +627,7 @@ function __fireRequestEvent(request, type) {
       if (typeof listener === "function") listener.call(request, event);
       else if (listener) listener.handleEvent(event);
     } catch (error) {
-      _log("Script XMLHttpRequest crashed: " + __consoleText(error));
+      _reportException("XMLHttpRequest", __consoleText(error), __stackText(error));
     }
   });
 }
