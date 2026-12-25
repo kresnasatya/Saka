@@ -824,6 +824,16 @@ location.toString = function () {
   return this.href;
 };
 
+// HTML §7.2.4: assigning to document.location navigates, like assigning to its href.
+Object.defineProperty(document, "location", {
+  get: function () {
+    return location;
+  },
+  set: function (value) {
+    location.href = value;
+  },
+});
+
 var history = {};
 var __historyState = null;
 
