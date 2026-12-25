@@ -34,7 +34,10 @@
     else note("element", name);
   });
   [["document", document], ["event", Event.prototype], ["request", XMLHttpRequest.prototype], ["performance", Performance.prototype],
-    ["crypto", Crypto.prototype], ["location", location], ["history", history], ["canvas", CanvasRenderingContext2D.prototype]].forEach(function (pair) {
+    ["crypto", Crypto.prototype], ["location", location], ["history", history], ["canvas", CanvasRenderingContext2D.prototype],
+    ["stream", ReadableStream.prototype], ["ReadableStream", ReadableStream], ["reader", ReadableStreamDefaultReader.prototype], ["blob", Blob.prototype],
+    ["URL", URL], ["url", URL.prototype], ["worker", Worker.prototype], ["port", MessagePort.prototype], ["encoder", TextEncoder.prototype],
+    ["decoder", TextDecoder.prototype]].forEach(function (pair) {
     watch(pair[1], function (name) { note(pair[0], name); });
   });
 })();

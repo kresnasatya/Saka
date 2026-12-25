@@ -14,6 +14,9 @@ struct MissingAPILogTests {
         ("performance.measure", "performance.measure"), ("crypto.subtle", "crypto.subtle"), ("history.scrollRestoration", "history.scrollRestoration"),
         ("location.ancestorOrigins", "location.ancestorOrigins"), ("new XMLHttpRequest().upload", "request.upload"),
         ("document.createElement('canvas').getContext('2d').createConicGradient", "canvas.createConicGradient"),
+        ("typeof ReadableStream.prototype.pipeTo", "stream.pipeTo"), ("'pipeThrough' in new ReadableStream()", "stream.pipeThrough"),
+        ("window.ReadableStream.from", "ReadableStream.from"), ("new Blob().textStream", "blob.textStream"), ("URL.canParse", "URL.canParse"),
+        ("new URL('https://a.example/').searchParams", "url.searchParams"),
     ])
     func aMissingFeatureIsNamedOnce(code: String, expected: String) {
         #expect(reports("\(code); \(code)") == [expected])
@@ -22,7 +25,8 @@ struct MissingAPILogTests {
     @Test(arguments: [
         "window._cf_chl_opt", "typeof jQuery", "document.body.myData", "'myData' in document", "document.body.checked", "document.body[Symbol.iterator]",
         "typeof JSON + typeof WebAssembly + typeof Event", "document.body.innerHTML; document.cookie; window.parent; location.href; new Event('x').type",
-        "document.getElementById('x')", "document.body.onclick",
+        "document.getElementById('x')", "document.body.onclick", "new ReadableStream().getReader().closed; new Blob(['a']).stream().tee(); new URL('https://a.example/').href",
+        "URL.revokeObjectURL(URL.createObjectURL(new Blob())); URL.name; new TextDecoder().decode(new TextEncoder().encode('a'))", "ReadableStream.prototype.mine",
     ])
     func whatIsNotStandardOrNotMissingIsLeftOut(code: String) {
         #expect(reports(code) == [])

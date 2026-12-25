@@ -11,6 +11,16 @@ crypto getRandomValues randomUUID subtle
 location ancestorOrigins assign hash host hostname href origin pathname port protocol reload replace search
 history back forward go length pushState replaceState scrollRestoration state
 canvas arc arcTo beginPath bezierCurveTo canvas clearRect clip closePath createConicGradient createImageData createLinearGradient createPattern createRadialGradient direction drawFocusIfNeeded drawImage ellipse fill fillRect fillStyle fillText filter font fontKerning fontStretch fontVariantCaps getContextAttributes getImageData getLineDash getTransform globalAlpha globalCompositeOperation imageSmoothingEnabled imageSmoothingQuality isContextLost isPointInPath isPointInStroke lang letterSpacing lineCap lineDashOffset lineJoin lineTo lineWidth measureText miterLimit moveTo putImageData quadraticCurveTo rect reset resetTransform restore rotate roundRect save scale setLineDash setTransform shadowBlur shadowColor shadowOffsetX shadowOffsetY stroke strokeRect strokeStyle strokeText textAlign textBaseline textRendering transform translate wordSpacing
+stream cancel getReader locked pipeThrough pipeTo tee values
+ReadableStream from
+reader cancel closed read releaseLock
+blob arrayBuffer bytes size slice stream text textStream type
+URL canParse createObjectURL parse revokeObjectURL
+url hash host hostname href origin password pathname port protocol search searchParams toJSON username
+worker onerror onmessage onmessageerror postMessage terminate
+port close onmessage onmessageerror postMessage start
+encoder encode encodeInto encoding
+decoder decode encoding fatal ignoreBOM
 <html> version
 <title> text
 <base> href target
