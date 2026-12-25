@@ -34,6 +34,8 @@ let package = Package(
                 .process("Resources/structured-data.js"),
                 .process("Resources/windows.js"),
                 .process("Resources/rejection-log.js"),
+                .process("Resources/missing-api-log.js"),
+                .process("Resources/web-api-names.txt"),
                 .process("Resources/browser.css"),
                 .process("Resources/Broken_Image.png"),
                 .process("Resources/tlds-alpha-by-domain.txt"),

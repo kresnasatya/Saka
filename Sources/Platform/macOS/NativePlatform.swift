@@ -21,8 +21,8 @@ private struct MacOSBackend: PlatformBackend {
         return CGBitmapSurface(size: size, target: target)
     }
 
-    func makeScriptEngine() -> any ScriptEngine {
-        return JSCScriptEngine()
+    func makeScriptEngine(watching watch: GlobalWatch?) -> any ScriptEngine {
+        return JSCScriptEngine(watching: watch)
     }
 
     func digest(_ data: Data, using algorithm: DigestAlgorithm) -> Data {

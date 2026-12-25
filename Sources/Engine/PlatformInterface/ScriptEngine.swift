@@ -5,10 +5,14 @@ package protocol ScriptEngine: AnyObject {
     func setGlobal(_ name: String, _ value: ScriptValue)
     func setFunction(_ name: String, parameters: [ScriptValueType], _ body: @escaping ([ScriptValue]) -> ScriptValue)
 
-    func makeRelated() -> any ScriptEngine
+    func makeRelated(watching: GlobalWatch?) -> any ScriptEngine
 }
 
 extension ScriptEngine {
+    func makeRelated() -> any ScriptEngine {
+        return makeRelated(watching: nil)
+    }
+
     func run(_ code: String, source: String? = nil) throws {
         _ = try evaluate(code, as: .nothing, source: source)
     }

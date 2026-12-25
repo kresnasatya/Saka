@@ -121,6 +121,14 @@ SAKA_REJECTION_LOG=1 swift run Saka
 
 Use it only for debugging: it replaces the page's `Promise`, which changes the order in which some code after `await` runs. It cannot see an `async` function that fails when nothing uses its result.
 
+To see which web features a page looks for but Saka does not have, use:
+
+```bash
+SAKA_MISSING_API_LOG=1 swift run Saka
+```
+
+Each one is printed once per page, such as `TextEncoder`, `document.fonts` or `<video>.canPlayType`. A page often looks for features it can do without, so the list shows candidates, not causes. It does not show what is inside a missing feature (`navigator` but not `navigator.userAgent`), or a feature that exists but works wrongly. A name the page defines itself, by assigning to it, is also printed.
+
 ## License
 
 Saka is released under the [MIT License](LICENSE). Third-party code, images, and fonts keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The images and videos in the slide deck are not covered by the MIT License.

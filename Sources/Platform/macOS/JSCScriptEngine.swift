@@ -6,18 +6,18 @@ import JavaScriptCore
 final class JSCScriptEngine: ScriptEngine {
     private let context: JSGlobalContextRef
 
-    init() {
+    init(watching watch: GlobalWatch?) {
         let group: JSContextGroupRef = JSContextGroupCreate()
-        self.context = JSGlobalContextCreateInGroup(group, nil)
+        self.context = JSCGlobalWatcher.makeContext(in: group, watching: watch)
         JSContextGroupRelease(group)
     }
 
-    private init(relatedTo other: JSCScriptEngine) {
-        self.context = JSGlobalContextCreateInGroup(JSContextGetGroup(other.context), nil)
+    private init(relatedTo other: JSCScriptEngine, watching watch: GlobalWatch?) {
+        self.context = JSCGlobalWatcher.makeContext(in: JSContextGetGroup(other.context), watching: watch)
     }
 
-    func makeRelated() -> any ScriptEngine {
-        return JSCScriptEngine(relatedTo: self)
+    func makeRelated(watching watch: GlobalWatch?) -> any ScriptEngine {
+        return JSCScriptEngine(relatedTo: self, watching: watch)
     }
 
     func global(readableFrom reader: JSContextRef) -> JSObjectRef? {

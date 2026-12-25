@@ -46,6 +46,14 @@ A computer operator using the Hypertext Editing System in 1969.
 - License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Changes: converted from JSON to one name per line
 
+### Names of web features
+
+- File: `Sources/Engine/Resources/web-api-names.txt`
+- Source: Webref, https://github.com/w3c/webref
+- Copyright (c) 2020 World Wide Web Consortium
+- License: MIT, see [LICENSE](LICENSE)
+- Changes: only the names were kept, one line for each kind of object
+
 ## Slide deck
 
 Everything in this section is in `browser-engine-is-hard-2026/`. The engine does not use it.

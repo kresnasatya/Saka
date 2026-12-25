@@ -1,0 +1,73 @@
+import Testing
+
+@testable import Engine
+
+@Suite(.serialized)
+@MainActor
+struct MissingAPILogTests {
+    @Test(arguments: [
+        ("typeof WebTransport", "WebTransport"), ("window.WebTransport", "WebTransport"), ("'WebTransport' in window", "WebTransport"),
+        ("try { new WebTransport(); } catch (error) {}", "WebTransport"), ("(0, eval)('typeof WebTransport')", "WebTransport"),
+        ("document.fonts", "document.fonts"), ("'fonts' in document", "document.fonts"),
+        ("document.body.computedStyleMap", "<body>.computedStyleMap"), ("document.createElement('video').canPlayType", "<video>.canPlayType"),
+        ("document.body.firstChild.splitText", "text.splitText"), ("new Event('x').getModifierState", "event.getModifierState"),
+        ("performance.measure", "performance.measure"), ("crypto.subtle", "crypto.subtle"), ("history.scrollRestoration", "history.scrollRestoration"),
+        ("location.ancestorOrigins", "location.ancestorOrigins"), ("new XMLHttpRequest().upload", "request.upload"),
+        ("document.createElement('canvas').getContext('2d').createConicGradient", "canvas.createConicGradient"),
+    ])
+    func aMissingFeatureIsNamedOnce(code: String, expected: String) {
+        #expect(reports("\(code); \(code)") == [expected])
+    }
+
+    @Test(arguments: [
+        "window._cf_chl_opt", "typeof jQuery", "document.body.myData", "'myData' in document", "document.body.checked", "document.body[Symbol.iterator]",
+        "typeof JSON + typeof WebAssembly + typeof Event", "document.body.innerHTML; document.cookie; window.parent; location.href; new Event('x').type",
+        "document.getElementById('x')", "document.body.onclick",
+    ])
+    func whatIsNotStandardOrNotMissingIsLeftOut(code: String) {
+        #expect(reports(code) == [])
+    }
+
+    @Test func aFeatureAPageBringsItselfIsNotMissing() {
+        #expect(reports("function WebTransport() {} new WebTransport(); document.body.computedStyleMap = 1; document.body.computedStyleMap") == [])
+    }
+
+    @Test func aPageWorksTheSameWhileItIsWatched() {
+        let page: LayoutTestPage = LayoutTestPage(html: "<p id=\"p\">x</p>", rules: "")
+        let js: JSRuntime = JSRuntime(frame: page.frame, missingAPIs: MissingAPILog(output: { _ in }))
+        #expect(js.evaluate("""
+            var p = document.getElementById('p'), name = 'none', heard = 0;
+            try { WebTransport; } catch (error) { name = error.name; }
+            p.mine = 5;
+            p.addEventListener('x', function () { heard++; });
+            p.dispatchEvent(new CustomEvent('x'));
+            [name, 'WebTransport' in window, typeof WebTransport, window === globalThis, p instanceof Node, p instanceof EventTarget,
+                document instanceof EventTarget, Object.keys(p).join('+'), heard, p.fonts, new Event('x') instanceof Event,
+                Object.prototype.toString.call(window), String(location) === location.href].join()
+        """) == "ReferenceError,false,undefined,true,true,true,true,mine,1,,true,[object Object],true")
+    }
+
+    @Test func aFrameOfTheSameOriginIsWatchedToo() {
+        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+        page.frame.setJSRuntime(JSRuntime(frame: page.frame, missingAPIs: MissingAPILog(output: { _ in })))
+        let iframe: NodeID = page.frame.dom.createElement(tag: "iframe", attributes: [:])
+        let child: Frame = Frame(tab: page.tab, parentID: page.frame.links.id, element: iframe, frameWidth: 10, frameHeight: 10)
+        child.setURL(WebURL("about:blank"))
+        var found: [String] = []
+        let js: JSRuntime = JSRuntime(frame: child, missingAPIs: MissingAPILog(output: { found.append($0) }))
+        js.run(script: "test", code: "parent.document; typeof WebTransport")
+        #expect(found == ["WebTransport"])
+    }
+
+    @Test func pagesAreNotWatchedByDefault() {
+        #expect(!MissingAPILog.isEnabled)
+    }
+
+    private func reports(_ code: String) -> [String] {
+        let page: LayoutTestPage = LayoutTestPage(html: "text", rules: "")
+        var found: [String] = []
+        let js: JSRuntime = JSRuntime(frame: page.frame, missingAPIs: MissingAPILog(output: { found.append($0) }))
+        js.run(script: "test", code: code)
+        return found
+    }
+}

@@ -8,24 +8,28 @@ class JSRuntime: @unchecked Sendable {
 
     private static let eventDispatchJS: String = "__dispatchInput(__handle, __type)"
 
-    init(frame: Frame) {
+    init(frame: Frame, missingAPIs: MissingAPILog? = nil) {
+        let log: MissingAPILog? = missingAPIs ?? MissingAPILog.ifEnabled(page: MainActor.assumeIsolated({ frame.url?.toString() ?? "" }))
         self.frame = frame
-        self.engine = profiler.measure("jsc.context", { MainActor.assumeIsolated({ Self.makeEngine(for: frame) }) })
+        self.engine = profiler.measure("jsc.context", {
+            MainActor.assumeIsolated({ Self.makeEngine(for: frame, watching: log?.globalWatch) })
+        })
         profiler.measure("jsc.callbacks", { registerCallbacks() })
         profiler.measure("jsc.runtime", { loadRuntime() })
         if RejectionLog.isEnabled { logRejections() }
+        if let log: MissingAPILog { logMissingAPIs(to: log) }
         MainActor.assumeIsolated({ StorageListeners.shared.add(self) })
     }
 
     // HTML §8.1.2.2: only frames of one origin can use each other's objects. Saka gives any other
     // frame an engine that cannot hold them.
     @MainActor
-    private static func makeEngine(for frame: Frame) -> any ScriptEngine {
+    private static func makeEngine(for frame: Frame, watching watch: GlobalWatch?) -> any ScriptEngine {
         let origin: DocumentOrigin = frame.origin
         let related: Frame? = frame.tab?.allFrames.first(where: { (other: Frame) -> Bool in
             other !== frame && other.js != nil && other.origin.isSameOrigin(as: origin)
         })
-        return related?.js.engine.makeRelated() ?? PlatformServices.backend.makeScriptEngine()
+        return related?.js.engine.makeRelated(watching: watch) ?? PlatformServices.backend.makeScriptEngine(watching: watch)
     }
 
     var isAttached: Bool { frame != nil }
@@ -940,6 +944,18 @@ class JSRuntime: @unchecked Sendable {
 
     func logRejections() {
         runResource("rejection-log")
+    }
+
+    private func logMissingAPIs(to log: MissingAPILog) {
+        engine.define("_webAPINames", { () -> [String: String] in MissingAPILog.names })
+        engine.define("_noteMissingAPI", { (name: String) -> Void in log.note(name) })
+        engine.define("_tagName", {
+            [weak self] (handle: Int) -> String in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
+            return MainActor.assumeIsolated({ frame.dom.tag(of: id) ?? "" })
+        })
+        runResource("missing-api-log")
+        log.start()
     }
 
     private func loadRuntime() {
