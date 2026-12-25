@@ -309,21 +309,13 @@ function __postMessageTo(id) {
     if (targetOrigin !== "/" && targetOrigin !== "*" && _parseURL(targetOrigin, "").href === undefined) {
       throw __domException("SyntaxError", "The target origin is not a valid address.");
     }
-    _postMessage(id, __structured.serialize(message, options.transfer), targetOrigin);
+    var sent = __structured.serialize(message, options.transfer);
+    _postMessage(id, sent.data, targetOrigin, sent.ports);
   };
 }
 
 var postMessage = __postMessageTo(__windows.ownID);
 
 function __dispatchMessage(message) {
-  var type = "message";
-  var data = null;
-  try {
-    data = __structured.deserialize(message.data);
-  } catch (unreadable) {
-    type = "messageerror";
-  }
-  var event = new MessageEvent(type, { origin: message.origin, source: __windows.get(message.source) });
-  event.data = data;
-  __fire(window, event);
+  __fireMessage(window, message, { origin: message.origin, source: __windows.get(message.source) });
 }

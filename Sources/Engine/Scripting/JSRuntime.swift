@@ -39,6 +39,13 @@ class JSRuntime: @unchecked Sendable {
     func detach() {
         frame = nil
         stopIntervals()
+        MainActor.assumeIsolated({ MessagePortStore.shared.closeAll(of: self) })
+    }
+
+    @MainActor
+    func schedule(_ name: String, _ work: @escaping () -> Void) {
+        guard let tab: BrowserTab = frame?.tab else { return }
+        tab.taskRunner.scheduleTask(BrowserTask(name: name, priority: .low, measure: tab.browser?.measure, work))
     }
 
     // HTML §12.2.1 "broadcast": local storage is shared by origin, session storage only inside
@@ -88,6 +95,11 @@ class JSRuntime: @unchecked Sendable {
     func dispatchMessage(_ message: WindowMessage) {
         engine.setGlobal("__message", message.scriptValue)
         report("message event", { try engine.run("__dispatchMessage(__message)") })
+    }
+
+    func dispatchPortMessage(_ message: PortMessage, to id: Int) {
+        engine.setGlobal("__message", .object(["data": message.data.scriptValue, "ports": message.ports.scriptValue]))
+        report("message event", { try engine.run("__dispatchPortMessage(\(id), __message)") })
     }
 
     func openBlankDocument() {
@@ -801,6 +813,8 @@ class JSRuntime: @unchecked Sendable {
             }
         ).register(on: engine)
 
+        MessagePortBridge(owner: { [weak self] in self.flatMap({ $0.isAttached ? $0 : nil }) }).register(on: engine)
+
         StorageBridge(
             engine: engine,
             frame: { [weak self] in self?.frame },
@@ -974,6 +988,7 @@ class JSRuntime: @unchecked Sendable {
         runResource("events")
         runResource("nodes")
         runResource("runtime")
+        runResource("message-ports")
         runResource("structured-data")
         runResource("text-encoding")
         runResource("windows")

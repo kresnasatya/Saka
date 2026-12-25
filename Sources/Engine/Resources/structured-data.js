@@ -109,11 +109,11 @@ var __structured = (function () {
     return keys.map(function (key) { return [key, token(object[key])]; });
   }
 
-  // HTML §2.7.8: only an ArrayBuffer can be handed over, and only once.
+  // HTML §2.7.8: only an ArrayBuffer or a MessagePort can be handed over, and only once.
   function transferred(list) {
     var items = list === undefined ? [] : Array.from(list);
     items.forEach(function (item, index) {
-      if (Object(item) !== item || kindOf(item) !== "ArrayBuffer") refuse("An object in the transfer list");
+      if (!__ports.idOf(item) && (Object(item) !== item || kindOf(item) !== "ArrayBuffer")) refuse("An object in the transfer list");
       if (items.indexOf(item) !== index) refuse("An object that is twice in the transfer list");
     });
     return items;
@@ -121,6 +121,7 @@ var __structured = (function () {
 
   function serialize(value, transfer) {
     var handedOver = transferred(transfer);
+    var ports = handedOver.filter(__ports.idOf);
     var numbers = new Map();
     var found = [];
     var records = [];
@@ -130,6 +131,7 @@ var __structured = (function () {
       if (value === undefined) return ["undefined"];
       if (typeof value === "number") return isFinite(value) && !Object.is(value, -0) ? value : ["number", Object.is(value, -0) ? "-0" : String(value)];
       if (typeof value === "bigint") return ["bigint", String(value)];
+      if (ports.indexOf(value) !== -1) return ["port", ports.indexOf(value)];
       if (typeof value !== "object" || isPlatformObject(value)) refuse("A " + (typeof value === "object" ? "browser object" : typeof value));
       if (!numbers.has(value)) {
         numbers.set(value, found.length);
@@ -140,8 +142,8 @@ var __structured = (function () {
 
     var root = token(value);
     for (var i = 0; i < found.length; i++) records.push(writers[kindOf(found[i])](found[i], token));
-    if (detach) handedOver.forEach(function (buffer) { detach.call(buffer); });
-    return stringify([root, records]);
+    if (detach) handedOver.forEach(function (item) { if (ports.indexOf(item) === -1) detach.call(item); });
+    return { data: stringify([root, records]), ports: ports.map(__ports.detach) };
   }
 
   // MARK: - Reading
@@ -194,7 +196,7 @@ var __structured = (function () {
     Set: function (set, record, value) { record[1].forEach(function (item) { set.add(value(item)); }); },
   };
 
-  function deserialize(text) {
+  function deserialize(text, ports) {
     var message = parse(text);
     if (!Array.isArray(message) || !Array.isArray(message[1])) throw new TypeError("Not a message");
     var records = message[1];
@@ -214,6 +216,9 @@ var __structured = (function () {
         case "number": return Number(token[1]);
         case "bigint": return BigInt(token[1]);
         case "ref": return object(token[1]);
+        case "port":
+          if (!ports[token[1]]) throw new TypeError("Unknown port");
+          return ports[token[1]];
         default: throw new TypeError("Unknown type");
       }
     }
@@ -235,5 +240,7 @@ var __structured = (function () {
 // HTML §2.7.11
 function structuredClone(value, options) {
   __needArguments(arguments, 1);
-  return __structured.deserialize(__structured.serialize(value, options ? options.transfer : undefined));
+  var copy = __structured.serialize(value, options ? options.transfer : undefined);
+  _movePorts(copy.ports);
+  return __structured.deserialize(copy.data, copy.ports.map(__ports.receive));
 }

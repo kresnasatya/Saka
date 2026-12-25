@@ -499,9 +499,16 @@ public class BrowserTab: Identifiable {
     // HTML §9.3.3 "window post message steps": the message is for the page that is open now, and its
     // origin is compared in the task that delivers it.
     func postMessage(_ message: WindowMessage, to windowID: Int, targetOrigin: String) {
-        guard let target: Frame = framesByID[FrameID(raw: windowID)], let runtime: JSRuntime = target.js else { return }
+        guard let target: Frame = framesByID[FrameID(raw: windowID)], let runtime: JSRuntime = target.js else {
+            MessagePortStore.shared.close(message.ports)
+            return
+        }
         let task: BrowserTask = BrowserTask(name: "postMessage", priority: .low, measure: browser?.measure) {
-            guard target.js === runtime, message.isMeant(for: target.origin, targetOrigin: targetOrigin) else { return }
+            guard target.js === runtime, runtime.isAttached, message.isMeant(for: target.origin, targetOrigin: targetOrigin) else {
+                MessagePortStore.shared.close(message.ports)
+                return
+            }
+            MessagePortStore.shared.receive(message.ports, by: runtime)
             runtime.dispatchMessage(message)
         }
         taskRunner.scheduleTask(task)

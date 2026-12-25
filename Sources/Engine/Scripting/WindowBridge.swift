@@ -103,10 +103,10 @@ final class WindowBridge {
 
     private func registerActions(on engine: any ScriptEngine) {
         engine.define("_postMessage", {
-            [self] (id: Int, data: String, targetOrigin: String) -> Void in
+            [self] (id: Int, data: String, targetOrigin: String, ports: [Int]) -> Void in
             MainActor.assumeIsolated({
-                guard let sender: Frame = frame() else { return }
-                let message: WindowMessage = WindowMessage(data: data, origin: sender.origin, source: sender.windowID)
+                guard let sender: Frame = frame(), let runtime: JSRuntime = sender.js, MessagePortStore.shared.send(ports, from: runtime) else { return }
+                let message: WindowMessage = WindowMessage(data: data, origin: sender.origin, source: sender.windowID, ports: ports)
                 sender.tab?.postMessage(message, to: id, targetOrigin: targetOrigin)
             })
         })
