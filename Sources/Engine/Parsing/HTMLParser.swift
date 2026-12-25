@@ -23,6 +23,9 @@ class HTMLParser {
         "title", "style", "script",
     ]
 
+    // HTML §13.2.6.4.6: after the head has ended, these still go into it, but a noscript does not.
+    private static let lateHeadTags: Set<String> = headTags.subtracting(["noscript"])
+
     // HTML §13.2.5.3 and §13.2.5.4: "&" is an ordinary character in raw text and in scripts.
     static let rawTextTags: Set<String> = ["script", "style", "xmp", "iframe", "noembed", "noframes"]
 
@@ -269,14 +272,43 @@ class HTMLParser {
     }
 
     func finish() -> DOMTree {
-        if unfinished.count == 1, !sawTag {
-            implicitTags(nil)
-        }
         while unfinished.count > 1 {
             let node: NodeID = unfinished.removeLast()
             dom.append(node, to: unfinished.last!)
         }
+        // HTML §13.2.6.4.6: a page that ends without a body gets an empty one.
+        if rootChild("body") == nil, rootChild("frameset") == nil {
+            dom.append(dom.createElement(tag: "body", attributes: [:]), to: dom.root)
+        }
         return dom
+    }
+
+    private func rootChild(_ tag: String) -> NodeID? {
+        return dom.children(of: dom.root).first(where: { dom.tag(of: $0) == tag })
+    }
+
+    // HTML §13.2.6.4.17: whatever comes after the body goes into it. §13.2.6.4.6: after the head,
+    // some tags go back into it, and anything else starts the body.
+    private func openSection(for tag: String?) {
+        if let body: NodeID = rootChild("body") {
+            unfinished.append(body)
+        } else if let head: NodeID = rootChild("head") {
+            if let tag: String, HTMLParser.lateHeadTags.contains(tag) {
+                unfinished.append(head)
+            } else {
+                addTag("body")
+            }
+        } else if let tag: String, HTMLParser.headTags.contains(tag) {
+            addTag("head")
+        } else {
+            addTag("body")
+        }
+    }
+
+    private func belongsInOpenHead(_ tag: String?) -> Bool {
+        guard let tag: String else { return false }
+        let isReopened: Bool = rootChild("head") != nil
+        return isReopened ? HTMLParser.lateHeadTags.contains(tag) : HTMLParser.headTags.contains(tag)
     }
 
     private func implicitTags(_ tag: String?) {
@@ -285,14 +317,8 @@ class HTMLParser {
             if openTags.isEmpty, tag != "html" {
                 addTag("html")
             } else if openTags == ["html"], tag != "head", tag != "body", tag != "/html" {
-                if let t = tag, HTMLParser.headTags.contains(t) {
-                    addTag("head")
-                } else {
-                    addTag("body")
-                }
-            } else if openTags == ["html", "head"], tag != "/head",
-                tag == nil || !HTMLParser.headTags.contains(tag!)
-            {
+                openSection(for: tag)
+            } else if openTags == ["html", "head"], tag != "/head", !belongsInOpenHead(tag) {
                 addTag("/head")
             } else {
                 break

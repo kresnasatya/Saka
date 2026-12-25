@@ -20,6 +20,23 @@ struct ChallengePageTests {
         }
     }
 
+    @Test(arguments: ["<html><head><title>t</title>SCRIPT</head></html>", "<html><head><title>t</title></head>SCRIPT</html>", "<title>t</title>SCRIPT"])
+    func aPageWithoutABodyTagCanStillWaitForItsBody(html: String) async throws {
+        let script: String = """
+            <script>
+            var tries = 0, head = document.getElementsByTagName('head').length;
+            (function look() {
+              if (document.body) document.body.appendChild(document.createElement('p')).id = 'made';
+              else if (tries++ < 20) setTimeout(look, 1);
+            })();
+            </script>
+            """
+        try await ScriptedSite(files: ["/": html.replacingOccurrences(of: "SCRIPT", with: script)]).open { tab in
+            #expect(await ScriptedSite.wait({ tab.rootFrame.js.evaluate("document.getElementById('made') !== null || tries > 20") == true }))
+            #expect(tab.rootFrame.js.evaluate("[document.getElementById('made') !== null, head].join()") == "true,1")
+        }
+    }
+
     private func open(nonce: String, _ check: (BrowserTab, String) async throws -> Void) async throws {
         let page: String = """
             <!DOCTYPE html><html lang="en-US"><head><title>Just a moment...</title></head><body>
