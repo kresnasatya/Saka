@@ -581,23 +581,24 @@ class JSRuntime: @unchecked Sendable {
 
         engine.define("__setInterval", {
             [weak self] (handle: Int, time: Double) -> Void in
-            guard let frame = self?.frame else { return }
+            guard let self else { return }
             let interval: Double = time / 1000.0
             let timer: any DispatchSourceTimer = DispatchSource.makeTimerSource(queue: .main)
             timer.schedule(deadline: .now() + interval, repeating: interval)
-            timer.setEventHandler(handler: {
+            timer.setEventHandler(handler: { [weak self] in
                 Task { @MainActor in
-                    guard let tab = frame.tab, tab.browser?.activeTab === tab else { return }
+                    guard let self, let frame = self.frame, let tab = frame.tab, tab.browser?.activeTab === tab else { return }
                     let task: BrowserTask = BrowserTask(
                         name: "runSetInterval", priority: .low, measure: tab.browser?.measure
                     ) {
-                        frame.js.run(script: "setInterval", code: "__runSetInterval(\(handle))")
+                        guard frame.js === self else { return }
+                        self.run(script: "setInterval", code: "__runSetInterval(\(handle))")
                     }
                     tab.taskRunner.scheduleTask(task)
                 }
             })
             timer.resume()
-            self?.intervalTimes[handle] = timer
+            self.intervalTimes[handle] = timer
         })
 
         engine.define("__clearInterval", {

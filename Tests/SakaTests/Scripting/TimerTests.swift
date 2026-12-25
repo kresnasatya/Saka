@@ -186,6 +186,34 @@ struct TimerTests {
         }
     }
 
+    @Test func anIntervalFromThePreviousPageDoesNotRunInTheNewOne() async throws {
+        try await open { tab in
+            let old: JSRuntime = tab.rootFrame.js
+            old.run(script: "test", code: "setInterval(function () {}, 5)")
+            tab.load(WebURL("https://" + tab.url.host + "/second"))
+            try #require(await ScriptedSite.wait({ tab.rootFrame.js !== old && tab.isLoaded }))
+
+            tab.rootFrame.js.run(script: "test", code: """
+                var early = false, done = false;
+                setInterval(function () { early = true; }, 60000);
+                setTimeout(function () { done = true; }, 100);
+            """)
+
+            #expect(await wait(tab, "done"))
+            #expect(tab.rootFrame.js.evaluate("early") == false)
+            #expect(old.evaluate("true") == true)
+        }
+    }
+
+    @Test func aPageWithARunningIntervalIsReleased() async throws {
+        weak var released: Frame?
+        try await open { tab in
+            released = tab.rootFrame
+            tab.rootFrame.js.run(script: "test", code: "setInterval(function () {}, 60000)")
+        }
+        #expect(await ScriptedSite.wait({ released == nil }))
+    }
+
     private func wait(_ tab: BrowserTab, _ condition: String) async -> Bool {
         return await ScriptedSite.wait({ tab.rootFrame.js.evaluate(condition) == true })
     }
