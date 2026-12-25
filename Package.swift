@@ -32,6 +32,7 @@ let package = Package(
                 .process("Resources/nodes.js"),
                 .process("Resources/runtime.js"),
                 .process("Resources/structured-data.js"),
+                .process("Resources/text-encoding.js"),
                 .process("Resources/windows.js"),
                 .process("Resources/rejection-log.js"),
                 .process("Resources/missing-api-log.js"),

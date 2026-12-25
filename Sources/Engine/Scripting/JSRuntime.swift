@@ -975,6 +975,7 @@ class JSRuntime: @unchecked Sendable {
         runResource("nodes")
         runResource("runtime")
         runResource("structured-data")
+        runResource("text-encoding")
         runResource("windows")
     }
 

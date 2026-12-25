@@ -225,5 +225,15 @@ var __structured = (function () {
     return value(message[0]);
   }
 
-  return { serialize: serialize, deserialize: deserialize };
+  function isBuffer(value) {
+    return Object(value) === value && kindOf(value) === "ArrayBuffer";
+  }
+
+  return { serialize: serialize, deserialize: deserialize, isBuffer: isBuffer };
 })();
+
+// HTML §2.7.11
+function structuredClone(value, options) {
+  __needArguments(arguments, 1);
+  return __structured.deserialize(__structured.serialize(value, options ? options.transfer : undefined));
+}

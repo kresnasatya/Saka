@@ -242,6 +242,11 @@ Object.defineProperty(window, "closed", {
   configurable: true, enumerable: true, get: function () { return !_windowExists(__windows.ownID); },
 });
 
+// HTML §7.2.2 "defaultView"
+Object.defineProperty(document, "defaultView", {
+  configurable: true, enumerable: true, get: function () { return window.closed ? null : window; },
+});
+
 // HTML §7.2.2.4: a page of another origin does not get the element that holds it.
 Object.defineProperty(window, "frameElement", {
   configurable: true,

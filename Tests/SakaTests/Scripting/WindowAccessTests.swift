@@ -92,6 +92,18 @@ struct WindowAccessTests {
         }
     }
 
+    @Test func aDocumentKnowsItsWindowUntilItsFrameIsGone() async throws {
+        try await IframePage.open(.sameOrigin) { page in
+            #expect(page.inner.evaluate("document.defaultView === window") == true)
+            #expect(page.outer.evaluate("""
+                w.shared = 7;
+                var d = f.contentDocument, before = [document.defaultView === window, d.defaultView.shared, d.defaultView.Array === w.Array];
+                f.remove();
+                before.concat(d.defaultView === null).join()
+            """) == "true,7,true,true")
+        }
+    }
+
     // MARK: - Another origin
 
     @Test(arguments: [

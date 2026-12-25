@@ -90,6 +90,29 @@ struct StructuredDataTests {
         }
     }
 
+    // MARK: - structuredClone
+
+    @Test func structuredCloneCopiesAtOnce() async throws {
+        try await open { js in
+            #expect(js.evaluate("""
+                var one = { when: new Date(5), list: [1, undefined], map: new Map([['k', 1n]]) }; one.self = one;
+                var two = structuredClone(one);
+                [two !== one, two.self === two, two.when.getTime(), two.list !== one.list && 1 in two.list, two.map.get('k') === 1n, structuredClone('x'),
+                 structuredClone(undefined)].join()
+            """) == "true,true,5,true,true,x,")
+        }
+    }
+
+    @Test(arguments: [
+        ("structuredClone()", "TypeError"), ("structuredClone(function () {})", "DataCloneError"), ("structuredClone(document.body)", "DataCloneError"),
+        ("structuredClone(1, { transfer: [{}] })", "DataCloneError"), ("structuredClone(1, null)", "none"),
+    ])
+    func structuredCloneRefusesTheSameThingsAsMessages(code: String, expected: String) async throws {
+        try await open { js in
+            #expect(js.evaluate("nameOf(function () { \(code); })") == expected)
+        }
+    }
+
     private func open(_ check: (JSRuntime) async throws -> Void) async throws {
         try await ScriptedSite(files: ["/": IframePage.inner]).open { tab in
             let js: JSRuntime = tab.rootFrame.js
