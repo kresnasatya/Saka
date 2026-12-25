@@ -17,16 +17,16 @@ struct ScriptSourceTests {
             </script></body></html>
             """
         let site: ScriptedSite = ScriptedSite(
-            path: "/page",
+            path: "/scripts",
             files: [
-                "/page": page, "/a.js": "\(record).external = new Error('x').stack",
+                "/scripts": page, "/a.js": "\(record).external = new Error('x').stack",
                 "/b.js": "\(record).added = new Error('x').stack",
             ]
         )
         try await site.open { tab in
             let js: JSRuntime = tab.rootFrame.js
             #expect(await ScriptedSite.wait({ js.evaluate("'timer' in stacks") == true }))
-            for (kind, path) in [("external", "/a.js"), ("inline", "/page"), ("timer", "/page"), ("added", "/b.js")] {
+            for (kind, path) in [("external", "/a.js"), ("inline", "/scripts"), ("timer", "/scripts"), ("added", "/b.js")] {
                 let stack: String = try #require(js.evaluate("stacks.\(kind)"))
                 #expect(stack.contains("@https://\(tab.url.host)\(path):"), "\(kind): \(stack)")
             }

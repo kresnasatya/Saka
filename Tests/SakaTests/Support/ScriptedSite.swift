@@ -11,6 +11,7 @@ struct ScriptedSite: Sendable {
     let pageHeaders: [String: String]
 
     init(path: String = "/", files: [String: String], pageHeaders: [String: String] = [:]) {
+        precondition(files["/page"] == nil, "/page belongs to LocalPageServer: a fake page there also answers the tests that use a real server")
         self.url = WebURL("https://scripted-\(UUID().uuidString.lowercased()).example\(path)")
         self.files = files
         self.pageHeaders = pageHeaders
