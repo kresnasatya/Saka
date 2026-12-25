@@ -51,6 +51,10 @@ var __windows = (function () {
   };
 })();
 
+function __isPageObject(value) {
+  return __windows.idOf(value) !== undefined || value instanceof Storage;
+}
+
 // MARK: - Windows of another origin
 
 function __securityError() {

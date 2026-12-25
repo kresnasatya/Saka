@@ -11,8 +11,7 @@ __exposeClass(class MessagePort extends EventTarget {
   postMessage(message, options) {
     var id = __ports.check(this);
     __needArguments(arguments, 1);
-    if (options === undefined || options === null) options = {};
-    var transfer = typeof options[Symbol.iterator] === "function" ? Array.from(options) : options.transfer;
+    var transfer = __transferList(options);
     if (transfer !== undefined && Array.from(transfer).indexOf(this) !== -1) {
       throw __domException("DataCloneError", "A port cannot be sent through itself.");
     }
@@ -85,6 +84,11 @@ __exposeClass(class MessageChannel {
 });
 
 // MARK: - Messages
+
+function __transferList(options) {
+  if (options === undefined || options === null) return undefined;
+  return typeof options[Symbol.iterator] === "function" ? Array.from(options) : options.transfer;
+}
 
 function __fireMessage(target, message, init) {
   var type = "message";

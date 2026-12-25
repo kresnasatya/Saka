@@ -100,6 +100,24 @@ __exposeClass(class ProgressEvent extends Event {
   }
 });
 
+// HTML §8.1.4.6
+__exposeClass(class ErrorEvent extends Event {
+  constructor(type, init) {
+    super(...arguments);
+    init = init || {};
+    this.message = init.message === undefined ? "" : String(init.message);
+    this.filename = init.filename === undefined ? "" : String(init.filename);
+    this.lineno = init.lineno >>> 0;
+    this.colno = init.colno >>> 0;
+    this.error = init.error;
+  }
+});
+
+function __errorEvent(error) {
+  var place = /^(?:[^@\n]*@)?([^\n]*?):(\d+)(?::(\d+))?$/m.exec(error.stack || "") || [];
+  return new ErrorEvent("error", { cancelable: true, message: error.message, filename: place[1], lineno: place[2], colno: place[3], error: null });
+}
+
 // MARK: - EventTarget
 
 var __eventTargets = new WeakMap();
@@ -176,7 +194,13 @@ EventTarget.prototype.dispatchEvent = function dispatchEvent(event) {
 
 // MARK: - Dispatch
 
-// HTML §8.1.8.1 "the event handler processing algorithm": false prevents the default.
+// HTML §8.1.8.1 "the event handler processing algorithm": false prevents the default. An error of the
+// global object is handled by returning true.
+function __callHandler(callback, target, event) {
+  if (target !== __globalThis || !(event instanceof ErrorEvent)) return callback.call(target, event);
+  return callback.call(target, event.message, event.filename, event.lineno, event.colno, event.error) === true ? false : undefined;
+}
+
 function __runHandler(target, event, run) {
   try {
     if (run() === false) event.preventDefault();
@@ -188,7 +212,7 @@ function __runHandler(target, event, run) {
 function __runListener(target, event, listener) {
   var callback = listener.callback;
   if (listener.isOnce) __removeListener(target, listener);
-  if (listener.isHandler) return __runHandler(target, event, function () { return callback.call(target, event); });
+  if (listener.isHandler) return __runHandler(target, event, function () { return __callHandler(callback, target, event); });
   __eventState(event).isPassive = listener.isPassive;
   try {
     if (typeof callback === "function") callback.call(target, event);

@@ -15,7 +15,7 @@ final class BlobURLStore: @unchecked Sendable {
     }
 
     // File API §8.2 "generate a new blob URL"
-    func add(_ entry: BlobURLEntry, for owner: JSRuntime) -> String {
+    func add(_ entry: BlobURLEntry, for owner: AnyObject) -> String {
         let path: String = "\(entry.origin.serialized)/\(UUID().uuidString.lowercased())"
         lock.withLock({ entries[path] = (entry, ObjectIdentifier(owner)) })
         return "blob:" + path
@@ -27,7 +27,7 @@ final class BlobURLStore: @unchecked Sendable {
     }
 
     // File API §8.3.3
-    func removeAll(of owner: JSRuntime) {
+    func removeAll(of owner: AnyObject) {
         lock.withLock({ entries = entries.filter({ $0.value.owner != ObjectIdentifier(owner) }) })
     }
 }

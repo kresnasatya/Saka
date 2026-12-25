@@ -804,7 +804,7 @@ class JSRuntime: @unchecked Sendable {
 
         BlobURLBridge(page: { [weak self] in
             guard let self, let frame = self.frame else { return nil }
-            return (self, frame.origin)
+            return (self, MainActor.assumeIsolated({ frame.origin }))
         }).register(on: engine)
 
         StorageBridge(

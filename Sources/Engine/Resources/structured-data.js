@@ -40,7 +40,7 @@ var __structured = (function () {
   }
 
   function isPlatformObject(value) {
-    return __windows.idOf(value) !== undefined || value instanceof EventTarget || value instanceof Storage || __eventStates.has(value);
+    return value instanceof EventTarget || __eventStates.has(value) || __isPageObject(value);
   }
 
   function kindOf(value) {
@@ -240,13 +240,21 @@ var __structured = (function () {
     return Object(value) === value && kindOf(value) === "ArrayBuffer";
   }
 
-  return { serialize: serialize, deserialize: deserialize, isBuffer: isBuffer, bytesText: bytesText };
+  function serializeForWorker(value, options) {
+    var transfer = __transferList(options);
+    if (transfer !== undefined && Array.from(transfer).some(function (item) { return __ports.idOf(item) !== undefined; })) {
+      throw __domException("NotSupportedError", "Saka cannot send a port to or from a worker yet.");
+    }
+    return serialize(value, transfer).data;
+  }
+
+  return { serialize: serialize, serializeForWorker: serializeForWorker, deserialize: deserialize, isBuffer: isBuffer, bytesText: bytesText };
 })();
 
 // HTML §2.7.11
 function structuredClone(value, options) {
   __needArguments(arguments, 1);
   var copy = __structured.serialize(value, options ? options.transfer : undefined);
-  _movePorts(copy.ports);
+  if (copy.ports.length) _movePorts(copy.ports);
   return __structured.deserialize(copy.data, copy.ports.map(__ports.receive));
 }

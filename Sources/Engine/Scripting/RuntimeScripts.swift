@@ -8,6 +8,7 @@ enum RuntimeScripts {
         "structured-data", "text-encoding", "blob",
     ]
     static let page: [String] = ["requests", "nodes", "page-events", "runtime", "windows"]
+    static let worker: [String] = ["worker-scope"]
 
     static func source(of name: String) -> String {
         guard let url: URL = EngineResources.bundle.url(forResource: name, withExtension: "js"),
