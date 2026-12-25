@@ -225,6 +225,22 @@ class JSRuntime: @unchecked Sendable {
         })
     }
 
+    // HTML §13.4 "parsing HTML fragments": inside a raw text element, such as a script, markup is
+    // plain text.
+    @MainActor
+    private func setMarkup(_ markup: String, of id: NodeID, in dom: DOMTree) {
+        if HTMLParser.rawTextTags.contains(dom.tag(of: id) ?? "") {
+            dom.setChildren(markup.isEmpty ? [] : [dom.createText(markup)], of: id)
+            return
+        }
+        let parsed: DOMTree = HTMLParser(body: "<html><body>\(markup)</body></html>").parse()
+        let body: NodeID? = parsed.children(of: parsed.root).first(where: { parsed.tag(of: $0) == "body" })
+        dom.setChildren([], of: id)
+        for child in body.map({ parsed.children(of: $0) }) ?? [] {
+            dom.cloneSubtree(parsed, child, into: id)
+        }
+    }
+
     private func registerCallbacks() {
         registerNodeStore()
 
@@ -442,6 +458,7 @@ class JSRuntime: @unchecked Sendable {
                 let text: NodeID = frame.dom.createText(value)
                 frame.dom.setChildren([text], of: id)
                 LayoutInvalidation.childrenChanged(frame.dom.ref(id))
+                frame.runNewScripts(in: frame.dom.ref(id))
                 frame.syncIframes()
                 frame.setNeedsStyle(frame.dom.ref(id))
             })
@@ -455,14 +472,8 @@ class JSRuntime: @unchecked Sendable {
                 else { return }
                 let ref: DOMRef = frame.dom.ref(id)
                 let replacedSheets: Bool = frame.touchesStylesheets(ref)
-                let doc: DOMTree = HTMLParser(body: "<html><body>\(s)</body></html>").parse()
-                let body: NodeID? = doc.children(of: doc.root).first(where: { doc.tag(of: $0) == "body" })
-                frame.dom.setChildren([], of: id)
-                if let body {
-                    for child in doc.children(of: body) {
-                        frame.dom.cloneSubtree(doc, child, into: id)
-                    }
-                }
+                self.setMarkup(s, of: id, in: frame.dom)
+                frame.skipScripts(in: ref)
                 LayoutInvalidation.childrenChanged(ref)
                 frame.markStructureChanged()
                 frame.runNewScripts(in: ref)
@@ -861,6 +872,12 @@ class JSRuntime: @unchecked Sendable {
             }
         })
 
+        engine.define("_tagName", {
+            [weak self] (handle: Int) -> String in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
+            return MainActor.assumeIsolated({ frame.dom.tag(of: id) ?? "" })
+        })
+
         engine.define("_getData", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
@@ -949,11 +966,6 @@ class JSRuntime: @unchecked Sendable {
     private func logMissingAPIs(to log: MissingAPILog) {
         engine.define("_webAPINames", { () -> [String: String] in MissingAPILog.names })
         engine.define("_noteMissingAPI", { (name: String) -> Void in log.note(name) })
-        engine.define("_tagName", {
-            [weak self] (handle: Int) -> String in
-            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
-            return MainActor.assumeIsolated({ frame.dom.tag(of: id) ?? "" })
-        })
         runResource("missing-api-log")
         log.start()
     }

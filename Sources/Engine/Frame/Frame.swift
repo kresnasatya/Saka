@@ -505,8 +505,10 @@ class Frame {
         url: WebURL,
         bodies: [(index: Int, url: WebURL, body: String)]
     ) {
-        let externalScripts: [ElementRef] = Self.externalScripts(in: treeToList(nodes).compactMap({ $0.element }))
-        state.document.resources.scripts.started.formUnion(externalScripts.map(\.id))
+        let elements: [ElementRef] = treeToList(nodes).compactMap({ $0.element })
+        let externalScripts: [ElementRef] = Self.externalScripts(in: elements)
+        let inlineScripts: [ElementRef] = elements.filter({ Self.isInlineScript($0) && !Self.scriptText(of: $0).isEmpty })
+        state.document.resources.scripts.started.formUnion((externalScripts + inlineScripts).map(\.id))
         let fetched: [Int: (index: Int, url: WebURL, body: String)] = Dictionary(uniqueKeysWithValues: bodies.map({ ($0.index, $0) }))
         // HTML §4.12.1.1 "execute the script element": a script that could not be fetched
         // gets an error event, any other external script gets a load event once it has run.
@@ -523,13 +525,8 @@ class Frame {
 
         js.defineIDs()
 
-        for scriptNode in treeToList(nodes).compactMap({ $0.element })
-            .filter({ $0.tag == "script" && $0.attributes["src"] == nil && ScriptType.isClassic($0.attributes) })
-        {
-            let code: String = scriptNode.children.compactMap({ $0.text }).map(\.text).joined()
-            let kind: InlineScriptKind = .element(nonce: dom.nonce(of: scriptNode.id))
-            guard !code.isEmpty, allowsInline(code, as: kind, by: scriptNode.id) else { continue }
-            js.run(script: "inline", code: code, element: scriptNode.id, source: url.toString())
+        for element in inlineScripts where dom.isInclusiveAncestor(dom.root, of: element.id) {
+            runInlineScript(element)
         }
 
         setNeedsRender()
@@ -537,6 +534,22 @@ class Frame {
         if let fragment = url.fragment {
             scrollToFragment(fragment)
         }
+    }
+
+    private func runInlineScript(_ element: ElementRef) {
+        let code: String = Self.scriptText(of: element)
+        let kind: InlineScriptKind = .element(nonce: dom.nonce(of: element.id))
+        guard allowsInline(code, as: kind, by: element.id) else { return }
+        js.run(script: "inline", code: code, element: element.id, source: url.toString())
+    }
+
+    private static func isInlineScript(_ element: ElementRef) -> Bool {
+        return element.tag == "script" && element.attributes["src"] == nil && ScriptType.isClassic(element.attributes)
+    }
+
+    // DOM §4.4 "child text content"
+    private static func scriptText(of element: ElementRef) -> String {
+        return element.children.compactMap({ $0.text }).map(\.text).joined()
     }
 
     private static func externalScripts(in elements: [ElementRef]) -> [ElementRef] {
@@ -880,15 +893,28 @@ class Frame {
         return ResourceLoads(styleURLs: [], scriptURLs: [], imageURLs: [])
     }
 
+    // HTML §13.2.6.4.4: a script in markup that a page sets with innerHTML never runs.
+    func skipScripts(in root: DOMRef) {
+        let scripts: [NodeID] = dom.descendants(of: root.id, tag: "script")
+        state.document.resources.scripts.started.formUnion(scripts)
+    }
+
     // HTML §4.12.1.1 "prepare the script element": a script starts once, when it is connected
-    // and has a source.
+    // and has a source or text. Text added to a script starts the script around it.
     func runNewScripts(in root: DOMRef) {
-        guard dom.isInclusiveAncestor(dom.root, of: root.id) else { return }
-        for node in treeToList(root) {
-            guard let el = node.element, el.tag == "script",
-                let src = el.attributes["src"], ScriptType.isClassic(el.attributes),
-                !state.document.resources.scripts.started.contains(el.id)
+        let start: DOMRef = root.parent.flatMap({ $0.element?.tag == "script" ? $0 : nil }) ?? root
+        guard dom.isInclusiveAncestor(dom.root, of: start.id) else { return }
+        for node in treeToList(start) {
+            guard let el = node.element, el.tag == "script", ScriptType.isClassic(el.attributes),
+                !state.document.resources.scripts.started.contains(el.id),
+                dom.isInclusiveAncestor(dom.root, of: el.id)
             else { continue }
+            guard let src = el.attributes["src"] else {
+                guard !Self.scriptText(of: el).isEmpty else { continue }
+                state.document.resources.scripts.started.insert(el.id)
+                runInlineScript(el)
+                continue
+            }
             let scriptURL: WebURL = baseURL.resolve(src)
             let urlStr: String = scriptURL.toString()
             guard !state.document.resources.scripts.loaded.contains(urlStr) else { continue }

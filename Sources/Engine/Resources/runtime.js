@@ -345,6 +345,18 @@ Object.defineProperty(Node.prototype, "textContent", {
   }
 });
 
+// HTML §4.12.1 "text"
+Object.defineProperty(Node.prototype, "text", {
+  configurable: true,
+  get: function () {
+    return _tagName(this.handle) === "script" ? this.textContent : undefined;
+  },
+  set: function (value) {
+    if (_tagName(this.handle) === "script") this.textContent = value;
+    else Object.defineProperty(this, "text", { value: value, writable: true, enumerable: true, configurable: true });
+  },
+});
+
 Object.defineProperty(Node.prototype, "children", {
   get: function () {
     var handles = _children(this.handle);
