@@ -73,6 +73,19 @@ Object.defineProperty(document, "documentElement", {
   },
 });
 
+// HTML §3.1.7: the head and body are looked for only among the children of the html element.
+Object.defineProperty(document, "head", {
+  get: function () {
+    return __nodeOrNull(_documentHead());
+  },
+});
+
+Object.defineProperty(document, "body", {
+  get: function () {
+    return __nodeOrNull(_documentBody());
+  },
+});
+
 document.querySelector = function (selectors) {
   return document.querySelectorAll(selectors)[0] || null;
 };
@@ -118,6 +131,11 @@ Node.prototype.insertBefore = function (child, ref) {
 Node.prototype.removeChild = function (child) {
   var handle = _removeChild(this.handle, child.handle);
   return new Node(handle);
+};
+
+Node.prototype.remove = function () {
+  var parent = this.parentNode;
+  if (parent) parent.removeChild(this);
 };
 
 Node.prototype.replaceChildren = function () {
@@ -297,6 +315,12 @@ Object.defineProperty(Node.prototype, "children", {
     return handles.map(function (h) {
       return new Node(h);
     });
+  },
+});
+
+Object.defineProperty(Node.prototype, "firstElementChild", {
+  get: function () {
+    return this.children[0] || null;
   },
 });
 

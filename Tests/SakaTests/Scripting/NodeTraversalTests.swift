@@ -93,4 +93,28 @@ struct NodeTraversalTests {
         """)
         #expect(result == "381|1")
     }
+
+    @Test func firstElementChildSkipsTextAndComments() {
+        let page: LayoutTestPage = makePage(#"<div id="box">a<!--m--><p id="p">b</p><p>c</p></div>"#)
+        let result: String? = page.frame.js.evaluate("""
+            var p = document.getElementById('box').firstElementChild;
+            [p.getAttribute('id'), p.firstElementChild === null].join('|')
+        """)
+        #expect(result == "p|true")
+    }
+
+    @Test func removeTakesANodeOutOfItsParentAndIgnoresADetachedOne() {
+        let page: LayoutTestPage = makePage(#"<div id="box">a<p id="p">b</p></div>"#)
+        let result: String? = page.frame.js.evaluate("""
+            var box = document.getElementById('box');
+            var p = document.getElementById('p');
+            p.remove();
+            box.firstChild.remove();
+            var left = box.childNodes.length;
+            p.remove();
+            document.createElement('i').remove();
+            [left, p.parentNode === null, document.getElementById('p') === null].join('|')
+        """)
+        #expect(result == "0|true|true")
+    }
 }

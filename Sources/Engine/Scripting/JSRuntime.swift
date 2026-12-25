@@ -762,6 +762,9 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated { self.getHandle(frame.nodes) }
         })
 
+        registerRootChild("_documentHead", tags: ["head"])
+        registerRootChild("_documentBody", tags: ["body", "frameset"])
+
         engine.define("_childNodes", {
             [weak self] (handle: Int) -> [Int] in
             guard let self, let frame = self.frame,
@@ -816,6 +819,18 @@ class JSRuntime: @unchecked Sendable {
                     frame.setNeedsStyle(parent)
                 }
             })
+        })
+    }
+
+    private func registerRootChild(_ name: String, tags: Set<String>) {
+        engine.define(name, {
+            [weak self] () -> Int in
+            guard let self, let frame = self.frame else { return -1 }
+            return MainActor.assumeIsolated {
+                let children: [NodeID] = frame.dom.children(of: frame.dom.root)
+                guard let found: NodeID = children.first(where: { frame.dom.tag(of: $0).map(tags.contains) ?? false }) else { return -1 }
+                return self.getHandle(frame.dom.ref(found))
+            }
         })
     }
 
