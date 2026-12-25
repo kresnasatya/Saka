@@ -31,9 +31,11 @@ final class ScriptRequestBridge {
         engine.define("_requestSendSync", {
             [self] (id: Int, withCredentials: Bool) -> [String: String] in
             guard let request: ScriptRequest = MainActor.assumeIsolated({ prepare(id, withCredentials: withCredentials) }),
-                let response: ScriptResponse = BlockingCall.run({ try await request.send() })
+                case let timer: ResourceTimer? = ResourceTimer.make(for: request.url, initiator: "xmlhttprequest")
             else { return [:] }
-            return Self.fields(of: response)
+            let response: ScriptResponse? = BlockingCall.run({ try await request.send(timer: timer) })
+            MainActor.assumeIsolated({ page()?.frame.report(timer) })
+            return response.map(Self.fields) ?? [:]
         })
 
         engine.define("_requestCancel", {
@@ -105,8 +107,10 @@ final class ScriptRequestBridge {
     private func start(_ id: Int, _ request: ScriptRequest?) {
         running[id]?.cancel()
         running[id] = Task { @MainActor [weak self] in
-            let response: ScriptResponse? = try? await request?.send()
+            let timer: ResourceTimer? = request.flatMap({ ResourceTimer.make(for: $0.url, initiator: "xmlhttprequest") })
+            let response: ScriptResponse? = try? await request?.send(timer: timer)
             guard !Task.isCancelled, let self else { return }
+            page()?.frame.report(timer)
             running.removeValue(forKey: id)
             deliver(id, response.map(Self.fields) ?? [:])
         }

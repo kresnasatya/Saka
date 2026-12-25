@@ -6,9 +6,10 @@ struct PageClock {
     let timeOrigin: Double
     private let start: ContinuousClock.Instant
 
-    init() {
-        self.timeOrigin = Self.coarsened(Date().timeIntervalSince1970 * 1000)
-        self.start = ContinuousClock.now
+    // High Resolution Time §4 "time origin": the clock of a page starts with its navigation.
+    init(startingAt begin: Date = Date()) {
+        self.timeOrigin = Self.coarsened(begin.timeIntervalSince1970 * 1000)
+        self.start = ContinuousClock.now - .seconds(max(0, Date().timeIntervalSince(begin)))
     }
 
     var milliseconds: Double {

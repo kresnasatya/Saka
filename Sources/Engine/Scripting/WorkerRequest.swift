@@ -9,9 +9,9 @@ struct WorkerRequest: Sendable {
     // HTML §8.1.4.2 "fetch a classic worker script": the script has to be of the page's origin, also
     // after a redirect, and one from a server needs a JavaScript type. HTML §7.1.7: a worker from a
     // blob has the policy of the page that made it, any other has the one it came with.
-    func load() async throws -> (settings: WorkerSettings, code: String) {
+    func load(timer: ResourceTimer? = nil) async throws -> (settings: WorkerSettings, code: String) {
         let response: (url: WebURL, status: Int, headers: [String: String], content: String) =
-            try await settings.address.request(referrer: referrer)
+            try await settings.address.request(referrer: referrer, timer: timer)
         if response.url.scheme == "blob" { return (settings, response.content) }
         guard (200..<300).contains(response.status), settings.origin.isOrigin(of: response.url),
             MIMEType.isJavaScript(response.headers["content-type"])

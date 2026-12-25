@@ -46,14 +46,20 @@ function __openBlankDocument() {
 
 // HTML §13.2.7 "the end": the page is interactive once its scripts have run.
 function __finishParsing() {
+  __navigationState.domInteractive = _performanceNow();
   __setReadyState("interactive");
+  __navigationState.domContentLoadedEventStart = _performanceNow();
   __fire(document, new Event("DOMContentLoaded", { bubbles: true }));
+  __navigationState.domContentLoadedEventEnd = _performanceNow();
 }
 
 // HTML §13.2.7 "the end": the load event is sent to the window but names the document as target.
 function __finishLoading() {
+  __navigationState.domComplete = _performanceNow();
   __setReadyState("complete");
+  __navigationState.loadEventStart = _performanceNow();
   __fire(window, new Event("load"), document);
+  __navigationState.loadEventEnd = _performanceNow();
 }
 
 Object.defineProperty(document, "cookie", {

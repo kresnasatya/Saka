@@ -225,9 +225,11 @@ class Frame {
         state.runtime.schedule.pageLoad = nil
     }
 
-    func load(_ url: WebURL, payload: String? = nil, bypassingCache: Bool = false, fallback: WebURL? = nil) {
+    func load(_ url: WebURL, payload: String? = nil, kind: NavigationKind = .navigate, fallback: WebURL? = nil) {
         guard let tab, let networkTaskRunner = tab.networkTaskRunner else { return }
         let referrer: WebURL? = effectiveReferrer(for: url)
+        let timer: ResourceTimer = ResourceTimer(url, initiator: "navigation")
+        let content: RequestContent = RequestContent(payload: payload)
 
         cancelPageLoad()
         tab.loadStarted()
@@ -241,14 +243,14 @@ class Frame {
                 await networkTaskRunner.schedule(name: "load\(url.toString())") {
                     let first: WebURL = await HTTPFallback.firstAttempt(url, fallback: fallback)
                     let fetched: (WebURL, Result<(status: Int, headers: [String: String], content: String), any Error>) =
-                        await self.fetchPage(url: first, referrer: referrer, payload: payload, bypassingCache: bypassingCache)
+                        await self.fetchPage(url: first, referrer: referrer, content: content, (kind, timer))
                     guard first === url, case .failure(let error) = fetched.1,
                         let retry: WebURL = await HTTPFallback.retry(after: error, fallback: fallback)
                     else {
                         return fetched
                     }
                     let retried: (WebURL, Result<(status: Int, headers: [String: String], content: String), any Error>) =
-                        await self.fetchPage(url: retry, referrer: referrer, payload: payload, bypassingCache: bypassingCache)
+                        await self.fetchPage(url: retry, referrer: referrer, content: content, (kind, timer))
                     if case .success = retried.1 {
                         await HTTPFallback.noteLoaded(retry)
                     }
@@ -263,7 +265,7 @@ class Frame {
 
             self.browser?.measure.start("BrowserTab.load.parseHTML")
             profiler.reset()
-            let parsedPage: ResourceLoads? = self.parseHTML(url: target, result: result)
+            let parsedPage: ResourceLoads? = self.parseHTML(url: target, result: result, (kind, timer))
             self.browser?.measure.stop("BrowserTab.load.parseHTML")
             profiler.emitProfile(into: self.browser?.measure, named: "profile.load")
             guard let resources = parsedPage else {
@@ -331,13 +333,17 @@ class Frame {
         tab.taskRunner.scheduleTask(task)
     }
 
-    private func fetchPage(url: WebURL, referrer: WebURL?, payload: String?, bypassingCache: Bool) async -> (
+    private typealias Navigation = (kind: NavigationKind, timer: ResourceTimer)
+
+    private func fetchPage(url: WebURL, referrer: WebURL?, content: RequestContent, _ navigation: Navigation) async -> (
         WebURL, Result<(status: Int, headers: [String: String], content: String), Error>
     ) {
         let target: WebURL = await HSTSStore.shared.upgrade(url)
         do {
             let response: (url: WebURL, status: Int, headers: [String: String], content: String) =
-                try await Self.page(target).request(referrer: referrer, content: RequestContent(payload: payload), bypassingCache: bypassingCache)
+                try await Self.page(target).request(
+                    referrer: referrer, content: content, bypassingCache: navigation.kind == .reload, timer: navigation.timer
+                )
             return (response.url, .success((response.status, response.headers, response.content)))
         } catch {
             return (target, .failure(error))
@@ -352,7 +358,7 @@ class Frame {
     }
 
     private func parseHTML(
-        url: WebURL, result: Result<(status: Int, headers: [String: String], content: String), Error>
+        url: WebURL, result: Result<(status: Int, headers: [String: String], content: String), Error>, _ navigation: Navigation
     ) -> ResourceLoads? {
         let certErrorCodes: [URLError.Code] = [
             .serverCertificateUntrusted, .serverCertificateHasBadDate,
@@ -397,7 +403,8 @@ class Frame {
                 }
             })
 
-            setJSRuntime(profiler.measure("load.jsInit", { JSRuntime(frame: self) }))
+            let timing: NavigationTiming = NavigationTiming(kind: navigation.kind, address: url, resource: navigation.timer.finish(for: origin))
+            setJSRuntime(profiler.measure("load.jsInit", { JSRuntime(frame: self, navigation: timing) }))
 
             let titleText: String = profiler.measure("load.title", {
                 treeToList(nodes)
@@ -463,14 +470,17 @@ class Frame {
 
     private func fetchStyles(urls: [ResourceLoad]) async -> [(index: Int, url: WebURL, body: String)] {
         typealias Response = (url: WebURL, status: Int, headers: [String: String], content: String)
+        let runtime: JSRuntime? = js
         var result: [(index: Int, url: WebURL, body: String)] = []
-        await withTaskGroup(of: (Int, WebURL, Response?).self) { group in
+        await withTaskGroup(of: (Int, ResourceTimer?, WebURL, Response?).self) { group in
             for (i, styleURL, ref) in urls {
+                let timer: ResourceTimer? = ResourceTimer.make(for: styleURL, initiator: "link")
                 group.addTask {
-                    return (i, styleURL, try? await styleURL.request(referrer: ref))
+                    return (i, timer, styleURL, try? await styleURL.request(referrer: ref, timer: timer))
                 }
             }
-            for await (i, styleURL, response) in group {
+            for await (i, timer, styleURL, response) in group {
+                report(timer, to: runtime)
                 guard let response,
                     BrowserTab.isUsableStylesheet(status: response.status, headers: response.headers, url: styleURL)
                 else { continue }
@@ -491,14 +501,17 @@ class Frame {
 
     private func fetchScripts(urls: [ResourceLoad]) async -> [(index: Int, url: WebURL, body: String)] {
         typealias Response = (url: WebURL, status: Int, headers: [String: String], content: String)
+        let runtime: JSRuntime? = js
         var result: [(index: Int, url: WebURL, body: String)] = []
-        await withTaskGroup(of: (Int, WebURL, Response?).self) { group in
+        await withTaskGroup(of: (Int, ResourceTimer?, WebURL, Response?).self) { group in
             for (i, scriptURL, ref) in urls {
+                let timer: ResourceTimer? = ResourceTimer.make(for: scriptURL, initiator: "script")
                 group.addTask {
-                    return (i, scriptURL, (try? await scriptURL.request(referrer: ref)))
+                    return (i, timer, scriptURL, (try? await scriptURL.request(referrer: ref, timer: timer)))
                 }
             }
-            for await (i, scriptURL, response) in group {
+            for await (i, timer, scriptURL, response) in group {
+                report(timer, to: runtime)
                 guard let response,
                     BrowserTab.isExecutableScript(status: response.status, headers: response.headers, url: scriptURL)
                 else { continue }
@@ -564,23 +577,37 @@ class Frame {
     }
 
     private func fetchImages(urls: [ResourceLoad]) async -> [(index: Int, image: (any BrowserImage)?)] {
+        let runtime: JSRuntime? = js
         var result: [(index: Int, image: (any BrowserImage)?)] = []
-        await withTaskGroup(of: (Int, (any BrowserImage)?).self) { group in
+        await withTaskGroup(of: (Int, ResourceTimer?, (any BrowserImage)?).self) { group in
             for (i, imageURL, ref) in urls {
+                let timer: ResourceTimer? = ResourceTimer.make(for: imageURL, initiator: "img")
                 group.addTask(operation: {
-                    return await (i, self.decodeImage(url: imageURL, referrer: ref))
+                    return await (i, timer, self.decodeImage(url: imageURL, referrer: ref, timer: timer))
                 })
             }
-            for await (i, image) in group {
+            for await (i, timer, image) in group {
+                report(timer, to: runtime)
                 result.append((index: i, image: image))
             }
         }
         return result
     }
 
-    private nonisolated func decodeImage(url: WebURL, referrer: WebURL?) async -> (any BrowserImage)? {
-        guard let (_, headers, data) = try? await url.requestRawBytes(referrer: referrer) else { return nil }
+    private nonisolated func decodeImage(url: WebURL, referrer: WebURL?, timer: ResourceTimer?) async -> (any BrowserImage)? {
+        guard let (_, headers, data) = try? await url.requestRawBytes(referrer: referrer, timer: timer) else { return nil }
         return ImageFile.decode(data, contentType: headers["content-type"], path: url.path)
+    }
+
+    // MARK: - Timing
+
+    func report(_ timer: ResourceTimer?) {
+        report(timer, to: js)
+    }
+
+    private func report(_ timer: ResourceTimer?, to runtime: JSRuntime?) {
+        guard let timer: ResourceTimer, let runtime: JSRuntime else { return }
+        runtime.addResource(timer.finish(for: origin))
     }
 
     private func applyImages(_ images: [(index: Int, image: (any BrowserImage)?)]) {
@@ -614,12 +641,15 @@ class Frame {
             let imageURL: WebURL = src.isEmpty ? base : base.resolve(src)
             guard allowedRequest(imageURL, for: .image) else { continue }
             let referrer: WebURL? = effectiveReferrer(for: imageURL)
+            let timer: ResourceTimer? = ResourceTimer.make(for: imageURL, initiator: "img")
+            let runtime: JSRuntime? = js
             tab.loadStarted()
             Task { @MainActor [weak tab] in
                 defer { tab?.loadEnded() }
                 let image: (any BrowserImage)? = await runner.schedule(name: "lazy-image", {
-                    await self.decodeImage(url: imageURL, referrer: referrer)
+                    await self.decodeImage(url: imageURL, referrer: referrer, timer: timer)
                 })
+                self.report(timer, to: runtime)
                 guard let el = ref.element else { return }
                 el.image = image ?? BrokenImage.replacement(for: el.attributes)
                 LayoutInvalidation.imageChanged(ref)
@@ -667,12 +697,15 @@ class Frame {
             }
             state.document.resources.images.requestedBackgrounds.insert(key)
             let referrer: WebURL? = effectiveReferrer(for: resolved)
+            let timer: ResourceTimer? = ResourceTimer.make(for: resolved, initiator: "css")
+            let runtime: JSRuntime? = js
             tab.loadStarted()
             Task { @MainActor [weak tab] in
                 defer { tab?.loadEnded() }
                 let image: (any BrowserImage)? = await runner.schedule(name: "bg-image", {
-                    await self.decodeImage(url: resolved, referrer: referrer)
+                    await self.decodeImage(url: resolved, referrer: referrer, timer: timer)
                 })
+                self.report(timer, to: runtime)
                 guard let image else { return }
                 self.state.document.resources.images.backgroundCache[key] = image
                 for el in elements where el.dom.contains(el.id) { el.backgroundImage = image }
@@ -940,7 +973,10 @@ class Frame {
             print("Blocked script", scriptURL.toString(), "due to CSP")
             return false
         }
-        guard let (_, status, headers, body) = scriptURL.requestSync(),
+        let timer: ResourceTimer? = ResourceTimer.make(for: scriptURL, initiator: "script")
+        let response: (url: WebURL, status: Int, headers: [String: String], content: String)? = scriptURL.requestSync(timer: timer)
+        report(timer)
+        guard let (_, status, headers, body) = response,
             BrowserTab.isExecutableScript(status: status, headers: headers, url: scriptURL)
         else { return false }
         let address: String = scriptURL.toString()
@@ -1041,7 +1077,10 @@ class Frame {
         if let body: String = state.document.resources.stylesheets.texts[key] {
             return body
         }
-        guard let (_, status, headers, body) = styleURL.requestSync(),
+        let timer: ResourceTimer? = ResourceTimer.make(for: styleURL, initiator: "link")
+        let response: (url: WebURL, status: Int, headers: [String: String], content: String)? = styleURL.requestSync(timer: timer)
+        report(timer)
+        guard let (_, status, headers, body) = response,
             BrowserTab.isUsableStylesheet(status: status, headers: headers, url: styleURL)
         else {
             return nil

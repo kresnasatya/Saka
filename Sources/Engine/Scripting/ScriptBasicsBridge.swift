@@ -1,7 +1,11 @@
 // MARK: - ScriptBasicsBridge
 
 struct ScriptBasicsBridge {
-    private let clock: PageClock = PageClock()
+    private let clock: PageClock
+
+    init(clock: PageClock = PageClock()) {
+        self.clock = clock
+    }
 
     func register(on engine: any ScriptEngine) {
         engine.define("_log", { (message: String) -> Void in print(message) })

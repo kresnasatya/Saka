@@ -54,7 +54,9 @@ final class WorkerStore {
 
     private func load(_ request: WorkerRequest, into worker: PageWorker) {
         Task { @MainActor [weak self] in
-            let loaded: (settings: WorkerSettings, code: String)? = try? await request.load()
+            let timer: ResourceTimer? = ResourceTimer.make(for: request.settings.address, initiator: "script")
+            let loaded: (settings: WorkerSettings, code: String)? = try? await request.load(timer: timer)
+            if let timer: ResourceTimer { worker.owner?.addResource(timer.finish(for: request.settings.origin)) }
             guard case .loading = worker.state else { return }
             guard let loaded: (settings: WorkerSettings, code: String) else {
                 print("Could not load worker", request.settings.address.toString())

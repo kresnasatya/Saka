@@ -13,25 +13,35 @@ struct URLSessionHTTPTransport: HTTPTransport {
             outgoing.setValue(value, forHTTPHeaderField: name)
         }
 
-        let (data, response): (Data, URLResponse) = try await URLSession.shared.data(
-            for: outgoing, delegate: RedirectDelegate(onRedirect: onRedirect)
-        )
+        let delegate: TaskDelegate = TaskDelegate(onRedirect: onRedirect)
+        let (data, response): (Data, URLResponse) = try await URLSession.shared.data(for: outgoing, delegate: delegate)
         guard let answer: HTTPURLResponse = response as? HTTPURLResponse else {
             throw URLError(.badServerResponse)
         }
-        return HTTPResponse(
+        var result: HTTPResponse = HTTPResponse(
             url: answer.url ?? request.url, status: answer.statusCode, headers: HTTPHeaders(answer), body: data
         )
+        result.timing = delegate.timing
+        return result
     }
 }
 
-// MARK: - RedirectDelegate
+// MARK: - TaskDelegate
 
-private final class RedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+private final class TaskDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     private let onRedirect: HTTPRedirectHandler
+    private let lock: NSLock = NSLock()
+    private var measured: HTTPTiming?
 
     init(onRedirect: @escaping HTTPRedirectHandler) {
         self.onRedirect = onRedirect
+    }
+
+    var timing: HTTPTiming? { lock.withLock({ measured }) }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        let timing: HTTPTiming? = HTTPTiming(metrics)
+        lock.withLock({ measured = timing })
     }
 
     func urlSession(
@@ -67,6 +77,34 @@ private final class RedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable
             updated.setValue(value, forHTTPHeaderField: name)
         }
         return updated
+    }
+}
+
+// MARK: - HTTPTiming conversion
+
+extension HTTPTiming {
+    fileprivate init?(_ metrics: URLSessionTaskMetrics) {
+        guard let last: URLSessionTaskTransactionMetrics = metrics.transactionMetrics.last else { return nil }
+        self.init()
+        let earlier: ArraySlice<URLSessionTaskTransactionMetrics> = metrics.transactionMetrics.dropLast()
+        redirects = earlier.compactMap({ (hop: URLSessionTaskTransactionMetrics) -> HTTPRedirectHop? in
+            guard let url: URL = hop.request.url, let response: HTTPURLResponse = hop.response as? HTTPURLResponse else { return nil }
+            return HTTPRedirectHop(url: url, headers: HTTPHeaders(response))
+        })
+        redirectStart = earlier.first?.fetchStartDate
+        redirectEnd = earlier.last?.responseEndDate
+        fetchStart = last.fetchStartDate
+        domainLookupStart = last.domainLookupStartDate
+        domainLookupEnd = last.domainLookupEndDate
+        connectStart = last.connectStartDate
+        secureConnectionStart = last.secureConnectionStartDate
+        connectEnd = last.connectEndDate
+        requestStart = last.requestStartDate
+        responseStart = last.responseStartDate
+        responseEnd = last.responseEndDate
+        protocolName = last.networkProtocolName ?? ""
+        encodedSize = Int(last.countOfResponseBodyBytesReceived)
+        isFromCache = last.resourceFetchType == .localCache
     }
 }
 

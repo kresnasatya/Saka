@@ -8,7 +8,7 @@ struct ScriptRequest: Sendable {
     let referrer: WebURL?
     let content: RequestContent
 
-    func send() async throws -> ScriptResponse {
+    func send(timer: ResourceTimer? = nil) async throws -> ScriptResponse {
         let isCrossOrigin: Bool = !isSameOrigin(url)
         if isCrossOrigin {
             guard url.scheme == "http" || url.scheme == "https" else { throw URLError(.noPermissionsToReadFile) }
@@ -16,13 +16,17 @@ struct ScriptRequest: Sendable {
         }
 
         let response: (url: WebURL, status: Int, headers: [String: String], content: String) =
-            try await url.request(referrer: referrer, content: outgoing(isCrossOrigin: isCrossOrigin))
-        guard !Self.isRefusedRedirect(status: response.status, headers: response.headers) else { throw URLError(.redirectToNonExistentLocation) }
+            try await url.request(referrer: referrer, content: outgoing(isCrossOrigin: isCrossOrigin), timer: timer)
+        guard !Self.isRefusedRedirect(status: response.status, headers: response.headers) else {
+            timer?.refused()
+            throw URLError(.redirectToNonExistentLocation)
+        }
 
         // Fetch §2.2.2 "forbidden response-header name"
         var headers: [String: String] = response.headers.filter({ $0.key != "set-cookie" && $0.key != "set-cookie2" })
         if isCrossOrigin || !isSameOrigin(response.url) {
             guard check.allowsReading(response.headers) else {
+                timer?.refused()
                 print("Cross-origin request to", url.toString(), "not allowed")
                 throw URLError(.noPermissionsToReadFile)
             }

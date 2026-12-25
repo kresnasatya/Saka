@@ -411,7 +411,7 @@ public class BrowserTab: Identifiable {
     func reload(_ frame: Frame) {
         guard let location: NavigationLocation = currentLocation(of: frame) else { return }
         guard location.payload == nil || BrowserTab.confirmsResubmit() else { return }
-        frame.load(location.url, payload: location.payload, bypassingCache: true)
+        frame.load(location.url, payload: location.payload, kind: .reload)
     }
 
     private func currentLocation(of frame: Frame) -> NavigationLocation? {
@@ -459,13 +459,13 @@ public class BrowserTab: Identifiable {
 
     private func enter(_ frame: Frame, state: NavigationLocation) {
         if let payload = state.payload {
-            frame.load(state.url, payload: payload)
+            frame.load(state.url, payload: payload, kind: .backForward)
         } else if let currentURL = frame.url, isSameDocument(currentURL, state.url) {
             frame.cancelPageLoad()
             frame.setURL(state.url)
             frame.jumpTo(state.url.fragment)
         } else {
-            frame.load(state.url)
+            frame.load(state.url, kind: .backForward)
         }
     }
 

@@ -8,7 +8,7 @@ enum RuntimeScripts {
         "structured-data", "text-encoding", "abort", "streams", "writable-streams", "stream-pipes", "blob",
         "performance-entries",
     ]
-    static let page: [String] = ["requests", "nodes", "page-events", "runtime", "windows", "workers"]
+    static let page: [String] = ["requests", "nodes", "page-events", "resource-timing", "runtime", "windows", "workers"]
     static let worker: [String] = ["worker-scope"]
 
     static func source(of name: String) -> String {

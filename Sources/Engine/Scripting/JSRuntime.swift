@@ -8,7 +8,7 @@ class JSRuntime: @unchecked Sendable {
 
     private static let eventDispatchJS: String = "__dispatchInput(__handle, __type)"
 
-    init(frame: Frame, missingAPIs: MissingAPILog? = nil, calls: APICallLog? = nil) {
+    init(frame: Frame, missingAPIs: MissingAPILog? = nil, calls: APICallLog? = nil, navigation: NavigationTiming? = nil) {
         let page: String = MainActor.assumeIsolated({ frame.url?.toString() ?? "" })
         let calls: APICallLog? = calls ?? APICallLog.ifEnabled(page: page)
         let log: MissingAPILog? = (missingAPIs ?? MissingAPILog.ifEnabled(page: page))?.alsoWriting(to: calls)
@@ -16,6 +16,8 @@ class JSRuntime: @unchecked Sendable {
         self.engine = profiler.measure("jsc.context", {
             MainActor.assumeIsolated({ Self.makeEngine(for: frame, watching: log?.globalWatch) })
         })
+        ScriptBasicsBridge(clock: PageClock(startingAt: navigation?.resource.request.start ?? Date())).register(on: engine)
+        engine.setGlobal("__navigationRecord", navigation?.scriptValue ?? .undefined)
         profiler.measure("jsc.callbacks", { registerCallbacks() })
         if let calls: APICallLog { prepareCallLog(calls) }
         profiler.measure("jsc.runtime", { loadRuntime() })
@@ -112,6 +114,12 @@ class JSRuntime: @unchecked Sendable {
     func dispatchWorker(_ event: String, _ value: ScriptValue, to id: Int) {
         engine.setGlobal("__message", value)
         report("worker \(event)", { try engine.run("__workers.\(event)(\(id), __message)") })
+    }
+
+    func addResource(_ timing: ResourceTiming) {
+        guard isAttached else { return }
+        engine.setGlobal("__resourceRecord", timing.scriptValue)
+        report("resource timing", { try engine.run("__resourceBuffer.add(__resourceRecord)") })
     }
 
     func openBlankDocument() {
@@ -267,8 +275,6 @@ class JSRuntime: @unchecked Sendable {
 
     private func registerCallbacks() {
         registerNodeStore()
-
-        ScriptBasicsBridge().register(on: engine)
 
         engine.define("_reportException", {
             (script: String, message: String, stack: String?) -> Void in

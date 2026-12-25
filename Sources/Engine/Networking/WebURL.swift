@@ -124,11 +124,12 @@ public class WebURL: @unchecked Sendable {
     }
 
     func request(
-        referrer: WebURL? = nil, content outgoing: RequestContent = .get, bypassingCache: Bool = false
+        referrer: WebURL? = nil, content outgoing: RequestContent = .get, bypassingCache: Bool = false, timer: ResourceTimer? = nil
     ) async throws -> (
         url: WebURL, status: Int, headers: [String: String], content: String
     ) {
         if let source = BrowserTab.pageSource, let page = await source(scheme, path) {
+            timer?.arrived(from: self, (page.status, page.headers, page.content.utf8.count), isCached: false)
             return (url: self, status: page.status, headers: page.headers, content: page.content)
         }
         if scheme == "about" {
@@ -160,18 +161,20 @@ public class WebURL: @unchecked Sendable {
 
         let secureURL: WebURL = await HSTSStore.shared.upgrade(self)
         if secureURL !== self {
-            return try await secureURL.request(referrer: referrer, content: outgoing, bypassingCache: bypassingCache)
+            return try await secureURL.request(referrer: referrer, content: outgoing, bypassingCache: bypassingCache, timer: timer)
         }
 
         let cacheKey: String = toString()
         if outgoing.isCacheable && !bypassingCache {
             if let cached = await ResponseCache.shared.get(cacheKey) {
+                timer?.arrived(from: arrival(at: cached.redirectedTo), (cached.status, cached.headers, cached.content.utf8.count), isCached: true)
                 return (arrival(at: cached.redirectedTo), cached.status, cached.headers, cached.content)
             }
         }
 
         let request: HTTPRequest = try await makeHTTPRequest(outgoing, referrer: referrer)
         let response: HTTPResponse = try await HTTPExchange.send(request, for: outgoing)
+        timer?.arrived(response)
         let redirectedTo: String? = response.url == request.url ? nil : response.url.absoluteString
         let headers: [String: String] = response.headers.lowercased
         let content: String = String(data: response.body, encoding: .utf8) ?? ""
@@ -264,7 +267,7 @@ public class WebURL: @unchecked Sendable {
         return HTTPRequest(method: content.method, url: foundationURL, headers: headers, body: content.body)
     }
 
-    func requestRawBytes(referrer: WebURL? = nil) async throws -> (status: Int, headers: [String: String], data: Data) {
+    func requestRawBytes(referrer: WebURL? = nil, timer: ResourceTimer? = nil) async throws -> (status: Int, headers: [String: String], data: Data) {
         if scheme == "file" {
             let data: Data = try Data(contentsOf: URL(fileURLWithPath: path))
             return (status: 200, headers: [:], data: data)
@@ -284,11 +287,12 @@ public class WebURL: @unchecked Sendable {
 
         let secureURL: WebURL = await HSTSStore.shared.upgrade(self)
         if secureURL !== self {
-            return try await secureURL.requestRawBytes(referrer: referrer)
+            return try await secureURL.requestRawBytes(referrer: referrer, timer: timer)
         }
 
         let request: HTTPRequest = try await makeHTTPRequest(.get, referrer: referrer)
         let response: HTTPResponse = try await HTTPExchange.send(request)
+        timer?.arrived(response)
         return (response.status, response.headers.lowercased, response.body)
     }
 
@@ -298,8 +302,8 @@ public class WebURL: @unchecked Sendable {
         return blobEntry
     }
 
-    func requestSync() -> (url: WebURL, status: Int, headers: [String: String], content: String)? {
-        return BlockingCall.run({ try await self.request() })
+    func requestSync(timer: ResourceTimer? = nil) -> (url: WebURL, status: Int, headers: [String: String], content: String)? {
+        return BlockingCall.run({ try await self.request(timer: timer) })
     }
 
     public func toString() -> String {

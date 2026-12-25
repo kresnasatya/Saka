@@ -36,6 +36,7 @@ let package = Package(
                 .process("Resources/crypto.js"),
                 .process("Resources/performance.js"),
                 .process("Resources/performance-entries.js"),
+                .process("Resources/resource-timing.js"),
                 .process("Resources/timers.js"),
                 .process("Resources/string-compilation.js"),
                 .process("Resources/requests.js"),

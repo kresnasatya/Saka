@@ -49,7 +49,7 @@ var __timeline = (function () {
       });
     },
 
-    // User Timing §2.4 "convert a mark to a timestamp"
+    // User Timing §3.1 "convert a mark to a timestamp"
     markTime: function (mark) {
       if (typeof mark === "number") return time(mark);
       var name = String(mark);
