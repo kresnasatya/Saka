@@ -73,6 +73,10 @@ Object.defineProperty(document, "documentElement", {
   },
 });
 
+document.querySelector = function (selectors) {
+  return document.querySelectorAll(selectors)[0] || null;
+};
+
 function Node(handle) {
   this.handle = handle;
 }
@@ -90,6 +94,16 @@ Node.prototype.getElementsByTagName = function (name) {
   return _getElementsByTagName(this.handle, String(name)).map(function (h) {
     return new Node(h);
   });
+};
+
+Node.prototype.querySelectorAll = function (selectors) {
+  return _querySelectorAllInside(this.handle, String(selectors)).map(function (h) {
+    return new Node(h);
+  });
+};
+
+Node.prototype.querySelector = function (selectors) {
+  return this.querySelectorAll(selectors)[0] || null;
 };
 
 Node.prototype.insertBefore = function (child, ref) {

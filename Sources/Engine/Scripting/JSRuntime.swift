@@ -132,6 +132,17 @@ class JSRuntime: @unchecked Sendable {
         frame.setNeedsStyleSubtree(ref)
     }
 
+    @MainActor
+    private func handles(matching selectorText: String, in nodes: some Collection<DOMRef>) -> [Int] {
+        guard let dom: DOMTree = nodes.first?.dom else { return [] }
+        let selector: any CSSSelector = CSSParser(selectorText).selector()
+        let snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: dom)
+        return nodes.compactMap({ (node: DOMRef) -> Int? in
+            guard let index: Int = snapshot.index(of: node.id), selector.matches(snapshot, index) else { return nil }
+            return getHandle(node)
+        })
+    }
+
     private func registerCallbacks() {
         engine.define("_log", {
             (msg: String) -> Void in print(msg)
@@ -140,14 +151,16 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_querySelectorAll", {
             [weak self] (selectorText: String) -> [Int] in
             guard let self, let frame = self.frame else { return [] }
+            return MainActor.assumeIsolated({ self.handles(matching: selectorText, in: treeToList(frame.nodes)) })
+        })
+
+        engine.define("_querySelectorAllInside", {
+            [weak self] (handle: Int, selectorText: String) -> [Int] in
+            guard let self, let frame = self.frame,
+                let id = self.handleToNode[handle]
+            else { return [] }
             return MainActor.assumeIsolated({
-                let selector: any CSSSelector = CSSParser(selectorText).selector()
-                let snapshot: StyleSnapshot = StyleSnapshotBuilder.build(root: frame.nodes)
-                let nodes: [DOMRef] = treeToList(frame.nodes).filter { node in
-                    guard let index: Int = snapshot.index(of: node.id) else { return false }
-                    return selector.matches(snapshot, index)
-                }
-                return nodes.map { self.getHandle($0) }
+                self.handles(matching: selectorText, in: treeToList(frame.dom.ref(id)).dropFirst())
             })
         })
 
