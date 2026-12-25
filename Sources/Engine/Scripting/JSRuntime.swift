@@ -682,6 +682,14 @@ class JSRuntime: @unchecked Sendable {
             URLParts.parse(input, base: base)
         })
 
+        engine.define("_randomBytes", {
+            (count: Int) -> [Int] in
+            var generator: SystemRandomNumberGenerator = SystemRandomNumberGenerator()
+            return (0..<min(max(count, 0), 65536)).map({ (_: Int) -> Int in
+                Int(UInt8.random(in: 0...255, using: &generator))
+            })
+        })
+
         engine.define("_setLocationHref", {
             [weak self] (raw: String) -> Void in
             MainActor.assumeIsolated({ self?.frame?.navigateToLocation(raw) })
