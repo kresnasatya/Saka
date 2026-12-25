@@ -54,6 +54,37 @@ document = {
   },
 };
 
+Object.setPrototypeOf(document, EventTarget.prototype);
+__defineHandlers(document, __pageHandlers.concat("readystatechange"));
+
+var __readyState = "loading";
+
+Object.defineProperty(document, "readyState", {
+  configurable: true,
+  enumerable: true,
+  get: function () {
+    return __readyState;
+  },
+});
+
+// HTML §3.1.5 "update the current document readiness"
+function __setReadyState(state) {
+  __readyState = state;
+  __fire(document, new Event("readystatechange"));
+}
+
+// HTML §13.2.7 "the end": the page is interactive once its scripts have run.
+function __finishParsing() {
+  __setReadyState("interactive");
+  __fire(document, new Event("DOMContentLoaded", { bubbles: true }));
+}
+
+// HTML §13.2.7 "the end": the load event is sent to the window but names the document as target.
+function __finishLoading() {
+  __setReadyState("complete");
+  __fire(window, new Event("load"), document);
+}
+
 Object.defineProperty(document, "cookie", {
   get: function () {
     return _getCookie();
@@ -122,6 +153,9 @@ document.createElementNS = function (namespace, qualifiedName) {
 function Node(handle) {
   this.handle = handle;
 }
+
+Object.setPrototypeOf(Node.prototype, EventTarget.prototype);
+__defineHandlers(Node.prototype, __pageHandlers);
 
 Node.prototype.getAttribute = function (attr) {
   return _getAttribute(this.handle, attr);
@@ -241,58 +275,17 @@ Object.defineProperty(Node.prototype, "dataset", {
   },
 });
 
-var LISTENERS = {};
+// UI Events §3.3.4: focus and blur do not bubble and cannot be canceled. Saka sends an event on
+// text to the element around it.
+function __dispatchInput(handle, type) {
+  var node = new Node(handle);
+  var isFocus = type === "focus" || type === "blur";
+  var target = node.nodeType === 1 ? node : node.parentNode;
+  return target ? __fire(target, new Event(type, { bubbles: !isFocus, cancelable: !isFocus })) : true;
+}
 
-Node.prototype.addEventListener = function (type, listener) {
-  if (!LISTENERS[this.handle]) LISTENERS[this.handle] = {};
-  var dict = LISTENERS[this.handle];
-  if (!dict[type]) dict[type] = [];
-  var list = dict[type];
-  list.push(listener);
-};
-
-Node.prototype.dispatchEvent = function (evt) {
-  var type = evt.type;
-  var handle = this.handle;
-  var list = (LISTENERS[handle] && LISTENERS[handle][type]) || [];
-  for (var i = 0; i < list.length; i++) {
-    list[i].call(this, evt);
-  }
-
-  var assigned = RESOURCE_HANDLERS[type] ? RESOURCE_HANDLERS[type][handle] : undefined;
-  var attr = assigned === undefined ? this.getAttribute("on" + type) : null;
-  if (assigned) assigned.call(this, evt);
-  if (attr && __allowsEventHandler(this.handle, attr)) {
-    __compileEventHandler(attr).call(this, evt);
-  }
-  if (!evt.stop_propagation) {
-    var parentHandle = _getParent(this.handle);
-    if (parentHandle !== -1) {
-      new Node(parentHandle).dispatchEvent(evt);
-    }
-  }
-  return evt.do_default;
-};
-
-var RESOURCE_HANDLERS = { __proto__: null, load: {}, error: {} };
-
-["load", "error"].forEach(function (type) {
-  Object.defineProperty(Node.prototype, "on" + type, {
-    get: function () {
-      return RESOURCE_HANDLERS[type][this.handle] || null;
-    },
-    set: function (value) {
-      RESOURCE_HANDLERS[type][this.handle] = typeof value === "function" ? value : null;
-    },
-  });
-});
-
-// DOM §2.9: an event that does not bubble stays on its target. Saka's load and error
-// events are such events.
 function __dispatchResourceEvent(handle, type) {
-  var event = new Event(type);
-  event.stopPropagation();
-  new Node(handle).dispatchEvent(event);
+  __fire(new Node(handle), new Event(type));
 }
 
 Object.defineProperty(Node.prototype, "media", {
@@ -554,20 +547,6 @@ Object.defineProperty(Node.prototype, "nonce", {
   },
 });
 
-function Event(type) {
-  this.type = type;
-  this.do_default = true;
-  this.stop_propagation = false;
-}
-
-Event.prototype.preventDefault = function () {
-  this.do_default = false;
-};
-
-Event.prototype.stopPropagation = function () {
-  this.stop_propagation = true;
-};
-
 var __requests = { __proto__: null };
 var __requestCounter = 0;
 var __requestStates = new WeakMap();
@@ -581,9 +560,11 @@ function __requestState(request) {
 function XMLHttpRequest() {
   __requestStates.set(this, {
     readyState: 0, id: 0, timer: 0, isAsync: true, isSent: false, method: "", url: "", headers: [],
-    listeners: { __proto__: null }, responseType: "", response: null, parsed: undefined,
+    responseType: "", response: null, parsed: undefined,
   });
 }
+
+Object.setPrototypeOf(XMLHttpRequest.prototype, EventTarget.prototype);
 
 // XMLHttpRequest §3.4
 ["UNSENT", "OPENED", "HEADERS_RECEIVED", "LOADING", "DONE"].forEach(function (name, value) {
@@ -592,44 +573,14 @@ function XMLHttpRequest() {
 });
 
 // XMLHttpRequest §3.3
-["readystatechange", "loadstart", "progress", "load", "error", "abort", "timeout", "loadend"].forEach(function (type) {
-  XMLHttpRequest.prototype["on" + type] = null;
-});
+__defineHandlers(XMLHttpRequest.prototype, ["readystatechange", "loadstart", "progress", "load", "error", "abort", "timeout", "loadend"]);
 
 XMLHttpRequest.prototype.timeout = 0;
 XMLHttpRequest.prototype.withCredentials = false;
 
-// DOM §2.7: the same listener is added only once.
-XMLHttpRequest.prototype.addEventListener = function (type, listener) {
-  var listeners = __requestState(this).listeners;
-  if (!listener) return;
-  if (!listeners[type]) listeners[type] = [];
-  if (listeners[type].indexOf(listener) === -1) listeners[type].push(listener);
-};
-
-XMLHttpRequest.prototype.removeEventListener = function (type, listener) {
-  var listeners = __requestState(this).listeners;
-  if (listeners[type]) listeners[type] = listeners[type].filter(function (item) { return item !== listener; });
-};
-
-// DOM §2.9 "inner invoke": a listener that throws is reported, and the next one still runs.
 function __fireRequestEvent(request, type) {
-  var state = __requestState(request);
-  var event = new Event(type);
-  event.target = event.currentTarget = request;
-  if (type !== "readystatechange") {
-    event.lengthComputable = false;
-    event.loaded = state.response ? state.response.body.length : 0;
-    event.total = 0;
-  }
-  [request["on" + type]].concat(state.listeners[type] || []).forEach(function (listener) {
-    try {
-      if (typeof listener === "function") listener.call(request, event);
-      else if (listener) listener.handleEvent(event);
-    } catch (error) {
-      _reportException("XMLHttpRequest", __consoleText(error), __stackText(error));
-    }
-  });
+  var response = __requestState(request).response;
+  __fire(request, type === "readystatechange" ? new Event(type) : new ProgressEvent(type, { loaded: response ? response.body.length : 0 }));
 }
 
 function __setRequestState(request, value) {
@@ -1117,23 +1068,12 @@ Object.defineProperty(window, "origin", {
   }
 });
 
-window.WINDOW_LISTENERS = {};
+Object.setPrototypeOf(Window.prototype, EventTarget.prototype);
 
-Window.prototype.addEventListener = function (type, listener) {
-  if (!window.WINDOW_LISTENERS[this._id]) window.WINDOW_LISTENERS[this._id] = {};
-  var dict = window.WINDOW_LISTENERS[this._id];
-  if (!dict[type]) dict[type] = [];
-  dict[type].push(listener);
-}
-
-Window.prototype.dispatchEvent = function (event) {
-  var dict = window.WINDOW_LISTENERS[this._id];
-  var list = (dict && dict[event.type]) || [];
-  for (var i = 0; i < list.length; i++) {
-    list[i].call(this, event);
-  }
-  return event.do_default;
-}
+["addEventListener", "removeEventListener", "dispatchEvent"].forEach(function (name) {
+  window[name] = EventTarget.prototype[name];
+});
+__defineHandlers(window, __pageHandlers.concat("message", "storage"));
 
 Window.prototype.postMessage = function (message, targetOrigin) {
   _postMessage(this._id, message.toString(), targetOrigin.toString());
@@ -1155,10 +1095,8 @@ Object.getOwnPropertyNames(Window.prototype).forEach(function (name) {
   Object.defineProperty(window, name, Object.getOwnPropertyDescriptor(Window.prototype, name));
 });
 
-function MessageEvent(data) {
-  this.type = "message";
-  this.data = data;
-  this.do_default = true;
+function __dispatchMessage(data) {
+  __fire(window, new MessageEvent("message", { data: data }));
 }
 
 var __storageEscape = escape;
@@ -1315,21 +1253,20 @@ function __namedProperties(target, items) {
   });
 });
 
-function StorageEvent(type, init) {
-  Event.call(this, type);
-  init = init || {};
-  this.key = init.key === undefined ? null : init.key;
-  this.oldValue = init.oldValue === undefined ? null : init.oldValue;
-  this.newValue = init.newValue === undefined ? null : init.newValue;
-  this.url = init.url === undefined ? "" : init.url;
-  this.storageArea = init.storageArea || null;
-}
-
-StorageEvent.prototype = Object.create(Event.prototype);
-StorageEvent.prototype.constructor = StorageEvent;
+__exposeClass(class StorageEvent extends Event {
+  constructor(type, init) {
+    super(...arguments);
+    init = init || {};
+    this.key = init.key === undefined ? null : init.key;
+    this.oldValue = init.oldValue === undefined ? null : init.oldValue;
+    this.newValue = init.newValue === undefined ? null : init.newValue;
+    this.url = init.url === undefined ? "" : init.url;
+    this.storageArea = init.storageArea || null;
+  }
+});
 
 function __dispatchStorage(change, kind) {
-  window.dispatchEvent(new StorageEvent("storage", {
+  __fire(window, new StorageEvent("storage", {
     key: __storageText(change.key),
     oldValue: __storageText(change.oldValue),
     newValue: __storageText(change.newValue),

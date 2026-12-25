@@ -28,6 +28,7 @@ let package = Package(
         .target(
             name: "Engine",
             resources: [
+                .process("Resources/events.js"),
                 .process("Resources/runtime.js"),
                 .process("Resources/rejection-log.js"),
                 .process("Resources/browser.css"),

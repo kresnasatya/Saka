@@ -39,7 +39,7 @@ struct ScriptErrorReportTests {
                 source: "https://a.test/a.js"
             )
             let report: String = try #require(js.evaluate("reports.join()"))
-            #expect(report.hasPrefix("XMLHttpRequest|Error: no|"))
+            #expect(report.hasPrefix("readystatechange event|Error: no|"))
             #expect(report.contains("@https://a.test/a.js:4:"))
         }
     }

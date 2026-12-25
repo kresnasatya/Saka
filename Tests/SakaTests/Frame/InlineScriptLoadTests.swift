@@ -52,7 +52,7 @@ struct InlineScriptLoadTests {
                 var p = document.getElementById('p');
                 p.addEventListener('click', function () { listened = true; });
                 p.parentNode.addEventListener('click', function () { bubbled = true; });
-                p.dispatchEvent(new Event('click'));
+                p.dispatchEvent(new Event('click', { bubbles: true }));
             """)
             #expect(tab.rootFrame.js.evaluate("window.ran === true") == runs)
             #expect(tab.rootFrame.js.evaluate("listened && bubbled") == true)

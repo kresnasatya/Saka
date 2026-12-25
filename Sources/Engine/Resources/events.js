@@ -1,0 +1,299 @@
+// MARK: - Event
+
+var __eventStates = new WeakMap();
+
+function __eventState(event) {
+  var state = __eventStates.get(event);
+  if (!state) throw new TypeError("Not an Event");
+  return state;
+}
+
+function __exposeClass(value) {
+  Object.defineProperty(globalThis, value.name, { value: value, writable: true, configurable: true });
+}
+
+// DOM §2.2
+__exposeClass(class Event {
+  constructor(type, init) {
+    __needArguments(arguments, 1);
+    init = init || {};
+    __eventStates.set(this, {
+      type: String(type), bubbles: !!init.bubbles, cancelable: !!init.cancelable, composed: !!init.composed,
+      target: null, currentTarget: null, eventPhase: 0, path: [], timeStamp: _performanceNow(),
+      isTrusted: false, isDispatching: false, isPassive: false, isStopped: false, isStoppedNow: false, isCanceled: false,
+    });
+  }
+
+  get defaultPrevented() {
+    return __eventState(this).isCanceled;
+  }
+
+  preventDefault() {
+    var state = __eventState(this);
+    if (state.cancelable && !state.isPassive) state.isCanceled = true;
+  }
+
+  stopPropagation() {
+    __eventState(this).isStopped = true;
+  }
+
+  stopImmediatePropagation() {
+    var state = __eventState(this);
+    state.isStopped = state.isStoppedNow = true;
+  }
+
+  composedPath() {
+    return __eventState(this).path.slice();
+  }
+});
+
+["type", "target", "currentTarget", "eventPhase", "bubbles", "cancelable", "composed", "isTrusted", "timeStamp"].forEach(function (name) {
+  Object.defineProperty(Event.prototype, name, {
+    configurable: true,
+    enumerable: true,
+    get: function () { return __eventState(this)[name]; },
+  });
+});
+
+// DOM §2.2
+["NONE", "CAPTURING_PHASE", "AT_TARGET", "BUBBLING_PHASE"].forEach(function (name, value) {
+  Object.defineProperty(Event, name, { value: value, enumerable: true });
+  Object.defineProperty(Event.prototype, name, { value: value, enumerable: true });
+});
+
+// DOM §2.4
+__exposeClass(class CustomEvent extends Event {
+  constructor(type, init) {
+    super(...arguments);
+    this.detail = init && init.detail !== undefined ? init.detail : null;
+  }
+});
+
+// HTML §9.1
+__exposeClass(class MessageEvent extends Event {
+  constructor(type, init) {
+    super(...arguments);
+    this.data = init && init.data !== undefined ? init.data : null;
+  }
+});
+
+// XMLHttpRequest §5
+__exposeClass(class ProgressEvent extends Event {
+  constructor(type, init) {
+    super(...arguments);
+    init = init || {};
+    this.lengthComputable = !!init.lengthComputable;
+    this.loaded = Number(init.loaded || 0);
+    this.total = Number(init.total || 0);
+  }
+});
+
+// MARK: - EventTarget
+
+var __eventTargets = new WeakMap();
+var __nodeEventKeys = { __proto__: null };
+
+__exposeClass(class EventTarget {});
+
+// Saka makes a new Node object on every access, so the listeners belong to the node's handle.
+function __eventKey(target) {
+  if (!(target instanceof Node)) return target;
+  return __nodeEventKeys[target.handle] || (__nodeEventKeys[target.handle] = {});
+}
+
+function __targetState(target) {
+  return __eventTargets.get(__eventKey(target));
+}
+
+function __ensureTargetState(target) {
+  var key = __eventKey(target);
+  var state = __eventTargets.get(key);
+  if (!state) {
+    state = { listeners: { __proto__: null }, handlers: { __proto__: null } };
+    __eventTargets.set(key, state);
+  }
+  return state;
+}
+
+// DOM §2.7 "flatten"
+function __isCapture(options) {
+  return options !== null && typeof options === "object" ? !!options.capture : !!options;
+}
+
+function __checkCallback(callback) {
+  if (callback === null || callback === undefined) return false;
+  if (typeof callback !== "function" && typeof callback !== "object") throw new TypeError("The listener must be a function or an object");
+  return true;
+}
+
+function __addListener(target, listener) {
+  var listeners = __ensureTargetState(target).listeners;
+  (listeners[listener.type] || (listeners[listener.type] = [])).push(listener);
+}
+
+function __removeListener(target, listener) {
+  var listeners = __ensureTargetState(target).listeners;
+  listener.isRemoved = true;
+  listeners[listener.type] = listeners[listener.type].filter(function (item) { return item !== listener; });
+}
+
+function __findListener(target, type, callback, capture) {
+  var state = __targetState(target);
+  return state && (state.listeners[type] || []).find(function (item) {
+    return !item.isHandler && item.callback === callback && item.capture === capture;
+  });
+}
+
+// DOM §2.7: the same callback is added only once for each of the two directions.
+EventTarget.prototype.addEventListener = function addEventListener(type, callback, options) {
+  __needArguments(arguments, 2);
+  type = String(type);
+  var capture = __isCapture(options);
+  if (!__checkCallback(callback) || __findListener(this, type, callback, capture)) return;
+  __addListener(this, {
+    type: type, callback: callback, capture: capture, isOnce: !!(options && options.once), isPassive: !!(options && options.passive),
+    isHandler: false, isRemoved: false,
+  });
+};
+
+EventTarget.prototype.removeEventListener = function removeEventListener(type, callback, options) {
+  __needArguments(arguments, 2);
+  if (!__checkCallback(callback)) return;
+  var listener = __findListener(this, String(type), callback, __isCapture(options));
+  if (listener) __removeListener(this, listener);
+};
+
+EventTarget.prototype.dispatchEvent = function dispatchEvent(event) {
+  var state = __eventState(event);
+  if (state.isDispatching) throw __domException("InvalidStateError", "The event is already being dispatched.");
+  state.isTrusted = false;
+  return __dispatch(this, event);
+};
+
+// MARK: - Dispatch
+
+// DOM §4.4 and §4.5 "get the parent": a load event does not go from the document to the window.
+function __eventPath(target, type) {
+  var path = [target];
+  if (target instanceof Node) {
+    for (var parent = target.parentNode; parent; parent = parent.parentNode) path.push(parent);
+    if (path[path.length - 1].handle !== _documentElement()) return path;
+    path.push(document);
+  } else if (target !== document) {
+    return path;
+  }
+  if (type !== "load") path.push(window);
+  return path;
+}
+
+// HTML §8.1.8.1: an attribute such as onclick="..." counts until a script sets the property.
+function __runHandlerAttribute(target, event) {
+  if (!(target instanceof Node)) return;
+  var state = __targetState(target);
+  if (state && event.type in state.handlers) return;
+  var code = target.getAttribute("on" + event.type);
+  if (code && __allowsEventHandler(target.handle, code)) return __compileEventHandler(code).call(target, event);
+}
+
+// HTML §8.1.8.1 "the event handler processing algorithm": false prevents the default.
+function __runHandler(target, event, run) {
+  try {
+    if (run() === false) event.preventDefault();
+  } catch (error) {
+    _reportException(event.type + " event", __consoleText(error), __stackText(error));
+  }
+}
+
+function __runListener(target, event, listener) {
+  var callback = listener.callback;
+  if (listener.isOnce) __removeListener(target, listener);
+  if (listener.isHandler) return __runHandler(target, event, function () { return callback.call(target, event); });
+  __eventState(event).isPassive = listener.isPassive;
+  try {
+    if (typeof callback === "function") callback.call(target, event);
+    else callback.handleEvent(event);
+  } catch (error) {
+    _reportException(event.type + " event", __consoleText(error), __stackText(error));
+  }
+  __eventState(event).isPassive = false;
+}
+
+// DOM §2.9 "invoke" and "inner invoke": a listener added meanwhile waits for the next event, and
+// one that throws is reported without stopping the others.
+function __invoke(target, event, capture) {
+  var state = __eventState(event);
+  var targetState = __targetState(target);
+  if (state.isStopped) return;
+  state.currentTarget = target;
+  var listeners = (targetState && targetState.listeners[state.type] || []).slice();
+  for (var i = 0; i < listeners.length; i++) {
+    if (listeners[i].isRemoved || listeners[i].capture !== capture) continue;
+    __runListener(target, event, listeners[i]);
+    if (state.isStoppedNow) return;
+  }
+  if (!capture) __runHandler(target, event, function () { return __runHandlerAttribute(target, event); });
+}
+
+// DOM §2.9 "dispatch"
+function __dispatch(target, event, shownTarget) {
+  var state = __eventState(event);
+  var path = __eventPath(target, state.type);
+  state.isDispatching = true;
+  state.target = shownTarget || target;
+  state.path = path;
+  for (var i = path.length - 1; i >= 0; i--) {
+    state.eventPhase = i === 0 ? Event.AT_TARGET : Event.CAPTURING_PHASE;
+    __invoke(path[i], event, true);
+  }
+  for (var j = 0; j < (state.bubbles ? path.length : 1); j++) {
+    state.eventPhase = j === 0 ? Event.AT_TARGET : Event.BUBBLING_PHASE;
+    __invoke(path[j], event, false);
+  }
+  state.eventPhase = Event.NONE;
+  state.currentTarget = null;
+  state.path = [];
+  state.isDispatching = state.isStopped = state.isStoppedNow = false;
+  return !state.isCanceled;
+}
+
+// DOM §2.10 "fire an event": what the browser itself sends is trusted.
+function __fire(target, event, shownTarget) {
+  __eventState(event).isTrusted = true;
+  return __dispatch(target, event, shownTarget);
+}
+
+// MARK: - Handlers
+
+function __setHandler(target, type, value) {
+  var handlers = __ensureTargetState(target).handlers;
+  var callback = typeof value === "function" ? value : null;
+  var current = handlers[type];
+  if (current && callback) {
+    current.callback = callback;
+    return;
+  }
+  if (current) __removeListener(target, current);
+  handlers[type] = callback && {
+    type: type, callback: callback, capture: false, isOnce: false, isPassive: false, isHandler: true, isRemoved: false,
+  };
+  if (callback) __addListener(target, handlers[type]);
+}
+
+function __defineHandlers(object, types) {
+  types.forEach(function (type) {
+    Object.defineProperty(object, "on" + type, {
+      configurable: true,
+      enumerable: true,
+      get: function () {
+        var state = __targetState(this === undefined ? window : this);
+        var handler = state && state.handlers[type];
+        return handler ? handler.callback : null;
+      },
+      set: function (value) {
+        __setHandler(this === undefined ? window : this, type, value);
+      },
+    });
+  });
+}
+
+var __pageHandlers = ["click", "submit", "keydown", "focus", "blur", "load", "error"];

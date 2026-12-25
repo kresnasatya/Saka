@@ -291,8 +291,9 @@ class Frame {
             self.execScripts(url: target, bodies: scriptBodies)
             self.browser?.measure.stop("BrowserTab.load.exec")
 
+            self.js.finishParsing()
             self.announceStylesheets()
-            self.js.dispatchWindowLoad()
+            self.js.finishLoading()
 
             state.document.meta.loaded = true
         }

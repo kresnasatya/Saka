@@ -8,7 +8,7 @@ class JSRuntime: @unchecked Sendable {
     private weak var frame: Frame?
     private(set) var currentScript: NodeID?
 
-    private static let eventDispatchJS: String = "new Node(__handle).dispatchEvent(new Event(__type))"
+    private static let eventDispatchJS: String = "__dispatchInput(__handle, __type)"
 
     init(frame: Frame) {
         self.frame = frame
@@ -62,7 +62,7 @@ class JSRuntime: @unchecked Sendable {
 
     func dispatchPostMessage(message: String) {
         engine.setGlobal("__data", message.scriptValue)
-        report("message event", { try engine.run("window.dispatchEvent(new window.MessageEvent(__data))") })
+        report("message event", { try engine.run("__dispatchMessage(__data)") })
     }
 
     func dispatchStorage(_ change: StorageChange, _ kind: StorageKind) {
@@ -85,8 +85,12 @@ class JSRuntime: @unchecked Sendable {
         report("\(type) event", { try engine.run("__dispatchResourceEvent(__handle, __type)") })
     }
 
-    func dispatchWindowLoad() {
-        report("load event", { try engine.run("window.dispatchEvent(new Event(\"load\"))") })
+    func finishParsing() {
+        report("DOMContentLoaded event", { try engine.run("__finishParsing()") })
+    }
+
+    func finishLoading() {
+        report("load event", { try engine.run("__finishLoading()") })
     }
 
     @MainActor
@@ -876,6 +880,7 @@ class JSRuntime: @unchecked Sendable {
     }
 
     private func loadRuntime() {
+        runResource("events")
         runResource("runtime")
     }
 
