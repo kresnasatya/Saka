@@ -138,7 +138,9 @@ struct HTTPFallbackNavigationTests {
         browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL("about:blank"))
         browser.pauseAnimationTimer()
-        return (browser, try #require(browser.activeTab), port)
+        let tab: BrowserTab = try #require(browser.activeTab)
+        try #require(await pump({ tab.isLoaded }))
+        return (browser, tab, port)
     }
 
     private static func pageText(_ tab: BrowserTab) -> String {

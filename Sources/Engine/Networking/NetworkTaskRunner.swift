@@ -9,13 +9,17 @@ class NetworkTaskRunner: @unchecked Sendable {
     private var isRunning: Bool = false
 
     func schedule<T: Sendable>(name: String, _ work: @escaping () async -> T) async -> T {
-        await withCheckedContinuation({ continuation in
-            scheduleTask(
-                NetworkTask(name: name) {
-                    let result: T = await work()
-                    continuation.resume(returning: result)
-                })
-        })
+        let cancellation: WorkCancellation = WorkCancellation()
+        return await withTaskCancellationHandler(operation: {
+            await withCheckedContinuation({ (continuation: CheckedContinuation<T, Never>) in
+                scheduleTask(
+                    NetworkTask(name: name) {
+                        let running: Task<T, Never> = Task { await work() }
+                        cancellation.attach({ running.cancel() })
+                        continuation.resume(returning: await running.value)
+                    })
+            })
+        }, onCancel: { cancellation.cancel() })
     }
 
     func scheduleTask(_ task: NetworkTask) {
@@ -41,5 +45,29 @@ class NetworkTaskRunner: @unchecked Sendable {
                 self.runNext()
             }
         }
+    }
+}
+
+// MARK: - WorkCancellation
+
+private final class WorkCancellation: @unchecked Sendable {
+    private let lock: NSLock = NSLock()
+    private var isCancelled: Bool = false
+    private var stop: (@Sendable () -> Void)?
+
+    func attach(_ stop: @escaping @Sendable () -> Void) {
+        let isTooLate: Bool = lock.withLock({
+            self.stop = stop
+            return isCancelled
+        })
+        if isTooLate { stop() }
+    }
+
+    func cancel() {
+        let stop: (@Sendable () -> Void)? = lock.withLock({
+            isCancelled = true
+            return self.stop
+        })
+        stop?()
     }
 }

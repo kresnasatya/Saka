@@ -437,6 +437,7 @@ public class BrowserTab: Identifiable {
         if let payload = state.payload {
             frame.load(state.url, payload: payload)
         } else if let currentURL = frame.url, isSameDocument(currentURL, state.url) {
+            frame.cancelPageLoad()
             frame.setURL(state.url)
             frame.jumpTo(state.url.fragment)
         } else {

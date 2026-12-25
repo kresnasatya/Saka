@@ -208,12 +208,18 @@ class Frame {
 
     // MARK: - Load
 
+    func cancelPageLoad() {
+        state.runtime.schedule.pageLoad?.cancel()
+        state.runtime.schedule.pageLoad = nil
+    }
+
     func load(_ url: WebURL, payload: String? = nil, bypassingCache: Bool = false, fallback: WebURL? = nil) {
         guard let tab, let networkTaskRunner = tab.networkTaskRunner else { return }
         let referrer: WebURL? = effectiveReferrer(for: url)
 
+        cancelPageLoad()
         tab.loadStarted()
-        Task { [weak tab] in
+        state.runtime.schedule.pageLoad = Task { [weak tab] in
             defer { tab?.loadEnded() }
             self.browser?.measure.start("BrowserTab.load")
             defer { self.browser?.measure.stop("BrowserTab.load") }
@@ -236,10 +242,12 @@ class Frame {
                     }
                     return retried
                 }
+            self.browser?.measure.stop("BrowserTab.load.page")
+            guard !Task.isCancelled else { return }
+            state.runtime.schedule.pageLoad = nil
             if target !== url, case .success = result {
                 self.tab?.replaceURL(url, with: target)
             }
-            self.browser?.measure.stop("BrowserTab.load.page")
 
             self.browser?.measure.start("BrowserTab.load.parseHTML")
             profiler.reset()
@@ -247,12 +255,14 @@ class Frame {
             self.browser?.measure.stop("BrowserTab.load.parseHTML")
             profiler.emitProfile(into: self.browser?.measure, named: "profile.load")
             guard let resources = parsedPage else { return }
+            let runtime: JSRuntime = js
 
             self.browser?.measure.start("BrowserTab.load.styles")
             let styleBodies: [(index: Int, url: WebURL, body: String)] = await networkTaskRunner.schedule(name: "fetch-styles") {
                 await self.fetchStyles(urls: resources.styleURLs)
             }
             self.browser?.measure.stop("BrowserTab.load.styles")
+            guard js === runtime else { return }
 
             self.browser?.measure.start("BrowserTab.load.applyStyles")
             self.applyStyles(bodies: styleBodies)
@@ -263,13 +273,15 @@ class Frame {
                 await self.fetchScripts(urls: resources.scriptURLs)
             }
             self.browser?.measure.stop("BrowserTab.load.scripts")
+            guard js === runtime else { return }
 
             self.browser?.measure.start("BrowserTab.load.images")
             let images: [(index: Int, image: (any BrowserImage)?)] = await networkTaskRunner.schedule(name: "fetch-images") {
                 await self.fetchImages(urls: resources.imageURLs)
             }
-            self.applyImages(images)
+            if js === runtime { self.applyImages(images) }
             self.browser?.measure.stop("BrowserTab.load.images")
+            guard js === runtime else { return }
 
             self.browser?.measure.start("BrowserTab.load.iframes")
             self.syncIframes()
