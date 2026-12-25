@@ -1,3 +1,10 @@
+// MARK: - Navigation times
+
+function __navigationTime(name) {
+  if (name === "navigationStart") return 0;
+  throw __domException("InvalidAccessError", "The time of '" + name + "' is not known.");
+}
+
 // MARK: - Page events
 
 var __pageHandlers = ["click", "submit", "keydown", "focus", "blur", "load", "error"];

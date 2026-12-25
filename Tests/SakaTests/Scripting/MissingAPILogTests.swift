@@ -11,7 +11,7 @@ struct MissingAPILogTests {
         ("document.fonts", "document.fonts"), ("'fonts' in document", "document.fonts"),
         ("document.body.computedStyleMap", "<body>.computedStyleMap"), ("document.createElement('video').canPlayType", "<video>.canPlayType"),
         ("document.body.firstChild.splitText", "text.splitText"), ("new Event('x').getModifierState", "event.getModifierState"),
-        ("performance.measure", "performance.measure"), ("crypto.subtle", "crypto.subtle"), ("history.scrollRestoration", "history.scrollRestoration"),
+        ("performance.interactionCount", "performance.interactionCount"), ("crypto.subtle", "crypto.subtle"), ("history.scrollRestoration", "history.scrollRestoration"),
         ("location.ancestorOrigins", "location.ancestorOrigins"), ("new XMLHttpRequest().upload", "request.upload"),
         ("document.createElement('canvas').getContext('2d').createConicGradient", "canvas.createConicGradient"),
         ("typeof ReadableStream.from", "ReadableStream.from"), ("'from' in window.ReadableStream", "ReadableStream.from"), ("new Blob().textStream", "blob.textStream"), ("URL.canParse", "URL.canParse"),
