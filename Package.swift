@@ -28,7 +28,17 @@ let package = Package(
         .target(
             name: "Engine",
             resources: [
+                .process("Resources/globals.js"),
                 .process("Resources/events.js"),
+                .process("Resources/console.js"),
+                .process("Resources/base64.js"),
+                .process("Resources/url.js"),
+                .process("Resources/crypto.js"),
+                .process("Resources/performance.js"),
+                .process("Resources/timers.js"),
+                .process("Resources/string-compilation.js"),
+                .process("Resources/requests.js"),
+                .process("Resources/page-events.js"),
                 .process("Resources/nodes.js"),
                 .process("Resources/runtime.js"),
                 .process("Resources/message-ports.js"),

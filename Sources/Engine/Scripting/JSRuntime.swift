@@ -262,9 +262,7 @@ class JSRuntime: @unchecked Sendable {
     private func registerCallbacks() {
         registerNodeStore()
 
-        engine.define("_log", {
-            (msg: String) -> Void in print(msg)
-        })
+        ScriptBasicsBridge().register(on: engine)
 
         engine.define("_reportException", {
             (script: String, message: String, stack: String?) -> Void in
@@ -776,23 +774,6 @@ class JSRuntime: @unchecked Sendable {
             MainActor.assumeIsolated({ self?.frame?.baseURL?.toString() ?? "" })
         })
 
-        engine.define("_parseURL", {
-            (input: String, base: String) -> [String: String] in
-            URLParts.parse(input, base: base)
-        })
-
-        engine.define("_randomBytes", {
-            (count: Int) -> [Int] in
-            var generator: SystemRandomNumberGenerator = SystemRandomNumberGenerator()
-            return (0..<min(max(count, 0), 65536)).map({ (_: Int) -> Int in
-                Int(UInt8.random(in: 0...255, using: &generator))
-            })
-        })
-
-        let clock: PageClock = PageClock()
-        engine.define("_timeOrigin", { () -> Double in clock.timeOrigin })
-        engine.define("_performanceNow", { () -> Double in clock.milliseconds })
-
         engine.define("_setLocationHref", {
             [weak self] (raw: String) -> Void in
             MainActor.assumeIsolated({ self?.frame?.navigateToLocation(raw) })
@@ -1006,22 +987,11 @@ class JSRuntime: @unchecked Sendable {
     }
 
     private func loadRuntime() {
-        runResource("events")
-        runResource("nodes")
-        runResource("runtime")
-        runResource("message-ports")
-        runResource("structured-data")
-        runResource("text-encoding")
-        runResource("blob")
-        runResource("windows")
+        for name: String in RuntimeScripts.shared + RuntimeScripts.page { runResource(name) }
     }
 
     private func runResource(_ name: String) {
-        let source: String? = profiler.measure("jsc.runtimeHead", {
-            guard let url = EngineResources.bundle.url(forResource: name, withExtension: "js") else { return nil }
-            return try? String(contentsOf: url, encoding: .utf8)
-        })
-        guard let source else { fatalError("\(name).js not found in bundle") }
+        let source: String = profiler.measure("jsc.runtimeHead", { RuntimeScripts.source(of: name) })
         do {
             try profiler.measure("jsc.runtimeEval", { try engine.run(source) })
         } catch {

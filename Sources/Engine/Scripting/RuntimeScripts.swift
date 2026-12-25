@@ -1,0 +1,18 @@
+import Foundation
+
+// MARK: - RuntimeScripts
+
+enum RuntimeScripts {
+    static let shared: [String] = [
+        "globals", "events", "console", "base64", "url", "crypto", "performance", "timers", "string-compilation", "message-ports",
+        "structured-data", "text-encoding", "blob",
+    ]
+    static let page: [String] = ["requests", "nodes", "page-events", "runtime", "windows"]
+
+    static func source(of name: String) -> String {
+        guard let url: URL = EngineResources.bundle.url(forResource: name, withExtension: "js"),
+            let source: String = try? String(contentsOf: url, encoding: .utf8)
+        else { fatalError("\(name).js not found in bundle") }
+        return source
+    }
+}

@@ -176,29 +176,6 @@ EventTarget.prototype.dispatchEvent = function dispatchEvent(event) {
 
 // MARK: - Dispatch
 
-// DOM §4.4 and §4.5 "get the parent": a load event does not go from the document to the window.
-function __eventPath(target, type) {
-  var path = [target];
-  if (target instanceof Node) {
-    for (var parent = target.parentNode; parent; parent = parent.parentNode) path.push(parent);
-    if (path[path.length - 1].handle !== _documentElement()) return path;
-    path.push(document);
-  } else if (target !== document) {
-    return path;
-  }
-  if (type !== "load") path.push(window);
-  return path;
-}
-
-// HTML §8.1.8.1: an attribute such as onclick="..." counts until a script sets the property.
-function __runHandlerAttribute(target, event) {
-  if (!(target instanceof Node)) return;
-  var state = __targetState(target);
-  if (state && event.type in state.handlers) return;
-  var code = target.getAttribute("on" + event.type);
-  if (code && __allowsEventHandler(target.handle, code)) return __compileEventHandler(code).call(target, event);
-}
-
 // HTML §8.1.8.1 "the event handler processing algorithm": false prevents the default.
 function __runHandler(target, event, run) {
   try {
@@ -289,15 +266,13 @@ function __defineHandlers(object, types) {
       configurable: true,
       enumerable: true,
       get: function () {
-        var state = __targetState(this === undefined ? window : this);
+        var state = __targetState(this === undefined ? __globalThis : this);
         var handler = state && state.handlers[type];
         return handler ? handler.callback : null;
       },
       set: function (value) {
-        __setHandler(this === undefined ? window : this, type, value);
+        __setHandler(this === undefined ? __globalThis : this, type, value);
       },
     });
   });
 }
-
-var __pageHandlers = ["click", "submit", "keydown", "focus", "blur", "load", "error"];
