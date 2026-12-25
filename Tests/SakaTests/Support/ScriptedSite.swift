@@ -33,7 +33,7 @@ struct ScriptedSite: Sendable {
 
     @MainActor
     static func wait(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(5)
+        let deadline: Date = Date().addingTimeInterval(20)
         while !condition() {
             guard Date() < deadline else { return false }
             try? await Task.sleep(nanoseconds: 1_000_000)

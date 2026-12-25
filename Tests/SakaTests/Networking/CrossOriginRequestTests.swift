@@ -40,7 +40,7 @@ struct CrossOriginRequestTests {
     // MARK: - Cookies
 
     @Test func cookiesAreOnlySentAndStoredWhenAsked() async throws {
-        try await open(otherHost: "localhost") { tab, page, other in
+        try await open(otherHost: "[::1]") { tab, page, other in
             other.setReply(.answer(status: 200, headers: [
                 "Access-Control-Allow-Origin": page, "Access-Control-Allow-Credentials": "true", "Set-Cookie": "cors=1; Path=/cors",
             ], body: ""))
