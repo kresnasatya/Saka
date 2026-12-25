@@ -2,10 +2,8 @@ import Foundation
 
 @MainActor
 final class DOMTree {
-    private(set) var nodes: [DOMNode?]
-    private var lookup: DOMNodeLookup
-    private(set) var root: NodeID
-    private(set) var revision: UInt64 = 0
+    private var store: DOMNodeStore
+    let root: NodeID
     var side: DOMSideTables
     var links: DOMLinks
     weak var layoutBox: LayoutBox? {
@@ -14,45 +12,48 @@ final class DOMTree {
     }
 
     init() {
-        let root: NodeID = NodeID(raw: 0)
-        let node: DOMNode = DOMNode(
+        self.store = DOMNodeStore(root: DOMNode(
             kind: .element(ElementData(tag: "html", attributes: [:], isChecked: false)),
             base: DOMBase()
-        )
-        self.nodes = [node]
-        self.lookup = DOMNodeLookup(styles: [node.base.style], isElement: [true], changedAt: [0])
-        self.root = root
+        ))
+        self.root = NodeID(raw: 0)
         self.side = DOMSideTables()
         self.links = DOMLinks()
     }
 
     // MARK: - Reads
 
+    var revision: UInt64 { store.revision }
+
     func node(_ id: NodeID) -> DOMNode? {
-        guard id.raw < nodes.count else { return nil }
-        return nodes[Int(id.raw)]
+        return store[id]
+    }
+
+    func contains(_ id: NodeID) -> Bool {
+        return store.contains(id)
     }
 
     func forEachNode(_ body: (NodeID) -> Void) {
-        for index in nodes.indices where nodes[index] != nil {
-            body(NodeID(raw: UInt32(index)))
+        for index in 0..<store.count {
+            let id: NodeID = NodeID(raw: UInt32(index))
+            if store.contains(id) { body(id) }
         }
     }
 
     func changeRevision(of id: NodeID) -> UInt64 {
-        guard id.raw < lookup.changedAt.count else { return revision }
-        return lookup.changedAt[Int(id.raw)]
+        return store.changeRevision(of: id)
     }
 
     func styleRevision(of id: NodeID) -> UInt64 {
-        return lookup.styles[Int(id.raw)].revision
+        return store.style(of: id).revision
     }
 
-    var nodeCount: Int { nodes.count }
+    var nodeCount: Int { store.count }
+
+    var liveCount: Int { store.occupancy.count }
 
     func isElement(_ id: NodeID) -> Bool {
-        guard id.raw < lookup.isElement.count else { return false }
-        return lookup.isElement[Int(id.raw)]
+        return store.isElement(id)
     }
 
     func isText(_ id: NodeID) -> Bool {
@@ -135,10 +136,7 @@ final class DOMTree {
     }
 
     func style(of id: NodeID) -> StyleFields {
-        guard id.raw < lookup.styles.count else {
-            preconditionFailure("NodeID points at a missing node")
-        }
-        return lookup.styles[Int(id.raw)]
+        return store.style(of: id)
     }
 
     func flags(of id: NodeID) -> DOMFlags {
@@ -147,6 +145,12 @@ final class DOMTree {
 
     func animations(of id: NodeID) -> [AnimationKey: Animation] {
         return node(id)?.base.state.animations ?? [:]
+    }
+
+    func treeRoot(of id: NodeID) -> NodeID {
+        var top: NodeID = id
+        while let parent: NodeID = parent(of: top) { top = parent }
+        return top
     }
 
     func isInclusiveAncestor(_ ancestor: NodeID, of id: NodeID) -> Bool {
@@ -172,7 +176,7 @@ final class DOMTree {
     // MARK: - Create
 
     func createElement(tag: String, attributes: [String: String]) -> NodeID {
-        let id: NodeID = allocate(
+        let id: NodeID = store.add(
             DOMNode(
                 kind: .element(ElementData(tag: tag, attributes: attributes, isChecked: false)),
                 base: DOMBase()
@@ -185,25 +189,41 @@ final class DOMTree {
     }
 
     func createText(_ text: String) -> NodeID {
-        return allocate(
+        return store.add(
             DOMNode(kind: .text(DOMTextData(text: text)), base: DOMBase())
         )
     }
 
     func createComment(_ data: String) -> NodeID {
-        return allocate(
+        return store.add(
             DOMNode(kind: .comment(DOMCommentData(data: data)), base: DOMBase())
         )
     }
 
-    private func allocate(_ node: DOMNode) -> NodeID {
-        let id: NodeID = NodeID(raw: UInt32(nodes.count))
-        nodes.append(node)
-        lookup.styles.append(node.base.style)
-        lookup.isElement.append(node.element != nil)
-        revision += 1
-        lookup.changedAt.append(revision)
-        return id
+    // MARK: - Release
+
+    var isReleaseDue: Bool { store.occupancy.count > store.occupancy.limit }
+
+    func scheduleNextRelease() {
+        store.scheduleNextRelease()
+    }
+
+    func release(keeping held: [NodeID]) -> [NodeID] {
+        var isKept: [Bool] = Array(repeating: false, count: store.count)
+        for node in [root] + held where contains(node) {
+            var pending: [NodeID] = [treeRoot(of: node)]
+            while let id: NodeID = pending.popLast() {
+                guard !isKept[Int(id.raw)] else { continue }
+                isKept[Int(id.raw)] = true
+                pending.append(contentsOf: children(of: id))
+            }
+        }
+        var freed: [NodeID] = []
+        forEachNode({ if !isKept[Int($0.raw)] { freed.append($0) } })
+        for id in freed { store.free(id) }
+        side.forget(freed)
+        store.scheduleNextRelease()
+        return freed
     }
 
     // MARK: - Structure
@@ -393,15 +413,6 @@ final class DOMTree {
     // MARK: - Mutation helper
 
     private func mutate(_ id: NodeID, _ body: (inout DOMNode) -> Void) {
-        guard id.raw < nodes.count, nodes[Int(id.raw)] != nil else { return }
-        body(&nodes[Int(id.raw)]!)
-        revision += 1
-        lookup.changedAt[Int(id.raw)] = revision
+        store.mutate(id, body)
     }
-}
-
-private struct DOMNodeLookup {
-    var styles: [StyleFields]
-    var isElement: [Bool]
-    var changedAt: [UInt64]
 }

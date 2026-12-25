@@ -67,6 +67,7 @@ var __nodes = (function () {
         pinned.delete(node.handle);
       });
       limit = Math.max(smallestLimit, nodes.length * 2);
+      return Array.from(removed.keys());
     },
   };
 })();

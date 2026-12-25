@@ -44,6 +44,7 @@ class Frame {
     func replaceDOM(_ newDOM: DOMTree) {
         guard dom !== newDOM else { return }
         newDOM.links.tab = tab
+        newDOM.scheduleNextRelease()
         state.document.dom = newDOM
         styleSnapshotCache = nil
         transformedNodes = []
@@ -617,7 +618,7 @@ class Frame {
                 })
                 guard let image else { return }
                 self.state.document.resources.images.backgroundCache[key] = image
-                for el in elements { el.backgroundImage = image }
+                for el in elements where el.dom.contains(el.id) { el.backgroundImage = image }
                 self.setNeedsPaint()
             }
         }
@@ -1357,6 +1358,7 @@ class Frame {
             state.runtime.schedule.needsRender = false
             inlineCacheProbe(self, "frame-before-render")
             render()
+            releaseRemovedNodesIfDue()
             inlineCacheProbe(self, "frame-after-render")
 
             if state.runtime.interaction.needsFocusScroll, let f = focus {
@@ -1559,7 +1561,38 @@ class Frame {
             state.runtime.schedule.needsRender = false
             render()
         }
+        releaseRemovedNodesIfDue()
         tab?.paintAndCommit()
+    }
+
+    // MARK: - Removed nodes
+
+    private func releaseRemovedNodesIfDue() {
+        guard dom.isReleaseDue, isLayoutSettled else { return }
+        js?.sweepNodes()
+    }
+
+    private var isLayoutSettled: Bool {
+        return !layoutInFlight && !state.layout.tree.isDirty && state.layout.tree.box?.tree.dom === dom
+    }
+
+    func releaseRemovedNodes(keeping reachable: [NodeID]) {
+        guard isLayoutSettled, let box: LayoutBox = state.layout.tree.box else { return }
+        let dom: DOMTree = self.dom
+        var held: [NodeID] = reachable + state.runtime.interaction.hovered + dom.side.embeds.frames.keys
+        held += [focus, state.runtime.interaction.scrollFocus].compactMap({ $0 })
+        if let selection: TextSelection = textSelection {
+            held += [selection.anchor, selection.focus].flatMap({ [$0.start.node, $0.end.node] })
+        }
+        dom.forEachNode({ if box.tree.primaryLayout(for: $0) != nil { held.append($0) } })
+
+        let freed: [NodeID] = dom.release(keeping: held)
+        guard !freed.isEmpty else { return }
+        profiler.count("dom.nodes.freed", by: freed.count)
+        box.tree.forgetInputs(of: freed)
+        styleSnapshotCache = nil
+        transformedNodes = transformedNodes.filter({ dom.contains($0) })
+        state.document.resources.images.lazy.removeAll(where: { !dom.contains($0) })
     }
 
     func startPendingLayout() {

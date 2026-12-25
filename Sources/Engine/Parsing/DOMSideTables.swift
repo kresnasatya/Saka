@@ -16,6 +16,23 @@ extension DOMSideTables {
         self.canvases = CanvasTable()
         self.scrollOffsets = [:]
     }
+
+    mutating func forget(_ freed: [NodeID]) {
+        guard !freed.isEmpty else { return }
+        for id in freed {
+            images.images[id] = nil
+            images.backgrounds[id] = nil
+            images.backgroundSources[id] = nil
+            embeds.frames[id] = nil
+            embeds.frameSources[id] = nil
+            canvases.contexts[id] = nil
+            scrollOffsets[id] = nil
+        }
+        if !embeds.iframes.isEmpty {
+            let gone: Set<NodeID> = Set(freed)
+            embeds.iframes.removeAll(where: { gone.contains($0) })
+        }
+    }
 }
 
 // MARK: - ImageTable

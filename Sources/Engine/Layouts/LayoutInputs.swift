@@ -7,6 +7,13 @@ struct LayoutInputs {
     var styleChanges: [NodeID: Set<StyleProperty>] = [:]
     var key: LayoutInputsKey? = nil
 
+    mutating func forget(_ freed: [NodeID]) {
+        for id in freed where id.raw < nodes.count {
+            nodes[Int(id.raw)] = nil
+            styleChanges[id] = nil
+        }
+    }
+
     func input(_ id: NodeID) -> LayoutInput? {
         guard id.raw < nodes.count else { return nil }
         return nodes[Int(id.raw)]

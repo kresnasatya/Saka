@@ -37,7 +37,10 @@ enum LayoutInputsBuilder {
             {
                 continue
             }
-            guard let node: DOMNode = dom.node(id) else { continue }
+            guard let node: DOMNode = dom.node(id) else {
+                nodes[index] = nil
+                continue
+            }
             touched += 1
             let changes: Set<StyleProperty> = node.base.style.takeLayoutChanges()
             if !changes.isEmpty { styleChanges[id, default: []].formUnion(changes) }

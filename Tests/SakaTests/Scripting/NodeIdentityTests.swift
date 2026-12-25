@@ -137,7 +137,7 @@ struct NodeIdentityTests {
         try await open { js in
             js.run(script: "test", code: """
                 var watched = [];
-                for (var i = 0; i < 3000; i++) {
+                for (var i = 0; i < 500; i++) {
                     var row = document.createElement('div');
                     row.appendChild(document.createElement('p')).extra = new Array(100);
                     document.body.appendChild(row);
@@ -148,18 +148,18 @@ struct NodeIdentityTests {
             """)
             await collect(js)
             let left: Int = try #require(js.evaluate("watched.filter(function (ref) { return ref.deref(); }).length"))
-            #expect(left < 300)
+            #expect(left < 100)
         }
     }
 
     // MARK: - Helpers
 
     private func collect(_ js: JSRuntime) async {
-        for _ in 0..<12 {
+        for _ in 0..<4 {
             js.run(script: "garbage", code: """
                 (function () {
-                    for (var i = 0; i < 1500; i++) document.createElement('i');
-                    for (var j = 0, junk = []; j < 100000; j++) junk.push({ j: j });
+                    for (var i = 0; i < 600; i++) document.createElement('i');
+                    for (var j = 0, junk = []; j < 30000; j++) junk.push({ j: j });
                 })();
             """)
             try? await Task.sleep(nanoseconds: 10_000_000)

@@ -59,7 +59,7 @@ struct RejectionLogTests {
                 var reports = [], done = false;
                 _reportException = function (script, message) { reports.push(message); };
                 \(code);
-                setTimeout(function () { done = true; }, 50);
+                setTimeout(function () { done = true; }, 5);
             """)
             #expect(await ScriptedSite.wait({ js.evaluate("done") == true }))
             result = js.evaluate("reports.join('/')")

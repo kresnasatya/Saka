@@ -46,6 +46,10 @@ struct LayoutTree: @unchecked Sendable {
         source.inputs = inputs
     }
 
+    mutating func forgetInputs(of freed: [NodeID]) {
+        source.inputs.forget(freed)
+    }
+
     mutating func noteStyleChange(_ node: NodeID, _ property: StyleProperty) {
         source.inputs.styleChanges[node, default: []].insert(property)
     }

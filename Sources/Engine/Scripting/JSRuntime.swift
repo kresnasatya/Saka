@@ -108,8 +108,15 @@ class JSRuntime: @unchecked Sendable {
 
     private func nodeID(_ handle: Int) -> NodeID? {
         return MainActor.assumeIsolated({
-            guard let frame, handle >= 0, handle < frame.dom.nodeCount else { return nil }
-            return NodeID(raw: UInt32(handle))
+            guard let frame, let raw: UInt32 = UInt32(exactly: handle), frame.dom.contains(NodeID(raw: raw)) else { return nil }
+            return NodeID(raw: raw)
+        })
+    }
+
+    func sweepNodes() {
+        report("node sweep", {
+            let reachable: [Int] = try engine.evaluate("__nodes.sweep()")
+            MainActor.assumeIsolated({ frame?.releaseRemovedNodes(keeping: reachable.compactMap({ nodeID($0) })) })
         })
     }
 
@@ -119,9 +126,8 @@ class JSRuntime: @unchecked Sendable {
             guard let self, let frame = self.frame else { return [] }
             return MainActor.assumeIsolated({
                 handles.map({ (handle: Int) -> Int in
-                    guard var id: NodeID = self.nodeID(handle) else { return -1 }
-                    while let parent: NodeID = frame.dom.parent(of: id) { id = parent }
-                    return Int(id.raw)
+                    guard let id: NodeID = self.nodeID(handle) else { return -1 }
+                    return Int(frame.dom.treeRoot(of: id).raw)
                 })
             })
         })
@@ -129,8 +135,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_scheduleNodeSweep", {
             [weak self] () -> Void in
             Task { @MainActor in
-                guard let self else { return }
-                self.report("node sweep", { try self.engine.run("__nodes.sweep()") })
+                self?.sweepNodes()
             }
         })
     }
