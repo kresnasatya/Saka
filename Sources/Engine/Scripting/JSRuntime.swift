@@ -712,6 +712,14 @@ class JSRuntime: @unchecked Sendable {
             MainActor.assumeIsolated({ self?.frame?.navigateToLocation(raw) })
         })
 
+        engine.define("_reload", {
+            [weak self] () -> Void in
+            MainActor.assumeIsolated({
+                guard let frame = self?.frame else { return }
+                frame.tab?.reload(frame)
+            })
+        })
+
         engine.define("_replaceAddress", {
             [weak self] (raw: String) -> Bool in
             MainActor.assumeIsolated({ self?.frame?.replaceAddress(with: raw) ?? false })

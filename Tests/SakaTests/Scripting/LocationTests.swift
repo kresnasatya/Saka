@@ -37,4 +37,34 @@ struct LocationTests {
             #expect(await ScriptedSite.wait({ tab.url.path == "/second" && tab.isLoaded }))
         }
     }
+
+    // MARK: - reload
+
+    @Test func reloadAsksTheServerAgainWithoutAddingABackStep() async throws {
+        let server: LocalPageServer = try LocalPageServer(reply: .page("<script>window.version = 1</script>"))
+        defer { server.stop() }
+        try await ServedPage.open(server) { tab in
+            server.setReply(.page("<script>window.version = 2</script>"))
+            tab.rootFrame.js.run(script: "test", code: "location.reload()")
+            #expect(await ScriptedSite.wait({ tab.rootFrame.js.evaluate("window.version === 2") == true }))
+            #expect(!tab.canGoBack)
+            #expect(server.requests.count == 2)
+        }
+    }
+
+    @Test func reloadInAnIframeLeavesTheOuterPageAlone() async throws {
+        let site: ScriptedSite = ScriptedSite(files: [
+            "/": "<html><body><iframe src=\"/inner\"></iframe></body></html>", "/inner": "<html><body><p>x</p></body></html>",
+        ])
+        try await site.open { tab in
+            try #require(await ScriptedSite.wait({ tab.allFrames.count == 2 && tab.allFrames.allSatisfy({ $0.loaded }) }))
+            let inner: Frame = try #require(tab.allFrames.first(where: { $0 !== tab.rootFrame }))
+            let outerRuntime: JSRuntime = tab.rootFrame.js
+            let innerRuntime: JSRuntime = inner.js
+            innerRuntime.run(script: "test", code: "location.reload()")
+            #expect(await ScriptedSite.wait({ inner.js !== innerRuntime && !tab.isLoading }))
+            #expect(tab.rootFrame.js === outerRuntime)
+            #expect(inner.url?.path == "/inner")
+        }
+    }
 }

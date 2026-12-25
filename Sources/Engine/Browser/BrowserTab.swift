@@ -381,7 +381,10 @@ public class BrowserTab: Identifiable {
     }
 
     public func reload() {
-        let frame: Frame = rootFrame
+        reload(rootFrame)
+    }
+
+    func reload(_ frame: Frame) {
         guard let location: NavigationLocation = currentLocation(of: frame) else { return }
         guard location.payload == nil || BrowserTab.confirmsResubmit() else { return }
         frame.load(location.url, payload: location.payload, bypassingCache: true)
