@@ -337,11 +337,18 @@ class Frame {
         let target: WebURL = await HSTSStore.shared.upgrade(url)
         do {
             let response: (url: WebURL, status: Int, headers: [String: String], content: String) =
-                try await target.request(referrer: referrer, content: RequestContent(payload: payload), bypassingCache: bypassingCache)
+                try await Self.page(target).request(referrer: referrer, content: RequestContent(payload: payload), bypassingCache: bypassingCache)
             return (response.url, .success((response.status, response.headers, response.content)))
         } catch {
             return (target, .failure(error))
         }
+    }
+
+    // HTML §7.1.7 "create a policy container from a fetch response": a page from a blob has the
+    // policies of the page that made it. Saka cannot do that yet, so it does not open one.
+    private static func page(_ url: WebURL) throws -> WebURL {
+        guard url.scheme != "blob" else { throw URLError(.unsupportedURL) }
+        return url
     }
 
     private func parseHTML(
@@ -832,8 +839,11 @@ class Frame {
         }
     }
 
+    // File API §8.3.2: a blob can only be fetched from the storage partition that made its address.
+    // Saka uses the origin for that.
     func allowedRequest(_ url: WebURL, for destination: FetchDestination, by element: NodeID? = nil) -> Bool {
-        return state.document.resources.network.contentSecurityPolicy.list(for: element).allows(url, for: destination)
+        let isOwnBlob: Bool = url.blobEntry.map({ $0.origin.isSameOrigin(as: origin) }) ?? true
+        return isOwnBlob && state.document.resources.network.contentSecurityPolicy.list(for: element).allows(url, for: destination)
     }
 
     private func allowedLoad(_ url: WebURL, for destination: FetchDestination, by element: NodeID) -> Bool {

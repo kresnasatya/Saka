@@ -35,8 +35,9 @@ struct ScriptRequest: Sendable {
         return CORSCheck(origin: page.serializedOrigin, includesCredentials: content.credentials.isInclude)
     }
 
+    // Fetch §4.3: only the origin of a blob can fetch it. The frame has checked that already.
     private func isSameOrigin(_ address: WebURL) -> Bool {
-        return address.origin() == page.origin()
+        return address.blobEntry != nil || address.origin() == page.origin()
     }
 
     // Fetch §3.2 "`Origin` header": sent to other origins, and to its own for anything but GET and HEAD.

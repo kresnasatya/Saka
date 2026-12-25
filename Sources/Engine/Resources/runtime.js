@@ -677,24 +677,35 @@ XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
   state.headers.push([name, value]);
 };
 
-function __requestBody(state, body) {
-  if (body === undefined || body === null || state.method === "GET" || state.method === "HEAD") return null;
-  if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) throw new TypeError("Saka can only send text");
+// Fetch §5.2 "extract a body"
+function __requestBody(body) {
+  if (__blobs.has(body)) {
+    var state = __blobs.check(body);
+    return { type: state.type, bytes: state.bytes };
+  }
+  if (ArrayBuffer.isView(body) || __structured.isBuffer(body)) return { type: "", bytes: __bytesOf(body) };
+  return { type: "text/plain;charset=UTF-8", text: String(body) };
+}
+
+function __addRequestBody(id, state, body) {
   var hasType = state.headers.some(function (header) { return header[0].toLowerCase() === "content-type"; });
-  if (!hasType) state.headers.push(["Content-Type", "text/plain;charset=UTF-8"]);
-  return String(body);
+  if (!hasType && body.type) _requestHeader(id, "Content-Type", body.type);
+  if (body.bytes) _requestBytes(id, __structured.bytesText(body.bytes));
+  else _requestText(id, body.text);
 }
 
 XMLHttpRequest.prototype.send = function (body) {
   var state = __requestState(this);
   if (state.readyState !== 1 || state.isSent) throw __domException("InvalidStateError", "The request is not open.");
-  var text = __requestBody(state, body);
+  var isEmpty = body === undefined || body === null || state.method === "GET" || state.method === "HEAD";
+  var content = isEmpty ? null : __requestBody(body);
   var id = ++__requestCounter;
   _requestOpen(id, state.method, state.url);
   state.headers.forEach(function (header) { _requestHeader(id, header[0], header[1]); });
+  if (content) __addRequestBody(id, state, content);
 
   if (!state.isAsync) {
-    var response = _requestSendSync(id, text, !!this.withCredentials);
+    var response = _requestSendSync(id, !!this.withCredentials);
     state.readyState = 4;
     if (response.status === undefined) throw __domException("NetworkError", "The request failed.");
     state.response = response;
@@ -707,7 +718,7 @@ XMLHttpRequest.prototype.send = function (body) {
   __requests[id] = this;
   __fireRequestEvent(this, "loadstart");
   if (state.id !== id) return;
-  _requestSend(id, text, !!this.withCredentials);
+  _requestSend(id, !!this.withCredentials);
   if (this.timeout > 0) {
     var request = this;
     state.timer = __addTimer(function () { __failRequest(request, "timeout"); }, []);

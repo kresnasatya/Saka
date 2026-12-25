@@ -44,6 +44,7 @@ var __structured = (function () {
   }
 
   function kindOf(value) {
+    if (__blobs.has(value)) return "Blob";
     if (Array.isArray(value)) return "Array";
     if (ArrayBuffer.isView(value)) return "View";
     var prototype = Object.getPrototypeOf(value);
@@ -99,6 +100,10 @@ var __structured = (function () {
       return ["Error", errorNames.indexOf(name) === -1 ? "Error" : name, token(message && "value" in message ? String(message.value) : undefined)];
     },
     ArrayBuffer: function (buffer) { return ["ArrayBuffer", bytesText(buffer)]; },
+    Blob: function (blob) {
+      var state = __blobs.check(blob);
+      return ["Blob", bytesText(state.bytes), state.type];
+    },
     View: function (view, token) {
       var name = typedArrayName.call(view);
       return ["View", name || "DataView", token(view.buffer), view.byteOffset, name ? view.length : view.byteLength];
@@ -172,6 +177,7 @@ var __structured = (function () {
     Boxed: function (record, value) { return Object(value(record[1])); },
     Error: function (record, value) { return new (construct(errorNames, record[1]))(value(record[2])); },
     ArrayBuffer: function (record) { return buffer(record[1]); },
+    Blob: function (record) { return __blobs.make(new Uint8Array(buffer(record[1])), __blobs.normalizedType(String(record[2]))); },
     View: function (record, value) { return new (construct(viewNames, record[1]))(value(record[2]), record[3], record[4]); },
   };
 
@@ -234,7 +240,7 @@ var __structured = (function () {
     return Object(value) === value && kindOf(value) === "ArrayBuffer";
   }
 
-  return { serialize: serialize, deserialize: deserialize, isBuffer: isBuffer };
+  return { serialize: serialize, deserialize: deserialize, isBuffer: isBuffer, bytesText: bytesText };
 })();
 
 // HTML §2.7.11

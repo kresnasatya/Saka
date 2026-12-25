@@ -45,6 +45,7 @@ class JSRuntime: @unchecked Sendable {
         frame = nil
         stopIntervals()
         MainActor.assumeIsolated({ MessagePortStore.shared.closeAll(of: self) })
+        BlobURLStore.shared.removeAll(of: self)
     }
 
     @MainActor
@@ -820,6 +821,11 @@ class JSRuntime: @unchecked Sendable {
 
         MessagePortBridge(owner: { [weak self] in self.flatMap({ $0.isAttached ? $0 : nil }) }).register(on: engine)
 
+        BlobURLBridge(page: { [weak self] in
+            guard let self, let frame = self.frame else { return nil }
+            return (self, frame.origin)
+        }).register(on: engine)
+
         StorageBridge(
             engine: engine,
             frame: { [weak self] in self?.frame },
@@ -958,6 +964,7 @@ class JSRuntime: @unchecked Sendable {
 
     deinit {
         stopIntervals()
+        BlobURLStore.shared.removeAll(of: self)
     }
 
     private func stopIntervals() {
@@ -1005,6 +1012,7 @@ class JSRuntime: @unchecked Sendable {
         runResource("message-ports")
         runResource("structured-data")
         runResource("text-encoding")
+        runResource("blob")
         runResource("windows")
     }
 

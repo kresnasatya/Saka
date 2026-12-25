@@ -25,6 +25,7 @@ struct StructuredDataTests {
         ("new Uint8Array([0, 128, 255]).buffer", "got instanceof ArrayBuffer && new Uint8Array(got).join() === '0,128,255'"),
         ("new Uint16Array([1, 2, 3]).subarray(1)", "got instanceof Uint16Array && got.join() === '2,3' && got.byteOffset === 2"),
         ("new DataView(new ArrayBuffer(8), 2, 4)", "got instanceof DataView && got.byteLength === 4 && got.byteOffset === 2"),
+        ("[new Blob(['ab'], { type: 'x/y' })]", "got[0] instanceof Blob && got[0].size === 2 && got[0].type === 'x/y'"),
         ("Object.create({ inherited: 1 }, { hidden: { value: 1 }, own: { value: 2, enumerable: true } })", "Object.getOwnPropertyNames(got).join() === 'own' && !('inherited' in got)"),
     ])
     func dataArrivesAsItWas(value: String, check: String) async throws {

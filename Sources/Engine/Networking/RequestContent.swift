@@ -1,14 +1,16 @@
+import Foundation
+
 // MARK: - RequestContent
 
 struct RequestContent: Sendable {
     let method: String
     var headers: HTTPHeaders
-    let body: String?
+    let body: Data?
     let credentials: CredentialsMode
 
     static let get: RequestContent = RequestContent(payload: nil)
 
-    init(method: String, headers: HTTPHeaders, body: String?, credentials: CredentialsMode) {
+    init(method: String, headers: HTTPHeaders, body: Data?, credentials: CredentialsMode) {
         self.method = method
         self.headers = headers
         self.body = body
@@ -16,7 +18,7 @@ struct RequestContent: Sendable {
     }
 
     init(payload: String?) {
-        self.init(method: payload == nil ? "GET" : "POST", headers: HTTPHeaders(), body: payload, credentials: .include)
+        self.init(method: payload == nil ? "GET" : "POST", headers: HTTPHeaders(), body: payload.map({ Data($0.utf8) }), credentials: .include)
     }
 
     var isCacheable: Bool {

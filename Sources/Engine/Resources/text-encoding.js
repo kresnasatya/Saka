@@ -187,14 +187,17 @@ function __encodeUTF8(text, bytes) {
   return { read: read, written: written };
 }
 
+function __utf8Bytes(text) {
+  var bytes = new Uint8Array(text.length * 3);
+  return bytes.slice(0, __encodeUTF8(text, bytes).written);
+}
+
 // Encoding Standard §7.4
 __exposeClass(class TextEncoder {
   get encoding() { return "utf-8"; }
 
   encode(input) {
-    var text = input === undefined ? "" : String(input);
-    var bytes = new Uint8Array(text.length * 3);
-    return bytes.slice(0, __encodeUTF8(text, bytes).written);
+    return __utf8Bytes(input === undefined ? "" : String(input));
   }
 
   encodeInto(source, destination) {

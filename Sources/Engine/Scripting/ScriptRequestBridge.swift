@@ -24,13 +24,13 @@ final class ScriptRequestBridge {
         registerDrafts(on: engine)
 
         engine.define("_requestSend", {
-            [self] (id: Int, body: String?, withCredentials: Bool) -> Void in
-            MainActor.assumeIsolated({ start(id, prepare(id, body: body, withCredentials: withCredentials)) })
+            [self] (id: Int, withCredentials: Bool) -> Void in
+            MainActor.assumeIsolated({ start(id, prepare(id, withCredentials: withCredentials)) })
         })
 
         engine.define("_requestSendSync", {
-            [self] (id: Int, body: String?, withCredentials: Bool) -> [String: String] in
-            guard let request: ScriptRequest = MainActor.assumeIsolated({ prepare(id, body: body, withCredentials: withCredentials) }),
+            [self] (id: Int, withCredentials: Bool) -> [String: String] in
+            guard let request: ScriptRequest = MainActor.assumeIsolated({ prepare(id, withCredentials: withCredentials) }),
                 let response: ScriptResponse = BlockingCall.run({ try await request.send() })
             else { return [:] }
             return Self.fields(of: response)
@@ -72,10 +72,20 @@ final class ScriptRequestBridge {
             else { return }
             drafts[id]?.headers[name] = old[name].map({ $0 + ", " + value }) ?? value
         })
+
+        engine.define("_requestText", {
+            [self] (id: Int, text: String) -> Void in
+            drafts[id]?.body = Data(text.utf8)
+        })
+
+        engine.define("_requestBytes", {
+            [self] (id: Int, bytes: String) -> Void in
+            drafts[id]?.body = Data(base64Encoded: bytes)
+        })
     }
 
     @MainActor
-    private func prepare(_ id: Int, body: String?, withCredentials: Bool) -> ScriptRequest? {
+    private func prepare(_ id: Int, withCredentials: Bool) -> ScriptRequest? {
         guard let draft: RequestDraft = drafts.removeValue(forKey: id), let (frame, script): Page = page() else { return nil }
         let pageURL: WebURL = frame.origin.address ?? WebURL("about:blank")
         guard frame.allowedRequest(draft.url, for: .connect, by: script) else {
@@ -85,7 +95,7 @@ final class ScriptRequestBridge {
         let content: RequestContent = RequestContent(
             method: draft.method,
             headers: draft.headers,
-            body: draft.method == "GET" || draft.method == "HEAD" ? nil : body,
+            body: draft.method == "GET" || draft.method == "HEAD" ? nil : draft.body,
             credentials: withCredentials ? .include : .sameOrigin(as: pageURL)
         )
         return ScriptRequest(url: draft.url, page: pageURL, referrer: frame.effectiveReferrer(for: draft.url), content: content)
@@ -118,4 +128,5 @@ private struct RequestDraft {
     let method: String
     let url: WebURL
     var headers: HTTPHeaders
+    var body: Data? = nil
 }

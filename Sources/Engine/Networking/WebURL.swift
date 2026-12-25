@@ -7,6 +7,7 @@ public class WebURL: @unchecked Sendable {
     private static let dataPrefix: String = "data:"
     private static let viewSourcePrefix: String = "view-source:"
     private static let aboutPrefix: String = "about:"
+    private static let blobPrefix: String = "blob:"
 
     let scheme: String
 
@@ -19,6 +20,10 @@ public class WebURL: @unchecked Sendable {
     let mimeType: String
 
     var fragment: String? = nil
+
+    // URL Standard §4.1 "blob URL entry": kept from parsing on, so an address that is revoked
+    // later can still be fetched.
+    private(set) var blobEntry: BlobURLEntry? = nil
 
     public init(_ rawURL: String) {
         if rawURL.hasPrefix(Self.dataPrefix) {
@@ -51,6 +56,18 @@ public class WebURL: @unchecked Sendable {
             port = 0
             path = String(rawURL.dropFirst(Self.aboutPrefix.count))
             mimeType = ""
+            return
+        }
+
+        if rawURL.hasPrefix(Self.blobPrefix) {
+            scheme = "blob"
+            host = ""
+            port = 0
+            let parts: [Substring] = rawURL.dropFirst(Self.blobPrefix.count).split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
+            path = String(parts[0])
+            mimeType = ""
+            fragment = parts.count > 1 ? String(parts[1]) : nil
+            blobEntry = BlobURLStore.shared.entry(at: path)
             return
         }
 
@@ -125,6 +142,11 @@ public class WebURL: @unchecked Sendable {
 
         if scheme == "data" {
             return (url: self, status: 200, headers: [:], content: path)
+        }
+
+        if scheme == "blob" {
+            let entry: BlobURLEntry = try blob(for: outgoing.method)
+            return (url: self, status: 200, headers: entry.headers, content: String(decoding: entry.data, as: UTF8.self))
         }
 
         if scheme == "view-source" {
@@ -235,12 +257,11 @@ public class WebURL: @unchecked Sendable {
             headers["Cookie"] = cookie
         }
 
-        let body: Data? = content.body.map({ (text: String) -> Data in Data(text.utf8) })
-        if let body: Data {
+        if let body: Data = content.body {
             headers["Content-Length"] = "\(body.count)"
         }
 
-        return HTTPRequest(method: content.method, url: foundationURL, headers: headers, body: body)
+        return HTTPRequest(method: content.method, url: foundationURL, headers: headers, body: content.body)
     }
 
     func requestRawBytes(referrer: WebURL? = nil) async throws -> (status: Int, headers: [String: String], data: Data) {
@@ -249,6 +270,10 @@ public class WebURL: @unchecked Sendable {
             return (status: 200, headers: [:], data: data)
         }
         if scheme == "about" { return (status: 200, headers: [:], data: Data()) }
+        if scheme == "blob" {
+            let entry: BlobURLEntry = try blob(for: "GET")
+            return (status: 200, headers: entry.headers, data: entry.data)
+        }
         if scheme == "data" {
             if mimeType.hasSuffix(";base64") {
                 let type: String = String(mimeType.dropLast(";base64".count))
@@ -265,6 +290,12 @@ public class WebURL: @unchecked Sendable {
         let request: HTTPRequest = try await makeHTTPRequest(.get, referrer: referrer)
         let response: HTTPResponse = try await HTTPExchange.send(request)
         return (response.status, response.headers.lowercased, response.body)
+    }
+
+    // Fetch §4.3 "scheme fetch"
+    private func blob(for method: String) throws -> BlobURLEntry {
+        guard method == "GET", let blobEntry: BlobURLEntry else { throw URLError(.resourceUnavailable) }
+        return blobEntry
     }
 
     func requestSync() -> (url: WebURL, status: Int, headers: [String: String], content: String)? {
@@ -286,7 +317,7 @@ public class WebURL: @unchecked Sendable {
             return "about:\(path)"
         }
 
-        var result: String = "\(scheme)://\(host)\(portPart)\(path)"
+        var result: String = scheme == "blob" ? "blob:\(path)" : "\(scheme)://\(host)\(portPart)\(path)"
         if let f = fragment { result += "#\(f)" }
         return result
     }
@@ -313,7 +344,7 @@ public class WebURL: @unchecked Sendable {
             return WebURL("\(scheme)://\(host):\(port)\(path.prefix(while: { $0 != "?" }))\(rawURL)")
         }
 
-        if rawURL.contains("://") {
+        if rawURL.contains("://") || rawURL.hasPrefix(Self.blobPrefix) {
             return WebURL(rawURL)
         }
 
@@ -347,8 +378,10 @@ public class WebURL: @unchecked Sendable {
         return "\(scheme)://\(host):\(port)"
     }
 
-    // HTML §7.1.1 "serialization of an origin": a default port is left out.
+    // HTML §7.1.1 "serialization of an origin": a default port is left out. URL Standard §4.7: a
+    // blob address has the origin that its path starts with.
     var serializedOrigin: String {
+        if scheme == "blob", path.hasPrefix("http") { return WebURL(path).serializedOrigin }
         guard scheme == "http" || scheme == "https" else { return "null" }
         return usesDefaultPort ? "\(scheme)://\(host)" : "\(scheme)://\(host):\(port)"
     }

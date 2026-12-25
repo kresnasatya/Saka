@@ -124,6 +124,21 @@ struct XMLHttpRequestTests {
         }
     }
 
+    @Test(arguments: [
+        ("new Blob(['caf\u{e9}'], { type: 'a/b' })", "a/b"), ("new Blob(['caf\u{e9}'])", nil), ("new TextEncoder().encode('caf\u{e9}')", nil),
+        ("new TextEncoder().encode('caf\u{e9}').buffer", nil),
+    ] as [(String, String?)])
+    func bytesAreSentAsTheyAre(body: String, type: String?) async throws {
+        try await open(reply: .page("")) { tab, server in
+            run(tab, "var x = watched(); x.open('POST', '/xhr/bytes'); x.send(\(body));")
+            #expect(await wait(tab, "log.indexOf('loadend') !== -1"))
+            #expect(server.requests.last == LocalPageServer.Request(method: "POST", body: "caf\u{e9}"))
+            let head: String = try #require(server.heads.last).lowercased()
+            #expect(head.contains("content-length: 5"))
+            #expect(type.map({ head.contains("content-type: \($0)\r\n") }) ?? !head.contains("content-type: text/plain"))
+        }
+    }
+
     @Test func aGetRequestHasNoBodyAndIsNeverAnsweredFromTheCache() async throws {
         try await open(reply: .page("one")) { tab, server in
             run(tab, "var x = watched(); x.open('GET', '/xhr/g'); x.send('ignored');")
@@ -154,7 +169,6 @@ struct XMLHttpRequestTests {
         ("x.open('GET', '/a'); x.setRequestHeader('a', 'b\\r\\nHost: c')", "SyntaxError"),
         ("x.open('GET', '/a'); x.send(); x.send()", "InvalidStateError"),
         ("x.open('GET', '/a'); x.send(); x.setRequestHeader('a', 'b')", "InvalidStateError"),
-        ("x.open('POST', '/a'); x.send(new Uint8Array(2))", "TypeError"),
     ])
     func refuses(code: String, expected: String) async throws {
         try await open(reply: .page("")) { tab, _ in
@@ -166,12 +180,12 @@ struct XMLHttpRequestTests {
         try await open(reply: .page("")) { tab, server in
             let before: Int = server.requests.count
             run(tab, """
-                _requestSend(99, null, false);
+                _requestSend(99, false); _requestText(93, 'x'); _requestBytes(92, '%%%');
                 _requestCancel(98);
-                _requestOpen(97, 'TRACE', location.origin + '/xhr/forged'); _requestSend(97, null, false);
-                _requestOpen(96, 'GET', 'http://a b/'); _requestSend(96, null, false);
-                _requestOpen(95, 'GET', 'nonsense'); _requestSend(95, null, false);
-                _requestOpen(94, 'GET', location.origin + '/xhr/real'); _requestHeader(94, 'A', 'b\\r\\nHost: evil.example'); _requestSend(94, null, false);
+                _requestOpen(97, 'TRACE', location.origin + '/xhr/forged'); _requestSend(97, false);
+                _requestOpen(96, 'GET', 'http://a b/'); _requestSend(96, false);
+                _requestOpen(95, 'GET', 'nonsense'); _requestSend(95, false);
+                _requestOpen(94, 'GET', location.origin + '/xhr/real'); _requestHeader(94, 'A', 'b\\r\\nHost: evil.example'); _requestSend(94, false);
             """)
             #expect(await ScriptedSite.wait({ server.requests.count > before }))
             #expect(server.heads.last?.contains("evil.example") == false)
