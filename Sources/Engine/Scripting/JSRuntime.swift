@@ -8,16 +8,20 @@ class JSRuntime: @unchecked Sendable {
 
     private static let eventDispatchJS: String = "__dispatchInput(__handle, __type)"
 
-    init(frame: Frame, missingAPIs: MissingAPILog? = nil) {
-        let log: MissingAPILog? = missingAPIs ?? MissingAPILog.ifEnabled(page: MainActor.assumeIsolated({ frame.url?.toString() ?? "" }))
+    init(frame: Frame, missingAPIs: MissingAPILog? = nil, calls: APICallLog? = nil) {
+        let page: String = MainActor.assumeIsolated({ frame.url?.toString() ?? "" })
+        let log: MissingAPILog? = missingAPIs ?? MissingAPILog.ifEnabled(page: page)
+        let calls: APICallLog? = calls ?? APICallLog.ifEnabled(page: page)
         self.frame = frame
         self.engine = profiler.measure("jsc.context", {
             MainActor.assumeIsolated({ Self.makeEngine(for: frame, watching: log?.globalWatch) })
         })
         profiler.measure("jsc.callbacks", { registerCallbacks() })
+        if let calls: APICallLog { prepareCallLog(calls) }
         profiler.measure("jsc.runtime", { loadRuntime() })
         if RejectionLog.isEnabled { logRejections() }
         if let log: MissingAPILog { logMissingAPIs(to: log) }
+        if calls != nil { report("call log", { try engine.run("__startCallLog()") }) }
         MainActor.assumeIsolated({ StorageListeners.shared.add(self) })
     }
 
@@ -982,6 +986,11 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_noteMissingAPI", { (name: String) -> Void in log.note(name) })
         runResource("missing-api-log")
         log.start()
+    }
+
+    private func prepareCallLog(_ log: APICallLog) {
+        engine.define("_noteCall", { (line: String) -> Void in log.note(line) })
+        runResource("api-call-log")
     }
 
     private func loadRuntime() {

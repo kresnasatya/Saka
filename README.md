@@ -129,6 +129,14 @@ SAKA_MISSING_API_LOG=1 swift run Saka
 
 Each one is printed once per page, such as `TextEncoder`, `document.fonts` or `<video>.canPlayType`. A page often looks for features it can do without, so the list shows candidates, not causes. It does not show what is inside a missing feature (`navigator` but not `navigator.userAgent`), or a feature that exists but works wrongly. A name the page defines itself, by assigning to it, is also printed.
 
+To see every browser function a page calls, with what it got back, use:
+
+```bash
+SAKA_API_CALL_LOG=1 swift run Saka
+```
+
+It writes `api-calls.log` in the current folder. Each line has the time in seconds, the number of the page or iframe, the call, and its result or error, also an error the page hides. What a call sets off is shown inside it. The file can contain private data from the pages you open, such as cookies, so look at it before you share it.
+
 ## License
 
 Saka is released under the [MIT License](LICENSE). Third-party code, images, and fonts keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The images and videos in the slide deck are not covered by the MIT License.

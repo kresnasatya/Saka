@@ -37,6 +37,7 @@ let package = Package(
                 .process("Resources/windows.js"),
                 .process("Resources/rejection-log.js"),
                 .process("Resources/missing-api-log.js"),
+                .process("Resources/api-call-log.js"),
                 .process("Resources/web-api-names.txt"),
                 .process("Resources/browser.css"),
                 .process("Resources/Broken_Image.png"),

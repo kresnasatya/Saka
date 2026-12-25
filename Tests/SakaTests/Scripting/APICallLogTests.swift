@@ -1,0 +1,86 @@
+import Testing
+
+@testable import Engine
+
+@Suite(.serialized)
+@MainActor
+struct APICallLogTests {
+    @Test(arguments: [
+        ("document.createElement('p')", [#"document.createElement("p") → <p>"#]),
+        ("document.readyState", [#"document.readyState → "loading""#]),
+        ("document.getElementById('p').id = 'x'", [#"document.getElementById("p") → <p>"#, #"<p>.id = "x""#]),
+        ("btoa('a')", [#"btoa("a") → "YQ==""#]), ("new MessageChannel()", ["new MessageChannel() → object"]),
+        ("window.parent", ["window.parent → window"]), ("location.href", ["window.location → object", #"location.href → "https://example.com/""#]),
+        ("performance.now; [1, null, undefined, true, function () {}].forEach(function (x) { document.x = x; })", []),
+        ("setTimeout(function () {}, 5, [1, 2], null)", ["setTimeout(function, 5, Array(2), null) → 1"]),
+        ("btoa('" + String(repeating: "a", count: 200) + "').length", [
+            "btoa(\"" + String(repeating: "a", count: 80) + "…\" 200) → \"" + String(repeating: "YWFh", count: 20) + "…\" 268",
+        ]),
+    ])
+    func eachCallIsOneLine(code: String, expected: [String]) {
+        #expect(lines(code) == expected)
+    }
+
+    @Test func whatACallSetsOffIsShownInsideIt() {
+        let found: [String] = lines("""
+            var p = document.getElementById('p');
+            p.addEventListener('x', function () { btoa('in'); });
+            p.dispatchEvent(new Event('x'));
+        """)
+        #expect(found.prefix(4) == [
+            #"document.getElementById("p") → <p>"#, #"<p>.addEventListener("x", function) → undefined"#, #"new Event("x") → object"#,
+            "<p>.dispatchEvent(object) {",
+        ])
+        #expect(found.contains(#"  btoa("in") → "aW4=""#))
+        #expect(found.last == "} → true")
+    }
+
+    @Test func anErrorIsShownAlsoWhenThePageHidesIt() {
+        #expect(lines("try { document.body.removeChild(document.getElementById('p').firstChild); } catch (error) {}").last
+            == "<body>.removeChild(#text) threw NotFoundError: The node is not a child of this node.")
+    }
+
+    @Test func theSameCallAgainAndAgainIsCounted() {
+        #expect(lines("for (var i = 0; i < 100; i++) btoa('a'); btoa('b')")
+            == [#"btoa("a") → "YQ==""#, "(the same 99 more times)", #"btoa("b") → "Yg==""#])
+    }
+
+    @Test func timersAndTheirCallsAreShown() async throws {
+        try await ScriptedSite(files: ["/": IframePage.inner]).open { tab in
+            var found: [String] = []
+            let js: JSRuntime = JSRuntime(frame: tab.rootFrame, calls: APICallLog(output: { found.append($0) }))
+            tab.rootFrame.setJSRuntime(js)
+            js.run(script: "test", code: "setTimeout(function () { btoa('a'); }, 1)")
+            #expect(await ScriptedSite.wait({ found.count == 4 }))
+            #expect(found == ["setTimeout(function, 1) → 1", "timer {", #"  btoa("a") → "YQ==""#, "} → undefined"])
+        }
+    }
+
+    @Test func aPageWorksTheSameWhileItIsLogged() {
+        let page: LayoutTestPage = LayoutTestPage(html: "<p id=\"p\">x</p>", rules: "")
+        let js: JSRuntime = JSRuntime(frame: page.frame, calls: APICallLog(output: { _ in }))
+        #expect(js.evaluate("""
+            var p = document.getElementById('p'), heard = 0;
+            addEventListener('y', function (event) { if (event.target === window) heard++; });
+            dispatchEvent(new Event('y'));
+            p.onclick = function () { heard++; };
+            p.dispatchEvent(new CustomEvent('click', { detail: 1 }));
+            class Mine extends Event {}
+            [heard, new Event('x') instanceof Event, new Mine('x') instanceof Mine, setTimeout.name, typeof setTimeout, p instanceof Node,
+                Object.keys(p).length, document.createElement.length, new URL('https://a.test/b').pathname].join()
+        """) == "2,true,true,setTimeout,function,true,0,1,/b")
+    }
+
+    @Test func pagesAreNotLoggedByDefault() {
+        #expect(!APICallLog.isEnabled)
+    }
+
+    private func lines(_ code: String) -> [String] {
+        let page: LayoutTestPage = LayoutTestPage(html: "<p id=\"p\">text</p>", rules: "")
+        page.frame.setURL(WebURL("https://example.com/"))
+        var found: [String] = []
+        let js: JSRuntime = JSRuntime(frame: page.frame, calls: APICallLog(output: { found.append($0) }))
+        js.run(script: "test", code: code)
+        return found
+    }
+}

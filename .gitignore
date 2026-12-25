@@ -9,6 +9,7 @@ DerivedData/
 brownie
 browser.trace
 browser-headless.trace
+api-calls.log
 *.png
 !Sources/Engine/**/*.png
 !www/**/*.png
