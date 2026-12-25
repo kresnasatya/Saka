@@ -171,11 +171,16 @@ EventTarget.prototype.addEventListener = function addEventListener(type, callbac
   __needArguments(arguments, 2);
   type = String(type);
   var capture = __isCapture(options);
+  var signal = options && options.signal !== undefined ? __aborts.state(options.signal) : null;
+  if (signal && signal.isAborted) return;
   if (!__checkCallback(callback) || __findListener(this, type, callback, capture)) return;
-  __addListener(this, {
+  var target = this;
+  var listener = {
     type: type, callback: callback, capture: capture, isOnce: !!(options && options.once), isPassive: !!(options && options.passive),
     isHandler: false, isRemoved: false,
-  });
+  };
+  __addListener(target, listener);
+  if (signal) signal.steps.add(function () { __removeListener(target, listener); });
 };
 
 EventTarget.prototype.removeEventListener = function removeEventListener(type, callback, options) {

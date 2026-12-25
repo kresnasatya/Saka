@@ -3,6 +3,7 @@
 var __streams = (function () {
   var NativePromise = Promise;
   var nativeThen = Promise.prototype.then;
+  var apply = Reflect.apply;
   var states = new WeakMap();
 
   function nothing() {}
@@ -14,11 +15,11 @@ var __streams = (function () {
   }
 
   function then(promise, onValue, onError) {
-    return Reflect.apply(nativeThen, promise, [onValue, onError]);
+    return apply(nativeThen, promise, [onValue, onError]);
   }
 
   function resolved(value) {
-    return Reflect.apply(NativePromise.resolve, NativePromise, [value]);
+    return apply(NativePromise.resolve, NativePromise, [value]);
   }
 
   function rejected(error) {
@@ -31,16 +32,30 @@ var __streams = (function () {
   }
 
   function deferred() {
-    var parts = {};
+    var parts = { isPending: true };
+    function settle(finish) {
+      return function (value) {
+        parts.isPending = false;
+        finish(value);
+      };
+    }
     parts.promise = new NativePromise(function (resolve, reject) {
-      parts.resolve = resolve;
-      parts.reject = reject;
+      parts.resolve = settle(resolve);
+      parts.reject = settle(reject);
     });
     return parts;
   }
 
   function settled(promise) {
-    return { promise: promise, resolve: nothing, reject: nothing };
+    return { isPending: false, promise: promise, resolve: nothing, reject: nothing };
+  }
+
+  function all(promises) {
+    return new NativePromise(function (resolve, reject) {
+      var left = promises.length;
+      if (left === 0) resolve();
+      promises.forEach(function (promise) { then(promise, function () { if (--left === 0) resolve(); }, reject); });
+    });
   }
 
   function attempt(work) {
@@ -386,7 +401,25 @@ var __streams = (function () {
     }
   }
 
+  function dictionary(value) {
+    if (value === undefined || value === null) return {};
+    if (Object(value) !== value) throw new TypeError("The options are not an object");
+    return value;
+  }
+
+  function callback(object, name) {
+    var value = object[name];
+    if (value !== undefined && typeof value !== "function") throw new TypeError("'" + name + "' is not a function");
+    return value;
+  }
+
   return {
+    apply: apply,
+    then: then,
+    all: all,
+    handled: handled,
+    deferred: deferred,
+    settled: settled,
     stateOf: stateOf,
     resolved: resolved,
     rejected: rejected,
@@ -405,17 +438,19 @@ var __streams = (function () {
     keep: function (object, state) { states.set(object, state); },
 
     promise: promise,
+    dictionary: dictionary,
+    callback: callback,
 
-    dictionary: function (value) {
-      if (value === undefined || value === null) return {};
-      if (Object(value) !== value) throw new TypeError("The options are not an object");
-      return value;
+    // Streams §7.4: the limit is checked only after the source or sink was read.
+    strategy: function (value) {
+      var options = dictionary(value);
+      var highWaterMark = options.highWaterMark === undefined ? 1 : Number(options.highWaterMark);
+      var size = callback(options, "size");
+      return { highWaterMark: highWaterMark, size: size ? function (chunk) { return size(chunk); } : function () { return 1; } };
     },
 
-    callback: function (object, name) {
-      var value = object[name];
-      if (value !== undefined && typeof value !== "function") throw new TypeError("'" + name + "' is not a function");
-      return value;
+    checkLimit: function (strategy) {
+      if (!(strategy.highWaterMark >= 0)) throw new RangeError("The high water mark must be a number that is not negative");
     },
   };
 })();
@@ -427,26 +462,22 @@ __exposeClass(class ReadableStream {
   constructor(source, strategy) {
     if (source === undefined) source = {};
     if (Object(source) !== source) throw new TypeError("The source is not an object");
-    strategy = __streams.dictionary(strategy);
-    var highWaterMark = strategy.highWaterMark;
-    if (highWaterMark !== undefined) highWaterMark = Number(highWaterMark);
-    var size = __streams.callback(strategy, "size");
+    strategy = __streams.strategy(strategy);
     var cancel = __streams.callback(source, "cancel");
     var pull = __streams.callback(source, "pull");
     var start = __streams.callback(source, "start");
     if (source.type !== undefined) throw new TypeError("Saka does not know streams of the type '" + source.type + "'");
-    if (highWaterMark === undefined) highWaterMark = 1;
-    if (!(highWaterMark >= 0)) throw new RangeError("The high water mark must be a number that is not negative");
+    __streams.checkLimit(strategy);
 
     var controller;
     __streams.initialize(this, {
       start: function (made) {
         controller = made.object;
-        return start && start.call(source, controller);
+        return start && __streams.apply(start, source, [controller]);
       },
-      pull: function () { return __streams.attempt(function () { return pull && pull.call(source, controller); }); },
-      cancel: function (reason) { return __streams.attempt(function () { return cancel && cancel.call(source, reason); }); },
-    }, { highWaterMark: highWaterMark, size: size ? function (chunk) { return size(chunk); } : function () { return 1; } });
+      pull: function () { return __streams.attempt(function () { return pull && __streams.apply(pull, source, [controller]); }); },
+      cancel: function (reason) { return __streams.attempt(function () { return cancel && __streams.apply(cancel, source, [reason]); }); },
+    }, strategy);
   }
 
   get locked() { return __streams.stateOf(this, "ReadableStream").reader !== null; }

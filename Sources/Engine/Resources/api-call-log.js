@@ -115,10 +115,12 @@ var __startCallLog = (function () {
     watch(history, named("history"));
     [["event", Event], ["request", XMLHttpRequest], ["performance", Performance], ["crypto", Crypto], ["storage", Storage], ["port", MessagePort],
       ["canvas", CanvasRenderingContext2D], ["encoder", TextEncoder], ["decoder", TextDecoder], ["classList", DOMTokenList], ["blob", Blob],
-      ["worker", Worker], ["stream", ReadableStream], ["reader", ReadableStreamDefaultReader]].forEach(function (pair) {
+      ["worker", Worker], ["stream", ReadableStream], ["reader", ReadableStreamDefaultReader],
+      ["writable", WritableStream], ["writer", WritableStreamDefaultWriter], ["controller", AbortController], ["signal", AbortSignal]].forEach(function (pair) {
       watch(pair[1].prototype, named(pair[0]));
     });
     watch(URL, named("URL"));
+    watch(AbortSignal, named("AbortSignal"));
     watch(EventTarget.prototype, show);
     watch(Node.prototype, show);
 

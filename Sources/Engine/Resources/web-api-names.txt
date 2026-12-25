@@ -21,6 +21,11 @@ worker onerror onmessage onmessageerror postMessage terminate
 port close onmessage onmessageerror postMessage start
 encoder encode encodeInto encoding
 decoder decode encoding fatal ignoreBOM
+writable abort close getWriter locked
+writer abort close closed desiredSize ready releaseLock write
+controller abort signal
+signal aborted onabort reason throwIfAborted
+AbortSignal abort any timeout
 <html> version
 <title> text
 <base> href target

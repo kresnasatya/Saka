@@ -37,7 +37,8 @@
     ["crypto", Crypto.prototype], ["location", location], ["history", history], ["canvas", CanvasRenderingContext2D.prototype],
     ["stream", ReadableStream.prototype], ["ReadableStream", ReadableStream], ["reader", ReadableStreamDefaultReader.prototype], ["blob", Blob.prototype],
     ["URL", URL], ["url", URL.prototype], ["worker", Worker.prototype], ["port", MessagePort.prototype], ["encoder", TextEncoder.prototype],
-    ["decoder", TextDecoder.prototype]].forEach(function (pair) {
+    ["decoder", TextDecoder.prototype], ["writable", WritableStream.prototype], ["writer", WritableStreamDefaultWriter.prototype],
+    ["controller", AbortController.prototype], ["signal", AbortSignal.prototype], ["AbortSignal", AbortSignal]].forEach(function (pair) {
     watch(pair[1], function (name) { note(pair[0], name); });
   });
 })();
