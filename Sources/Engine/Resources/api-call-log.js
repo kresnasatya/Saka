@@ -1,7 +1,8 @@
 var __startCallLog = (function () {
   var textLimit = 80;
   var global = this;
-  var builtIns = new Set(Object.getOwnPropertyNames(global));
+  var standardNames = _webAPINames().window.split(" ");
+  var builtIns = new Set(globalNames());
   var define = Object.defineProperty;
   var depth = 0;
   var pending = null;
@@ -10,13 +11,9 @@ var __startCallLog = (function () {
     return define(object, name, "configurable" in property ? property : Object.assign({}, property, { configurable: true }));
   };
 
-  function note(text) {
-    if (pending !== null) {
-      var opening = pending;
-      pending = null;
-      _noteCall("  ".repeat(depth - 1) + opening + " {");
-    }
-    _noteCall("  ".repeat(depth) + text);
+  function globalNames() {
+    var names = standardNames.filter(function (name) { return Object.getOwnPropertyDescriptor(global, name) !== undefined; });
+    return Array.from(new Set(Object.getOwnPropertyNames(global).concat(names)));
   }
 
   function show(value) {
@@ -123,7 +120,7 @@ var __startCallLog = (function () {
     watch(EventTarget.prototype, show);
     watch(Node.prototype, show);
 
-    Object.getOwnPropertyNames(global).forEach(function (name) {
+    globalNames().forEach(function (name) {
       if (builtIns.has(name) || name[0] === "_") return;
       var property = Object.getOwnPropertyDescriptor(global, name);
       watchProperty(global, name, typeof property.value === "function" ? null : named("window"));

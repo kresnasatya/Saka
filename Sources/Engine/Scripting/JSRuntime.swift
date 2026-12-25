@@ -10,8 +10,8 @@ class JSRuntime: @unchecked Sendable {
 
     init(frame: Frame, missingAPIs: MissingAPILog? = nil, calls: APICallLog? = nil) {
         let page: String = MainActor.assumeIsolated({ frame.url?.toString() ?? "" })
-        let log: MissingAPILog? = missingAPIs ?? MissingAPILog.ifEnabled(page: page)
         let calls: APICallLog? = calls ?? APICallLog.ifEnabled(page: page)
+        let log: MissingAPILog? = (missingAPIs ?? MissingAPILog.ifEnabled(page: page))?.alsoWriting(to: calls)
         self.frame = frame
         self.engine = profiler.measure("jsc.context", {
             MainActor.assumeIsolated({ Self.makeEngine(for: frame, watching: log?.globalWatch) })
@@ -22,6 +22,7 @@ class JSRuntime: @unchecked Sendable {
         if RejectionLog.isEnabled { logRejections() }
         if let log: MissingAPILog { logMissingAPIs(to: log) }
         if calls != nil { report("call log", { try engine.run("__startCallLog()") }) }
+        log?.start()
         MainActor.assumeIsolated({ StorageListeners.shared.add(self) })
     }
 
@@ -982,13 +983,17 @@ class JSRuntime: @unchecked Sendable {
     }
 
     private func logMissingAPIs(to log: MissingAPILog) {
-        engine.define("_webAPINames", { () -> [String: String] in MissingAPILog.names })
+        defineAPINames()
         engine.define("_noteMissingAPI", { (name: String) -> Void in log.note(name) })
         runResource("missing-api-log")
-        log.start()
+    }
+
+    private func defineAPINames() {
+        engine.define("_webAPINames", { () -> [String: String] in MissingAPILog.names })
     }
 
     private func prepareCallLog(_ log: APICallLog) {
+        defineAPINames()
         engine.define("_noteCall", { (line: String) -> Void in log.note(line) })
         runResource("api-call-log")
     }

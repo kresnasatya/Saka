@@ -21,6 +21,14 @@ final class MissingAPILog {
         return MissingAPILog(output: { print("Missing web API on \(page): \($0)") })
     }
 
+    func alsoWriting(to calls: APICallLog?) -> MissingAPILog {
+        guard let calls: APICallLog else { return self }
+        return MissingAPILog(output: { [output] (name: String) -> Void in
+            output(name)
+            calls.note("missing \(name)")
+        })
+    }
+
     var globalWatch: GlobalWatch {
         return GlobalWatch(names: Self.globals, report: { [self] in note($0) })
     }

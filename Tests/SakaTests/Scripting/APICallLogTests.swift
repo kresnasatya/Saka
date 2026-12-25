@@ -71,6 +71,21 @@ struct APICallLogTests {
         """) == "2,true,true,setTimeout,function,true,0,1,/b")
     }
 
+    @Test func missingFeaturesAreShownBetweenTheCalls() {
+        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+        var calls: [String] = []
+        var missing: [String] = []
+        let js: JSRuntime = JSRuntime(
+            frame: page.frame, missingAPIs: MissingAPILog(output: { missing.append($0) }), calls: APICallLog(output: { calls.append($0) })
+        )
+        js.run(script: "test", code: "btoa('a'); typeof WebTransport; document.fonts; btoa('b'); window.closed; new XMLHttpRequest()")
+        #expect(calls == [
+            #"btoa("a") → "YQ==""#, "missing WebTransport", "missing document.fonts", #"btoa("b") → "Yg==""#, "window.closed → false",
+            "new XMLHttpRequest() → object",
+        ])
+        #expect(missing == ["WebTransport", "document.fonts"])
+    }
+
     @Test func pagesAreNotLoggedByDefault() {
         #expect(!APICallLog.isEnabled)
     }
