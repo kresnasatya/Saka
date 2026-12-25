@@ -2,8 +2,6 @@ import Foundation
 
 class JSRuntime: @unchecked Sendable {
     private let engine: any ScriptEngine
-    private var nodeToHandle: [NodeID: Int] = [:]
-    private var handleToNode: [Int: NodeID] = [:]
     private var intervalTimes: [Int: DispatchSourceTimer] = [:]
     private weak var frame: Frame?
     private(set) var currentScript: NodeID?
@@ -105,12 +103,36 @@ class JSRuntime: @unchecked Sendable {
     }
 
     private func getHandle(_ node: DOMRef) -> Int {
-        let id: NodeID = node.id
-        if let handle = nodeToHandle[id] { return handle }
-        let handle: Int = nodeToHandle.count
-        nodeToHandle[id] = handle
-        handleToNode[handle] = id
-        return handle
+        return Int(node.id.raw)
+    }
+
+    private func nodeID(_ handle: Int) -> NodeID? {
+        return MainActor.assumeIsolated({
+            guard let frame, handle >= 0, handle < frame.dom.nodeCount else { return nil }
+            return NodeID(raw: UInt32(handle))
+        })
+    }
+
+    private func registerNodeStore() {
+        engine.define("_treeRoots", {
+            [weak self] (handles: [Int]) -> [Int] in
+            guard let self, let frame = self.frame else { return [] }
+            return MainActor.assumeIsolated({
+                handles.map({ (handle: Int) -> Int in
+                    guard var id: NodeID = self.nodeID(handle) else { return -1 }
+                    while let parent: NodeID = frame.dom.parent(of: id) { id = parent }
+                    return Int(id.raw)
+                })
+            })
+        })
+
+        engine.define("_scheduleNodeSweep", {
+            [weak self] () -> Void in
+            Task { @MainActor in
+                guard let self else { return }
+                self.report("node sweep", { try self.engine.run("__nodes.sweep()") })
+            }
+        })
     }
 
     @MainActor
@@ -160,6 +182,8 @@ class JSRuntime: @unchecked Sendable {
     }
 
     private func registerCallbacks() {
+        registerNodeStore()
+
         engine.define("_log", {
             (msg: String) -> Void in print(msg)
         })
@@ -178,7 +202,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_querySelectorAllInside", {
             [weak self] (handle: Int, selectorText: String) -> [Int] in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return [] }
             return MainActor.assumeIsolated({
                 self.handles(matching: selectorText, in: treeToList(frame.dom.ref(id)).dropFirst())
@@ -199,7 +223,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_getElementsByTagName", {
             [weak self] (handle: Int, name: String) -> [Int] in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return [] }
             return MainActor.assumeIsolated({
                 frame.dom.descendants(of: id, tag: name).map({ self.getHandle(frame.dom.ref($0)) })
@@ -209,7 +233,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_getNonce", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return "" }
             return MainActor.assumeIsolated({ frame.dom.nonce(of: id) })
         })
@@ -217,9 +241,18 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_setNonce", {
             [weak self] (handle: Int, value: String) -> Void in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return }
             MainActor.assumeIsolated({ frame.dom.setNonce(value, of: id) })
+        })
+
+        engine.define("_elementByID", {
+            [weak self] (wanted: String) -> Int in
+            guard let self, let frame = self.frame else { return -1 }
+            return MainActor.assumeIsolated({
+                let found: DOMRef? = treeToList(frame.nodes).first(where: { $0.element?.attributes["id"] == wanted })
+                return found.map({ self.getHandle($0) }) ?? -1
+            })
         })
 
         engine.define("_getIDs", {
@@ -240,7 +273,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_getAttribute", {
             [weak self] (handle: Int, attr: String) -> String in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return "" }
             return MainActor.assumeIsolated {
                 return frame.dom.attribute(attr, of: id) ?? ""
@@ -250,7 +283,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_hasAttribute", {
             [weak self] (handle: Int, attr: String) -> Bool in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return false }
             return MainActor.assumeIsolated { frame.dom.attribute(attr, of: id) != nil }
         })
@@ -259,7 +292,7 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (handle: Int, attr: String, value: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
-                    let id = self.handleToNode[handle],
+                    let id = self.nodeID(handle),
                     frame.dom.isElement(id)
                 else { return }
                 let gainsSource: Bool = attr == "src" && frame.dom.attribute(attr, of: id) == nil
@@ -277,7 +310,7 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (handle: Int, attr: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
-                    let id = self.handleToNode[handle],
+                    let id = self.nodeID(handle),
                     frame.dom.attribute(attr, of: id) != nil
                 else { return }
                 frame.dom.removeAttribute(attr, of: id)
@@ -288,7 +321,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_attributes", {
             [weak self] (handle: Int) -> [String: String] in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return [:] }
             return MainActor.assumeIsolated({ frame.dom.attributes(of: id) ?? [:] })
         })
@@ -333,7 +366,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_serializeInner", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return "" }
             return MainActor.assumeIsolated({
                 return frame.dom.children(of: id).map({ self.serialize(frame.dom.ref($0)) }).joined()
@@ -343,7 +376,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_serializeOuter", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return "" }
             return MainActor.assumeIsolated({ self.serialize(frame.dom.ref(id)) })
         })
@@ -351,7 +384,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_getTextContent", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return "" }
             return MainActor.assumeIsolated({ self.textContent(of: frame.dom.ref(id)) })
         })
@@ -360,7 +393,7 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (handle: Int, value: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
-                    let id = self.handleToNode[handle], frame.dom.isElement(id)
+                    let id = self.nodeID(handle), frame.dom.isElement(id)
                 else { return }
                 let text: NodeID = frame.dom.createText(value)
                 frame.dom.setChildren([text], of: id)
@@ -374,7 +407,7 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (handle: Int, s: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
-                    let id = self.handleToNode[handle], frame.dom.isElement(id)
+                    let id = self.nodeID(handle), frame.dom.isElement(id)
                 else { return }
                 let ref: DOMRef = frame.dom.ref(id)
                 let replacedSheets: Bool = frame.touchesStylesheets(ref)
@@ -400,7 +433,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_children", {
             [weak self] (handle: Int) -> [Int] in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return [] }
             return MainActor.assumeIsolated({
                 return frame.dom.children(of: id)
@@ -423,8 +456,8 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (parentHandle: Int, childHandle: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
-                    let parent = self.handleToNode[parentHandle],
-                    let child = self.handleToNode[childHandle]
+                    let parent = self.nodeID(parentHandle),
+                    let child = self.nodeID(childHandle)
                 else { return }
 
                 let oldParent: NodeID? = frame.dom.parent(of: child)
@@ -455,8 +488,8 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (parentHandle: Int, childHandle: Int) -> Int in
             return MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
-                    let parent = self.handleToNode[parentHandle],
-                    let child = self.handleToNode[childHandle]
+                    let parent = self.nodeID(parentHandle),
+                    let child = self.nodeID(childHandle)
                 else { return -1 }
                 let removedSheets: Bool = frame.touchesStylesheets(frame.dom.ref(child))
                 guard frame.dom.remove(child, from: parent) else { return -1 }
@@ -475,10 +508,10 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (handle: Int, childHandles: [Int]) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
-                    let el = self.handleToNode[handle], frame.dom.isElement(el)
+                    let el = self.nodeID(handle), frame.dom.isElement(el)
                 else { return }
 
-                let newChildren: [NodeID] = childHandles.compactMap({ self.handleToNode[$0] })
+                let newChildren: [NodeID] = childHandles.compactMap({ self.nodeID($0) })
                 guard newChildren.allSatisfy({ !frame.dom.isInclusiveAncestor($0, of: el) }) else {
                     return
                 }
@@ -511,9 +544,9 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (parentHandle: Int, childHandle: Int, refHandle: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
-                    let parent = self.handleToNode[parentHandle],
-                    let child = self.handleToNode[childHandle],
-                    let ref = self.handleToNode[refHandle],
+                    let parent = self.nodeID(parentHandle),
+                    let child = self.nodeID(childHandle),
+                    let ref = self.nodeID(refHandle),
                     child != ref,
                     !frame.dom.isInclusiveAncestor(child, of: parent),
                     frame.dom.children(of: parent).contains(ref)
@@ -557,7 +590,7 @@ class JSRuntime: @unchecked Sendable {
 
         engine.define("__allowsEventHandler", {
             [weak self] (handle: Int, code: String) -> Bool in
-            guard let self, let frame = self.frame, let id = self.handleToNode[handle] else { return false }
+            guard let self, let frame = self.frame, let id = self.nodeID(handle) else { return false }
             return MainActor.assumeIsolated({ frame.allowsInline(code, as: .eventHandler, by: id) })
         })
 
@@ -626,7 +659,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_setScrollTop", {
             [weak self] (handle: Int, value: Double) -> Void in
             MainActor.assumeIsolated({
-                guard let self, let id = self.handleToNode[handle],
+                guard let self, let id = self.nodeID(handle),
                     let frame = self.frame, frame.dom.isElement(id)
                 else { return }
                 frame.dom.side.scrollOffsets[id] = CGFloat(value)
@@ -638,7 +671,7 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (handle: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
                 else { return }
                 let ref: DOMRef = frame.dom.ref(id)
                 guard isFocusable(ref) else { return }
@@ -648,7 +681,7 @@ class JSRuntime: @unchecked Sendable {
 
         engine.define("__styleSet__", {
             [weak self] (handle: Int, attr: String, value: String) -> Void in
-            guard let self, let id = self.handleToNode[handle] else {
+            guard let self, let id = self.nodeID(handle) else {
                 return
             }
             Task {
@@ -749,7 +782,7 @@ class JSRuntime: @unchecked Sendable {
             engine: engine,
             elementForHandle: { [weak self] handle in
                 guard let self, let frame = self.frame,
-                    let id = self.handleToNode[handle]
+                    let id = self.nodeID(handle)
                 else { return nil }
                 return frame.dom.ref(id).element
             },
@@ -776,7 +809,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_childNodes", {
             [weak self] (handle: Int) -> [Int] in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return [] }
             return MainActor.assumeIsolated({
                 frame.dom.children(of: id).map({ self.getHandle(frame.dom.ref($0)) })
@@ -786,7 +819,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_nodeType", {
             [weak self] (handle: Int) -> Int in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return 0 }
             return MainActor.assumeIsolated {
                 guard let node: DOMNode = frame.dom.node(id) else { return 0 }
@@ -802,7 +835,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_getData", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return "" }
             return MainActor.assumeIsolated {
                 return frame.dom.text(id)?.text ?? frame.dom.comment(id)?.data ?? ""
@@ -813,7 +846,7 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (handle: Int, value: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
-                    let id = self.handleToNode[handle]
+                    let id = self.nodeID(handle)
                 else { return }
                 if frame.dom.isComment(id) {
                     frame.dom.setCommentData(value, of: id)
@@ -849,7 +882,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define(name, {
             [weak self] (handle: Int) -> Int in
             guard let self, let frame = self.frame,
-                let id = self.handleToNode[handle]
+                let id = self.nodeID(handle)
             else { return -1 }
             return MainActor.assumeIsolated {
                 guard let found: NodeID = lookup(frame.dom, id) else { return -1 }
@@ -881,6 +914,7 @@ class JSRuntime: @unchecked Sendable {
 
     private func loadRuntime() {
         runResource("events")
+        runResource("nodes")
         runResource("runtime")
     }
 

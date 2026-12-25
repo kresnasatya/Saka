@@ -34,23 +34,20 @@ document = {
   querySelectorAll: function (s) {
     var handles = _querySelectorAll(s);
     return handles.map(function (h) {
-      return new Node(h);
+      return __nodes.get(h);
     });
   },
   getElementById: function (id) {
-    var ids = _getIDs();
-    var handle = ids[id];
-    if (handle === undefined) return null;
-    return new Node(handle);
+    return __nodeOrNull(_elementByID(String(id)));
   },
   getElementsByTagName: function (name) {
     return _documentElementsByTagName(String(name)).map(function (h) {
-      return new Node(h);
+      return __nodes.get(h);
     });
   },
   createElement: function (tag) {
     var handle = _createElement(tag);
-    return new Node(handle);
+    return __nodes.get(handle);
   },
 };
 
@@ -150,10 +147,6 @@ document.createElementNS = function (namespace, qualifiedName) {
   return document.createElement(localName);
 };
 
-function Node(handle) {
-  this.handle = handle;
-}
-
 Object.setPrototypeOf(Node.prototype, EventTarget.prototype);
 __defineHandlers(Node.prototype, __pageHandlers);
 
@@ -162,19 +155,21 @@ Node.prototype.getAttribute = function (attr) {
 };
 
 Node.prototype.appendChild = function (child) {
+  __nodes.pin(this);
+  __nodes.pin(child);
   _appendChild(this.handle, child.handle);
   return child;
 };
 
 Node.prototype.getElementsByTagName = function (name) {
   return _getElementsByTagName(this.handle, String(name)).map(function (h) {
-    return new Node(h);
+    return __nodes.get(h);
   });
 };
 
 Node.prototype.querySelectorAll = function (selectors) {
   return _querySelectorAllInside(this.handle, String(selectors)).map(function (h) {
-    return new Node(h);
+    return __nodes.get(h);
   });
 };
 
@@ -183,17 +178,19 @@ Node.prototype.querySelector = function (selectors) {
 };
 
 Node.prototype.insertBefore = function (child, ref) {
-  if (ref === null || ref === undefined) {
-    _appendChild(this.handle, child.handle);
-    return child;
-  }
+  if (ref === null || ref === undefined) return this.appendChild(child);
+  __nodes.pin(this);
+  __nodes.pin(child);
   _insertBefore(this.handle, child.handle, ref.handle);
   return child;
 };
 
 Node.prototype.removeChild = function (child) {
-  var handle = _removeChild(this.handle, child.handle);
-  return new Node(handle);
+  // DOM §4.2.3 "pre-remove"
+  if (_removeChild(this.handle, child.handle) === -1) {
+    throw __domException("NotFoundError", "The node is not a child of this node.");
+  }
+  return child;
 };
 
 Node.prototype.remove = function () {
@@ -211,6 +208,8 @@ Node.prototype.replaceChildren = function () {
     handles.push(child.handle);
   }
 
+  __nodes.pin(this);
+  for (var j = 0; j < arguments.length; j++) __nodes.pin(arguments[j]);
   _replaceChildren(this.handle, handles);
 }
 
@@ -278,14 +277,14 @@ Object.defineProperty(Node.prototype, "dataset", {
 // UI Events §3.3.4: focus and blur do not bubble and cannot be canceled. Saka sends an event on
 // text to the element around it.
 function __dispatchInput(handle, type) {
-  var node = new Node(handle);
+  var node = __nodes.get(handle);
   var isFocus = type === "focus" || type === "blur";
   var target = node.nodeType === 1 ? node : node.parentNode;
   return target ? __fire(target, new Event(type, { bubbles: !isFocus, cancelable: !isFocus })) : true;
 }
 
 function __dispatchResourceEvent(handle, type) {
-  __fire(new Node(handle), new Event(type));
+  __fire(__nodes.get(handle), new Event(type));
 }
 
 Object.defineProperty(Node.prototype, "media", {
@@ -335,7 +334,7 @@ Object.defineProperty(Node.prototype, "children", {
   get: function () {
     var handles = _children(this.handle);
     return handles.map(function (h) {
-      return new Node(h);
+      return __nodes.get(h);
     });
   },
 });
@@ -349,14 +348,10 @@ Object.defineProperty(Node.prototype, "firstElementChild", {
 Object.defineProperty(Node.prototype, "childNodes", {
   get: function () {
     return _childNodes(this.handle).map(function (h) {
-      return new Node(h);
+      return __nodes.get(h);
     });
   },
 });
-
-function __nodeOrNull(handle) {
-  return handle === -1 ? null : new Node(handle);
-}
 
 Object.defineProperty(Node.prototype, "parentNode", {
   get: function () {
@@ -761,11 +756,21 @@ Object.defineProperty(XMLHttpRequest.prototype, "responseType", {
   },
 });
 
+// HTML §7.2.2.3 "named access on the Window object": the name follows the page, and anything a
+// script or the browser defined with that name wins.
 function __defineIDs() {
-  var ids = _getIDs();
-  for (var id in ids) {
-    __globalThis[id] = new Node(ids[id]);
-  }
+  Object.keys(_getIDs()).forEach(function (id) {
+    if (id in __globalThis) return;
+    Object.defineProperty(__globalThis, id, {
+      configurable: true,
+      get: function () {
+        return document.getElementById(id) || undefined;
+      },
+      set: function (value) {
+        Object.defineProperty(__globalThis, id, { value: value, writable: true, enumerable: true, configurable: true });
+      },
+    });
+  });
 }
 
 Object.defineProperty(Node.prototype, "style", {

@@ -91,26 +91,18 @@ __exposeClass(class ProgressEvent extends Event {
 // MARK: - EventTarget
 
 var __eventTargets = new WeakMap();
-var __nodeEventKeys = { __proto__: null };
 
 __exposeClass(class EventTarget {});
 
-// Saka makes a new Node object on every access, so the listeners belong to the node's handle.
-function __eventKey(target) {
-  if (!(target instanceof Node)) return target;
-  return __nodeEventKeys[target.handle] || (__nodeEventKeys[target.handle] = {});
-}
-
 function __targetState(target) {
-  return __eventTargets.get(__eventKey(target));
+  return __eventTargets.get(target);
 }
 
 function __ensureTargetState(target) {
-  var key = __eventKey(target);
-  var state = __eventTargets.get(key);
+  var state = __eventTargets.get(target);
   if (!state) {
     state = { listeners: { __proto__: null }, handlers: { __proto__: null } };
-    __eventTargets.set(key, state);
+    __eventTargets.set(target, state);
   }
   return state;
 }

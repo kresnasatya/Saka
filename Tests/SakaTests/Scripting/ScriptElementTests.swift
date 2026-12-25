@@ -86,7 +86,7 @@ struct ScriptElementTests {
             var s = document.createElement('script');
             s.src = '/x.js';
             document.getElementById('box').appendChild(s);
-            s.onload = function () { log.push('load', this === s || this.handle === s.handle); };
+            s.onload = function () { log.push('load', this === s); };
             s.onerror = function () { log.push('error'); };
             </script>
             """
