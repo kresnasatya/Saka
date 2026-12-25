@@ -28,6 +28,7 @@ struct ScriptedSite: Sendable {
             let tab: BrowserTab = try #require(browser.activeTab)
             try #require(await Self.wait({ tab.isLoaded }))
             try await body(tab)
+            try #require(await Self.wait({ !tab.isLoading }))
         }
     }
 
