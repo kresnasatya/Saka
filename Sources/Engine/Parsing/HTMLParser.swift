@@ -29,6 +29,10 @@ class HTMLParser {
     // HTML §13.2.5.3 and §13.2.5.4: "&" is an ordinary character in raw text and in scripts.
     static let rawTextTags: Set<String> = ["script", "style", "xmp", "iframe", "noembed", "noframes"]
 
+    // HTML §13.2.6.2: markup inside these is text up to their own end tag. In a title or a textarea
+    // "&" still starts a character reference.
+    private static let textOnlyTags: Set<String> = rawTextTags.union(["title", "textarea"])
+
     static let formattingTags: Set<String> = [
         "b", "i", "u", "em", "strong", "small",
         "s", "span", "code", "cite", "mark",
@@ -46,15 +50,15 @@ class HTMLParser {
         var quoteChar: Character? = nil
         var inTag: Bool = false
         var inComment: Bool = false
-        var inScript: Bool = false
+        var textOnlyTag: String? = nil
         var i: String.Index = body.startIndex
 
         while i < body.endIndex {
             let ch: Character = body[i]
 
-            if inScript {
-                if isScriptClose(at: i) {
-                    inScript = false
+            if let tag: String = textOnlyTag {
+                if isEndTag(tag, at: i) {
+                    textOnlyTag = nil
                     if !text.isEmpty {
                         addText(text)
                         text = ""
@@ -83,17 +87,11 @@ class HTMLParser {
                     text.append(ch)
                     i = body.index(i, offsetBy: 1)
                 } else if ch == ">" {
-                    let tagText: String = text
                     inTag = false
                     addTag(text)
+                    textOnlyTag = startOfTextOnly(text)
                     text = ""
                     i = body.index(i, offsetBy: 1)
-                    let firstWord: String =
-                        tagText.split(separator: " ", maxSplits: 1)
-                        .first.map { String($0).lowercased() } ?? ""
-                    if firstWord == "script" {
-                        inScript = true
-                    }
                 } else {
                     text.append(ch)
                     i = body.index(i, offsetBy: 1)
@@ -342,13 +340,22 @@ class HTMLParser {
         }
     }
 
-    private func isScriptClose(at i: String.Index) -> Bool {
-        let marker: String = "</script"
+    // HTML §13.2.6.5: inside SVG and MathML only a script holds text alone.
+    private func startOfTextOnly(_ rawTag: String) -> String? {
+        let name: String = rawTag.prefix(while: { !$0.isWhitespace && $0 != "/" }).lowercased()
+        guard HTMLParser.textOnlyTags.contains(name) else { return nil }
+        let isForeign: Bool = unfinished.contains(where: { HTMLParser.foreignRoots.contains(dom.tag(of: $0) ?? "") })
+        return isForeign && name != "script" ? nil : name
+    }
+
+    // HTML §13.2.5.11: the name of an end tag ends at a space, "/" or ">".
+    private func isEndTag(_ tag: String, at i: String.Index) -> Bool {
         guard body[i] == "<" else { return false }
+        let marker: String = "</" + tag
         guard let end: String.Index = body.index(i, offsetBy: marker.count, limitedBy: body.endIndex)
             else { return false }
         guard String(body[i..<end]).lowercased() == marker else { return false }
         if end >= body.endIndex { return true }
-        return " \t\r\u{000B}/>".contains(body[end])
+        return body[end].isWhitespace || body[end] == "/" || body[end] == ">"
     }
 }

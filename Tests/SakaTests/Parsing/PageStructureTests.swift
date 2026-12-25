@@ -57,6 +57,33 @@ struct PageStructureTests {
         #expect(dom.children(of: body).last.flatMap({ dom.text($0)?.text }) == "late")
     }
 
+    // MARK: - Elements that hold only text
+
+    @Test(arguments: [
+        ("<head><style>@media (width <= 720px) { p { color: red } }</style></head><body><p>x</p></body>", "html(head(style),body(p))"),
+        ("<head><style>a > b { content: '<div>' } /* </p> */</style></head><body><p>x</p></body>", "html(head(style),body(p))"),
+        ("<head><STYLE type=x>a<b</STYLE\n><title>1 < 2</title></head><body><p>x</p></body>", "html(head(style,title),body(p))"),
+        ("<head><style\nmedia=all>a<b</style></head><p>x</p>", "html(head(style),body(p))"),
+        ("<body><textarea><b>not bold</b></textarea><p>x</p></body>", "html(body(textarea,p))"),
+        ("<body><iframe><p>old</p></iframe><p>x</p></body>", "html(body(iframe,p))"),
+        ("<head><style>a</stylex>b</style></head><p>x</p>", "html(head(style),body(p))"),
+        ("<body><svg><title>a</title><style>b</style><g></g></svg><p>x</p></body>", "html(body(svg(title,style,g),p))"),
+        ("<head><style>a < b", "html(head(style),body)"),
+    ])
+    func markupInsideThemIsText(html: String, expected: String) {
+        #expect(structure(html) == expected)
+    }
+
+    @Test(arguments: [
+        ("<style>a < b &amp; c</style>", "style", "a < b &amp; c"), ("<title>a < b &amp; c</title>", "title", "a < b & c"),
+        ("<textarea><b>&lt;</b></textarea>", "textarea", "<b><</b>"), ("<script>if (a < b && c) '</p>'</script>", "script", "if (a < b && c) '</p>'"),
+    ])
+    func theirTextIsKept(html: String, tag: String, expected: String) throws {
+        let dom: DOMTree = HTMLParser(body: html).parse()
+        let element: NodeID = try #require(dom.descendants(of: dom.root, tag: tag).first)
+        #expect(dom.children(of: element).compactMap({ dom.text($0)?.text }).joined() == expected)
+    }
+
     // MARK: - Helpers
 
     private func structure(_ html: String) -> String {
