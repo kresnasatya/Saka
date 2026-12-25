@@ -1,0 +1,77 @@
+// MARK: - WorkerStore
+
+@MainActor
+final class WorkerStore {
+    static let shared: WorkerStore = WorkerStore()
+
+    private static let limitPerPage: Int = 16
+    private static let limit: Int = 64
+
+    private var workers: [Int: PageWorker] = [:]
+    private var lastID: Int = 0
+
+    func count(of owner: JSRuntime) -> Int {
+        return workers.values.count(where: { $0.owner === owner })
+    }
+
+    func start(_ address: WebURL, name: String, by owner: JSRuntime, in frame: Frame) -> Int {
+        removeAbandoned()
+        lastID += 1
+        let worker: PageWorker = PageWorker(id: lastID, owner: owner)
+        guard isAllowed(address, in: frame), workers.count < Self.limit, count(of: owner) < Self.limitPerPage else {
+            print("Blocked worker", address.toString())
+            worker.fail()
+            return worker.id
+        }
+        workers[worker.id] = worker
+        let settings: WorkerSettings = WorkerSettings(address: address, name: name, origin: frame.origin, policy: frame.securityPolicy)
+        load(WorkerRequest(settings: settings, referrer: frame.effectiveReferrer(for: address)), into: worker)
+        return worker.id
+    }
+
+    func post(_ data: String, to id: Int, by owner: JSRuntime) {
+        worker(id, of: owner)?.post(data)
+    }
+
+    func terminate(_ id: Int, by owner: JSRuntime) {
+        worker(id, of: owner).map({ end($0) })
+    }
+
+    func terminateAll(of owner: JSRuntime) {
+        for worker: PageWorker in workers.values where worker.owner === owner { end(worker) }
+    }
+
+    func removeAbandoned() {
+        for worker: PageWorker in workers.values where worker.owner == nil { end(worker) }
+    }
+
+    // HTML §10.2.6.3: any address of the page's origin can be used, also a blob. The frame checks who
+    // made the blob.
+    private func isAllowed(_ address: WebURL, in frame: Frame) -> Bool {
+        let isOwn: Bool = address.blobEntry != nil || frame.origin.isOrigin(of: address)
+        return isOwn && frame.allowedRequest(address, for: .worker)
+    }
+
+    private func load(_ request: WorkerRequest, into worker: PageWorker) {
+        Task { @MainActor [weak self] in
+            let loaded: (settings: WorkerSettings, code: String)? = try? await request.load()
+            guard case .loading = worker.state else { return }
+            guard let loaded: (settings: WorkerSettings, code: String) else {
+                print("Could not load worker", request.settings.address.toString())
+                self?.workers[worker.id] = nil
+                worker.fail()
+                return
+            }
+            worker.run(loaded.code, loaded.settings, atEnd: { [weak self] in self?.workers[worker.id] = nil })
+        }
+    }
+
+    private func worker(_ id: Int, of owner: JSRuntime) -> PageWorker? {
+        return workers[id].flatMap({ $0.owner === owner ? $0 : nil })
+    }
+
+    private func end(_ worker: PageWorker) {
+        if case .loading = worker.state { workers[worker.id] = nil }
+        worker.terminate()
+    }
+}

@@ -2,6 +2,7 @@
 
 extension Frame {
     var sandbox: SandboxFlags { state.document.resources.network.sandbox }
+    var securityPolicy: ContentSecurityPolicyList { state.document.resources.network.contentSecurityPolicy.list(for: nil) }
 
     // HTML §7.3.2.1 "determine the origin": a sandboxed document gets an origin of its own, and
     // about:blank has the origin of the page that made the frame.

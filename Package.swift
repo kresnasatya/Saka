@@ -46,6 +46,7 @@ let package = Package(
                 .process("Resources/text-encoding.js"),
                 .process("Resources/blob.js"),
                 .process("Resources/windows.js"),
+                .process("Resources/workers.js"),
                 .process("Resources/worker-scope.js"),
                 .process("Resources/rejection-log.js"),
                 .process("Resources/missing-api-log.js"),

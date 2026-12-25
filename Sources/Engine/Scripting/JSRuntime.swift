@@ -46,6 +46,7 @@ class JSRuntime: @unchecked Sendable {
         stopIntervals()
         MainActor.assumeIsolated({ MessagePortStore.shared.closeAll(of: self) })
         BlobURLStore.shared.removeAll(of: self)
+        MainActor.assumeIsolated({ WorkerStore.shared.terminateAll(of: self) })
     }
 
     @MainActor
@@ -106,6 +107,11 @@ class JSRuntime: @unchecked Sendable {
     func dispatchPortMessage(_ message: PortMessage, to id: Int) {
         engine.setGlobal("__message", .object(["data": message.data.scriptValue, "ports": message.ports.scriptValue]))
         report("message event", { try engine.run("__dispatchPortMessage(\(id), __message)") })
+    }
+
+    func dispatchWorker(_ event: String, _ value: ScriptValue, to id: Int) {
+        engine.setGlobal("__message", value)
+        report("worker \(event)", { try engine.run("__workers.\(event)(\(id), __message)") })
     }
 
     func openBlankDocument() {
@@ -807,6 +813,11 @@ class JSRuntime: @unchecked Sendable {
             return (self, MainActor.assumeIsolated({ frame.origin }))
         }).register(on: engine)
 
+        WorkerBridge(page: { [weak self] in
+            guard let self, let frame = self.frame else { return nil }
+            return (self, frame)
+        }).register(on: engine)
+
         StorageBridge(
             engine: engine,
             frame: { [weak self] in self?.frame },
@@ -946,6 +957,7 @@ class JSRuntime: @unchecked Sendable {
     deinit {
         stopIntervals()
         BlobURLStore.shared.removeAll(of: self)
+        Task { @MainActor in WorkerStore.shared.removeAbandoned() }
     }
 
     private func stopIntervals() {
