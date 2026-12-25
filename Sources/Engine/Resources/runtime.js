@@ -90,6 +90,27 @@ document.querySelector = function (selectors) {
   return document.querySelectorAll(selectors)[0] || null;
 };
 
+// DOM §1.4 "valid element local name"
+function __isElementName(name) {
+  return /^(?:[A-Za-z][^\t\n\f\r \0\/>]*|[:_\u0080-\uffff][-.:\w\u0080-\uffff]*)$/.test(name);
+}
+
+// DOM §4.5 "createElementNS": the prefix and namespace are checked, but Saka's elements only
+// keep the local name.
+document.createElementNS = function (namespace, qualifiedName) {
+  __needArguments(arguments, 2);
+  var name = String(qualifiedName);
+  var colon = name.indexOf(":");
+  var localName = name.slice(colon + 1);
+  if (colon === 0 || !__isElementName(localName)) {
+    throw __domException("InvalidCharacterError", "The name is not a valid element name.");
+  }
+  if (colon !== -1 && (namespace === null || namespace === undefined || namespace === "")) {
+    throw __domException("NamespaceError", "A prefix needs a namespace.");
+  }
+  return document.createElement(localName);
+};
+
 function Node(handle) {
   this.handle = handle;
 }
