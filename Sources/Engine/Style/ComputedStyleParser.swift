@@ -34,6 +34,9 @@ enum ComputedStyleParser {
         if let raw = take("color") {
             style.text.color = BrowserColor.parse(raw) ?? BrowserColor(red: 0, green: 0, blue: 0)
         }
+        if let visibility: TextStyle.Visibility = take("visibility").flatMap({ TextStyle.Visibility(rawValue: $0.lowercased()) }) {
+            style.text.ink.visibility = visibility
+        }
         if let raw = take("font-family") {
             style.text.font.family = raw
         }
@@ -158,6 +161,9 @@ enum ComputedStyleParser {
         var text: TextStyle = parent?.text ?? .initial
         if let raw = css["color"] {
             text.color = BrowserColor.parse(raw) ?? BrowserColor(red: 0, green: 0, blue: 0)
+        }
+        if let visibility: TextStyle.Visibility = css["visibility"].flatMap({ TextStyle.Visibility(rawValue: $0.lowercased()) }) {
+            text.ink.visibility = visibility
         }
         if let raw = css["font-family"] {
             text.font.family = raw

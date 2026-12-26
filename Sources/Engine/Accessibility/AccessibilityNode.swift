@@ -152,6 +152,10 @@ class AccessibilityNode {
         if let el = childNode.element, el.tag == "style" || el.tag == "script" || el.tag == "noscript" {
             return
         }
+        guard childNode.inheritedStyleOwner.style.computed.text.isVisible else {
+            for grandchild in childNode.flatChildren { buildInternal(grandchild) }
+            return
+        }
         let child: AccessibilityNode
         if let el = childNode.element, el.tag == "iframe",
             let frame = el.frame, frame.loaded, childNode.layoutID != nil

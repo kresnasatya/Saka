@@ -61,6 +61,7 @@ extension ComputedStyle {
         case .outlineStyle: return box.decoration.outline.style == other.box.decoration.outline.style
         case .outlineColor: return box.decoration.outline.color == other.box.decoration.outline.color
         case .color: return text.color == other.text.color
+        case .visibility: return text.ink.visibility == other.text.ink.visibility
         case .fontFamily: return text.font.family == other.text.font.family
         case .fontSize: return text.font.size == other.text.font.size
         case .fontStyle: return text.font.style == other.text.font.style

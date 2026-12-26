@@ -17,7 +17,7 @@ func explicitTabIndex(_ node: DOMRef) -> Int? {
 
 @MainActor
 func isTabFocusable(_ node: DOMRef) -> Bool {
-    guard isFocusable(node) else { return false }
+    guard isFocusable(node), node.style.computed.text.isVisible else { return false }
     return (explicitTabIndex(node) ?? 0) >= 0
 }
 

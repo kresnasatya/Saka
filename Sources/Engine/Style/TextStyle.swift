@@ -3,17 +3,40 @@ import Foundation
 // MARK: - TextStyle
 
 struct TextStyle: Hashable {
-    var color: BrowserColor
+    var ink: Ink
     var font: Font
     var whiteSpace: WhiteSpaceMode
     var direction: TextDirection
 
     static let initial: TextStyle = TextStyle(
-        color: BrowserColor(red: 0, green: 0, blue: 0),
+        ink: Ink(color: BrowserColor(red: 0, green: 0, blue: 0), visibility: .visible),
         font: Font(family: "serif", size: 16, style: .normal, weight: .normal),
         whiteSpace: .normal,
         direction: .ltr
     )
+}
+
+// MARK: - Ink
+
+extension TextStyle {
+    struct Ink: Hashable {
+        var color: BrowserColor
+        var visibility: Visibility
+    }
+
+    // CSS 2.1 §11.2
+    enum Visibility: String {
+        case visible
+        case hidden
+        case collapse
+    }
+
+    var color: BrowserColor {
+        get { ink.color }
+        set { ink.color = newValue }
+    }
+
+    var isVisible: Bool { ink.visibility == .visible }
 }
 
 // MARK: - Property comparison
@@ -23,6 +46,8 @@ extension TextStyle {
         switch property {
         case .color:
             return color == other.color
+        case .visibility:
+            return ink.visibility == other.ink.visibility
         case .fontFamily:
             return font.family == other.font.family
         case .fontSize:

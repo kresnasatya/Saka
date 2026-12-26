@@ -118,6 +118,7 @@ struct PaintPass {
         session: inout PaintSession
     ) {
         if case .embed(.iframe(let iframe)) = node.content {
+            guard node.surface.style.text.isVisible else { return }
             let scopes: IframeScopes = openIframeScopes(node, iframe: iframe, into: &ops, session: &session)
             if let child: Int = iframe.frame {
                 var childSession: PaintSession = session.with(
@@ -215,6 +216,7 @@ struct PaintPass {
 
     private func shouldPaint(_ node: PaintNode) -> Bool {
         if case .block(let block) = node.content { return block.shouldPaint }
+        if case .embed = node.content { return node.surface.style.text.isVisible }
         return true
     }
 }

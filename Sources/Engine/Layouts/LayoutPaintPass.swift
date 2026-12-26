@@ -35,7 +35,7 @@ extension LayoutTree {
         }
 
         if let boxes {
-            for box in boxes.reversed() {
+            for box in boxes.reversed() where inputs.style(box.dom).text.isVisible {
                 let rect: Rect = Rect(
                     left: box.geometry.x,
                     top: self.y(id) + box.geometry.y,
@@ -49,7 +49,7 @@ extension LayoutTree {
         }
 
         if isLine(id) {
-            for fragment in self[line: id].inlineBoxes.fragments {
+            for fragment in self[line: id].inlineBoxes.fragments where inputs.style(fragment.dom).text.isVisible {
                 let rect: Rect = fragment.rect.translated(dx: self.x(id), dy: self.y(id))
                 if rect.containsPoint(x, y) {
                     return LayoutHit(layout: id, dom: fragment.dom)
@@ -57,7 +57,7 @@ extension LayoutTree {
             }
         }
 
-        if selfRect(id).containsPoint(x, y) {
+        if inputs.style(domID(of: id)).text.isVisible, selfRect(id).containsPoint(x, y) {
             return LayoutHit(layout: id, dom: domID(of: id))
         }
 

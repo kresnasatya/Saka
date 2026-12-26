@@ -72,7 +72,7 @@ enum StyleText {
         case .zIndex: return style.layout.zIndex.map({ String($0) }) ?? "auto"
         case .left: return style.layout.position.left.map(px) ?? "auto"
         case .top: return style.layout.position.top.map(px) ?? "auto"
-        case .color, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction: return value(property, in: style.text)
+        case .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction: return value(property, in: style.text)
         case .backgroundColor, .backgroundImage, .backgroundSize, .imageRendering, .objectFit, .opacity, .mixBlendMode, .transform, .filter:
             return value(property, in: style.visual)
         default: return value(property, in: style.box)
@@ -105,6 +105,7 @@ enum StyleText {
     private static func value(_ property: StyleProperty, in style: TextStyle) -> String? {
         switch property {
         case .color: return color(style.color)
+        case .visibility: return style.ink.visibility.rawValue
         case .fontFamily: return style.font.family
         case .fontSize: return px(style.font.size)
         case .fontStyle: return String(describing: style.font.style)

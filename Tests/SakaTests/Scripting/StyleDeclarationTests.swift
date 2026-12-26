@@ -29,7 +29,7 @@ struct StyleDeclarationTests {
 
     @Test(arguments: [
         ("getComputedStyle(document.createElement('p')).display", ""), ("var h = $('b'); h.attachShadow({ mode: 'open' }); h.append($('s')); c('s').display", ""),
-        ("getComputedStyle($('a'), '::before').color", ""), ("getComputedStyle($('a'), '').opacity", "0.5"), ("getComputedStyle($('a')).visibility", "undefined"), ("'visibility' in $('a').style", "false"),
+        ("getComputedStyle($('a'), '::before').color", ""), ("getComputedStyle($('a'), '').opacity", "0.5"), ("getComputedStyle($('a')).pointerEvents", "undefined"), ("'pointerEvents' in $('a').style", "false"),
         ("getComputedStyle(document.createElement('p')).length", "0"), ("c('a').length > 40 && c('a').item(0) === c('a')[0]", "true"), ("getComputedStyle($('a')) instanceof CSSStyleDeclaration", "true"),
     ])
     func whatHasNoStyleSaysSo(code: String, expected: String) {

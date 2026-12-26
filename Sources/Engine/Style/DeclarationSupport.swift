@@ -49,6 +49,7 @@ enum DeclarationSupport {
             return ["0", "0px"]
         case .opacity: return ["1"]
         case .objectFit: return ["fill"]
+        case .visibility: return ["visible"]
         case .boxSizing: return ["content-box"]
         case .direction: return ["ltr"]
         case .fontStyle, .fontWeight, .whiteSpace, .mixBlendMode, .zoom: return ["normal"]

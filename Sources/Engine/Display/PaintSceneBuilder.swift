@@ -214,13 +214,14 @@ struct PaintSceneBuilder {
             var trailing: [DisplayOp] = tree.blockPaintScrollbar(id)
             tree.blockPaintCaret(id, into: &trailing)
             let node: DOMRef = tree.domRef(id)
+            let isVisible: Bool = node.style.computed.text.isVisible
             return .block(PaintBlock(
-                shouldPaint: tree.blockShouldPaint(id),
+                shouldPaint: isVisible && tree.blockShouldPaint(id),
                 isListItem: node.element?.tag == "li",
                 scrollOffset: tree.blockScrollOffset(id),
                 extras: PaintBlockExtras(
                     backgroundImage: isAnonymousRun(tree, id) ? nil : node.element?.backgroundImage,
-                    trailing: trailing
+                    trailing: isVisible ? trailing : []
                 )
             ))
         case .line:
@@ -234,7 +235,7 @@ struct PaintSceneBuilder {
             ))
         case .text:
             return .text(PaintText(
-                string: tree.textString(id),
+                string: isTextVisible(tree.domRef(id)) ? tree.textString(id) : "",
                 width: tree.textTextWidth(id),
                 top: tree.textAbsoluteY(id),
                 color: textColor(of: tree.domRef(id))
@@ -251,12 +252,16 @@ struct PaintSceneBuilder {
         return BrowserColor(cssName: usesForcedColors(owner) ? ForcedColor.visitedText : "purple")
     }
 
+    private func isTextVisible(_ node: DOMRef) -> Bool {
+        return node.inheritedStyleOwner.style.computed.text.isVisible
+    }
+
     private func lineInlineText(
         _ tree: LayoutTree,
         _ id: LayoutID,
         _ boxes: [InlineBox]
     ) -> [PaintInlineText] {
-        return boxes.map { box in
+        return boxes.filter({ isTextVisible(DOMRef(id: $0.dom, dom: tree.dom)) }).map { box in
             let ref: DOMRef = DOMRef(id: box.dom, dom: tree.dom)
             return PaintInlineText(
                 string: tree.inlineText(box),
@@ -405,6 +410,7 @@ struct PaintSceneBuilder {
         let zoom: CGFloat = tree.zoom(id)
         for (dom, area) in areas.sorted(by: { $0.value.depth < $1.value.depth }) {
             let style: ComputedStyle = DOMRef(id: dom, dom: tree.dom).style.computed
+            guard style.text.isVisible else { continue }
             if let color: BrowserColor = style.visual.background.color {
                 ops.append(.rect(rect: area.rect, color: color))
             }
