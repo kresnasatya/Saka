@@ -36,10 +36,12 @@ __exposeClass(class MouseEvent extends UIEvent {
 
   get x() { return this.clientX; }
   get y() { return this.clientY; }
-  get pageX() { return this.clientX + scrollX; }
-  get pageY() { return this.clientY + scrollY; }
-  get offsetX() { return __offsetInTarget(this, "X", "left", "clientLeft"); }
-  get offsetY() { return __offsetInTarget(this, "Y", "top", "clientTop"); }
+  get pageX() { return __wholeIn(this, this.clientX + scrollX); }
+  get pageY() { return __wholeIn(this, this.clientY + scrollY); }
+  get offsetX() { return __wholeIn(this, __offsetInTarget(this, "X", "left", "clientLeft")); }
+  get offsetY() { return __wholeIn(this, __offsetInTarget(this, "Y", "top", "clientTop")); }
+  get layerX() { return __wholeIn(this, __offsetInLayer(this, "X", "left")); }
+  get layerY() { return __wholeIn(this, __offsetInLayer(this, "Y", "top")); }
 
   // UI Events §3.5.3
   getModifierState(key) {
@@ -94,6 +96,18 @@ function __offsetInTarget(event, axis, edge, border) {
   return event["client" + axis] - target.getBoundingClientRect()[edge] - target[border];
 }
 
+function __offsetInLayer(event, axis, edge) {
+  for (var node = __eventState(event).target; node; node = __parentForEvent(node, true)) {
+    if (node instanceof Element && !/^(static)?$/.test(_computedStyle(node.handle, "position"))) return event["client" + axis] - node.getBoundingClientRect()[edge];
+  }
+  return event["page" + axis];
+}
+
+// Pointer Events 4 §3.3.12.2: a click has whole coordinates. Saka gives them to all mouse events.
+function __wholeIn(event, value) {
+  return __eventState(event).isWhole ? Math.floor(value) : value;
+}
+
 // DOM §4.8 "retarget"
 function __retarget(node, other) {
   for (;;) {
@@ -115,19 +129,23 @@ var __mouse = (function () {
 
   function make(type, message, more) {
     var isPointer = /^pointer/.test(type), isClick = type === "click", isBorder = /(enter|leave)$/.test(type);
+    var place = isPointer ? Number : Math.floor;
     var init = Object.assign({
       bubbles: !isBorder, cancelable: !isBorder, composed: !isBorder, view: __globalThis, detail: message.detail,
-      clientX: message.clientX, clientY: message.clientY, screenX: message.screenX, screenY: message.screenY, button: message.button, buttons: message.buttons,
+      clientX: place(message.clientX), clientY: place(message.clientY), screenX: place(message.screenX), screenY: place(message.screenY), button: message.button, buttons: message.buttons,
       shiftKey: message.modifiers & 1, ctrlKey: message.modifiers & 2, altKey: message.modifiers & 4, metaKey: message.modifiers & 8,
     }, more);
     // Pointer Events 4 §3.3.12: a click has only the id and the type of its pointer.
     if (isPointer) Object.assign(init, { pointerId: 1, pointerType: "mouse", isPrimary: true, pressure: message.buttons ? 0.5 : 0 });
-    return new (isPointer || isClick ? PointerEvent : MouseEvent)(type, init);
+    var event = new (isPointer || isClick ? PointerEvent : MouseEvent)(type, init);
+    __eventState(event).isWhole = !isPointer;
+    return event;
   }
 
   // UI Events §5.2.3
   function movement(message) {
-    var moved = last ? { movementX: message.screenX - last.x, movementY: message.screenY - last.y } : {};
+    var place = message.type === "mousemove" ? Math.floor : Number;
+    var moved = last ? { movementX: place(message.screenX) - place(last.x), movementY: place(message.screenY) - place(last.y) } : {};
     if (message.type === "mousemove") last = { x: message.screenX, y: message.screenY };
     return moved;
   }

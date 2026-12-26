@@ -34,6 +34,42 @@ struct MouseEventTests {
         }
     }
 
+    // Pointer Events 4 §3.3.12.2: a click has whole coordinates. Saka gives all mouse events whole ones, and only pointer events keep their fractions.
+    @Test func onlyPointerEventsHaveFractions() async throws {
+        try await Self.open("<div id=a style='margin-left: 0.25px'></div>") { tab in
+            let input: MouseInput = MouseInput(position: Point(x: 30.75, y: 20.5), screen: Point(x: 530.75, y: 220.5), clickCount: 2)
+            tab.move(input)
+            tab.press(input)
+            tab.release(input)
+            let names: String = "['clientX', 'clientY', 'x', 'y', 'pageX', 'pageY', 'screenX', 'screenY', 'offsetX', 'offsetY', 'layerX', 'layerY']"
+            #expect(Self.text("['click', 'dblclick', 'mousedown', 'mouseup', 'mousemove', 'mouseover'].filter(function (type) { return !\(names).every(function (name) { return Number.isInteger(seen[type][name]); }); }).join()", tab) == "")
+            #expect(Self.text("var c = seen.click; [c.clientX, c.clientY, c.pageX, c.screenX, c.screenY].join()", tab) == "30,20,30,530,220")
+            #expect(Self.text("['pointerdown', 'pointerup', 'pointermove', 'pointerover'].map(function (type) { return seen[type].clientX + '/' + seen[type].screenY; }).join()", tab) == "30.75/220.5,30.75/220.5,30.75/220.5,30.75/220.5")
+        }
+    }
+
+    @Test func wholeMovesAddUpToTheWholeWay() async throws {
+        try await Self.open("<div id=a></div>") { tab in
+            tab.rootFrame.js.run(script: "test", code: "var way = 0; document.addEventListener('mousemove', function (event) { way += event.movementX; });")
+            for x: CGFloat in [10, 10.4, 10.8, 11.2, 11.6, 12] {
+                tab.move(MouseInput(position: Point(x: x, y: 10), screen: Point(x: x, y: 10)))
+                tab.browser?.advanceFrame()
+            }
+            #expect(Self.text("String(way)", tab) == "2")
+        }
+    }
+
+    @Test(arguments: [("static", true), ("relative", false), ("absolute", false)])
+    func theLayerIsTheNearestPositionedBox(position: String, isPage: Bool) async throws {
+        try await Self.open("<div id=p style='position: \(position); width: 200px; height: 60px'><div id=a></div></div>") { tab in
+            let left: Double = try #require(tab.rootFrame.js.evaluate("document.getElementById('p').getBoundingClientRect().left"))
+            let top: Double = try #require(tab.rootFrame.js.evaluate("document.getElementById('p').getBoundingClientRect().top"))
+            tab.click(x: left + 24, y: top + 10)
+            let place: String? = Self.text("[seen.click.target.id, seen.click.layerX - \(isPage ? "seen.click.pageX" : "24"), seen.click.layerY - \(isPage ? "seen.click.pageY" : "10")].join()", tab)
+            #expect(place == "a,0,0")
+        }
+    }
+
     @Test func theZoomOfThePageIsTakenOut() async throws {
         try await Self.open("<div id=a></div>") { tab in
             tab.setZoom(2)
