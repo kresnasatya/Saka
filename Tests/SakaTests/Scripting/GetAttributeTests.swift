@@ -1,0 +1,42 @@
+import Testing
+
+@testable import Engine
+
+@Suite(.serialized)
+@MainActor
+struct GetAttributeTests {
+    private func evaluate(_ code: String) -> String? {
+        let page: LayoutTestPage = LayoutTestPage(html: #"<p id="p" title="t" hidden>x</p><b>y</b>"#, rules: "")
+        let js: JSRuntime = JSRuntime(frame: page.frame)
+        return js.evaluate("""
+            var p = document.getElementById('p');
+            var b = document.querySelector('b');
+            \(code)
+        """)
+    }
+
+    @Test func aMissingAttributeIsNullAndAnEmptyOneIsNot() {
+        let result: String? = evaluate("JSON.stringify([p.getAttribute('title'), p.getAttribute('hidden'), p.getAttribute('lang')])")
+        #expect(result == #"["t","",null]"#)
+    }
+
+    @Test func aRemovedAttributeIsNull() {
+        let result: String? = evaluate("p.removeAttribute('title'); JSON.stringify([p.getAttribute('title')])")
+        #expect(result == "[null]")
+    }
+
+    @Test func propertiesOfMissingAttributesStayEmptyStrings() {
+        let result: String? = evaluate("JSON.stringify([b.id, b.media, b.href, b.nonce])")
+        #expect(result == #"["","","",""]"#)
+    }
+
+    @Test func classListAndEventsWorkWithoutTheirAttributes() {
+        let result: String? = evaluate("""
+            var before = b.classList.length;
+            b.classList.add('on');
+            var isAllowed = b.dispatchEvent(new Event('click'));
+            JSON.stringify([before, b.getAttribute('class'), isAllowed, b.dataset.x === undefined])
+        """)
+        #expect(result == #"[0,"on",true,true]"#)
+    }
+}

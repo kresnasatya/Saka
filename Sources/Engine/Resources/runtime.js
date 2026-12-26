@@ -130,8 +130,10 @@ document.createElementNS = function (namespace, qualifiedName) {
 Object.setPrototypeOf(Node.prototype, EventTarget.prototype);
 __defineHandlers(Node.prototype, __pageHandlers);
 
+// DOM §4.9 "getAttribute": a missing attribute is null, an empty one is "".
 Node.prototype.getAttribute = function (attr) {
-  return _getAttribute(this.handle, attr);
+  var value = _getAttribute(this.handle, attr);
+  return value === undefined ? null : value;
 };
 
 // DOM §4.5 "adopt": Saka cannot move a node between documents yet. A number means another node in
@@ -278,7 +280,7 @@ function __dispatchResourceEvent(handle, type) {
 
 Object.defineProperty(Node.prototype, "media", {
   get: function () {
-    return this.getAttribute("media");
+    return this.getAttribute("media") || "";
   },
   set: function (value) {
     this.setAttribute("media", value);
@@ -287,7 +289,7 @@ Object.defineProperty(Node.prototype, "media", {
 
 Object.defineProperty(Node.prototype, "id", {
   get: function () {
-    return _getAttribute(this.handle, "id");
+    return _getAttribute(this.handle, "id") || "";
   },
   set: function (value) {
     _setAttribute(this.handle, "id", value.toString());
@@ -406,7 +408,7 @@ function DOMTokenList(node) {
 
 DOMTokenList.prototype._tokens = function () {
   var tokens = [];
-  var parts = this._node.getAttribute("class").split(/[\t\n\f\r ]+/);
+  var parts = (this._node.getAttribute("class") || "").split(/[\t\n\f\r ]+/);
   for (var i = 0; i < parts.length; i++) {
     if (parts[i] !== "" && tokens.indexOf(parts[i]) === -1) tokens.push(parts[i]);
   }

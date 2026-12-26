@@ -359,13 +359,11 @@ class JSRuntime: @unchecked Sendable {
         })
 
         engine.define("_getAttribute", {
-            [weak self] (handle: Int, attr: String) -> String in
+            [weak self] (handle: Int, attr: String) -> String? in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
-            else { return "" }
-            return MainActor.assumeIsolated {
-                return frame.dom.attribute(attr, of: id) ?? ""
-            }
+            else { return nil }
+            return MainActor.assumeIsolated({ frame.dom.attribute(attr, of: id) })
         })
 
         engine.define("_hasAttribute", {
