@@ -26,6 +26,10 @@ struct DocumentFragmentTests {
         """) == "a,2,true,null,2,box,null,undefined,0")
     }
 
+    @Test func anEmptyIDIsNeverFound() {
+        #expect(evaluate("var f = document.createDocumentFragment(); $('box').id = ''; var seen = [document.getElementById('')]; f.append($('b').parentNode); seen.concat(f.getElementById('')).map(String).join()") == "null,null")
+    }
+
     // MARK: - Adding and replacing
 
     @Test(arguments: [
@@ -43,7 +47,7 @@ struct DocumentFragmentTests {
     @Test(arguments: [
         ("$('a').appendChild($('box'))", "HierarchyRequestError"), ("$('a').firstChild.appendChild($('b'))", "HierarchyRequestError"),
         ("$('box').insertBefore($('i'), $('other'))", "NotFoundError"), ("$('box').replaceChild($('i'), $('other'))", "NotFoundError"), ("$('box').replaceChildren($('box'))", "HierarchyRequestError"),
-        ("var f = new DocumentFragment(); f.appendChild(f)", "HierarchyRequestError"), ("$('box').appendChild('x')", "TypeError"), ("document.append('x')", "HierarchyRequestError"),
+        ("var f = new DocumentFragment(); f.appendChild(f)", "HierarchyRequestError"), ("$('box').appendChild('x')", "TypeError"), ("$('box').insertBefore($('i'))", "TypeError"), ("document.append('x')", "HierarchyRequestError"),
     ])
     func whatCannotBeIsRefusedAndChangesNothing(code: String, expected: String) {
         #expect(evaluate("var name = 'none'; try { \(code); } catch (error) { name = error.name; } name + ' ' + shape($('box')) + ' ' + shape($('other'))") == expected + " p#a p#b i#i")

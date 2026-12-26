@@ -52,6 +52,7 @@ Node.prototype.appendChild = function (child) {
 };
 
 Node.prototype.insertBefore = function (child, reference) {
+  __needArguments(arguments, 2);
   if (reference === null || reference === undefined) return this.appendChild(child);
   var nodes = __insertedNodes(child);
   __handleOf(reference);

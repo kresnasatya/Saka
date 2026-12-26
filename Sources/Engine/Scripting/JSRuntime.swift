@@ -335,7 +335,7 @@ class JSRuntime: @unchecked Sendable {
 
         engine.define("_elementByID", {
             [weak self] (wanted: String) -> Int in
-            guard let self, let frame = self.frame else { return -1 }
+            guard let self, let frame = self.frame, !wanted.isEmpty else { return -1 }
             return MainActor.assumeIsolated({
                 let found: DOMRef? = treeToList(frame.nodes).first(where: { $0.element?.attributes["id"] == wanted })
                 return found.map({ self.getHandle($0) }) ?? -1
@@ -344,7 +344,7 @@ class JSRuntime: @unchecked Sendable {
 
         engine.define("_elementByIDInside", {
             [weak self] (handle: Int, wanted: String) -> Int in
-            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return -1 }
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle), !wanted.isEmpty else { return -1 }
             return MainActor.assumeIsolated({
                 let found: DOMRef? = treeToList(frame.dom.ref(id)).dropFirst().first(where: { $0.element?.attributes["id"] == wanted })
                 return found.map({ self.getHandle($0) }) ?? -1
