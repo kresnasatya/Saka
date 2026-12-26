@@ -29,6 +29,7 @@ function __checkEdit(outcome) {
 function __insertNodes(parent, nodes, reference) {
   __nodes.pin(parent);
   nodes.forEach(function (node) { __nodes.pin(node); });
+  __noteLeaving(null, nodes);
   __checkEdit(_insertNodes(parent.handle, __handles(nodes), reference ? reference.handle : -1));
 }
 
@@ -62,7 +63,9 @@ Node.prototype.insertBefore = function (child, reference) {
 };
 
 Node.prototype.removeChild = function (child) {
-  __checkEdit(_removeChild(this.handle, __handleOf(child)));
+  var handle = __handleOf(child);
+  if (_getParent(handle) === this.handle) __noteLeaving(null, child);
+  __checkEdit(_removeChild(this.handle, handle));
   return child;
 };
 
@@ -102,6 +105,8 @@ var __parentMembers = {
     var nodes = __nodesToInsert(arguments);
     __nodes.pin(this);
     nodes.forEach(function (node) { __nodes.pin(node); });
+    __checkInsertion(this, nodes, null);
+    __noteLeaving(this, nodes);
     __checkEdit(_replaceChildren(this.handle, __handles(nodes), -1));
   },
 };

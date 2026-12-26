@@ -262,6 +262,7 @@ __defineOn([Element], "innerHTML", {
     return _serializeInner(this.handle);
   },
   set: function (s) {
+    __noteLeaving(this);
     _innerHTML(this.handle, s.toString());
     __defineIDs();
   },
@@ -278,6 +279,7 @@ __defineOn([Node], "textContent", {
     return _getTextContent(this.handle);
   },
   set: function (s) {
+    __noteLeaving(this);
     _setTextContent(this.handle, s.toString());
   }
 });

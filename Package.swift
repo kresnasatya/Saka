@@ -56,6 +56,7 @@ let package = Package(
                 .process("Resources/node-tree.js"),
                 .process("Resources/attributes.js"),
                 .process("Resources/forms.js"),
+                .process("Resources/traversal.js"),
                 .process("Resources/message-ports.js"),
                 .process("Resources/structured-data.js"),
                 .process("Resources/text-encoding.js"),

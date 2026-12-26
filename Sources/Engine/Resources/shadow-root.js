@@ -41,7 +41,10 @@ __defineOn([ShadowRoot], "mode", {
 // HTML §8.5.4
 __defineOn([ShadowRoot], "innerHTML", {
   get: function () { return _serializeInner(this.handle); },
-  set: function (value) { _innerHTML(this.handle, value === null ? "" : String(value)); },
+  set: function (value) {
+    __noteLeaving(this);
+    _innerHTML(this.handle, value === null ? "" : String(value));
+  },
 });
 
 // MARK: - Roots
