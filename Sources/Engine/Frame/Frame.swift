@@ -1273,12 +1273,11 @@ class Frame {
                     else {
                         continue
                     }
-                    if tab?.hasVisited(baseURL.resolve(href).toString()) == true {
-                        let color: BrowserColor = BrowserColor(
-                            cssName: (tab?.forcedColors ?? false) ? ForcedColor.visitedText : "purple"
-                        )
-                        el.style.mutate { $0.text.color = color }
-                    }
+                    let isVisited: Bool = tab?.hasVisited(baseURL.resolve(href).toString()) == true
+                    guard isVisited != dom.element(node.id)?.slots.isVisitedLink else { continue }
+                    dom.setVisitedLink(isVisited, of: node.id)
+                    node.style.noteRepaint()
+                    state.display.paint.isNeeded = true
                 }
             }
             browser?.measure.stop("BrowserTab.style.visited")

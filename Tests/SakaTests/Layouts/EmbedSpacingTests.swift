@@ -77,7 +77,7 @@ struct EmbedSpacingTests {
         )
         let span: ElementRef = try #require(page.firstElement(id: "s"))
 
-        InlineStyle.set(span, property: "font-size", value: "40px")
+        setInlineStyle(span, property: "font-size", value: "40px")
         page.frame.setNeedsStyle(span.ref)
         page.frame.render()
 
@@ -98,7 +98,7 @@ struct EmbedSpacingTests {
         let fit: CGFloat = (box.right - box.left) + font.spaceWidth + font.measure("after") + font.spaceWidth + 0.5
         let paragraph: ElementRef = try #require(page.firstElement(id: "p"))
 
-        InlineStyle.set(paragraph, property: "width", value: "\(fit)px")
+        setInlineStyle(paragraph, property: "width", value: "\(fit)px")
         page.frame.setNeedsStyle(paragraph.ref)
         page.frame.render()
 

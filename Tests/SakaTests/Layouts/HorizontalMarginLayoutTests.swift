@@ -63,8 +63,8 @@ struct HorizontalMarginLayoutTests {
         let page: LayoutTestPage = page("#box { margin-left: 20px; }")
         let box: ElementRef = try #require(page.firstElement(id: "box"))
 
-        InlineStyle.set(box, property: "margin-left", value: "60px")
-        InlineStyle.set(box, property: "margin-right", value: "10px")
+        setInlineStyle(box, property: "margin-left", value: "60px")
+        setInlineStyle(box, property: "margin-right", value: "10px")
         page.frame.setNeedsStyle(box.ref)
         page.frame.render()
 

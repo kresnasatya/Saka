@@ -68,14 +68,14 @@ struct AbsoluteChildHeightTests {
         let box: ElementRef = try #require(page.firstElement(id: "box"))
         let absoluteTop: CGFloat = try top(page, id: "next")
 
-        InlineStyle.set(box, property: "position", value: "static")
+        setInlineStyle(box, property: "position", value: "static")
         page.frame.setNeedsRender()
         page.frame.render()
         let staticTop: CGFloat = try top(page, id: "next")
         #expect(staticTop > absoluteTop)
         expectIncrementalMatchesFull(page)
 
-        InlineStyle.set(box, property: "position", value: "absolute")
+        setInlineStyle(box, property: "position", value: "absolute")
         page.frame.setNeedsRender()
         page.frame.render()
         #expect(try top(page, id: "next") == absoluteTop)

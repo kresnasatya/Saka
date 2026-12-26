@@ -118,7 +118,7 @@ struct FloatLayoutTests {
         #expect(page.tree.selfRect(try id(page, "c")).top == body.top)
 
         let f: ElementRef = try #require(page.firstElement(id: "f"))
-        InlineStyle.set(f, property: "display", value: "block")
+        setInlineStyle(f, property: "display", value: "block")
         page.frame.setNeedsStyle(f.ref)
         page.frame.render()
 
@@ -137,7 +137,7 @@ struct FloatLayoutTests {
             """
         )
         let f: ElementRef = try #require(page.firstElement(id: "f"))
-        InlineStyle.set(f, property: "height", value: "90px")
+        setInlineStyle(f, property: "height", value: "90px")
         page.frame.setNeedsStyle(f.ref)
         page.frame.render()
 
@@ -153,7 +153,7 @@ struct FloatLayoutTests {
             "#f { float: right; width: 100px; height: 50px; } #next { height: 10px; }"
         )
         let f: ElementRef = try #require(page.firstElement(id: "f"))
-        InlineStyle.set(f, property: "float", value: "none")
+        setInlineStyle(f, property: "float", value: "none")
         page.frame.setNeedsStyle(f.ref)
         page.frame.render()
 
@@ -230,7 +230,7 @@ struct FloatLayoutTests {
             """
         )
         let a: ElementRef = try #require(page.firstElement(id: "a"))
-        InlineStyle.set(a, property: "width", value: "450px")
+        setInlineStyle(a, property: "width", value: "450px")
         page.frame.setNeedsStyle(a.ref)
         page.frame.render()
 

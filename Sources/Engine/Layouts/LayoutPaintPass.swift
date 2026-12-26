@@ -114,6 +114,6 @@ extension LayoutTree {
     private func zIndex(_ id: LayoutID) -> Int {
         let layout: LayoutStyle = inputs.style(domID(of: id)).layout
         guard layout.position.kind != .staticFlow else { return 0 }
-        return layout.zIndex
+        return layout.zIndex ?? 0
     }
 }

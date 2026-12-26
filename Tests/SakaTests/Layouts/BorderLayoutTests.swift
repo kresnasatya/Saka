@@ -144,8 +144,8 @@ struct BorderLayoutTests {
         )
         let a: ElementRef = try #require(page.firstElement(id: "a"))
 
-        InlineStyle.set(a, property: "border-left-width", value: "9px")
-        InlineStyle.set(a, property: "border-bottom-style", value: "none")
+        setInlineStyle(a, property: "border-left-width", value: "9px")
+        setInlineStyle(a, property: "border-bottom-style", value: "none")
         page.frame.setNeedsRender()
         page.frame.render()
 
@@ -164,7 +164,7 @@ struct BorderLayoutTests {
         )
         let a: ElementRef = try #require(page.firstElement(id: "a"))
 
-        InlineStyle.set(a, property: "border", value: "6px solid black")
+        setInlineStyle(a, property: "border", value: "6px solid black")
         page.frame.setNeedsRender()
         page.frame.render()
 
@@ -187,7 +187,7 @@ struct BorderLayoutTests {
         )
         let a: ElementRef = try #require(page.firstElement(id: "a"))
 
-        InlineStyle.set(a, property: "border-style", value: "solid")
+        setInlineStyle(a, property: "border-style", value: "solid")
         page.frame.setNeedsRender()
         page.frame.render()
 

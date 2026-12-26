@@ -192,7 +192,7 @@ struct AsyncResizeRestartTests {
         page.tab.resize(width: 400, height: 600)
         page.frame.runAnimationFrame()
         #expect(page.frame.isLayoutInFlight)
-        InlineStyle.set(box, property: "overflow", value: "scroll")
+        setInlineStyle(box, property: "overflow", value: "scroll")
         page.frame.setNeedsRender()
         page.frame.runAnimationFrame()
         try await Self.settle(page)

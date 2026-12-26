@@ -213,8 +213,8 @@ struct InlineBoxModelTests {
         )
         let span: ElementRef = try #require(page.firstElement(id: "s"))
 
-        InlineStyle.set(span, property: "padding", value: "0 9px")
-        InlineStyle.set(span, property: "border-left", value: "1px solid red")
+        setInlineStyle(span, property: "padding", value: "0 9px")
+        setInlineStyle(span, property: "border-left", value: "1px solid red")
         page.frame.setNeedsRender()
         page.frame.render()
 
@@ -240,7 +240,7 @@ struct InlineBoxModelTests {
         let span: ElementRef = try #require(page.firstElement(id: "s"))
         let text: NodeID = try spanText(page, "s")
 
-        InlineStyle.set(span, property: "direction", value: "rtl")
+        setInlineStyle(span, property: "direction", value: "rtl")
         page.frame.setNeedsRender()
         page.frame.render()
 

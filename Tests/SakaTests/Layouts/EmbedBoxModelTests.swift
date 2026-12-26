@@ -106,8 +106,8 @@ struct EmbedBoxModelTests {
         )
         let image: ElementRef = try #require(page.firstElement(id: "a"))
 
-        InlineStyle.set(image, property: "padding", value: "10px")
-        InlineStyle.set(image, property: "border-bottom", value: "3px solid black")
+        setInlineStyle(image, property: "padding", value: "10px")
+        setInlineStyle(image, property: "border-bottom", value: "3px solid black")
         page.frame.setNeedsRender()
         page.frame.render()
 

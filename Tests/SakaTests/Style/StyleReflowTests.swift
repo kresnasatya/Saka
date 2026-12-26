@@ -23,7 +23,7 @@ struct StyleReflowTests {
         let block: LayoutID = try #require(page.firstBlockID(in: p))
         let width: CGFloat = page.tree.width(block)
 
-        InlineStyle.set(p, property: "color", value: "red")
+        setInlineStyle(p, property: "color", value: "red")
         page.frame.setNeedsStyle(page.ref(of: p))
         profiler.reset()
         page.frame.render()
@@ -43,7 +43,7 @@ struct StyleReflowTests {
         let p: ElementRef = try #require(page.firstElement(id: "p"))
         let block: LayoutID = try #require(page.firstBlockID(in: p))
 
-        InlineStyle.set(p, property: "width", value: "120px")
+        setInlineStyle(p, property: "width", value: "120px")
         page.frame.setNeedsStyle(page.ref(of: p))
         profiler.reset()
         page.frame.render()

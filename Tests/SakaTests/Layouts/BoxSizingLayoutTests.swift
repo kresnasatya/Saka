@@ -111,7 +111,7 @@ struct BoxSizingLayoutTests {
         )
         let a: ElementRef = try #require(page.firstElement(id: "a"))
 
-        InlineStyle.set(a, property: "box-sizing", value: "border-box")
+        setInlineStyle(a, property: "box-sizing", value: "border-box")
         page.frame.setNeedsRender()
         page.frame.render()
 
@@ -135,8 +135,8 @@ struct BoxSizingLayoutTests {
         )
         let element: ElementRef = try #require(page.firstElement(id: "box"))
 
-        InlineStyle.set(element, property: "padding", value: "20px")
-        InlineStyle.set(element, property: "border", value: "5px solid black")
+        setInlineStyle(element, property: "padding", value: "20px")
+        setInlineStyle(element, property: "border", value: "5px solid black")
         page.frame.setNeedsRender()
         page.frame.render()
 

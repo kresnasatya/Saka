@@ -55,7 +55,7 @@ struct LayoutSkippingTests {
         )
         #expect(totalBlocks == 13)
 
-        InlineStyle.set(leaf, property: "width", value: "123px")
+        setInlineStyle(leaf, property: "width", value: "123px")
         page.frame.setNeedsRender()
         page.frame.render()
 

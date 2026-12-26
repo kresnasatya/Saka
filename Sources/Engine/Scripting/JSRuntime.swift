@@ -655,19 +655,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("__styleSet__", {
-            [weak self] (handle: Int, attr: String, value: String) -> Void in
-            guard let self, let id = self.nodeID(handle) else {
-                return
-            }
-            Task {
-                @MainActor in
-                guard let frame = self.frame, let el = frame.dom.ref(id).element else { return }
-                InlineStyle.set(el, property: attr, value: value)
-                frame.noteStyleInvalidation("style.invalidate.js.style")
-                frame.setNeedsStyleSubtree(el.ref)
-            }
-        })
+        registerStyles()
 
         engine.define("_getLocationHref", {
             [weak self] () -> String in
@@ -745,6 +733,45 @@ class JSRuntime: @unchecked Sendable {
             requestPaint: { [weak self] in self?.frame?.setNeedsPaint() },
             displayScale: { [weak self] in self?.frame?.tab?.browser?.displayScale ?? 1 }
         ).register()
+    }
+
+    private func registerStyles() {
+        engine.define("_styleNames", {
+            () -> String in
+            return (StyleText.longhands + StyleText.shorthands + StyleText.writeOnly).joined(separator: " ")
+        })
+        engine.define("_computedStyleNames", { () -> String in StyleText.longhands.joined(separator: " ") })
+        engine.define("_computedStyle", {
+            [weak self] (handle: Int, name: String) -> String in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
+            return MainActor.assumeIsolated({ frame.resolvedStyle(name, of: id) })
+        })
+
+        engine.define("_inlineStyle", {
+            [weak self] (handle: Int, name: String) -> String in
+            return self?.inlineStyle(of: handle)?.value(name) ?? ""
+        })
+        engine.define("_isInlineStyleImportant", {
+            [weak self] (handle: Int, name: String) -> Bool in
+            return self?.inlineStyle(of: handle)?.isImportant(name) ?? false
+        })
+        engine.define("_inlineStyleNames", {
+            [weak self] (handle: Int) -> String in
+            return self?.inlineStyle(of: handle)?.names.joined(separator: " ") ?? ""
+        })
+        engine.define("_inlineStyleText", { [weak self] (handle: Int) -> String in self?.inlineStyle(of: handle)?.text ?? "" })
+        engine.define("_setInlineStyle", {
+            [weak self] (handle: Int, name: String, value: String, isImportant: Bool) -> Void in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
+            MainActor.assumeIsolated({
+                frame.changeInlineStyle(of: id, { (style: inout InlineStyle) in style.set(name, value, isImportant: isImportant) })
+            })
+        })
+    }
+
+    private func inlineStyle(of handle: Int) -> InlineStyle? {
+        guard let frame, let id: NodeID = nodeID(handle) else { return nil }
+        return MainActor.assumeIsolated({ InlineStyle(frame.dom.attribute("style", of: id) ?? "") })
     }
 
     private func registerGeometry() {

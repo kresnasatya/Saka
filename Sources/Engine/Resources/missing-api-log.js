@@ -31,6 +31,9 @@
   }
 
   watch(Element.prototype, noteElement);
+  watch(CSSStyleDeclaration.prototype, function (name) {
+    if (typeof name === "string" && /^[a-z]+([-A-Z][a-zA-Z]*)*$/.test(name) && name !== "then" && name !== "toJSON") _noteMissingAPI("style." + name);
+  });
   watch(CharacterData.prototype, function (name) {
     if (typeof name === "string" && known.node.has(name)) _noteMissingAPI("text." + name);
   });

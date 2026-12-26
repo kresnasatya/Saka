@@ -30,7 +30,7 @@ struct DisplayNoneLayoutTests {
 
     private func setDisplay(_ value: String, of id: String, in page: LayoutTestPage) throws {
         let element: ElementRef = try #require(page.firstElement(id: id))
-        InlineStyle.set(element, property: "display", value: value)
+        setInlineStyle(element, property: "display", value: value)
         page.frame.setNeedsStyleSubtree(element.ref)
         page.frame.render()
     }

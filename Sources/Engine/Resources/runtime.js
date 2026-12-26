@@ -497,24 +497,6 @@ function __defineIDs() {
   });
 }
 
-__defineOn(__pageElements, "style", {
-  get: function () {
-    var handle = this.handle;
-    return new Proxy(
-      {},
-      {
-        set: function (target, attr, value) {
-          __styleSet__(handle, attr, value.toString());
-          return true;
-        },
-      },
-    );
-  },
-  set: function (value) {
-    _setAttribute(this.handle, "style", value.toString());
-  },
-});
-
 __defineOn([Element], "scrollTop", {
   set: function (value) {
     _setScrollTop(this.handle, value);

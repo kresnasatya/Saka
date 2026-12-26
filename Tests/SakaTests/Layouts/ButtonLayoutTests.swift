@@ -120,7 +120,7 @@ struct ButtonLayoutTests {
         let inner: ElementRef = try #require(page.firstElement(id: "inner"))
         let before: CGFloat = page.tree.width(try button(page))
 
-        InlineStyle.set(inner, property: "font-size", value: "32px")
+        setInlineStyle(inner, property: "font-size", value: "32px")
         page.frame.setNeedsStyle(inner.ref)
         page.frame.render()
 
@@ -149,7 +149,7 @@ struct ButtonLayoutTests {
         let page: LayoutTestPage = page(#"<p><button>Go</button> after</p>"#)
         let element: ElementRef = try #require(page.firstElement(tag: "button"))
 
-        InlineStyle.set(element, property: "font-size", value: "24px")
+        setInlineStyle(element, property: "font-size", value: "24px")
         page.frame.setNeedsStyle(element.ref)
         page.frame.render()
 
@@ -163,7 +163,7 @@ struct ButtonLayoutTests {
         let paragraph: ElementRef = try #require(page.firstElement(id: "box"))
         #expect(labelLines(page, try button(page)).count == 1)
 
-        InlineStyle.set(paragraph, property: "width", value: "120px")
+        setInlineStyle(paragraph, property: "width", value: "120px")
         page.frame.setNeedsStyle(paragraph.ref)
         page.frame.render()
 

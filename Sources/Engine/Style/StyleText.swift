@@ -1,0 +1,210 @@
+import Foundation
+
+// MARK: - StyleText
+
+// CSSOM §6.7.2 "Serializing CSS Values"
+enum StyleText {
+    private static let sides: [String] = ["top", "right", "bottom", "left"]
+    private static let corners: [String] = ["top-left", "top-right", "bottom-right", "bottom-left"]
+
+    static let longhands: [String] = (
+        StyleProperty.allCases.map({ $0.cssName }).filter({ !shorthands.contains($0) })
+            + sides.flatMap({ (side: String) -> [String] in ["width", "style", "color"].map({ "border-\(side)-\($0)" }) })
+            + corners.map({ "border-\($0)-radius" }) + ["cursor", "overflow-x", "overflow-y"]
+    ).sorted()
+
+    static let shorthands: Set<String> = Set(
+        ["margin", "padding", "border", "border-width", "border-style", "border-color", "border-radius", "outline"] + sides.map({ "border-\($0)" })
+    )
+
+    static let writeOnly: Set<String> = ["animation", "background", "font", "transition"]
+
+    // MARK: - Shorthands
+
+    static func shorthand(_ name: String, _ read: (String) -> String?) -> String? {
+        switch name {
+        case "margin", "padding": return fourValues(sides.map({ read("\(name)-\($0)") }))
+        case "border-width", "border-style", "border-color":
+            let edge: Substring = name.dropFirst("border-".count)
+            return fourValues(sides.map({ read("border-\($0)-\(edge)") }))
+        case "border-radius": return fourValues(corners.map({ read("border-\($0)-radius") }))
+        case "border":
+            let all: [String?] = sides.map({ shorthand("border-\($0)", read) })
+            return all.allSatisfy({ $0 == all[0] }) ? all[0] : nil
+        case "outline": return joined(["color", "style", "width"].map({ read("outline-\($0)") }))
+        case _ where shorthands.contains(name): return joined(["width", "style", "color"].map({ read("\(name)-\($0)") }))
+        default: return nil
+        }
+    }
+
+    private static func joined(_ values: [String?]) -> String? {
+        let known: [String] = values.compactMap({ $0 })
+        return known.count == values.count ? known.joined(separator: " ") : nil
+    }
+
+    private static func fourValues(_ values: [String?]) -> String? {
+        var known: [String] = values.compactMap({ $0 })
+        guard known.count == 4 else { return nil }
+        if known[3] == known[1] { known.removeLast() }
+        if known.count == 3, known[2] == known[0] { known.removeLast() }
+        if known.count == 2, known[1] == known[0] { known.removeLast() }
+        return known.joined(separator: " ")
+    }
+
+    // MARK: - Computed values
+
+    static func value(_ name: String, in style: ComputedStyle) -> String? {
+        if let side: BoxSide = BoxSide.allCases.first(where: { name.hasPrefix("border-\($0)-") && !name.hasSuffix("radius") }) {
+            return border(name, style.box.decoration.border.sides[side])
+        }
+        if name.hasSuffix("-radius") { return radius(name, style.box.decoration.border.radii) }
+        if name == "overflow-x" || name == "overflow-y" { return text(style.layout.overflow) }
+        return StyleProperty(cssName: name).flatMap({ value($0, in: style) })
+    }
+
+    private static func value(_ property: StyleProperty, in style: ComputedStyle) -> String? {
+        switch property {
+        case .display: return text(style.layout.display)
+        case .position: return text(style.layout.position.kind)
+        case .float: return String(describing: style.layout.position.floating.side)
+        case .clear: return String(describing: style.layout.position.floating.clear)
+        case .overflow: return text(style.layout.overflow)
+        case .zIndex: return style.layout.zIndex.map({ String($0) }) ?? "auto"
+        case .left: return style.layout.position.left.map(px) ?? "auto"
+        case .top: return style.layout.position.top.map(px) ?? "auto"
+        case .color, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction: return value(property, in: style.text)
+        case .backgroundColor, .backgroundImage, .backgroundSize, .imageRendering, .objectFit, .opacity, .mixBlendMode, .transform, .filter:
+            return value(property, in: style.visual)
+        default: return value(property, in: style.box)
+        }
+    }
+
+    private static func value(_ property: StyleProperty, in box: BoxStyle) -> String? {
+        switch property {
+        case .width: return box.size.width.map(length) ?? "auto"
+        case .height: return box.size.height.map(px) ?? "auto"
+        case .boxSizing: return box.size.boxSizing == .borderBox ? "border-box" : "content-box"
+        case .maxWidth: return box.size.constraints.maxWidth.map(length) ?? "none"
+        case .aspectRatio: return box.size.constraints.aspectRatio.map({ "\(number($0.ratio)) / 1" }) ?? "auto"
+        case .marginTop: return px(box.spacing.margin.top)
+        case .marginRight: return px(box.spacing.margin.right)
+        case .marginBottom: return px(box.spacing.margin.bottom)
+        case .marginLeft: return px(box.spacing.margin.left)
+        case .paddingTop: return px(box.spacing.padding.top)
+        case .paddingRight: return px(box.spacing.padding.right)
+        case .paddingBottom: return px(box.spacing.padding.bottom)
+        case .paddingLeft: return px(box.spacing.padding.left)
+        case .zoom: return number(Double(box.zoom ?? 1))
+        case .outlineWidth: return px(box.decoration.outline.style == .none ? 0 : box.decoration.outline.width)
+        case .outlineStyle: return text(box.decoration.outline.style)
+        case .outlineColor: return color(box.decoration.outline.color ?? TextStyle.initial.color)
+        default: return nil
+        }
+    }
+
+    private static func value(_ property: StyleProperty, in style: TextStyle) -> String? {
+        switch property {
+        case .color: return color(style.color)
+        case .fontFamily: return style.font.family
+        case .fontSize: return px(style.font.size)
+        case .fontStyle: return String(describing: style.font.style)
+        case .fontWeight:
+            switch style.font.weight {
+            case .normal: return "400"
+            case .bold: return "700"
+            case .number(let value): return String(value)
+            }
+        case .whiteSpace:
+            switch style.whiteSpace {
+            case .preWrap: return "pre-wrap"
+            case .preLine: return "pre-line"
+            case .normal, .nowrap, .pre: return String(describing: style.whiteSpace)
+            }
+        case .direction: return style.direction.rawValue
+        default: return nil
+        }
+    }
+
+    private static func value(_ property: StyleProperty, in style: VisualStyle) -> String? {
+        switch property {
+        case .backgroundColor: return style.background.color.map(color) ?? "rgba(0, 0, 0, 0)"
+        case .backgroundImage: return style.background.image.map({ "url(\"\($0)\")" }) ?? "none"
+        case .backgroundSize:
+            guard case .lengths(let width, let height) = style.background.size else { return String(describing: style.background.size) }
+            return [width, height].map({ $0.map(length) ?? "auto" }).joined(separator: " ")
+        case .imageRendering: return style.image.rendering.rawValue
+        case .objectFit: return style.image.fit == .scaleDown ? "scale-down" : String(describing: style.image.fit)
+        case .opacity: return number(style.effects.opacity)
+        case .mixBlendMode: return style.effects.blendMode.map({ $0 == .destinationIn ? "destination-in" : $0.rawValue }) ?? "normal"
+        case .transform: return style.effects.translation.map({ "matrix(1, 0, 0, 1, \(number(Double($0.x))), \(number(Double($0.y))))" }) ?? "none"
+        case .filter: return style.effects.blurRadius == 0 ? "none" : "blur(\(px(style.effects.blurRadius)))"
+        default: return nil
+        }
+    }
+
+    // MARK: - Borders
+
+    // CSS Backgrounds 3 §3.3: a border without a style has the computed width 0.
+    private static func border(_ name: String, _ side: BoxStyle.Decoration.Border.Side) -> String? {
+        if name.hasSuffix("-width") { return px(side.usedWidth) }
+        if name.hasSuffix("-style") { return text(side.style) }
+        return name.hasSuffix("-color") ? color(side.color) : nil
+    }
+
+    private static func radius(_ name: String, _ radii: CornerRadii) -> String? {
+        let values: [CornerRadius] = [radii.topLeft, radii.topRight, radii.bottomRight, radii.bottomLeft]
+        guard let index: Int = corners.firstIndex(where: { name == "border-\($0)-radius" }) else { return nil }
+        let texts: [String] = [values[index].horizontal, values[index].vertical].map({ (length: RadiusLength) -> String in
+            switch length {
+            case .px(let value): return px(value)
+            case .percent(let value): return number(Double(value)) + "%"
+            }
+        })
+        return texts[0] == texts[1] ? texts[0] : texts.joined(separator: " ")
+    }
+
+    // MARK: - Parts
+
+    static func px(_ value: CGFloat) -> String {
+        return number(Double(value)) + "px"
+    }
+
+    private static func length(_ length: Length) -> String {
+        guard length.percent != 0 else { return px(length.px) }
+        let percent: String = number(Double(length.percent)) + "%"
+        guard length.px != 0 else { return percent }
+        return "calc(\(percent) \(length.px < 0 ? "-" : "+") \(px(abs(length.px))))"
+    }
+
+    private static func number(_ value: Double) -> String {
+        let rounded: Double = (value * 10_000).rounded() / 10_000
+        return rounded == rounded.rounded() && abs(rounded) < 1e15 ? String(Int(rounded)) : String(rounded)
+    }
+
+    private static func color(_ color: BrowserColor) -> String {
+        let channels: String = [color.red, color.green, color.blue].map({ String(Int(($0 * 255).rounded())) }).joined(separator: ", ")
+        return color.alpha == 1 ? "rgb(\(channels))" : "rgba(\(channels), \(number(color.alpha)))"
+    }
+
+    // MARK: - Keywords
+
+    private static func text(_ display: LayoutStyle.Display) -> String {
+        if case .other(let value) = display { return value }
+        return String(describing: display)
+    }
+
+    private static func text(_ position: LayoutStyle.Position) -> String {
+        if case .other(let value) = position { return value }
+        return position == .staticFlow ? "static" : String(describing: position)
+    }
+
+    private static func text(_ overflow: LayoutStyle.Overflow) -> String {
+        if case .other(let value) = overflow { return value }
+        return String(describing: overflow)
+    }
+
+    private static func text(_ style: BoxStyle.Decoration.LineStyle) -> String {
+        if case .other(let value) = style { return value }
+        return String(describing: style)
+    }
+}

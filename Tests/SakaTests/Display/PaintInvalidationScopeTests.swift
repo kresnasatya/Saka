@@ -26,7 +26,7 @@ struct PaintInvalidationScopeTests {
         let link: ElementRef = try #require(page.firstElement(id: "link"))
 
         profiler.reset()
-        InlineStyle.set(link, property: "color", value: "red")
+        setInlineStyle(link, property: "color", value: "red")
         page.frame.setNeedsStyle(link.ref)
         page.frame.render()
         page.frame.paint()

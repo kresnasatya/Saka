@@ -29,7 +29,7 @@ struct GeometryInvalidationTests {
         let xBefore: CGFloat = tree.x(before)
         let yBefore: CGFloat = tree.y(before)
 
-        InlineStyle.set(fixture.header, property: "height", value: "80px")
+        setInlineStyle(fixture.header, property: "height", value: "80px")
         fixture.frame.setNeedsRender()
         fixture.frame.setNeedsLayout()
         fixture.frame.render()
@@ -45,7 +45,7 @@ struct GeometryInvalidationTests {
         let before: LayoutID = try #require(fixture.secondItem.ref.layoutID)
         let yBefore: CGFloat = tree.y(before)
 
-        InlineStyle.set(fixture.firstItem, property: "height", value: "80px")
+        setInlineStyle(fixture.firstItem, property: "height", value: "80px")
         fixture.frame.setNeedsRender()
         fixture.frame.setNeedsLayout()
         fixture.frame.render()
@@ -67,7 +67,7 @@ struct GeometryInvalidationTests {
                 == tree.x(blockBefore) + tree.width(blockBefore)
         )
 
-        InlineStyle.set(fixture.header, property: "height", value: "80px")
+        setInlineStyle(fixture.header, property: "height", value: "80px")
         fixture.frame.setNeedsRender()
         fixture.frame.setNeedsLayout()
         fixture.frame.render()

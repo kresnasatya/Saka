@@ -19,7 +19,7 @@ struct StyleInvalidationTests {
         let box: ElementRef = try #require(page.firstElement(tag: "div"))
         let fields: StyleFields = box.style
 
-        InlineStyle.set(box, property: "width", value: "120px")
+        setInlineStyle(box, property: "width", value: "120px")
         page.frame.setNeedsRender()
         page.frame.render()
 
@@ -77,7 +77,7 @@ struct StyleInvalidationTests {
         let secondYBefore: CGFloat = page.tree.y(secondBefore)
         let bodyHeightBefore: CGFloat = page.tree.height(bodyBefore)
 
-        InlineStyle.set(first, property: "margin-bottom", value: "0px")
+        setInlineStyle(first, property: "margin-bottom", value: "0px")
         page.frame.setNeedsRender()
         page.frame.render()
 

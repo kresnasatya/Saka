@@ -266,7 +266,7 @@ class CSSParser {
         return shorthands.contains(prop)
     }
 
-    private static func longhandNames(of shorthand: String) -> [String] {
+    static func longhandNames(of shorthand: String) -> [String] {
         let edges: [String] = ["width", "style", "color"]
         switch shorthand {
         case "font": return ["font-style", "font-weight", "font-size", "font-family"]
@@ -311,7 +311,7 @@ class CSSParser {
         return tokens
     }
 
-    private func bodyParts() -> (normal: [String: String], important: [String: String]) {
+    func bodyParts() -> (normal: [String: String], important: [String: String]) {
         var normal: [String: String] = [:]
         var important: [String: String] = [:]
 

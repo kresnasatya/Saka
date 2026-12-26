@@ -118,7 +118,7 @@ struct InlineFloatLayoutTests {
             "#n { float: right; width: 100px; }"
         )
         let n: ElementRef = try #require(page.firstElement(id: "n"))
-        InlineStyle.set(n, property: "height", value: "200px")
+        setInlineStyle(n, property: "height", value: "200px")
         page.frame.setNeedsStyle(n.ref)
         page.frame.render()
 
@@ -133,7 +133,7 @@ struct InlineFloatLayoutTests {
             "#n { float: right; width: 100px; }"
         )
         let n: ElementRef = try #require(page.firstElement(id: "n"))
-        InlineStyle.set(n, property: "display", value: "none")
+        setInlineStyle(n, property: "display", value: "none")
         page.frame.setNeedsStyle(n.ref)
         page.frame.render()
 
@@ -156,7 +156,7 @@ struct InlineFloatLayoutTests {
             """
         )
         let tail: ElementRef = try #require(page.firstElement(id: "tail"))
-        InlineStyle.set(tail, property: "height", value: "30px")
+        setInlineStyle(tail, property: "height", value: "30px")
         page.frame.setNeedsStyle(tail.ref)
         profiler.reset()
         page.frame.render()

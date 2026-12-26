@@ -70,7 +70,7 @@ struct LayoutInvalidationTests {
         let bodyBefore: LayoutID = try #require(fixture.body.ref.layoutID)
         let wideBefore: LayoutID = try #require(fixture.wide.ref.layoutID)
 
-        InlineStyle.set(fixture.narrow, property: "width", value: "200px")
+        setInlineStyle(fixture.narrow, property: "width", value: "200px")
         fixture.frame.setNeedsRender()
         fixture.frame.setNeedsLayout()
         fixture.frame.render()
@@ -138,7 +138,7 @@ struct LayoutInvalidationTests {
         )
         let scroller: ElementRef = try #require(page.firstElement(tag: "div"))
 
-        InlineStyle.set(scroller, property: "overflow", value: "scroll")
+        setInlineStyle(scroller, property: "overflow", value: "scroll")
         page.frame.setNeedsRender()
         profiler.reset()
         page.frame.render()

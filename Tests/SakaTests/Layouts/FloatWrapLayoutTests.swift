@@ -95,7 +95,7 @@ struct FloatWrapLayoutTests {
             "#f { float: left; width: 100px; height: 20px; }"
         )
         let f: ElementRef = try #require(page.firstElement(id: "f"))
-        InlineStyle.set(f, property: "height", value: "120px")
+        setInlineStyle(f, property: "height", value: "120px")
         page.frame.setNeedsStyle(f.ref)
         page.frame.render()
 
@@ -113,7 +113,7 @@ struct FloatWrapLayoutTests {
             "#f { float: left; width: 100px; height: 60px; }"
         )
         let f: ElementRef = try #require(page.firstElement(id: "f"))
-        InlineStyle.set(f, property: "display", value: "none")
+        setInlineStyle(f, property: "display", value: "none")
         page.frame.setNeedsStyle(f.ref)
         page.frame.render()
 
@@ -129,7 +129,7 @@ struct FloatWrapLayoutTests {
             "#f { float: right; width: 100px; height: 60px; }"
         )
         let f: ElementRef = try #require(page.firstElement(id: "f"))
-        InlineStyle.set(f, property: "display", value: "block")
+        setInlineStyle(f, property: "display", value: "block")
         page.frame.setNeedsStyle(f.ref)
         page.frame.render()
 
@@ -151,7 +151,7 @@ struct FloatWrapLayoutTests {
             """
         )
         let tail: ElementRef = try #require(page.firstElement(id: "tail"))
-        InlineStyle.set(tail, property: "height", value: "30px")
+        setInlineStyle(tail, property: "height", value: "30px")
         page.frame.setNeedsStyle(tail.ref)
         profiler.reset()
         page.frame.render()
@@ -216,7 +216,7 @@ struct FloatWrapLayoutTests {
         let top: ElementRef = try #require(page.firstElement(id: "top"))
         let (block, _) = try paragraph(page)
         let paragraphTop: CGFloat = page.tree.y(block)
-        InlineStyle.set(top, property: "height", value: "60px")
+        setInlineStyle(top, property: "height", value: "60px")
         page.frame.setNeedsStyle(top.ref)
         page.frame.render()
 
@@ -228,7 +228,7 @@ struct FloatWrapLayoutTests {
 
     private func visitsForGrowingTheTail(_ page: LayoutTestPage) throws -> Int? {
         let tail: ElementRef = try #require(page.firstElement(id: "tail"))
-        InlineStyle.set(tail, property: "height", value: "30px")
+        setInlineStyle(tail, property: "height", value: "30px")
         page.frame.setNeedsStyle(tail.ref)
         profiler.reset()
         page.frame.render()

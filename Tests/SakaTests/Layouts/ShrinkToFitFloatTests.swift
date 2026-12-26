@@ -64,7 +64,7 @@ struct ShrinkToFitFloatTests {
         )
         let before: CGFloat = try floatWidth(page)
         let f: ElementRef = try #require(page.firstElement(id: "f"))
-        InlineStyle.set(f, property: "font-size", value: "32px")
+        setInlineStyle(f, property: "font-size", value: "32px")
         page.frame.setNeedsStyle(f.ref)
         page.frame.render()
 

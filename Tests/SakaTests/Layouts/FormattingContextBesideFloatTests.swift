@@ -87,7 +87,7 @@ struct FormattingContextBesideFloatTests {
             """
         )
         let f: ElementRef = try #require(page.firstElement(id: "f"))
-        InlineStyle.set(f, property: "width", value: "300px")
+        setInlineStyle(f, property: "width", value: "300px")
         page.frame.setNeedsStyle(f.ref)
         page.frame.render()
 
@@ -104,7 +104,7 @@ struct FormattingContextBesideFloatTests {
             "#f { float: right; width: 100px; height: 50px; } #b { overflow: hidden; }"
         )
         let f: ElementRef = try #require(page.firstElement(id: "f"))
-        InlineStyle.set(f, property: "display", value: "block")
+        setInlineStyle(f, property: "display", value: "block")
         page.frame.setNeedsStyle(f.ref)
         page.frame.render()
 

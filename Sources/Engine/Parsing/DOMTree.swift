@@ -404,6 +404,14 @@ final class DOMTree {
         }
     }
 
+    func setVisitedLink(_ isVisited: Bool, of id: NodeID) {
+        mutate(id) { node in
+            guard case .element(var data) = node.kind else { return }
+            data.slots.isVisitedLink = isVisited
+            node.kind = .element(data)
+        }
+    }
+
     func setText(_ text: String, of id: NodeID) {
         mutate(id) { node in
             guard case .text(var data) = node.kind else { return }

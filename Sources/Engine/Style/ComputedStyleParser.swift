@@ -78,7 +78,7 @@ enum ComputedStyleParser {
             style.layout.display = .block
         }
         style.layout.overflow = LayoutStyle.Overflow(css: take("overflow"))
-        style.layout.zIndex = Int(take("z-index") ?? "0") ?? 0
+        style.layout.zIndex = take("z-index").flatMap({ Int($0) })
 
         // MARK: - Box
         style.box.size.width = units.length(take("width"))

@@ -68,7 +68,7 @@ struct LayoutOracleTests {
         let block: LayoutID = try #require(page.ref(of: parent).layoutID)
         #expect(!page.tree.childrenIDs(of: block).contains(where: { page.tree.isLine($0) }))
 
-        InlineStyle.set(child, property: "display", value: "inline")
+        setInlineStyle(child, property: "display", value: "inline")
         page.frame.setNeedsRender()
         page.frame.render()
 
@@ -76,7 +76,7 @@ struct LayoutOracleTests {
         #expect(after == block)
         #expect(page.tree.childrenIDs(of: after).contains(where: { page.tree.isLine($0) }))
 
-        InlineStyle.set(child, property: "display", value: "block")
+        setInlineStyle(child, property: "display", value: "block")
         page.frame.setNeedsRender()
         page.frame.render()
 
@@ -102,7 +102,7 @@ struct LayoutOracleTests {
         )
         #expect(page.tree.width(paragraphBlock) == page.tree.width(boxBlock))
 
-        InlineStyle.set(box, property: "width", value: "240px")
+        setInlineStyle(box, property: "width", value: "240px")
         page.frame.setNeedsRender()
         page.frame.render()
 
@@ -216,7 +216,7 @@ struct LayoutOracleTests {
         #expect(page.tree.height(inner) == 20)
         expectAllLayoutFieldsClean(try #require(page.frame.document))
 
-        InlineStyle.set(box, property: "zoom", value: "3")
+        setInlineStyle(box, property: "zoom", value: "3")
         page.frame.setNeedsRender()
         page.frame.render()
 
@@ -368,7 +368,7 @@ struct LayoutOracleTests {
         )
         let box: ElementRef = try element("box", in: page)
 
-        InlineStyle.set(box, property: "width", value: "240px")
+        setInlineStyle(box, property: "width", value: "240px")
         page.frame.setNeedsRender()
         page.frame.render()
 

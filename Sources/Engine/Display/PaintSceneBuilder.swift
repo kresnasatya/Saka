@@ -237,11 +237,18 @@ struct PaintSceneBuilder {
                 string: tree.textString(id),
                 width: tree.textTextWidth(id),
                 top: tree.textAbsoluteY(id),
-                color: tree.domRef(id).inheritedStyleOwner.style.computed.text.color
+                color: textColor(of: tree.domRef(id))
             ))
         case .embed(let data):
             return .embed(makeEmbed(tree, id, data))
         }
+    }
+
+    // Selectors 4 §8.2: a page must not learn which links were visited, so the color is not in the computed style.
+    private func textColor(of node: DOMRef) -> BrowserColor {
+        let owner: DOMRef = node.inheritedStyleOwner
+        guard node.dom.element(owner.id)?.slots.isVisitedLink == true else { return owner.style.computed.text.color }
+        return BrowserColor(cssName: usesForcedColors(owner) ? ForcedColor.visitedText : "purple")
     }
 
     private func lineInlineText(
@@ -254,7 +261,7 @@ struct PaintSceneBuilder {
             return PaintInlineText(
                 string: tree.inlineText(box),
                 font: box.text.font,
-                color: ref.inheritedStyleOwner.style.computed.text.color,
+                color: textColor(of: ref),
                 rect: Rect(
                     left: box.geometry.x,
                     top: tree.y(id) + box.geometry.y,

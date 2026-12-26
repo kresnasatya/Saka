@@ -49,7 +49,7 @@ struct BlockWidthChangeMetricTests {
         )
         let card: ElementRef = try #require(page.firstElement(id: "card"))
 
-        InlineStyle.set(card, property: "padding-left", value: "30px")
+        setInlineStyle(card, property: "padding-left", value: "30px")
         page.frame.setNeedsRender()
         profiler.reset()
         page.frame.render()
@@ -73,7 +73,7 @@ struct BlockWidthChangeMetricTests {
         let block: LayoutID = try #require(page.firstBlockID(in: p))
         let width: CGFloat = page.tree.width(block)
 
-        InlineStyle.set(p, property: "width", value: "\(Int(width))px")
+        setInlineStyle(p, property: "width", value: "\(Int(width))px")
         page.frame.setNeedsRender()
         profiler.reset()
         page.frame.render()

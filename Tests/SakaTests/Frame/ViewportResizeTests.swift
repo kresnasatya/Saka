@@ -369,7 +369,7 @@ struct ViewportResizeTests {
         )
         let p: ElementRef = try #require(page.firstElement(id: "para"))
 
-        InlineStyle.set(p, property: "width", value: "200px")
+        setInlineStyle(p, property: "width", value: "200px")
         page.frame.setNeedsRender()
         profiler.reset()
         page.frame.render()

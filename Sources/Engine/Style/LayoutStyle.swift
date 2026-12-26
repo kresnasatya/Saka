@@ -6,13 +6,13 @@ struct LayoutStyle: Hashable {
     var display: Display
     var position: Positioning
     var overflow: Overflow
-    var zIndex: Int
+    var zIndex: Int?
 
     static let initial: LayoutStyle = LayoutStyle(
         display: .inline,
         position: Positioning(kind: .staticFlow, left: nil, top: nil, floating: .none),
         overflow: .visible,
-        zIndex: 0
+        zIndex: nil
     )
 }
 

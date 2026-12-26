@@ -147,7 +147,7 @@ struct InlineBoxPaintTests {
         paint(page)
         let em: ElementRef = try #require(page.firstElement(tag: "em"))
 
-        InlineStyle.set(em, property: "background-color", value: "gold")
+        setInlineStyle(em, property: "background-color", value: "gold")
         page.frame.setNeedsRender()
         page.frame.render()
         paint(page)

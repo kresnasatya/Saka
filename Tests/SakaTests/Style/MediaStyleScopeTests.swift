@@ -42,7 +42,7 @@ struct MediaStyleScopeTests {
         )
         let target: ElementRef = try #require(page.firstElement(id: "target"))
 
-        InlineStyle.set(target, property: "color", value: "blue")
+        setInlineStyle(target, property: "color", value: "blue")
         page.frame.setNeedsStyle(target.ref)
         page.frame.setViewport(width: 400, height: page.frame.frameHeight)
         page.frame.setNeedsViewportResize()

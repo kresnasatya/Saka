@@ -155,7 +155,7 @@ struct PaintCullingTests {
         #expect(colorRects(page.frame.displayList, "green").isEmpty)
 
         let hang: ElementRef = try #require(page.firstElement(id: "hang"))
-        InlineStyle.set(hang, property: "height", value: "5000px")
+        setInlineStyle(hang, property: "height", value: "5000px")
         page.frame.setNeedsStyle(hang.ref)
         page.frame.render()
         page.frame.setNeedsPaint()

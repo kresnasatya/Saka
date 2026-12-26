@@ -210,7 +210,7 @@ struct PaintPass {
     private func zIndex(_ node: PaintNode) -> Int {
         let layout: LayoutStyle = node.surface.style.layout
         guard layout.position.kind != .staticFlow else { return 0 }
-        return layout.zIndex
+        return layout.zIndex ?? 0
     }
 
     private func shouldPaint(_ node: PaintNode) -> Bool {

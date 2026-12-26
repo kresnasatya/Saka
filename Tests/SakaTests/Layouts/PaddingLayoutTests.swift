@@ -62,7 +62,7 @@ struct PaddingLayoutTests {
         )
         let box: ElementRef = try #require(page.firstElement(tag: "div"))
 
-        InlineStyle.set(box, property: "padding", value: "20px")
+        setInlineStyle(box, property: "padding", value: "20px")
         page.frame.setNeedsRender()
         page.frame.render()
 

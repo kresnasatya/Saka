@@ -187,7 +187,7 @@ struct HoverCursorTests {
         Self.hover(page, at: try Self.center(of: card, in: page))
         #expect(page.tab.cursor == .auto)
 
-        InlineStyle.set(card, property: "cursor", value: "pointer")
+        setInlineStyle(card, property: "cursor", value: "pointer")
         page.frame.setNeedsRender()
         page.frame.render()
 

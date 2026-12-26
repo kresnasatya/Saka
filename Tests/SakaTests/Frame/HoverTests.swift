@@ -268,7 +268,7 @@ struct HoverTests {
         let before: Rect = try bounds(box, in: page)
         let stalePoint: Point = center(before)
 
-        InlineStyle.set(box, property: "margin-top", value: "120px")
+        setInlineStyle(box, property: "margin-top", value: "120px")
         page.frame.setNeedsRender()
         page.tab.hover(x: stalePoint.x, y: stalePoint.y)
 

@@ -14,4 +14,5 @@ struct ElementSlots {
     var nonce: String? = nil
     // DOM §4.9 "shadow root"
     var shadowRoot: NodeID? = nil
+    var isVisitedLink: Bool = false
 }

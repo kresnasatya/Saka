@@ -143,6 +143,10 @@ final class StyleFields {
         invalidation.layoutChanges.insert(property)
     }
 
+    func noteRepaint() {
+        changes.bump()
+    }
+
     func mutate(_ body: (inout ComputedStyle) -> Void) {
         var style: ComputedStyle = computed
         body(&style)

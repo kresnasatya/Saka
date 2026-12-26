@@ -100,7 +100,7 @@ struct ImageSizingTests {
         page.frame.setNeedsRender()
         page.frame.render()
 
-        InlineStyle.set(image, property: property, value: value)
+        setInlineStyle(image, property: property, value: value)
         page.frame.setNeedsRender()
         page.frame.render()
 
