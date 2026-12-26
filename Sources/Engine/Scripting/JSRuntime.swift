@@ -810,6 +810,11 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
+        engine.define("_documentReferrer", {
+            [weak self] () -> String in
+            return MainActor.assumeIsolated({ self?.frame?.documentReferrer ?? "" })
+        })
+
         engine.define("_isPageVisible", {
             [weak self] () -> Bool in
             return MainActor.assumeIsolated({ self?.frame?.tab?.isVisible ?? false })

@@ -86,6 +86,9 @@ function __finishLoading() {
 
 __defineOnDocument("cookie", function () { return _getCookie(); }, function (s) { _setCookie(s.toString()); });
 
+// HTML §3.1.3
+__defineOnDocument("referrer", function () { return _documentReferrer(); });
+
 __defineOnDocument("currentScript", function () { return __nodeOrNull(_currentScript()); });
 
 __defineOnDocument("scripts", function () { return document.querySelectorAll("script"); });

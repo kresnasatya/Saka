@@ -306,6 +306,7 @@ class Frame {
                 return
             }
             let runtime: JSRuntime = js
+            state.document.resources.network.referrer = referrer?.toString() ?? ""
 
             self.browser?.measure.start("BrowserTab.load.styles")
             let styleBodies: [(index: Int, url: WebURL, body: String)] = await networkTaskRunner.schedule(name: "fetch-styles") {
@@ -831,6 +832,7 @@ class Frame {
         child.replaceDOM(HTMLParser(body: "<html><head></head><body></body></html>").parse())
         child.state.document.resources.network.sandbox = child.sandboxFromContainer
         child.inheritPolicies(of: self)
+        child.state.document.resources.network.referrer = url?.toString() ?? ""
         if source.isBlank {
             child.showBlankDocument()
         } else {
@@ -892,18 +894,14 @@ class Frame {
         }
     }
 
-    // Referrer Policy §8.4 "strip url for use as a referrer": an about: address is never sent.
+    // HTML §7.4.2.2: the page around a new iframe is the one that asks for its content.
     func effectiveReferrer(for targetURL: WebURL) -> WebURL? {
-        guard url?.scheme != "about" else { return nil }
-        switch state.document.resources.network.referrerPolicy {
-        case "no-referrer":
-            return nil
-        case "same-origin":
-            return url?.origin() == targetURL.origin() ? url : nil
-        default:
-            return url
-        }
+        guard let url else { return nil }
+        if url.scheme == "about" { return parentFrame?.effectiveReferrer(for: targetURL) }
+        return ReferrerPolicy(header: state.document.resources.network.referrerPolicy).referrer(from: url, to: targetURL)
     }
+
+    var documentReferrer: String { state.document.resources.network.referrer }
 
     // File API §8.3.2: a blob can only be fetched from the storage partition that made its address.
     // Saka uses the origin for that.
