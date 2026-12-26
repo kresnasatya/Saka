@@ -124,7 +124,7 @@ while let id: LayoutID = pending.popLast() {
 }
 ```
 
-The second form is already used by `DOMTree.descendants(of:tag:)`, `DOMTree.release(keeping:)`, and the layout `treeToList` in `LayoutTreeTraversal.swift`.
+The second form is already used by `DOMTree.descendants(of:tag:)`, `DOMTree.release(keeping:)`, the layout `treeToList` in `LayoutTreeTraversal.swift`, and `LayoutTree.intrinsicWidths`.
 
 ### When a parent has work after its children
 
@@ -139,6 +139,8 @@ finish 1 → height of 1
 
 `prepare` returns before any child starts, so its frame is gone while the children run.
 
+`LayoutTree.intrinsicWidths` is a small working example. Its array holds the open boxes (`OpenWidthBox`), each with its contents and the widths measured so far. A box is finished when every content has a width, and its result is added to the box below it in the array.
+
 ### Why layout cannot be one loop over the array
 
 "Where there's one, there's many" has a limit here. In block layout the `y` of a box depends on the **finished height** of the box before it, and child boxes are created during the pass. The order must stay depth-first. A work list keeps that order; a plain loop over `nodes` does not.
@@ -147,8 +149,7 @@ finish 1 → height of 1
 
 | Where | Now | Cost |
 |---|---|---|
-| `LayoutTree.layoutBlock` | recursive, one box at a time | overflows the stack on deep pages, see [Case 3](#case-3-recursive-layout-overflows-the-stack) |
-| `LayoutTree.intrinsicWidths` | recursive over the DOM | the same, at a greater depth |
+| `LayoutTree.layoutBlock` | recursive, one box at a time, but with a small frame | still overflows the stack on very deep pages, see [Case 3](#case-3-recursive-layout-overflows-the-stack) |
 | `LayoutTree.collectDetachedSubtree` | recursive | the depth is still set by the page |
 | `LayoutNode` | geometry, links, and rare data in one struct with a stride of 592 bytes | a loop that needs only `x` and `y` loads far more |
 | `LayoutKind` | an enum of 400 bytes, sized by its largest case | a text box pays for the largest case |
@@ -384,26 +385,28 @@ Lesson: **rare data belongs in a side table**, so code that needs it never walks
 
 ### Case 3: recursive layout overflows the stack
 
-Status: **open**. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
+Status: **partly fixed**. `intrinsicWidths` keeps its progress in an array now, but `layoutBlock` is still recursive. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
 
-| For 30 nested `<div>`s | Memory |
+| For 30 nested `<div>`s, before the fix | Memory |
 |---|---|
 | `nodes` array (35 × 592 bytes, heap) | 20,720 B |
 | Call stack (32 blocks × 21,072 bytes) | 674,304 B |
 | Stack of the background thread | about 524,288 B |
 
+`layoutBlock` did everything in one function, so the temporaries of its first half stayed alive while the children ran. It is now split into `prepareBlock`, the children, and `finishBlock`; the grid and float passes are split the same way. One level went from 21,072 to about 2,300 bytes. After that, `intrinsicWidths` was rewritten without recursion.
+
 Deepest nesting that still works on a 512 KB stack, debug build:
 
-| Nested content | Levels |
-|---|---|
-| Float after text | 10 |
-| `display: grid` | 15 |
-| Plain `<div>` | 21 |
-| `intrinsicWidths` alone | 55 |
+| Nested content | Before | After |
+|---|---|---|
+| Float after text | 10 | 79 |
+| `display: grid` | 15 | 118 |
+| Plain `<div>` | 21 | 210 |
+| `intrinsicWidths` alone | 55 | no limit found, 3,000 works |
 
-`DeepNestingLayoutTests` covers all four.
+`DeepNestingLayoutTests` covers all four. A smaller frame moves the limit; keeping the progress in an array removes it.
 
-Lesson: **flat storage does not help when the walk over it is recursive.** One level of the call stack took as much memory as all the nodes of the page.
+Lesson: **flat storage does not help when the walk over it is recursive.** One level of the call stack took as much memory as all the nodes of the page. When a function must recurse, do the work before and after the recursive call in functions of their own.
 
 ### Still open: `markAll()` builds a 57-element `Set`
 
