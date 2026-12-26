@@ -49,7 +49,7 @@ struct StyleTableTests {
     }
 
     @Test func animatingDoesNotFillTheTable() {
-        let fields: StyleFields = StyleFields()
+        let fields: StyleFields = StyleFields(epoch: StyleEpoch())
         let before: Int = StyleTable.shared.count
         for step in 0..<500 { fields.set(.number(Double(step) / 1000), for: .opacity) }
         #expect(fields.computed.visual.effects.opacity == 0.499)
@@ -57,7 +57,7 @@ struct StyleTableTests {
     }
 
     @Test func applyingTheSameDeclarationsIsNotAChange() {
-        let fields: StyleFields = StyleFields()
+        let fields: StyleFields = StyleFields(epoch: StyleEpoch())
         fields.apply(["width": "10px"])
         _ = fields.takeLayoutChanges()
         let revision: UInt64 = fields.revision

@@ -1566,7 +1566,7 @@ class Frame {
             key.dom != ObjectIdentifier(dom)
                 || key.domRevision != dom.revision
                 || key.imageRevision != dom.side.images.revision
-                || key.styleRevision != StyleRevision.epoch
+                || key.styleEpoch != dom.styleEpoch.value
         }) ?? true
         var reusable: LayoutInputs?
         let blockedByPending: Bool = pendingChanges && synchronous

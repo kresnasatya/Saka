@@ -97,7 +97,7 @@ struct StyleFieldsTests {
     }
 
     @Test func applyStoresTypedValues() {
-        let style = StyleFields()
+        let style = StyleFields(epoch: StyleEpoch())
         #expect(style.computed == .initial)
 
         style.apply(["width": "10px", "height": "5px"])
@@ -121,7 +121,7 @@ struct StyleFieldsTests {
     }
 
     @Test func applyBumpsRevisionOnceWhenValuesChange() {
-        let style: StyleFields = StyleFields()
+        let style: StyleFields = StyleFields(epoch: StyleEpoch())
         let before: UInt64 = style.revision
 
         style.apply(["width": "10px", "height": "5px"])
@@ -130,7 +130,7 @@ struct StyleFieldsTests {
     }
 
     @Test func identicalApplyDoesNotBumpRevision() {
-        let style: StyleFields = StyleFields()
+        let style: StyleFields = StyleFields(epoch: StyleEpoch())
         style.apply(["width": "10px"])
         let before: UInt64 = style.revision
 
@@ -140,7 +140,7 @@ struct StyleFieldsTests {
     }
 
     @Test func typedWriteBumpsRevisionOnlyWhenValueChanges() {
-        let style: StyleFields = StyleFields()
+        let style: StyleFields = StyleFields(epoch: StyleEpoch())
         let before: UInt64 = style.revision
 
         style.set(.length(10), for: .width)
@@ -155,7 +155,7 @@ struct StyleFieldsTests {
     }
 
     @Test func removingAValueBumpsRevision() {
-        let style: StyleFields = StyleFields()
+        let style: StyleFields = StyleFields(epoch: StyleEpoch())
         style.apply(["width": "10px", "height": "5px"])
         let before: UInt64 = style.revision
 

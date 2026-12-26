@@ -3,13 +3,17 @@ import Foundation
 @MainActor
 final class StyleFields {
     private var storage: StyleStorage = StyleStorage()
-    private(set) var revision: UInt64 = 0
+    private var changes: StyleRevision
     private var invalidation: StyleInvalidationState = StyleInvalidationState()
-    private var layoutChanges: Set<StyleProperty> = []
-    private var inheritedText: [String: String] = [:]
-    private var canReinheritText: Bool = false
-    private(set) var dependencies: StyleDependencies = []
+    private var inherited: InheritedText = InheritedText()
 
+    init(epoch: StyleEpoch) {
+        self.changes = StyleRevision(epoch: epoch)
+    }
+
+    var revision: UInt64 { return changes.value }
+    var epoch: StyleEpoch { return changes.epoch }
+    var dependencies: StyleDependencies { return storage.dependencies }
     var shared: SharedStyle { return storage.shared }
     var computed: ComputedStyle { return storage.shared.value }
     var unknown: [String: String] { return storage.unknown }
@@ -20,14 +24,14 @@ final class StyleFields {
     }
 
     func takeLayoutChanges() -> Set<StyleProperty> {
-        guard !layoutChanges.isEmpty else { return [] }
-        let changes: Set<StyleProperty> = layoutChanges
-        layoutChanges.removeAll(keepingCapacity: true)
-        return changes
+        guard !invalidation.layoutChanges.isEmpty else { return [] }
+        let taken: Set<StyleProperty> = invalidation.layoutChanges
+        invalidation.layoutChanges.removeAll(keepingCapacity: true)
+        return taken
     }
 
     var hasLayoutChanges: Bool {
-        return layoutChanges.contains(where: { $0.affectsLayout })
+        return invalidation.layoutChanges.contains(where: { $0.affectsLayout })
     }
 
     func unknownValue(_ key: String) -> String? {
@@ -79,39 +83,38 @@ final class StyleFields {
 
         storage.shared = new
         storage.unknown = parsed.unknown
-        inheritedText = textDeclarations ?? [:]
-        canReinheritText = textDeclarations.map({ text in
+        inherited.declarations = textDeclarations ?? [:]
+        inherited.canReapply = textDeclarations.map({ text in
             !newValues.contains(where: { text[$0.key] == nil && RelativeLengths.isFontRelative($0.value) })
         }) ?? false
-        dependencies = StyleDependencies(declarations: newValues)
+        storage.dependencies = StyleDependencies(declarations: newValues)
 
         invalidation.dirtyKeys.removeAll()
         invalidation.needsRestyle = false
         if !changed.isEmpty || parsed.unknown != oldUnknown {
-            revision += 1
-            StyleRevision.bump()
+            changes.bump()
         }
-        layoutChanges.formUnion(changed)
+        invalidation.layoutChanges.formUnion(changed)
         recordInheritedChanges(changed)
         profiler.count("style.fields.set", by: StyleProperty.allCases.count)
         profiler.count("style.fields.changed", by: changed.count)
     }
 
     func reapplyInherited(parent: ComputedStyle?, document: DocumentMetrics) -> Bool? {
-        guard canReinheritText else { return nil }
+        guard inherited.canReapply else { return nil }
         let oldText: TextStyle = computed.text
         let newText: TextStyle
-        if inheritedText.isEmpty {
+        if inherited.declarations.isEmpty {
             newText = ComputedStyle.inheritingText(from: parent)
         } else {
-            newText = ComputedStyleParser.parseText(inheritedText, parent: parent, document: document)
+            newText = ComputedStyleParser.parseText(inherited.declarations, parent: parent, document: document)
         }
         guard oldText != newText else { return false }
         var changedCount: Int = 0
         for property in StyleProperty.inherited
         where !oldText.matches(newText, for: property) {
             changedCount += 1
-            layoutChanges.insert(property)
+            invalidation.layoutChanges.insert(property)
             invalidation.dirtyKeys.remove(property)
         }
         guard changedCount > 0 else { return false }
@@ -120,8 +123,7 @@ final class StyleFields {
         style.text = newText
         storage.shared = StyleTable.shared.share(style)
         invalidation.needsRestyle = false
-        revision += 1
-        StyleRevision.bump()
+        changes.bump()
         return true
     }
 
@@ -136,10 +138,9 @@ final class StyleFields {
         guard style.set(value, for: property) else { return }
         storage.shared = SharedStyle(style)
         invalidation.dirtyKeys.remove(property)
-        canReinheritText = false
-        revision += 1
-        StyleRevision.bump()
-        layoutChanges.insert(property)
+        inherited.canReapply = false
+        changes.bump()
+        invalidation.layoutChanges.insert(property)
     }
 
     func mutate(_ body: (inout ComputedStyle) -> Void) {
@@ -148,11 +149,10 @@ final class StyleFields {
         let changed: Set<StyleProperty> = style.changed(from: computed)
         guard !changed.isEmpty else { return }
         storage.shared = StyleTable.shared.share(style)
-        canReinheritText = false
+        inherited.canReapply = false
         invalidation.dirtyKeys.subtract(changed)
-        revision += 1
-        StyleRevision.bump()
-        layoutChanges.formUnion(changed)
+        changes.bump()
+        invalidation.layoutChanges.formUnion(changed)
     }
 
     var isDirty: Bool {
@@ -167,6 +167,7 @@ private struct StyleStorage {
     var shared: SharedStyle = .initial
     var unknown: [String: String] = [:]
     var custom: CustomProperties = .none
+    var dependencies: StyleDependencies = []
 }
 
 // MARK: - StyleInvalidationState
@@ -175,4 +176,12 @@ private struct StyleInvalidationState {
     var dirtyKeys: Set<StyleProperty> = []
     var needsRestyle: Bool = true
     var descendantsDirty: Bool = false
+    var layoutChanges: Set<StyleProperty> = []
+}
+
+// MARK: - InheritedText
+
+private struct InheritedText {
+    var declarations: [String: String] = [:]
+    var canReapply: Bool = false
 }

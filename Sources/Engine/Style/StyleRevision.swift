@@ -1,10 +1,16 @@
-import Foundation
+// MARK: - StyleRevision
 
 @MainActor
-enum StyleRevision {
-    private(set) static var epoch: UInt64 = 0
+struct StyleRevision {
+    private(set) var value: UInt64 = 0
+    let epoch: StyleEpoch
 
-    static func bump() {
-        epoch &+= 1
+    init(epoch: StyleEpoch) {
+        self.epoch = epoch
+    }
+
+    mutating func bump() {
+        value &+= 1
+        epoch.bump()
     }
 }

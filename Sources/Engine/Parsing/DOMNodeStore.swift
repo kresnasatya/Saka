@@ -2,7 +2,7 @@
 
 @MainActor
 struct DOMNodeStore {
-    private static let freedStyle: StyleFields = StyleFields()
+    private static let freedStyle: StyleFields = StyleFields(epoch: StyleEpoch())
 
     private var nodes: [DOMNode?]
     private var lookup: DOMNodeLookup

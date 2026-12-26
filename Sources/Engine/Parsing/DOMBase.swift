@@ -11,10 +11,10 @@ struct DOMBase {
 
 extension DOMBase {
     @MainActor
-    init() {
+    init(epoch: StyleEpoch) {
         self.parent = nil
         self.children = []
-        self.style = StyleFields()
+        self.style = StyleFields(epoch: epoch)
         self.state = DOMState()
     }
 }

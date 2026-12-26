@@ -14,7 +14,7 @@ final class DOMTree {
     init() {
         self.store = DOMNodeStore(root: DOMNode(
             kind: .element(ElementData(tag: "html", attributes: [:], isChecked: false)),
-            base: DOMBase()
+            base: DOMBase(epoch: StyleEpoch())
         ))
         self.root = NodeID(raw: 0)
         self.side = DOMSideTables()
@@ -47,6 +47,8 @@ final class DOMTree {
     func styleRevision(of id: NodeID) -> UInt64 {
         return store.style(of: id).revision
     }
+
+    var styleEpoch: StyleEpoch { store.style(of: root).epoch }
 
     var nodeCount: Int { store.count }
 
@@ -179,7 +181,7 @@ final class DOMTree {
         let id: NodeID = store.add(
             DOMNode(
                 kind: .element(ElementData(tag: tag, attributes: attributes, isChecked: false)),
-                base: DOMBase()
+                base: DOMBase(epoch: styleEpoch)
             )
         )
         if tag == "iframe" {
@@ -190,13 +192,13 @@ final class DOMTree {
 
     func createText(_ text: String) -> NodeID {
         return store.add(
-            DOMNode(kind: .text(DOMTextData(text: text)), base: DOMBase())
+            DOMNode(kind: .text(DOMTextData(text: text)), base: DOMBase(epoch: styleEpoch))
         )
     }
 
     func createComment(_ data: String) -> NodeID {
         return store.add(
-            DOMNode(kind: .comment(DOMCommentData(data: data)), base: DOMBase())
+            DOMNode(kind: .comment(DOMCommentData(data: data)), base: DOMBase(epoch: styleEpoch))
         )
     }
 
