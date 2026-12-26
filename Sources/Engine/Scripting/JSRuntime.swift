@@ -108,6 +108,12 @@ class JSRuntime: @unchecked Sendable {
         return !runsDefault
     }
 
+    func stylesheetText(of element: DOMRef) -> String {
+        var text: String = ""
+        report("stylesheet", { text = try engine.evaluate("__sheetText(\(getHandle(element)))") })
+        return text
+    }
+
     func dispatchVisibilityChange() {
         report("visibilitychange event", { try engine.run("__dispatchVisibilityChange()") })
     }
@@ -649,6 +655,7 @@ class JSRuntime: @unchecked Sendable {
         })
 
         registerStyles()
+        registerStylesheets()
         registerForms()
 
         engine.define("_getLocationHref", {
@@ -764,19 +771,16 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({ frame.resolvedStyle(name, of: id) })
         })
 
-        engine.define("_inlineStyle", {
-            [weak self] (handle: Int, name: String) -> String in
-            return self?.inlineStyle(of: handle)?.value(name) ?? ""
+        engine.define("_styleValue", { (text: String, name: String) -> String in InlineStyle(text).value(name) })
+        engine.define("_isStyleImportant", { (text: String, name: String) -> Bool in InlineStyle(text).isImportant(name) })
+        engine.define("_styleNamesIn", { (text: String) -> String in InlineStyle(text).names.joined(separator: " ") })
+        engine.define("_styleText", { (text: String) -> String in InlineStyle(text).text })
+        engine.define("_styleWith", {
+            (text: String, name: String, value: String, isImportant: Bool) -> String in
+            var style: InlineStyle = InlineStyle(text)
+            style.set(name, value, isImportant: isImportant)
+            return style.text
         })
-        engine.define("_isInlineStyleImportant", {
-            [weak self] (handle: Int, name: String) -> Bool in
-            return self?.inlineStyle(of: handle)?.isImportant(name) ?? false
-        })
-        engine.define("_inlineStyleNames", {
-            [weak self] (handle: Int) -> String in
-            return self?.inlineStyle(of: handle)?.names.joined(separator: " ") ?? ""
-        })
-        engine.define("_inlineStyleText", { [weak self] (handle: Int) -> String in self?.inlineStyle(of: handle)?.text ?? "" })
         engine.define("_setInlineStyle", {
             [weak self] (handle: Int, name: String, value: String, isImportant: Bool) -> Void in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
@@ -786,9 +790,21 @@ class JSRuntime: @unchecked Sendable {
         })
     }
 
-    private func inlineStyle(of handle: Int) -> InlineStyle? {
-        guard let frame, let id: NodeID = nodeID(handle) else { return nil }
-        return MainActor.assumeIsolated({ InlineStyle(frame.dom.attribute("style", of: id) ?? "") })
+    private func registerStylesheets() {
+        engine.define("_stylesheetVersion", {
+            [weak self] () -> String in
+            return MainActor.assumeIsolated({ self?.frame?.stylesheetVersion ?? "" })
+        })
+        engine.define("_stylesheetSource", {
+            [weak self] (handle: Int) -> String? in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return nil }
+            return MainActor.assumeIsolated({ frame.stylesheetSource(of: id) })
+        })
+        engine.define("_noteSheetEdit", {
+            [weak self] (handle: Int) -> Void in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
+            MainActor.assumeIsolated({ frame.stylesheetEdited(id) })
+        })
     }
 
     private func registerGeometry() {

@@ -1066,7 +1066,7 @@ class Frame {
     private func appendPageStylesheets(textOf text: (WebURL) -> String?) {
         for element: ElementRef in shadowIncludingTree(nodes).compactMap({ $0.element }) {
             if element.tag == "style" {
-                appendStylesheet(element.children.compactMap({ $0.text }).map(\.text).joined(), of: element)
+                appendStylesheet(Self.scriptText(of: element), of: element)
             } else if Self.isStylesheetLink(element), let href: String = element.attributes["href"] {
                 let styleURL: WebURL = stylesheetURL(of: element, href: href)
                 guard allowedRequest(styleURL, for: .style(nonce: dom.nonce(of: element.id)), by: element.id),
@@ -1077,7 +1077,32 @@ class Frame {
         }
     }
 
-    private func appendStylesheet(_ css: String, of element: ElementRef) {
+    var stylesheetVersion: String {
+        return "\(dom.revision) \(state.document.resources.stylesheets.texts.count)"
+    }
+
+    func stylesheetSource(of id: NodeID) -> String? {
+        guard dom.isConnected(id), let element: ElementRef = dom.ref(id).element else { return nil }
+        if element.tag == "style" { return Self.scriptText(of: element) }
+        guard Self.isStylesheetLink(element), let href: String = element.attributes["href"] else { return nil }
+        return state.document.resources.stylesheets.texts[stylesheetURL(of: element, href: href).toString()]
+    }
+
+    func stylesheetEdited(_ id: NodeID) {
+        state.document.resources.stylesheets.edits.note(id)
+        setNeedsRender()
+    }
+
+    private func applyStylesheetEdits() {
+        for id: NodeID in state.document.resources.stylesheets.edits.takePending() {
+            guard let source: String = stylesheetSource(of: id) else { continue }
+            state.document.resources.stylesheets.edits.set(js.stylesheetText(of: dom.ref(id)), insteadOf: source, for: id)
+        }
+        reloadStylesheets()
+    }
+
+    private func appendStylesheet(_ source: String, of element: ElementRef) {
+        let css: String = state.document.resources.stylesheets.edits.text(of: element.id, source: source)
         let media: MediaQuery? = element.attributes["media"].map({ MediaQuery.parse($0) })
         guard media?.isNever != true else { return }
         let parsed: (rules: [RuleIndex.Rule], keyframes: [String : [Keyframe]]) = CSSParser(css, media: media).parse()
@@ -1140,6 +1165,7 @@ class Frame {
             browser?.measure.counter("style.invalidation", state.document.sheets.pending.counters)
             state.document.sheets.pending.counters.removeAll(keepingCapacity: true)
         }
+        if !state.document.resources.stylesheets.edits.pending.isEmpty { applyStylesheetEdits() }
         let viewportStyle: Bool = state.document.sheets.pending.byViewport
         let reusableStyle: Bool = viewportStyle
         var layoutChanged: Bool = false

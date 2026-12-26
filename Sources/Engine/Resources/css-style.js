@@ -89,6 +89,18 @@ __exposeClass(class CSSStyleDeclaration {
 Object.defineProperty(CSSStyleDeclaration.prototype, Symbol.toStringTag, { configurable: true, value: "CSSStyleDeclaration" });
 CSSStyleDeclaration.prototype[Symbol.iterator] = function () { return __styles.state(this).names()[Symbol.iterator](); };
 
+// A style that is kept as text: the style attribute of an element, or the block of a rule.
+function __textStyle(read, write) {
+  return __styles.make({
+    read: function (name) { return _styleValue(read(), name); },
+    priority: function (name) { return _isStyleImportant(read(), name) ? "important" : ""; },
+    names: function () { return __splitNames(_styleNamesIn(read())); },
+    text: function () { return _styleText(read()); },
+    setText: function (text) { write(text); },
+    write: function (name, value, priority) { write(_styleWith(read(), name, value, priority === "important"), name, value, priority); },
+  });
+}
+
 // MARK: - element.style
 
 // CSSOM §7.1
@@ -98,16 +110,10 @@ __defineOn(__pageElements, "style", {
   get: function () {
     var element = this, handle = this.handle;
     if (!__inlineStyles.has(element)) {
-      __inlineStyles.set(element, __styles.make({
-        read: function (name) { return _inlineStyle(element.handle, name); },
-        priority: function (name) { return _isInlineStyleImportant(element.handle, name) ? "important" : ""; },
-        names: function () { return __splitNames(_inlineStyleNames(element.handle)); },
-        text: function () { return _inlineStyleText(element.handle); },
-        setText: function (value) { _setAttribute(element.handle, "style", value); },
-        write: function (name, value, priority) {
-          __nodes.pin(element);
-          _setInlineStyle(element.handle, name, value, priority === "important");
-        },
+      __inlineStyles.set(element, __textStyle(function () { return _getAttribute(element.handle, "style") || ""; }, function (text, name, value, priority) {
+        __nodes.pin(element);
+        if (name === undefined) _setAttribute(element.handle, "style", text);
+        else _setInlineStyle(element.handle, name, value, priority === "important");
       }));
     }
     return handle === undefined ? undefined : __inlineStyles.get(element);
