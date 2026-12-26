@@ -56,23 +56,23 @@ struct PageTimingTests {
     // MARK: - Its files
 
     @Test func theFilesOfAPageAreListedWithTheirTimes() async throws {
-        let html: String = "<head><link rel=stylesheet href=/a.css><script src=/b.js></script></head><body><img src=/c.png></body>"
+        let html: String = "<head><link rel=stylesheet href=/timed-a.css><script src=/timed-b.js></script></head><body><img src=/timed-c.png></body>"
         try await open(reply: .page(html)) { tab, _ in
             let js: JSRuntime = tab.rootFrame.js
             js.run(script: "test", code: """
-                var x = new XMLHttpRequest(), done = false; x.open('GET', '/d'); x.onloadend = function () { done = true; }; x.send();
-                var y = new XMLHttpRequest(); y.open('GET', '/e', false); y.send();
+                var x = new XMLHttpRequest(), done = false; x.open('GET', '/timed-d'); x.onloadend = function () { done = true; }; x.send();
+                var y = new XMLHttpRequest(); y.open('GET', '/timed-e', false); y.send();
             """)
             #expect(await ScriptedSite.wait({ js.evaluate("done") == true }))
             #expect(js.evaluate("""
                 performance.getEntriesByType('resource').map(function (e) { return e.initiatorType + ' ' + e.name.slice(location.origin.length); }).sort().join()
-            """) == "img /c.png,link /a.css,script /b.js,xmlhttprequest /d,xmlhttprequest /e")
+            """) == "img /timed-c.png,link /timed-a.css,script /timed-b.js,xmlhttprequest /timed-d,xmlhttprequest /timed-e")
             #expect(js.evaluate("""
-                performance.getEntriesByType('resource').every(function (e) {
-                  return e.startTime > 0 && e.requestStart >= e.startTime && e.responseStart >= e.requestStart && e.responseEnd >= e.responseStart && e.duration === e.responseEnd - e.startTime
-                    && e.responseStatus === 200 && e.decodedBodySize > 0 && e.transferSize === e.encodedBodySize + 300 && e.responseEnd <= performance.now();
-                })
-            """) == true)
+                performance.getEntriesByType('resource').filter(function (e) {
+                  return !(e.startTime > 0 && e.requestStart >= e.startTime && e.responseStart >= e.requestStart && e.responseEnd >= e.responseStart && e.duration === e.responseEnd - e.startTime
+                    && e.responseStatus === 200 && e.decodedBodySize > 0 && e.transferSize === e.encodedBodySize + 300 && e.responseEnd <= performance.now());
+                }).map(function (e) { return JSON.stringify(e) + ' now ' + performance.now(); }).join()
+            """) == "")
         }
     }
 
@@ -80,7 +80,7 @@ struct PageTimingTests {
         try await open(reply: .page("<p>x</p>")) { tab, server in
             let js: JSRuntime = tab.rootFrame.js
             server.setReply(.hangUp)
-            js.run(script: "test", code: "var x = new XMLHttpRequest(), done = false; x.open('GET', '/gone'); x.onloadend = function () { done = true; }; x.send();")
+            js.run(script: "test", code: "var x = new XMLHttpRequest(), done = false; x.open('GET', '/timed-gone'); x.onloadend = function () { done = true; }; x.send();")
             #expect(await ScriptedSite.wait({ js.evaluate("done") == true }))
             #expect(js.evaluate("var e = performance.getEntriesByType('resource')[0]; [e.responseStatus, e.requestStart, e.transferSize, e.responseEnd >= e.startTime].join()") == "0,0,0,true")
         }
