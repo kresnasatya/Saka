@@ -43,7 +43,7 @@ struct GetAttributeTests {
     }
 
     @Test func propertiesOfMissingAttributesStayEmptyStrings() {
-        let result: String? = evaluate("JSON.stringify([b.id, b.media, b.href, b.nonce])")
+        let result: String? = evaluate("var link = document.createElement('link'); JSON.stringify([b.id, link.media, link.href, b.nonce])")
         #expect(result == #"["","","",""]"#)
     }
 

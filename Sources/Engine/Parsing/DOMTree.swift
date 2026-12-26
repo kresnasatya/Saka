@@ -83,15 +83,15 @@ final class DOMTree {
     }
 
     // HTML §13.2.6.5: what is inside SVG or MathML is not HTML, except inside a foreignObject.
-    func isHTMLElement(_ id: NodeID) -> Bool {
-        guard var tag: String = tag(of: id) else { return false }
+    func foreignRoot(around id: NodeID) -> String? {
+        guard var tag: String = tag(of: id) else { return nil }
         var current: NodeID = id
         while !HTMLParser.foreignRoots.contains(tag) {
-            guard let parent: NodeID = parent(of: current), let parentTag: String = self.tag(of: parent), parentTag != "foreignobject" else { return true }
+            guard let parent: NodeID = parent(of: current), let parentTag: String = self.tag(of: parent), parentTag != "foreignobject" else { return nil }
             current = parent
             tag = parentTag
         }
-        return false
+        return tag
     }
 
     func parent(of id: NodeID) -> NodeID? {

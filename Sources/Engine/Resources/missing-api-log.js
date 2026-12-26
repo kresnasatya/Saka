@@ -7,9 +7,10 @@
     if (typeof name === "string" && known[kind] && known[kind].has(name)) _noteMissingAPI(kind + "." + name);
   }
 
-  function noteNode(name, node) {
-    var tag = node instanceof Node ? _tagName(node.handle) : "";
-    if (!tag) return known.node.has(name) && _noteMissingAPI("text." + name);
+  function noteElement(name, node) {
+    if (typeof name !== "string") return;
+    if (!node || !Object.prototype.hasOwnProperty.call(node, "handle")) return note("element", name);
+    var tag = _tagName(node.handle);
     var kind = "<" + tag + ">";
     if (known.element.has(name) || known[kind] && known[kind].has(name)) _noteMissingAPI(kind + "." + name);
   }
@@ -29,11 +30,11 @@
     }));
   }
 
-  watch(Node.prototype, function (name, node) {
-    if (typeof name === "string" && node) noteNode(name, node);
-    else note("element", name);
+  watch(Element.prototype, noteElement);
+  watch(CharacterData.prototype, function (name) {
+    if (typeof name === "string" && known.node.has(name)) _noteMissingAPI("text." + name);
   });
-  [["document", document], ["event", Event.prototype], ["request", XMLHttpRequest.prototype], ["performance", Performance.prototype],
+  [["document", Document.prototype], ["event", Event.prototype], ["request", XMLHttpRequest.prototype], ["performance", Performance.prototype],
     ["crypto", Crypto.prototype], ["navigator", Navigator.prototype], ["location", location], ["history", history], ["canvas", CanvasRenderingContext2D.prototype],
     ["stream", ReadableStream.prototype], ["ReadableStream", ReadableStream], ["reader", ReadableStreamDefaultReader.prototype], ["blob", Blob.prototype],
     ["URL", URL], ["url", URL.prototype], ["worker", Worker.prototype], ["port", MessagePort.prototype], ["encoder", TextEncoder.prototype],

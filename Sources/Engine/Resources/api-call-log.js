@@ -25,7 +25,7 @@ var __startCallLog = (function () {
     if (value === document) return "document";
     if (Object(value) !== value) return String(value);
     if (Array.isArray(value)) return "Array(" + value.length + ")";
-    if (value instanceof Node) {
+    if (value instanceof Node && Object.prototype.hasOwnProperty.call(value, "handle")) {
       var tag = _tagName(value.handle);
       return tag ? "<" + tag + ">" : "#text";
     }
@@ -110,7 +110,7 @@ var __startCallLog = (function () {
       return run("timer", function () { return callTimer(timer); });
     };
 
-    watch(document, named("document"));
+    watch(Document.prototype, named("document"));
     watch(__location, named("location"));
     watch(history, named("history"));
     [["event", Event], ["request", XMLHttpRequest], ["performance", Performance], ["crypto", Crypto], ["navigator", Navigator], ["storage", Storage], ["port", MessagePort],
@@ -124,7 +124,9 @@ var __startCallLog = (function () {
     watch(AbortSignal, named("AbortSignal"));
     watch(PerformanceObserver, named("PerformanceObserver"));
     watch(EventTarget.prototype, show);
-    watch(Node.prototype, show);
+    __nodeInterfaces.forEach(function (constructor) {
+      if (constructor !== Document) watch(constructor.prototype, show);
+    });
 
     globalNames().forEach(function (name) {
       if (builtIns.has(name) || name[0] === "_") return;

@@ -15,6 +15,7 @@ struct MissingAPILogTests {
         ("location.ancestorOrigins", "location.ancestorOrigins"), ("new XMLHttpRequest().upload", "request.upload"),
         ("document.createElement('canvas').getContext('2d').createConicGradient", "canvas.createConicGradient"),
         ("typeof ReadableStream.from", "ReadableStream.from"), ("'from' in window.ReadableStream", "ReadableStream.from"), ("new Blob().textStream", "blob.textStream"), ("URL.canParse", "URL.canParse"),
+        ("Document.prototype.fonts", "document.fonts"), ("new Text().wholeText", "text.wholeText"), ("typeof HTMLDocument + typeof RTCPeerConnection", "RTCPeerConnection"),
         ("navigator.serviceWorker", "navigator.serviceWorker"), ("'gpu' in navigator", "navigator.gpu"),
         ("new URL('https://a.example/').searchParams", "url.searchParams"),
     ])

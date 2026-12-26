@@ -76,11 +76,11 @@ struct NodeTraversalTests {
         expectIncrementalMatchesFull(page)
     }
 
-    @Test func documentElementIsTheRootWithNoParent() {
+    @Test func documentElementIsInTheDocument() {
         let page: LayoutTestPage = makePage(#"<html lang="en"><body><p>x</p></body></html>"#)
         let result: String? = page.frame.js.evaluate("""
             var root = document.documentElement;
-            [root.getAttribute('lang'), root.parentNode === null].join('|')
+            [root.getAttribute('lang'), root.parentNode === document].join('|')
         """)
         #expect(result == "en|true")
     }

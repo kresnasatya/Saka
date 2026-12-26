@@ -247,9 +247,7 @@ Object.defineProperty(window, "closed", {
 });
 
 // HTML §7.2.2 "defaultView"
-Object.defineProperty(document, "defaultView", {
-  configurable: true, enumerable: true, get: function () { return window.closed ? null : window; },
-});
+__defineOnDocument("defaultView", function () { return window.closed ? null : window; });
 
 // HTML §7.2.2.4: a page of another origin does not get the element that holds it.
 Object.defineProperty(window, "frameElement", {
@@ -282,16 +280,14 @@ function __defineFrames() {
 
 // MARK: - Iframes
 
-Object.defineProperty(Node.prototype, "contentWindow", {
-  configurable: true,
+__defineOn([HTMLIFrameElement], "contentWindow", {
   get: function () {
     var id = _iframeWindow(this.handle);
     return id === -2 ? undefined : __windows.get(id);
   },
 });
 
-Object.defineProperty(Node.prototype, "contentDocument", {
-  configurable: true,
+__defineOn([HTMLIFrameElement], "contentDocument", {
   get: function () {
     var id = _iframeWindow(this.handle);
     if (id === -2) return undefined;

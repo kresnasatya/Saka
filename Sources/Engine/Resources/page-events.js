@@ -5,8 +5,8 @@ var __pageHandlers = ["click", "submit", "keydown", "focus", "blur", "load", "er
 // DOM §4.4 and §4.5 "get the parent": a load event does not go from the document to the window.
 function __eventPath(target, type) {
   var path = [target];
-  if (target instanceof Node) {
-    for (var parent = target.parentNode; parent; parent = parent.parentNode) path.push(parent);
+  if (__isTreeNode(target)) {
+    for (var parent = _getParent(target.handle); parent !== -1; parent = _getParent(parent)) path.push(__nodes.get(parent));
     if (path[path.length - 1].handle !== _documentElement()) return path;
     path.push(document);
   } else if (target !== document) {
@@ -18,7 +18,7 @@ function __eventPath(target, type) {
 
 // HTML §8.1.8.1: an attribute such as onclick="..." counts until a script sets the property.
 function __runHandlerAttribute(target, event) {
-  if (!(target instanceof Node)) return;
+  if (!__isTreeNode(target)) return;
   var state = __targetState(target);
   if (state && event.type in state.handlers) return;
   var code = target.getAttribute("on" + event.type);

@@ -533,6 +533,18 @@ class JSRuntime: @unchecked Sendable {
             }
         })
 
+        engine.define("_createText", {
+            [weak self] (data: String) -> Int in
+            guard let self, let frame = self.frame else { return -1 }
+            return MainActor.assumeIsolated({ self.getHandle(frame.dom.ref(frame.dom.createText(data))) })
+        })
+
+        engine.define("_createComment", {
+            [weak self] (data: String) -> Int in
+            guard let self, let frame = self.frame else { return -1 }
+            return MainActor.assumeIsolated({ self.getHandle(frame.dom.ref(frame.dom.createComment(data))) })
+        })
+
         engine.define("_appendChild", {
             [weak self] (parentHandle: Int, childHandle: Int) -> Void in
             MainActor.assumeIsolated({
@@ -899,10 +911,13 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({ frame.dom.tag(of: id) ?? "" })
         })
 
-        engine.define("_isHTMLElement", {
-            [weak self] (handle: Int) -> Bool in
-            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return false }
-            return MainActor.assumeIsolated({ frame.dom.isHTMLElement(id) })
+        engine.define("_nodeKind", {
+            [weak self] (handle: Int) -> String in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
+            return MainActor.assumeIsolated({
+                guard let tag: String = frame.dom.tag(of: id) else { return frame.dom.isText(id) ? "#text" : "#comment" }
+                return frame.dom.foreignRoot(around: id).map({ $0 + " " + tag }) ?? tag
+            })
         })
 
         engine.define("_getData", {

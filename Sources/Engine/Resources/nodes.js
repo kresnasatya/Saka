@@ -14,8 +14,8 @@ var __nodes = (function () {
   var pinned = new Map();
   var trees = new WeakMap();
 
-  function make(handle) {
-    var node = Object.create(Node.prototype, { handle: { value: handle } });
+  function make(handle, kind) {
+    var node = Object.create(__prototypeOfKind(kind), { handle: { value: handle } });
     references.set(handle, new WeakRef(node));
     pinned.set(handle, node);
     if (references.size > limit && !isScheduled) {
@@ -38,8 +38,10 @@ var __nodes = (function () {
   return {
     get: function (handle) {
       var reference = references.get(handle);
-      return reference && reference.deref() || make(handle);
+      return reference && reference.deref() || make(handle, _nodeKind(handle));
     },
+
+    add: make,
 
     pin: function (node) {
       var tree = trees.get(node);

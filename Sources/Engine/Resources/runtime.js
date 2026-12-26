@@ -1,36 +1,52 @@
-document = {
-  querySelectorAll: function (s) {
-    var handles = _querySelectorAll(s);
-    return handles.map(function (h) {
-      return __nodes.get(h);
-    });
-  },
-  getElementById: function (id) {
-    return __nodeOrNull(_elementByID(String(id)));
-  },
-  getElementsByTagName: function (name) {
-    return _documentElementsByTagName(String(name)).map(function (h) {
-      return __nodes.get(h);
-    });
-  },
-  createElement: function (tag) {
-    var handle = _createElement(tag);
-    return __nodes.get(handle);
-  },
+// MARK: - Document members
+
+Document.prototype.querySelectorAll = function (s) {
+  __needDocument(this);
+  return _querySelectorAll(s).map(function (h) {
+    return __nodes.get(h);
+  });
 };
 
-Object.setPrototypeOf(document, EventTarget.prototype);
-__defineHandlers(document, __pageHandlers.concat("readystatechange"));
+Document.prototype.querySelector = function (selectors) {
+  return this.querySelectorAll(selectors)[0] || null;
+};
+
+Document.prototype.getElementById = function (id) {
+  __needDocument(this);
+  return __nodeOrNull(_elementByID(String(id)));
+};
+
+Document.prototype.getElementsByTagName = function (name) {
+  __needDocument(this);
+  return _documentElementsByTagName(String(name)).map(function (h) {
+    return __nodes.get(h);
+  });
+};
+
+// DOM §4.5 "createElement": in an HTML document the element is always an HTML element.
+Document.prototype.createElement = function (tag) {
+  __needDocument(this);
+  tag = String(tag).toLowerCase();
+  return __nodes.add(_createElement(tag), tag);
+};
+
+Document.prototype.createTextNode = function (data) {
+  __needDocument(this);
+  __needArguments(arguments, 1);
+  return new Text(String(data));
+};
+
+Document.prototype.createComment = function (data) {
+  __needDocument(this);
+  __needArguments(arguments, 1);
+  return new Comment(String(data));
+};
+
+__defineHandlers(Document.prototype, __pageHandlers.concat("readystatechange"));
 
 var __readyState = "loading";
 
-Object.defineProperty(document, "readyState", {
-  configurable: true,
-  enumerable: true,
-  get: function () {
-    return __readyState;
-  },
-});
+__defineOnDocument("readyState", function () { return __readyState; });
 
 // HTML §3.1.5 "update the current document readiness"
 function __setReadyState(state) {
@@ -63,58 +79,32 @@ function __finishLoading() {
   __announceNavigation();
 }
 
-Object.defineProperty(document, "cookie", {
-  get: function () {
-    return _getCookie();
-  },
-  set: function (s) {
-    _setCookie(s.toString());
-  },
-});
+__defineOnDocument("cookie", function () { return _getCookie(); }, function (s) { _setCookie(s.toString()); });
 
-Object.defineProperty(document, "currentScript", {
-  get: function () {
-    return __nodeOrNull(_currentScript());
-  },
-});
+__defineOnDocument("currentScript", function () { return __nodeOrNull(_currentScript()); });
 
-Object.defineProperty(document, "scripts", {
-  get: function () {
-    return document.querySelectorAll("script");
-  },
-});
+__defineOnDocument("scripts", function () { return document.querySelectorAll("script"); });
 
-Object.defineProperty(document, "documentElement", {
-  get: function () {
-    return __nodeOrNull(_documentElement());
-  },
-});
+__defineOnDocument("documentElement", function () { return __nodeOrNull(_documentElement()); });
 
 // HTML §3.1.7: the head and body are looked for only among the children of the html element.
-Object.defineProperty(document, "head", {
-  get: function () {
-    return __nodeOrNull(_documentHead());
-  },
-});
+__defineOnDocument("head", function () { return __nodeOrNull(_documentHead()); });
 
-Object.defineProperty(document, "body", {
-  get: function () {
-    return __nodeOrNull(_documentBody());
-  },
-});
-
-document.querySelector = function (selectors) {
-  return document.querySelectorAll(selectors)[0] || null;
-};
+__defineOnDocument("body", function () { return __nodeOrNull(_documentBody()); });
 
 // DOM §1.4 "valid element local name"
 function __isElementName(name) {
   return /^(?:[A-Za-z][^\t\n\f\r \0\/>]*|[:_\u0080-\uffff][-.:\w\u0080-\uffff]*)$/.test(name);
 }
 
-// DOM §4.5 "createElementNS": the prefix and namespace are checked, but Saka's elements only
-// keep the local name.
-document.createElementNS = function (namespace, qualifiedName) {
+var __namespaceKinds = {
+  __proto__: null, "http://www.w3.org/1999/xhtml": "", "http://www.w3.org/2000/svg": "svg ", "http://www.w3.org/1998/Math/MathML": "math ",
+};
+
+// DOM §4.5 "createElementNS": the prefix and namespace are checked and the namespace decides the class,
+// but Saka's elements only keep the local name.
+Document.prototype.createElementNS = function (namespace, qualifiedName) {
+  __needDocument(this);
   __needArguments(arguments, 2);
   var name = String(qualifiedName);
   var colon = name.indexOf(":");
@@ -125,11 +115,14 @@ document.createElementNS = function (namespace, qualifiedName) {
   if (colon !== -1 && (namespace === null || namespace === undefined || namespace === "")) {
     throw __domException("NamespaceError", "A prefix needs a namespace.");
   }
-  return document.createElement(localName);
+  var kind = __namespaceKinds[namespace];
+  return __nodes.add(_createElement(localName), (kind === undefined ? " " : kind) + localName.toLowerCase());
 };
 
-Object.setPrototypeOf(Node.prototype, EventTarget.prototype);
-__defineHandlers(Node.prototype, __pageHandlers);
+// MARK: - Node members
+
+// HTML §8.1.8.2.1: text and comments have no event handler attributes.
+__pageElements.forEach(function (constructor) { __defineHandlers(constructor.prototype, __pageHandlers); });
 
 // DOM §4.9: attribute methods of an HTML element use the name in lowercase. Saka's elements have no
 // namespace and its parser lowercases every name, so this holds for all of them.
@@ -138,7 +131,7 @@ function __attributeName(name) {
 }
 
 // DOM §4.9 "getAttribute": a missing attribute is null, an empty one is "".
-Node.prototype.getAttribute = function (attr) {
+Element.prototype.getAttribute = function (attr) {
   var value = _getAttribute(this.handle, __attributeName(attr));
   return value === undefined ? null : value;
 };
@@ -161,19 +154,19 @@ Node.prototype.appendChild = function (child) {
   return child;
 };
 
-Node.prototype.getElementsByTagName = function (name) {
+Element.prototype.getElementsByTagName = function (name) {
   return _getElementsByTagName(this.handle, String(name)).map(function (h) {
     return __nodes.get(h);
   });
 };
 
-Node.prototype.querySelectorAll = function (selectors) {
+Element.prototype.querySelectorAll = function (selectors) {
   return _querySelectorAllInside(this.handle, String(selectors)).map(function (h) {
     return __nodes.get(h);
   });
 };
 
-Node.prototype.querySelector = function (selectors) {
+Element.prototype.querySelector = function (selectors) {
   return this.querySelectorAll(selectors)[0] || null;
 };
 
@@ -195,12 +188,16 @@ Node.prototype.removeChild = function (child) {
   return child;
 };
 
-Node.prototype.remove = function () {
-  var parent = this.parentNode;
-  if (parent) parent.removeChild(this);
-};
+// DOM §4.2.8 "ChildNode"
+__defineOn([Element, CharacterData], "remove", {
+  writable: true,
+  value: function remove() {
+    var parent = this.parentNode;
+    if (parent) parent.removeChild(this);
+  },
+});
 
-Node.prototype.replaceChildren = function () {
+Element.prototype.replaceChildren = function () {
   var handles = [];
   for (var i = 0; i < arguments.length; i++) {
     handles.push(__handleOf(arguments[i]));
@@ -211,15 +208,15 @@ Node.prototype.replaceChildren = function () {
   _replaceChildren(this.handle, handles);
 }
 
-Node.prototype.setAttribute = function (attr, value) {
+Element.prototype.setAttribute = function (attr, value) {
   _setAttribute(this.handle, __attributeName(attr), value.toString());
 };
 
-Node.prototype.hasAttribute = function (attr) {
+Element.prototype.hasAttribute = function (attr) {
   return _hasAttribute(this.handle, __attributeName(attr));
 };
 
-Node.prototype.removeAttribute = function (attr) {
+Element.prototype.removeAttribute = function (attr) {
   _removeAttribute(this.handle, __attributeName(attr));
 };
 
@@ -234,10 +231,9 @@ function __dataAttribute(name) {
 }
 
 // HTML §3.2.6.6: data-user-id on the element is dataset.userId.
-Object.defineProperty(Node.prototype, "dataset", {
+__defineOn(__pageElements, "dataset", {
   get: function () {
     var element = this;
-    if (element.nodeType !== 1) return undefined;
     return __namedProperties(Object.create(DOMStringMap.prototype), {
       hidesBuiltIns: true,
       read: function (name) {
@@ -284,7 +280,7 @@ function __dispatchResourceEvent(handle, type) {
   __fire(__nodes.get(handle), new Event(type));
 }
 
-Object.defineProperty(Node.prototype, "media", {
+__defineOn([HTMLLinkElement, HTMLStyleElement, HTMLMetaElement, HTMLSourceElement], "media", {
   get: function () {
     return this.getAttribute("media") || "";
   },
@@ -293,7 +289,7 @@ Object.defineProperty(Node.prototype, "media", {
   },
 });
 
-Object.defineProperty(Node.prototype, "id", {
+__defineOn([Element], "id", {
   get: function () {
     return _getAttribute(this.handle, "id") || "";
   },
@@ -302,7 +298,7 @@ Object.defineProperty(Node.prototype, "id", {
   },
 });
 
-Object.defineProperty(Node.prototype, "innerHTML", {
+__defineOn([Element], "innerHTML", {
   get: function () {
     return _serializeInner(this.handle);
   },
@@ -312,13 +308,13 @@ Object.defineProperty(Node.prototype, "innerHTML", {
   },
 });
 
-Object.defineProperty(Node.prototype, "outerHTML", {
+__defineOn([Element], "outerHTML", {
   get: function () {
     return _serializeOuter(this.handle);
   },
 });
 
-Object.defineProperty(Node.prototype, "textContent", {
+__defineOn([Node], "textContent", {
   get: function () {
     return _getTextContent(this.handle);
   },
@@ -328,18 +324,16 @@ Object.defineProperty(Node.prototype, "textContent", {
 });
 
 // HTML §4.12.1 "text"
-Object.defineProperty(Node.prototype, "text", {
-  configurable: true,
+__defineOn([HTMLScriptElement], "text", {
   get: function () {
-    return _tagName(this.handle) === "script" ? this.textContent : undefined;
+    return this.textContent;
   },
   set: function (value) {
-    if (_tagName(this.handle) === "script") this.textContent = value;
-    else Object.defineProperty(this, "text", { value: value, writable: true, enumerable: true, configurable: true });
+    this.textContent = value;
   },
 });
 
-Object.defineProperty(Node.prototype, "children", {
+__defineOn([Element], "children", {
   get: function () {
     var handles = _children(this.handle);
     return handles.map(function (h) {
@@ -348,13 +342,13 @@ Object.defineProperty(Node.prototype, "children", {
   },
 });
 
-Object.defineProperty(Node.prototype, "firstElementChild", {
+__defineOn([Element], "firstElementChild", {
   get: function () {
     return this.children[0] || null;
   },
 });
 
-Object.defineProperty(Node.prototype, "childNodes", {
+__defineOn([Node], "childNodes", {
   get: function () {
     return _childNodes(this.handle).map(function (h) {
       return __nodes.get(h);
@@ -362,48 +356,47 @@ Object.defineProperty(Node.prototype, "childNodes", {
   },
 });
 
-Object.defineProperty(Node.prototype, "parentNode", {
+__defineOn([Node], "parentNode", {
   get: function () {
-    return __nodeOrNull(_getParent(this.handle));
+    var parent = _getParent(this.handle);
+    if (parent !== -1) return __nodes.get(parent);
+    return this.handle === _documentElement() ? __document : null;
   },
 });
 
-Object.defineProperty(Node.prototype, "firstChild", {
+__defineOn([Node], "firstChild", {
   get: function () {
     return __nodeOrNull(_firstChild(this.handle));
   },
 });
 
-Object.defineProperty(Node.prototype, "previousSibling", {
+__defineOn([Node], "previousSibling", {
   get: function () {
     return __nodeOrNull(_previousSibling(this.handle));
   },
 });
 
-Object.defineProperty(Node.prototype, "nextSibling", {
+__defineOn([Node], "nextSibling", {
   get: function () {
     return __nodeOrNull(_nextSibling(this.handle));
   },
 });
 
-Object.defineProperty(Node.prototype, "nodeType", {
+__defineOn([Node], "nodeType", {
   get: function () {
     return _nodeType(this.handle);
   },
 });
 
 // DOM §4.9 "HTML-uppercased qualified name"
-Object.defineProperty(Node.prototype, "tagName", {
-  configurable: true,
-  enumerable: true,
+__defineOn([Element], "tagName", {
   get: function () {
     var tag = _tagName(this.handle);
-    if (!tag) return undefined;
-    return _isHTMLElement(this.handle) ? tag.toUpperCase() : tag;
+    return this instanceof HTMLElement ? tag.toUpperCase() : tag;
   },
 });
 
-Object.defineProperty(Node.prototype, "data", {
+__defineOn([CharacterData], "data", {
   get: function () {
     return _getData(this.handle);
   },
@@ -482,7 +475,7 @@ DOMTokenList.prototype.toggle = function (token, force) {
   return true;
 };
 
-Object.defineProperty(Node.prototype, "classList", {
+__defineOn([Element], "classList", {
   get: function () {
     return new DOMTokenList(this);
   },
@@ -490,8 +483,13 @@ Object.defineProperty(Node.prototype, "classList", {
 
 // HTML §4.6.4 href getter: no attribute gives "", an address that cannot be parsed
 // is returned as written, anything else is resolved against the page.
-["href", "src"].forEach(function (name) {
-  Object.defineProperty(Node.prototype, name, {
+[
+  ["href", [HTMLAnchorElement, HTMLAreaElement, HTMLLinkElement, HTMLBaseElement]],
+  ["src", [HTMLScriptElement, HTMLImageElement, HTMLIFrameElement, HTMLFrameElement, HTMLEmbedElement, HTMLSourceElement, HTMLTrackElement, HTMLMediaElement,
+    HTMLInputElement]],
+].forEach(function (row) {
+  var name = row[0];
+  __defineOn(row[1], name, {
     get: function () {
       if (!this.hasAttribute(name)) return "";
       var raw = this.getAttribute(name);
@@ -504,7 +502,7 @@ Object.defineProperty(Node.prototype, "classList", {
 });
 
 // HTML §2.5.6: setting nonce leaves the content attribute alone.
-Object.defineProperty(Node.prototype, "nonce", {
+__defineOn(__pageElements, "nonce", {
   get: function () {
     return _getNonce(this.handle);
   },
@@ -530,7 +528,7 @@ function __defineIDs() {
   });
 }
 
-Object.defineProperty(Node.prototype, "style", {
+__defineOn(__pageElements, "style", {
   get: function () {
     var handle = this.handle;
     return new Proxy(
@@ -548,17 +546,20 @@ Object.defineProperty(Node.prototype, "style", {
   },
 });
 
-Object.defineProperty(Node.prototype, "scrollTop", {
+__defineOn([Element], "scrollTop", {
   set: function (value) {
     _setScrollTop(this.handle, value);
   },
 });
 
-Node.prototype.focus = function () {
-  _focusElement(this.handle);
-};
+__defineOn(__pageElements, "focus", {
+  writable: true,
+  value: function focus() {
+    _focusElement(this.handle);
+  },
+});
 
-Node.prototype.getContext = function (type) {
+HTMLCanvasElement.prototype.getContext = function (type) {
   if (type !== "2d") return null;
   if (!_canvasContext(this.handle, type)) return null;
   return new CanvasRenderingContext2D(this.handle);
