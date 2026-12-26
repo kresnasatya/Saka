@@ -95,19 +95,20 @@ class CSSParser {
         if CustomProperties.isCustom(prop) {
             return (prop, rawValue())
         }
-        if prop.lowercased() == "font-family" {
+        let name: String = prop.lowercased()
+        if name == "font-family" || GridDeclaration.names.contains(name) {
             let list: String = rawValue()
             guard !list.isEmpty else { throw CSSParseError.parseError }
-            return ("font-family", list)
+            return (name, list)
         }
         var val: String = try word()
         if i < chars.count && chars[i] == "(" {
             val += consumeParentheses()
         }
-        if prop.lowercased() == "aspect-ratio" {
+        if name == "aspect-ratio" {
             val = aspectRatioValue(val)
         }
-        return (prop.lowercased(), val)
+        return (name, val)
     }
 
     private func rawValue() -> String {
@@ -284,11 +285,12 @@ class CSSParser {
             return boxSides.map({ "border-\($0)-\(edge)" })
         case "outline": return edges.map({ "outline-\($0)" })
         case "margin", "padding": return boxSides.map({ "\(shorthand)-\($0)" })
-        default: return []
+        default: return GridDeclaration.longhandNames(of: shorthand)
         }
     }
 
     static func longhands(of shorthand: String, value: String) -> [String: String]? {
+        if GridDeclaration.shorthands.contains(shorthand) { return GridDeclaration.longhands(of: shorthand, value: value) }
         let parser: CSSParser = CSSParser(value)
         let tokens: [String] = parser.shorthandTokens()
         parser.skipWhitespace()
@@ -344,6 +346,10 @@ class CSSParser {
                     ).cascaded
                     for name in pendingLonghands {
                         isImportant ? (important[name] = pending) : (normal[name] = pending)
+                    }
+                } else if GridDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
+                    for (k, v) in GridDeclaration.longhands(of: prop, value: val) ?? [:] {
+                        isImportant ? (important[k] = v) : (normal[k] = v)
                     }
                 } else if let expanded = CSSParser.expand(shorthand: prop, tokens: tokens) {
                     for (k, v) in expanded {

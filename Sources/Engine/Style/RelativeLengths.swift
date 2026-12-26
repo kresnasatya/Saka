@@ -41,6 +41,13 @@ struct RelativeLengths {
         return length
     }
 
+    func positiveLength(_ raw: String) -> Length? {
+        guard let length: Length = length(raw), length.px.isFinite, length.percent.isFinite,
+            CalcExpression.isCalc(raw) || length.px >= 0 && length.percent >= 0
+        else { return nil }
+        return length
+    }
+
     static func isFontRelative(_ raw: String) -> Bool {
         return uses(["em", "ex", "ch"], in: raw)
     }
@@ -55,7 +62,12 @@ struct RelativeLengths {
 
     private static func uses(_ units: [String], in raw: String) -> Bool {
         if units.contains(where: { raw.hasSuffix($0) }) { return true }
-        guard CalcExpression.isCalc(raw) else { return false }
+        guard CalcExpression.isCalc(raw) else {
+            return raw.contains(" ") && raw.split(whereSeparator: { $0 == " " || $0 == "(" || $0 == ")" || $0 == "," }).contains(where: { (part: Substring) -> Bool in
+                guard let first: Character = part.first, first.isNumber || first == "." else { return false }
+                return units.contains(where: { part.hasSuffix($0) })
+            })
+        }
         let expression: String = raw.lowercased()
         return units.contains(where: { expression.contains($0) })
     }

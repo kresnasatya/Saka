@@ -3,17 +3,36 @@ import Foundation
 // MARK: - LayoutStyle
 
 struct LayoutStyle: Hashable {
-    var display: Display
+    var arrangement: Arrangement
     var position: Positioning
     var overflow: Overflow
     var zIndex: Int?
 
+    var display: Display {
+        get { return arrangement.display }
+        set { arrangement.display = newValue }
+    }
+
+    var grid: GridStyle {
+        get { return arrangement.grid }
+        set { arrangement.grid = newValue }
+    }
+
     static let initial: LayoutStyle = LayoutStyle(
-        display: .inline,
+        arrangement: Arrangement(display: .inline, grid: .initial),
         position: Positioning(kind: .staticFlow, left: nil, top: nil, floating: .none),
         overflow: .visible,
         zIndex: nil
     )
+}
+
+// MARK: - Arrangement
+
+extension LayoutStyle {
+    struct Arrangement: Hashable {
+        var display: Display
+        var grid: GridStyle
+    }
 }
 
 // MARK: - Display

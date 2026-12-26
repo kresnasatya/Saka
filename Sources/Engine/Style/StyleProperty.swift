@@ -4,6 +4,8 @@ import Foundation
 
 enum StyleProperty: CaseIterable, Hashable {
     case display, position, float, clear, overflow, zIndex
+    case gridTemplateColumns, rowGap, columnGap
+    case gridColumnStart, gridColumnEnd, gridRowStart, gridRowEnd
     case width, height, boxSizing, maxWidth, aspectRatio
     case marginTop, marginRight, marginBottom, marginLeft
     case paddingTop, paddingRight, paddingBottom, paddingLeft
@@ -22,6 +24,13 @@ enum StyleProperty: CaseIterable, Hashable {
         case "clear": self = .clear
         case "overflow": self = .overflow
         case "z-index": self = .zIndex
+        case "grid-template-columns": self = .gridTemplateColumns
+        case "row-gap": self = .rowGap
+        case "column-gap": self = .columnGap
+        case "grid-column-start": self = .gridColumnStart
+        case "grid-column-end": self = .gridColumnEnd
+        case "grid-row-start": self = .gridRowStart
+        case "grid-row-end": self = .gridRowEnd
         case "width": self = .width
         case "height": self = .height
         case "box-sizing": self = .boxSizing
@@ -82,6 +91,13 @@ enum StyleProperty: CaseIterable, Hashable {
         case .clear: return "clear"
         case .overflow: return "overflow"
         case .zIndex: return "z-index"
+        case .gridTemplateColumns: return "grid-template-columns"
+        case .rowGap: return "row-gap"
+        case .columnGap: return "column-gap"
+        case .gridColumnStart: return "grid-column-start"
+        case .gridColumnEnd: return "grid-column-end"
+        case .gridRowStart: return "grid-row-start"
+        case .gridRowEnd: return "grid-row-end"
         case .width: return "width"
         case .height: return "height"
         case .boxSizing: return "box-sizing"

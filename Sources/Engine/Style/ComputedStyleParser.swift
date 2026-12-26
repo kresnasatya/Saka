@@ -82,6 +82,7 @@ enum ComputedStyleParser {
         }
         style.layout.overflow = LayoutStyle.Overflow(css: take("overflow"))
         style.layout.zIndex = take("z-index").flatMap({ Int($0) })
+        style.layout.grid = gridStyle(take, units: units)
 
         // MARK: - Box
         style.box.size.width = units.length(take("width"))
@@ -184,6 +185,25 @@ enum ComputedStyleParser {
             text.direction = TextDirection(cssValue: raw)
         }
         return text
+    }
+
+    // MARK: - Grid
+
+    private static func gridStyle(_ take: (String) -> String?, units: RelativeLengths) -> GridStyle {
+        func line(_ name: String) -> GridStyle.Line {
+            return take(name).flatMap({ GridDeclaration.line($0) }) ?? .auto
+        }
+        func gap(_ name: String) -> Length? {
+            return take(name).flatMap({ units.positiveLength(GridValueScanner.normalized($0)) })
+        }
+        return GridStyle(
+            columns: take("grid-template-columns").flatMap({ TrackListParser(units: units).parse($0) }) ?? [],
+            gap: GridStyle.Gap(row: gap("row-gap"), column: gap("column-gap")),
+            place: GridStyle.Place(
+                columns: GridStyle.Lines(start: line("grid-column-start"), end: line("grid-column-end")),
+                rows: GridStyle.Lines(start: line("grid-row-start"), end: line("grid-row-end"))
+            )
+        )
     }
 
     // MARK: - Value helpers

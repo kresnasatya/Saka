@@ -15,7 +15,7 @@ enum StyleText {
 
     static let shorthands: Set<String> = Set(
         ["margin", "padding", "border", "border-width", "border-style", "border-color", "border-radius", "outline"] + sides.map({ "border-\($0)" })
-    )
+    ).union(GridDeclaration.shorthands)
 
     static let writeOnly: Set<String> = ["animation", "background", "font", "transition"]
 
@@ -32,6 +32,10 @@ enum StyleText {
             let all: [String?] = sides.map({ shorthand("border-\($0)", read) })
             return all.allSatisfy({ $0 == all[0] }) ? all[0] : nil
         case "outline": return joined(["color", "style", "width"].map({ read("outline-\($0)") }))
+        case "gap":
+            guard let row: String = read("row-gap"), let column: String = read("column-gap") else { return nil }
+            return row == column ? row : "\(row) \(column)"
+        case "grid-row", "grid-column", "grid-area": return places(GridDeclaration.longhandNames(of: name).map(read))
         case _ where shorthands.contains(name): return joined(["width", "style", "color"].map({ read("\(name)-\($0)") }))
         default: return nil
         }
@@ -40,6 +44,14 @@ enum StyleText {
     private static func joined(_ values: [String?]) -> String? {
         let known: [String] = values.compactMap({ $0 })
         return known.count == values.count ? known.joined(separator: " ") : nil
+    }
+
+    // CSS Grid 1 §8.4: an automatic line at the end may be left out.
+    private static func places(_ values: [String?]) -> String? {
+        var known: [String] = values.compactMap({ $0 })
+        guard known.count == values.count else { return nil }
+        while known.count > 1, known.last == "auto" { known.removeLast() }
+        return known.joined(separator: " / ")
     }
 
     private static func fourValues(_ values: [String?]) -> String? {
@@ -75,6 +87,7 @@ enum StyleText {
         case .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction: return value(property, in: style.text)
         case .backgroundColor, .backgroundImage, .backgroundSize, .imageRendering, .objectFit, .opacity, .mixBlendMode, .transform, .filter:
             return value(property, in: style.visual)
+        case .gridTemplateColumns, .rowGap, .columnGap, .gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd: return value(property, in: style.layout.grid)
         default: return value(property, in: style.box)
         }
     }
@@ -98,6 +111,19 @@ enum StyleText {
         case .outlineWidth: return px(box.decoration.outline.style == .none ? 0 : box.decoration.outline.width)
         case .outlineStyle: return text(box.decoration.outline.style)
         case .outlineColor: return color(box.decoration.outline.color ?? TextStyle.initial.color)
+        default: return nil
+        }
+    }
+
+    private static func value(_ property: StyleProperty, in grid: GridStyle) -> String? {
+        switch property {
+        case .gridTemplateColumns: return grid.columns.isEmpty ? "none" : grid.columns.map(text).joined(separator: " ")
+        case .rowGap: return grid.gap.row.map(length) ?? "normal"
+        case .columnGap: return grid.gap.column.map(length) ?? "normal"
+        case .gridColumnStart: return text(grid.place.columns.start)
+        case .gridColumnEnd: return text(grid.place.columns.end)
+        case .gridRowStart: return text(grid.place.rows.start)
+        case .gridRowEnd: return text(grid.place.rows.end)
         default: return nil
         }
     }
@@ -185,6 +211,30 @@ enum StyleText {
     private static func color(_ color: BrowserColor) -> String {
         let channels: String = [color.red, color.green, color.blue].map({ String(Int(($0 * 255).rounded())) }).joined(separator: ", ")
         return color.alpha == 1 ? "rgb(\(channels))" : "rgba(\(channels), \(number(color.alpha)))"
+    }
+
+    // MARK: - Grid
+
+    private static func text(_ line: GridStyle.Line) -> String {
+        switch line {
+        case .auto: return "auto"
+        case .number(let number): return String(number)
+        case .span(let count): return "span \(count)"
+        }
+    }
+
+    private static func text(_ track: TrackSize) -> String {
+        return text(track.maximum)
+    }
+
+    private static func text(_ breadth: TrackSize.Breadth) -> String {
+        switch breadth {
+        case .length(let value): return length(value)
+        case .fraction(let factor): return number(Double(factor)) + "fr"
+        case .auto: return "auto"
+        case .minContent: return "min-content"
+        case .maxContent: return "max-content"
+        }
     }
 
     // MARK: - Keywords

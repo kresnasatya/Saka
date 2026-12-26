@@ -14,7 +14,7 @@ enum DeclarationSupport {
     static func supports(_ name: String, _ value: String) -> Bool {
         if CustomProperties.isCustom(name) { return true }
         let property: String = name.lowercased()
-        guard !value.isEmpty else { return false }
+        guard !value.isEmpty, !GridDeclaration.names.contains(property) else { return false }
         if animated.contains(property) { return true }
         if let longhands: [String: String] = CSSParser.longhands(of: property, value: value) {
             return !longhands.isEmpty && longhands.allSatisfy({ supports($0.key, $0.value) })
