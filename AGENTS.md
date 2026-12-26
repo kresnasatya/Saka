@@ -1,6 +1,6 @@
 # Saka
 
-This is a project to build a browser engine with Swift programming language.
+Saka is a browser engine build from scratch with Swift programming language.
 
 ## Coding Conventions
 
@@ -23,10 +23,6 @@ This is a project to build a browser engine with Swift programming language.
   2. Comments that cite a published spec by name, level, and exact section number: W3C/CSSWG (e.g. `CSS 2.1 §9.5.2`, `CSS Backgrounds 3 §3.2`), WHATWG (`HTML §13.2.6.5`, `DOM §4.4`, `URL Standard §4.4`, `Fetch §2.2.6`), or IETF (`RFC 6265 §5.3`).
 - A spec comment must match the spec text at that section: CSS 2.1 at w3.org/TR/CSS2, CSS modules at their Editor's Draft, WHATWG at the living standard, RFCs at rfc-editor.org. It may add a short note on what Saka does because of that rule, worded as engine behaviour and never credited to the spec.
 
-## Expected Result
-
-This project is intended to be used as learning purpose to understand how to make the actual browser engine with Swift programming language. The thinking process must be experienced web browser engineer. The output of code must be high quality and must follow the **Coding Conventions** section.
-
 ## Workflow
 
 1. Work in `main` branch directly instead of separated branch.
@@ -35,7 +31,7 @@ This project is intended to be used as learning purpose to understand how to mak
 
 3. Every fix or feature starts with a test in `Tests/`. Write the failing test first, confirm it fails for the intended reason, then implement in `Sources/` until it passes. Tests are the blood contract and the simulation harness: cover the failure paths, not only the happy path. Exercise malformed input, I/O errors, cancellation, stale async results, and resource pressure where the code can encounter them. Do not implement behavior that has no test.
 
-4. Tests follow the **Domain Architecture** too. Put each test file in `Tests/SakaTests/<Domain>/`, where `<Domain>` is the `Sources/Engine/` folder that holds the code under test. That means the code that does the work, not the type the test happens to call. For example, `appendChild` tests go in `Scripting/` because `JSRuntime` does the work, even though the test calls it through `Frame`. Tests that check trace or profile output go in `Diagnostic/`. Helpers shared by tests from more than one domain go in `Tests/SakaTests/Support/`. Keep one test suite per file and name the file after the suite. If a suite tests two domains, split it. Tests for `Sources/Platform` go in `Tests/SakaTests/Platform/`, and those that only make sense on one system go in a folder named after it, such as `Platform/macOS/`.
+4. Tests must follow the **Domain Architecture**. Put each test file in `Tests/SakaTests/<Domain>/`, where `<Domain>` is the `Sources/Engine/` folder that holds the code under test. That means the code that does the work, not the type the test happens to call. For example, `appendChild` tests go in `Scripting/` because `JSRuntime` does the work, even though the test calls it through `Frame`. Tests that check trace or profile output go in `Diagnostic/`. Helpers shared by tests from more than one domain go in `Tests/SakaTests/Support/`. Keep one test suite per file and name the file after the suite. If a suite tests two domains, split it. Tests for `Sources/Platform` go in `Tests/SakaTests/Platform/`, and those that only make sense on one system go in a folder named after it, such as `Platform/macOS/`.
 
 5. When a task touches multiple files, list which files will change and why before writing any code. If there's a real design decision, present it as Option A / Option B with a recommendation and the trade-off — don't pick silently.
 
@@ -87,7 +83,3 @@ Use two options to debugging the browser engine.
 2. Use `SakaHeadless` to debug visual appearance. 
 
 For profiling conventions (Profiler, metric names, `--no-profile`, how to to read the trace) are documented in [profiling.md](./profiling.md).
-
-## Additional Information
-
-If you're using any colors that are not exist in this browser engine (BrowserColor.swift) then put those colors into the markdown file.
