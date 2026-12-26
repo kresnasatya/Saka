@@ -29,7 +29,6 @@ struct GridPage {
 
     // MARK: - Rectangles
 
-    // "x y width height" of the border box, from the content edge of the grid.
     func rect(_ id: String, in container: String = "grid") -> String {
         let origin: Rect = tree.contentRect(box(container))
         let rect: Rect = tree.selfRect(box(id))

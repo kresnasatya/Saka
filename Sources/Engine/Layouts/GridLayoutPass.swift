@@ -38,7 +38,7 @@ extension LayoutTree {
         }
     }
 
-    // CSS Display 3 §2.7: boxes made for a grid differ from the ones made for a block.
+    // CSS Grid 1 §6: a grid makes other boxes from text than a block does.
     func changesFormatting(_ id: LayoutID) -> Bool {
         guard isDirty(.inlineContent, at: id) else { return false }
         return isGridContainer(id) || childrenIDs(of: id).contains(where: { isBlock($0) && gridCell($0) != nil })

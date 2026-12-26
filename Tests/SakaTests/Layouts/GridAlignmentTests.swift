@@ -47,7 +47,7 @@ struct GridAlignmentTests {
         #expect(rect("place-items: center;", item: "width: 140px; height: 120px;", box: "height: 100px;") == "80 0 140 120")
     }
 
-    // CSS Grid 1 §7.8 starts lines at the inline start.
+    // CSS Grid 1 §8.3: columns start at the inline start edge.
     @Test(arguments: [("start", "80 0 20 10"), ("center", "40 0 20 10"), ("end", "0 0 20 10"), ("left", "0 0 20 10"), ("right", "80 0 20 10")])
     func rightToLeft(keyword: String, expected: String) {
         #expect(rect("justify-items: \(keyword); direction: rtl; width: 200px;") == expected)

@@ -12,7 +12,6 @@ import Testing
         return GridStyle.Place(columns: lines("column"), rows: lines("row"))
     }
 
-    // One string for each item: "columns from-to, rows from-to", counted from 0.
     private func areas(_ items: [String], columns: Int) -> [String] {
         return GridPlacement(items.map(place), explicitColumns: columns).areas.map({ (area: GridArea) -> String in
             "\(area.columns.lowerBound)-\(area.columns.upperBound) \(area.rows.lowerBound)-\(area.rows.upperBound)"

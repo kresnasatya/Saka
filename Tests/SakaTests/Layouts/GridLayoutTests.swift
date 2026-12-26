@@ -147,7 +147,7 @@ struct GridLayoutTests {
         #expect(page.rects("a b") == ["0 0 60 20", "72 0 528 20"])
     }
 
-    // CSS Grid 1 §7.8 starts lines at the inline start.
+    // CSS Grid 1 §8.3: columns start at the inline start edge.
     @Test func rightToLeftStartsAtTheRight() {
         let page: GridPage = GridPage("<p id=\"a\"></p><p id=\"b\"></p>", css: "p { height: 10px; } #b { width: 20px; }", box: "grid-template-columns: 30px 100px; gap: 6px; direction: rtl;")
         #expect(page.rects("a b") == ["270 0 30 10", "244 0 20 10"])
