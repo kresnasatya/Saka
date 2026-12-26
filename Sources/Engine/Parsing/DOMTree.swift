@@ -200,7 +200,7 @@ final class DOMTree {
         if isDeep || !canHaveChildren(id) {
             cloneSubtree(self, id, into: holder)
         } else if let element: ElementData = element(id) {
-            let copy: NodeID = createElement(tag: element.tag, attributes: element.attributes)
+            let copy: NodeID = createElement(tag: element.tag, list: element.list)
             setChecked(element.isChecked, of: copy)
             append(copy, to: holder)
         }
@@ -277,9 +277,13 @@ final class DOMTree {
     // MARK: - Create
 
     func createElement(tag: String, attributes: [String: String]) -> NodeID {
+        return createElement(tag: tag, list: AttributeList(attributes))
+    }
+
+    func createElement(tag: String, list: AttributeList) -> NodeID {
         let id: NodeID = store.add(
             DOMNode(
-                kind: .element(ElementData(tag: tag, attributes: attributes, isChecked: false)),
+                kind: .element(ElementData(tag: tag, list: list, isChecked: false)),
                 base: DOMBase(epoch: styleEpoch)
             )
         )
@@ -402,7 +406,15 @@ final class DOMTree {
     func setAttributes(_ attributes: [String: String], of id: NodeID) {
         mutate(id) { node in
             guard case .element(var data) = node.kind else { return }
-            data.attributes = attributes
+            data.list.replace(with: attributes)
+            node.kind = .element(data)
+        }
+    }
+
+    func setAttributeList(_ list: AttributeList, of id: NodeID) {
+        mutate(id) { node in
+            guard case .element(var data) = node.kind else { return }
+            data.list = list
             node.kind = .element(data)
         }
     }
@@ -410,7 +422,7 @@ final class DOMTree {
     func setAttribute(_ name: String, _ value: String, of id: NodeID) {
         mutate(id) { node in
             guard case .element(var data) = node.kind else { return }
-            data.attributes[name] = value
+            data.list.set(name, value)
             if name == "nonce" { data.slots.nonce = nil }
             node.kind = .element(data)
         }
@@ -419,7 +431,7 @@ final class DOMTree {
     func removeAttribute(_ name: String, of id: NodeID) {
         mutate(id) { node in
             guard case .element(var data) = node.kind else { return }
-            data.attributes[name] = nil
+            data.list.remove(name)
             if name == "nonce" { data.slots.nonce = nil }
             node.kind = .element(data)
         }
@@ -516,7 +528,7 @@ final class DOMTree {
         guard let node: DOMNode = source.node(sourceID) else { return }
         switch node.kind {
         case .element(let data):
-            let id: NodeID = createElement(tag: data.tag, attributes: data.attributes)
+            let id: NodeID = createElement(tag: data.tag, list: data.list)
             setChecked(data.isChecked, of: id)
             append(id, to: parent)
             for child in source.children(of: sourceID) {

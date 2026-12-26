@@ -2360,6 +2360,10 @@ class Frame {
                         tab?.load(resolved, in: self)
                     }
                     return
+                } else if let el = node.element, el.tag == "input", ["submit", "image"].contains(el.attributes["type"]?.lowercased()) {
+                    focusElement(el, showRing: false)
+                    if let form: ElementRef = form(around: node) { requestSubmit(form, by: el) }
+                    return
                 } else if let el = node.element, el.tag == "input" {
                     if el.attributes["type"] == "checkbox" {
                         el.isChecked.toggle()
@@ -2375,13 +2379,11 @@ class Frame {
                     return
                 } else if let el = node.element, el.tag == "button" {
                     focusElement(el, showRing: false)
-                    var cursor: DOMRef? = node
-                    while let c = cursor {
-                        if let fe = c.element, fe.tag == "form", fe.attributes["action"] != nil {
-                            submitForm(fe)
-                            return
-                        }
-                        cursor = c.parent
+                    // HTML §4.10.6: a button submits its form unless its type says otherwise.
+                    let isPlain: Bool = ["button", "reset"].contains(el.attributes["type"]?.lowercased())
+                    if !isPlain, let form: ElementRef = form(around: node) {
+                        requestSubmit(form, by: el)
+                        return
                     }
                 }
                 elt = node.flatParent
@@ -2436,51 +2438,10 @@ class Frame {
         requestAnimationFrame()
     }
 
+    // HTML §4.10.22.2 "Implicit submission"
     func enterKey() {
-        guard let f = focus else { return }
-        var cursor: DOMRef? = dom.ref(f)
-        while let c = cursor {
-            if let fe = c.element, fe.tag == "form", fe.attributes["action"] != nil {
-                submitForm(fe)
-                return
-            }
-            cursor = c.parent
-        }
-    }
-
-    private func submitForm(_ el: ElementRef) {
-        if js.dispatchEvent(type: "submit", el: el.ref) { return }
-        let inputs: [ElementRef] = treeToList(el.ref)
-            .compactMap { $0.element }
-            .filter({
-                $0.tag == "input" && $0.attributes["name"] != nil
-                    && ($0.attributes["type"] != "checkbox" || $0.isChecked)
-            })
-        let body: String = inputs.map({ input -> String in
-            let name: String =
-                input.attributes["name"]!
-                .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-            let value: String
-            if input.attributes["type"] == "checkbox" {
-                value =
-                    (input.attributes["value"] ?? "on")
-                    .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-            } else {
-                value =
-                    (input.attributes["value"] ?? "")
-                    .addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-            }
-            return "\(name)=\(value)"
-        }).joined(separator: "&")
-
-        let action: WebURL = baseURL.resolve(el.attributes["action"]!)
-        let method: String = el.attributes["method"]?.lowercased() ?? "get"
-
-        if method == "post" {
-            tab?.load(action, payload: body, in: self)
-        } else {
-            tab?.load(WebURL("\(action.toString())?\(body)"), in: self)
-        }
+        guard let focus, let form: ElementRef = form(around: dom.ref(focus)) else { return }
+        requestSubmit(form, by: nil)
     }
 
     // MARK: - Invalidation

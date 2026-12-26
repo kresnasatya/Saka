@@ -31,7 +31,7 @@ struct NodeTreeTests {
     // MARK: - Copies
 
     @Test(arguments: [
-        ("var c = b.cloneNode(true); [c === b, c.id, c.className, c.innerHTML, c.parentNode, c.isConnected, b.parentNode === a]", "false,b,c d,<i id=i>x</i>,,false,true"), ("[b.cloneNode().childNodes.length, b.cloneNode(false).id]", "0,b"),
+        ("var c = b.cloneNode(true); [c === b, c.id, c.className, c.innerHTML, c.parentNode, c.isConnected, b.parentNode === a]", #"false,b,c d,<i id="i">x</i>,,false,true"#), ("[b.cloneNode().childNodes.length, b.cloneNode(false).id]", "0,b"),
         ("[a.firstChild.cloneNode().data, document.importNode(i, true).textContent]", "one,x"), ("var f = document.createDocumentFragment(); f.append('x', i); var c = f.cloneNode(true); [c.childNodes.length, f.childNodes.length, c.nodeType]", "2,2,11"),
         ("var h = document.createElement('div'); h.attachShadow({ mode: 'open' }); [h.cloneNode(true).shadowRoot]", ""), ("try { a.attachShadow({ mode: 'open' }).cloneNode(); } catch (error) { [error.name] }", "NotSupportedError"),
     ])

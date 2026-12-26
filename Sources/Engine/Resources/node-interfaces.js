@@ -149,7 +149,7 @@ function __defineOnDocument(name, get, set) {
 }
 
 function __isTreeNode(value) {
-  return value instanceof Node && value !== __document;
+  return value instanceof Node && value !== __document && !(value instanceof Attr);
 }
 
 // DOM §4.2.3 "ensure pre-insert validity": a document has one root element and no text.

@@ -41,7 +41,7 @@ struct ShadowRootTests {
             var b = root.querySelector('b');
             [root.innerHTML, root.textContent, b === root.getElementById('inner'), b.parentNode === root, root.querySelectorAll('*').length,
               document.getElementById('inner'), document.querySelector('b'), host.querySelector('b'), host.innerHTML, host.textContent, root.getElementById('light')].map(String).join('|')
-        """) == "<b id=inner>one</b><i></i>text|onetext|true|true|2|null|null|null|<p id=light>light</p>|light|null")
+        """) == "<b id=\"inner\">one</b><i></i>text|onetext|true|true|2|null|null|null|<p id=\"light\">light</p>|light|null")
     }
 
     @Test func aNodeKnowsItsRootAndWhetherItIsInThePage() {

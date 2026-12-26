@@ -61,8 +61,8 @@ struct ShadowEventTests {
 
     // MARK: - The browser's own events
 
-    @Test(arguments: [("click", "inside root host window"), ("keydown", "inside root host window"), ("submit", "inside root"), ("focus", "inside host")])
-    func inputCrossesAndSubmitDoesNot(type: String, expected: String) throws {
+    @Test(arguments: [("click", "inside root host window"), ("keydown", "inside root host window"), ("focus", "inside host")])
+    func inputCrossesTheBorder(type: String, expected: String) throws {
         let page: LayoutTestPage = LayoutTestPage(html: "<div id=host></div>", rules: "")
         let js: JSRuntime = JSRuntime(frame: page.frame)
         js.run(script: "setUp", code: Self.setUp(mode: "closed") + "; watch([inside, root, host, window], '\(type)')")

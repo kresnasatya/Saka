@@ -101,6 +101,13 @@ class JSRuntime: @unchecked Sendable {
         return !runsDefault
     }
 
+    func dispatchSubmit(_ form: DOMRef, submitter: DOMRef?) -> Bool {
+        let handles: (form: Int, submitter: Int) = (getHandle(form), submitter.map({ getHandle($0) }) ?? -1)
+        var runsDefault: Bool = false
+        report("submit event", { runsDefault = try engine.evaluate("__dispatchSubmit(\(handles.form), \(handles.submitter))") })
+        return !runsDefault
+    }
+
     func dispatchVisibilityChange() {
         report("visibilitychange event", { try engine.run("__dispatchVisibilityChange()") })
     }
@@ -213,20 +220,6 @@ class JSRuntime: @unchecked Sendable {
                 self?.sweepNodes()
             }
         })
-    }
-
-    @MainActor
-    private func serialize(_ node: DOMRef) -> String {
-        if let text = node.text {
-            return text.text
-        }
-        if let comment: DOMCommentData = node.dom.comment(node.id) {
-            return "<!--\(comment.data)-->"
-        }
-        guard let el = node.element else { return node.children.map({ serialize($0) }).joined() }
-        let attrs: String = el.attributes.map { " \($0.key)=\($0.value)" }.joined()
-        let inner: String = el.children.map { serialize($0) }.joined()
-        return "<\(el.tag)\(attrs)>\(inner)</\(el.tag)>"
     }
 
     @MainActor
@@ -467,7 +460,7 @@ class JSRuntime: @unchecked Sendable {
                 let id = self.nodeID(handle)
             else { return "" }
             return MainActor.assumeIsolated({
-                return frame.dom.children(of: id).map({ self.serialize(frame.dom.ref($0)) }).joined()
+                return HTMLSerializer.inner(of: frame.dom.ref(id))
             })
         })
 
@@ -476,7 +469,7 @@ class JSRuntime: @unchecked Sendable {
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
             else { return "" }
-            return MainActor.assumeIsolated({ self.serialize(frame.dom.ref(id)) })
+            return MainActor.assumeIsolated({ HTMLSerializer.markup(of: frame.dom.ref(id)) })
         })
 
         engine.define("_getTextContent", {
@@ -656,6 +649,7 @@ class JSRuntime: @unchecked Sendable {
         })
 
         registerStyles()
+        registerForms()
 
         engine.define("_getLocationHref", {
             [weak self] () -> String in
@@ -733,6 +727,29 @@ class JSRuntime: @unchecked Sendable {
             requestPaint: { [weak self] in self?.frame?.setNeedsPaint() },
             displayScale: { [weak self] in self?.frame?.tab?.browser?.displayScale ?? 1 }
         ).register()
+    }
+
+    private func registerForms() {
+        engine.define("_submitForm", {
+            [weak self] (handle: Int) -> Void in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
+            MainActor.assumeIsolated({ frame.dom.ref(id).element.map({ frame.submit($0, by: nil) }) })
+        })
+        engine.define("_requestSubmit", {
+            [weak self] (handle: Int, submitter: Int) -> Void in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
+            MainActor.assumeIsolated({
+                guard frame.dom.isConnected(id), let form: ElementRef = frame.dom.ref(id).element else { return }
+                frame.requestSubmit(form, by: self.nodeID(submitter).flatMap({ frame.dom.ref($0).element }))
+            })
+        })
+        engine.define("_supportsDeclaration", { (name: String, value: String) -> Bool in DeclarationSupport.supports(name, value) })
+        engine.define("_supportsCondition", { (text: String) -> Bool in SupportsCondition.evaluate(text) ?? false })
+        engine.define("_attributeNameText", {
+            [weak self] (handle: Int) -> String in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
+            return MainActor.assumeIsolated({ frame.dom.element(id)?.list.names.joined(separator: "\n") ?? "" })
+        })
     }
 
     private func registerStyles() {

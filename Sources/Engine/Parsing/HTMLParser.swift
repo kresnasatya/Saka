@@ -156,7 +156,7 @@ class HTMLParser {
         }
         sawTag = true
         if tagName == "html" {
-            dom.setAttributes(attributes, of: dom.root)
+            dom.setAttributeList(attributes, of: dom.root)
             return
         }
         if tagName == "p" {
@@ -200,10 +200,10 @@ class HTMLParser {
             dom.append(node, to: unfinished.last!)
         } else if HTMLParser.selfClosingTags.contains(tagName) || closesItself(tag, tagName: tagName) {
             let parent: NodeID = unfinished.last!
-            let node: NodeID = dom.createElement(tag: tagName, attributes: attributes)
+            let node: NodeID = dom.createElement(tag: tagName, list: attributes)
             dom.append(node, to: parent)
         } else {
-            let node: NodeID = dom.createElement(tag: tagName, attributes: attributes)
+            let node: NodeID = dom.createElement(tag: tagName, list: attributes)
             unfinished.append(node)
         }
     }
@@ -220,7 +220,7 @@ class HTMLParser {
         return unfinished.contains(where: { HTMLParser.foreignRoots.contains(dom.tag(of: $0) ?? "") })
     }
 
-    private func getAttributes(_ raw: String) -> (String, [String: String]) {
+    private func getAttributes(_ raw: String) -> (String, AttributeList) {
         let raw: String = raw.hasSuffix("/") ? String(raw.dropLast()) : raw
         var parts: [String] = []
         var current: String = ""
@@ -243,10 +243,10 @@ class HTMLParser {
         if !current.isEmpty { parts.append(current) }
 
         guard !parts.isEmpty else {
-            return ("", [:])
+            return ("", AttributeList())
         }
         let tagName: String = parts[0].lowercased()
-        var attributes: [String: String] = [:]
+        var attributes: AttributeList = AttributeList()
         for pair in parts.dropFirst() {
             if let eqIdx = pair.firstIndex(of: "=") {
                 let key: String = String(pair[pair.startIndex..<eqIdx]).lowercased()
@@ -256,9 +256,9 @@ class HTMLParser {
                 {
                     value = String(value.dropFirst().dropLast())
                 }
-                attributes[key] = CharacterReferences.decode(value, inAttribute: true)
+                attributes.add(key, CharacterReferences.decode(value, inAttribute: true))
             } else {
-                attributes[pair.lowercased()] = ""
+                attributes.add(pair.lowercased(), "")
             }
         }
         return (tagName, attributes)

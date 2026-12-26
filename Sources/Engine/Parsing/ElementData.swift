@@ -2,9 +2,17 @@ import Foundation
 
 struct ElementData {
     var tag: String
-    var attributes: [String: String]
+    var list: AttributeList
     var isChecked: Bool
     var slots: ElementSlots = ElementSlots()
+
+    var attributes: [String: String] { list.values }
+}
+
+extension ElementData {
+    init(tag: String, attributes: [String: String], isChecked: Bool) {
+        self.init(tag: tag, list: AttributeList(attributes), isChecked: isChecked)
+    }
 }
 
 // MARK: - ElementSlots
