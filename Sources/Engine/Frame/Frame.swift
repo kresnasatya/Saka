@@ -665,7 +665,7 @@ class Frame {
             guard let el = ref.element, el.image == nil,
                 let tree: LayoutTree = ref.dom.layoutBox?.tree,
                 let layoutID: LayoutID = ref.layoutID,
-                region.contains(tree.absoluteBounds(layoutID))
+                region.contains(CommittedGeometry.read({ tree.absoluteBounds(layoutID) }))
             else {
                 remaining.append(id)
                 continue
@@ -1943,7 +1943,7 @@ class Frame {
 
         state.display.paint.isNeeded = true
         state.display.composite.isNeededForPaint = true
-        paint(window: windowForScroll())
+        CommittedGeometry.read({ paint(window: windowForScroll()) })
         commitFrame()
         return true
     }
