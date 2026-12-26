@@ -50,7 +50,6 @@ class HTMLParser {
         var text: String = ""
         var quoteChar: Character? = nil
         var inTag: Bool = false
-        var inComment: Bool = false
         var textOnlyTag: String? = nil
         var i: String.Index = body.startIndex
 
@@ -64,16 +63,6 @@ class HTMLParser {
                         addText(text)
                         text = ""
                     }
-                } else {
-                    text.append(ch)
-                    i = body.index(i, offsetBy: 1)
-                }
-            } else if inComment {
-                if body[i...].hasPrefix("-->") {
-                    inComment = false
-                    addComment(text)
-                    text = ""
-                    i = body.index(i, offsetBy: 3)
                 } else {
                     text.append(ch)
                     i = body.index(i, offsetBy: 1)
@@ -97,37 +86,25 @@ class HTMLParser {
                     text.append(ch)
                     i = body.index(i, offsetBy: 1)
                 }
-            } else {
-                if ch == "<", startsMarkup(at: i) {
-                    if body[i...].hasPrefix("<!--") {
-                        inComment = true
-                        if !text.isEmpty {
-                            addText(text)
-                            text = ""
-                        }
-                        i = body.index(i, offsetBy: 4)
-                    } else {
-                        inTag = true
-                        if !text.isEmpty {
-                            addText(text)
-                            text = ""
-                        }
-                        text = ""
-                        i = body.index(i, offsetBy: 1)
-                    }
-                } else if ch == ">" {
-                    text.append(ch)
-                    i = body.index(i, offsetBy: 1)
-                } else {
-                    text.append(ch)
-                    i = body.index(i, offsetBy: 1)
+            } else if ch == "<", let markup: Markup = markup(at: i) {
+                if !text.isEmpty {
+                    addText(text)
+                    text = ""
                 }
+                switch markup {
+                case .tag:
+                    inTag = true
+                    i = body.index(after: i)
+                case .comment(let opening, let closing):
+                    i = readComment(at: i, opening: opening, closing: closing)
+                }
+            } else {
+                text.append(ch)
+                i = body.index(after: i)
             }
         }
 
-        if inComment {
-            addComment(text)
-        } else if !inTag && !text.isEmpty {
+        if !inTag && !text.isEmpty {
             addText(text)
         }
         return finish()
@@ -145,7 +122,7 @@ class HTMLParser {
         appendText(text, to: unfinished.last!)
     }
 
-    private func addComment(_ data: String) {
+    func addComment(_ data: String, source: Substring) {
         // HTML §13.2.6.4.1-2: a comment before <html> belongs to the Document,
         // which Saka does not model, so it is dropped.
         if unfinished.count == 1, !sawTag { return }
@@ -161,7 +138,8 @@ class HTMLParser {
 
     func addTag(_ tag: String) {
         let (tagName, attributes) = getAttributes(tag)
-        if tagName.hasPrefix("!") {
+        // HTML §13.2.5.7: "</>" is dropped.
+        if tagName.isEmpty || tagName.hasPrefix("!") {
             return
         }
         sawTag = true
@@ -349,14 +327,46 @@ class HTMLParser {
         return isForeign && name != "script" ? nil : name
     }
 
+    private enum Markup {
+        case tag
+        case comment(opening: String, closing: String)
+    }
+
     // HTML §13.2.5.6: before anything else, or at the end of the page, a "<" is ordinary text.
-    private func startsMarkup(at i: String.Index) -> Bool {
+    // §13.2.5.72: only a malformed "<?", "<?xml" and "<?xml-stylesheet" are comments. Saka has no
+    // processing instructions, so it keeps every "<?" as a comment.
+    private func markup(at i: String.Index) -> Markup? {
         let next: String.Index = body.index(after: i)
-        guard next < body.endIndex else { return false }
+        guard next < body.endIndex else { return nil }
         switch body.unicodeScalars[next] {
-        case "!", "/", "?", "a"..."z", "A"..."Z": return true
-        default: return false
+        case "a"..."z", "A"..."Z": return .tag
+        case "!": return body[i...].hasPrefix("<!--") ? .comment(opening: "<!--", closing: "-->") : .tag
+        case "?": return .comment(opening: "<", closing: ">")
+        case "/": return endTagMarkup(at: body.index(after: next))
+        default: return nil
         }
+    }
+
+    // HTML §13.2.5.7: "</" before anything but a letter or ">" starts a comment, and at the end of the
+    // page it is text.
+    private func endTagMarkup(at name: String.Index) -> Markup? {
+        guard name < body.endIndex else { return nil }
+        switch body.unicodeScalars[name] {
+        case "a"..."z", "A"..."Z", ">": return .tag
+        default: return .comment(opening: "</", closing: ">")
+        }
+    }
+
+    // HTML §13.2.5.41 and §13.2.5.45: a comment that never closes runs to the end of the page.
+    private func readComment(at start: String.Index, opening: String, closing: String) -> String.Index {
+        let dataStart: String.Index = body.index(start, offsetBy: opening.count)
+        var dataEnd: String.Index = dataStart
+        while dataEnd < body.endIndex, !body[dataEnd...].hasPrefix(closing) {
+            dataEnd = body.index(after: dataEnd)
+        }
+        let end: String.Index = body.index(dataEnd, offsetBy: closing.count, limitedBy: body.endIndex) ?? body.endIndex
+        addComment(String(body[dataStart..<dataEnd]), source: body[start..<end])
+        return end
     }
 
     // HTML §13.2.5.11: the name of an end tag ends at a space, "/" or ">".

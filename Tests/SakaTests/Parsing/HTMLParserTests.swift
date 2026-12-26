@@ -126,6 +126,45 @@ struct HTMLParserTests {
         #expect(describe(p, dom) == expected)
     }
 
+    @Test(arguments: [
+        ("<p>a</ b>c</p>", ["\"a\"", "<!-- b-->", "\"c\""]),
+        ("<p>a</3>c</p>", ["\"a\"", "<!--3-->", "\"c\""]),
+        ("<p>a</'>c</p>", ["\"a\"", "<!--'-->", "\"c\""]),
+        ("<p>a</", ["\"a</\""]),
+        ("<p>a</ b", ["\"a\"", "<!-- b-->"]),
+        ("<p>a<?xml version='1.0'?>c</p>", ["\"a\"", "<!--?xml version='1.0'?-->", "\"c\""]),
+        ("<p>a<?php echo \"x\" ?>c</p>", ["\"a\"", "<!--?php echo \"x\" ?-->", "\"c\""]),
+        ("<p>a<?never closed", ["\"a\"", "<!--?never closed-->"]),
+        ("<p>a<?>c</p>", ["\"a\"", "<!--?-->", "\"c\""]),
+        ("<p>a<!---->c</p>", ["\"a\"", "<!---->", "\"c\""]),
+    ])
+    func malformedTagsBecomeCommentsUpToTheNextGreaterThan(html: String, expected: [String]) throws {
+        let dom: DOMTree = HTMLParser(body: html).parse()
+        let p: NodeID = try #require(firstElement("p", dom))
+        #expect(describe(p, dom) == expected)
+    }
+
+    @Test func anEndTagWithoutANameIsDropped() throws {
+        let dom: DOMTree = HTMLParser(body: "<p>a</>c</p>").parse()
+        let p: NodeID = try #require(firstElement("p", dom))
+        #expect(children(p, dom).map({ dom.text($0)?.text }).reduce("", { $0 + ($1 ?? "<not text>") }) == "ac")
+    }
+
+    @Test func anXMLDeclarationBeforeThePageAddsNothing() {
+        let dom: DOMTree = HTMLParser(body: "<?xml version=\"1.0\"?><!DOCTYPE html><html><body><p>x</p></body></html>").parse()
+        #expect(describe(dom.root, dom) == ["<body>"])
+    }
+
+    @Test(arguments: [
+        ("<?xml a=\"1\"?><p>x", "&lt;?xml a=\"1\"?&gt;&lt;p&gt;<b>x</b>"),
+        ("<p>a<!-- <b> -->c", "&lt;p&gt;<b>a</b>&lt;!-- &lt;b&gt; --&gt;<b>c</b>"),
+        ("a</ b></>c", "<b>a</b>&lt;/ b&gt;&lt;/&gt;<b>c</b>"),
+        ("a<!-- b", "<b>a</b>&lt;!-- b"),
+    ])
+    func highlighterShowsCommentsAsWritten(source: String, expected: String) {
+        #expect(HTMLSyntaxHighlighter(body: source).highlight() == "<pre>\(expected)</pre>")
+    }
+
     @Test func highlighterKeepsLessThanInText() {
         let html: String = HTMLSyntaxHighlighter(body: "<p>1 < 2</p>").highlight()
         #expect(html == "<pre>&lt;p&gt;<b>1 &lt; 2</b>&lt;/p&gt;</pre>")
