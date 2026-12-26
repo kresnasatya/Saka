@@ -101,6 +101,10 @@ class JSRuntime: @unchecked Sendable {
         return !runsDefault
     }
 
+    func dispatchVisibilityChange() {
+        report("visibilitychange event", { try engine.run("__dispatchVisibilityChange()") })
+    }
+
     func dispatchMessage(_ message: WindowMessage) {
         engine.setGlobal("__message", message.scriptValue)
         report("message event", { try engine.run("__dispatchMessage(__message)") })
@@ -549,6 +553,7 @@ class JSRuntime: @unchecked Sendable {
         })
 
         registerNodeEdits()
+        registerGeometry()
 
         engine.define("_requestAnimationFrame", {
             [weak self] () -> Void in
@@ -740,6 +745,31 @@ class JSRuntime: @unchecked Sendable {
             requestPaint: { [weak self] in self?.frame?.setNeedsPaint() },
             displayScale: { [weak self] in self?.frame?.tab?.browser?.displayScale ?? 1 }
         ).register()
+    }
+
+    private func registerGeometry() {
+        engine.define("_boundingRect", {
+            [weak self] (handle: Int) -> [Double] in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [0, 0, 0, 0] }
+            return MainActor.assumeIsolated({
+                guard let rect: Rect = frame.boundingRect(of: id) else { return [0, 0, 0, 0] }
+                return [Double(rect.left), Double(rect.top), Double(rect.right - rect.left), Double(rect.bottom - rect.top)]
+            })
+        })
+
+        engine.define("_windowGeometry", {
+            [weak self] () -> [Double] in
+            guard let self, let frame = self.frame else { return [0, 0, 0, 0] }
+            return MainActor.assumeIsolated({
+                let size: Size = frame.windowSize
+                return [Double(size.width).rounded(.down), Double(size.height).rounded(.down), 0, Double(frame.scroll)]
+            })
+        })
+
+        engine.define("_isPageVisible", {
+            [weak self] () -> Bool in
+            return MainActor.assumeIsolated({ self?.frame?.tab?.isVisible ?? false })
+        })
     }
 
     private func registerNodeEdits() {

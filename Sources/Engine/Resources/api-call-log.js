@@ -27,7 +27,7 @@ var __startCallLog = (function () {
     if (Array.isArray(value)) return "Array(" + value.length + ")";
     if (value instanceof Node && Object.prototype.hasOwnProperty.call(value, "handle")) {
       var tag = _tagName(value.handle);
-      return tag ? "<" + tag + ">" : "#text";
+      return tag ? "<" + tag + ">" : _nodeKind(value.handle);
     }
     return "object";
   }
@@ -117,7 +117,7 @@ var __startCallLog = (function () {
       ["canvas", CanvasRenderingContext2D], ["encoder", TextEncoder], ["decoder", TextDecoder], ["classList", DOMTokenList], ["blob", Blob], ["url", URL], ["params", URLSearchParams],
       ["worker", Worker], ["stream", ReadableStream], ["reader", ReadableStreamDefaultReader],
       ["writable", WritableStream], ["writer", WritableStreamDefaultWriter], ["controller", AbortController], ["signal", AbortSignal],
-      ["performanceObserver", PerformanceObserver], ["observedEntries", PerformanceObserverEntryList]].forEach(function (pair) {
+      ["performanceObserver", PerformanceObserver], ["observedEntries", PerformanceObserverEntryList], ["rect", DOMRectReadOnly]].forEach(function (pair) {
       watch(pair[1].prototype, named(pair[0]));
     });
     watch(URL, named("URL"));

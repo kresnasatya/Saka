@@ -24,8 +24,8 @@ extension Optional: ScriptResult where Wrapped == String {
     var scriptValue: ScriptValue { map({ .string($0) }) ?? .undefined }
 }
 
-extension Array: ScriptResult where Element == Int {
-    var scriptValue: ScriptValue { .numbers(map({ Double($0) })) }
+extension Array: ScriptResult where Element: ScriptNumber {
+    var scriptValue: ScriptValue { .numbers(map({ $0.scriptDouble })) }
 }
 
 extension Dictionary: ScriptResult where Key == String, Value: ScriptResult {

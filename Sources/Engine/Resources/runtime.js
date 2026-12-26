@@ -325,6 +325,14 @@ __defineOn([Node], "parentNode", {
   },
 });
 
+// DOM §4.4
+__defineOn([Node], "parentElement", {
+  get: function () {
+    var parent = this.parentNode;
+    return parent instanceof Element ? parent : null;
+  },
+});
+
 __defineOn([Node], "firstChild", {
   get: function () {
     return __nodeOrNull(_firstChild(this.handle));

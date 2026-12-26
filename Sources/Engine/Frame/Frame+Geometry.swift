@@ -1,0 +1,83 @@
+import Foundation
+
+// MARK: - Frame geometry
+
+extension Frame {
+    // CSSOM View §4: in CSS pixels, with the scrollbar.
+    var windowSize: Size {
+        parentFrame?.settleLayout()
+        return Size(width: frameWidth, height: frameHeight)
+    }
+
+    // CSSOM View §6 "getBoundingClientRect()": all rectangles without an area are left out, if there are others.
+    func boundingRect(of node: NodeID) -> Rect? {
+        guard dom.isConnected(node) else { return nil }
+        settleLayout()
+        guard let tree: LayoutTree = document else { return nil }
+        let rects: [Rect] = tree.boxRects(of: dom.ref(node))
+        let sized: [Rect] = rects.filter({ $0.right > $0.left && $0.bottom > $0.top })
+        guard let first: Rect = sized.first ?? rects.first else { return nil }
+        let offset: Point = tree.shownOffset(of: dom.ref(node))
+        return sized.dropFirst().reduce(first, { $0.union($1) }).translated(dx: offset.x, dy: offset.y - scroll)
+    }
+}
+
+// MARK: - LayoutTree geometry
+
+@MainActor
+private extension LayoutTree {
+    func boxRects(of node: DOMRef) -> [Rect] {
+        guard let id: LayoutID = primaryLayout(for: node.id), !isText(id) else { return inlineRects(of: node) }
+        guard case .document = kind(id) else { return [selfRect(id)] }
+        return childrenIDs(of: id).first.map({ [selfRect($0)] }) ?? []
+    }
+
+    func inlineRects(of node: DOMRef) -> [Rect] {
+        guard let block: LayoutID = LayoutInvalidation.nearestBlock(node)?.id else { return [] }
+        let inside: Set<NodeID> = Set(flatTreeToList(node).map({ $0.id }))
+        return treeToList(self, block).flatMap({ (id: LayoutID) -> [Rect] in
+            guard isLine(id) else { return inside.contains(domID(of: id)) && !isText(id) ? [selfRect(id)] : [] }
+            return textRects(in: id, of: inside)
+                + self[line: id].inlineBoxes.fragments
+                .filter({ inside.contains($0.dom) })
+                .map({ $0.rect.translated(dx: x(id), dy: y(id)) })
+        })
+    }
+
+    private func textRects(in line: LayoutID, of nodes: Set<NodeID>) -> [Rect] {
+        guard let boxes: [InlineBox] = currentInlineBoxes(line) else {
+            return childrenIDs(of: line)
+                .filter({ isText($0) && nodes.contains(domID(of: $0)) })
+                .map({ withoutTrailingSpace(selfRect($0), font: font($0)) })
+        }
+        return boxes.filter({ nodes.contains($0.dom) }).map({ (box: InlineBox) -> Rect in
+            let top: CGFloat = y(line) + box.geometry.y
+            let rect: Rect = Rect(
+                left: box.geometry.x,
+                top: top,
+                right: box.geometry.x + box.geometry.width,
+                bottom: top + box.text.font.linespace
+            )
+            return withoutTrailingSpace(rect, font: box.text.font)
+        })
+    }
+
+    private func withoutTrailingSpace(_ rect: Rect, font: BrowserFont) -> Rect {
+        return Rect(left: rect.left, top: rect.top, right: max(rect.left, rect.right - font.spaceWidth), bottom: rect.bottom)
+    }
+
+    func shownOffset(of node: DOMRef) -> Point {
+        var offset: Point = Point(x: 0, y: 0)
+        var current: DOMRef? = node
+        while let step: DOMRef = current {
+            if let translation: Point = step.style.computed.visual.effects.translation {
+                offset = Point(x: offset.x + translation.x, y: offset.y + translation.y)
+            }
+            if step.id != node.id, let id: LayoutID = primaryLayout(for: step.id), isBlock(id) {
+                offset = Point(x: offset.x, y: offset.y - blockScrollOffset(id))
+            }
+            current = step.flatParent
+        }
+        return offset
+    }
+}

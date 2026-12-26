@@ -6,10 +6,18 @@ public class Browser {
     public var tabs: [BrowserTab] = [] {
         willSet { onWillChange?() }
     }
+    public var isWindowVisible: Bool = true {
+        didSet {
+            guard isWindowVisible != oldValue else { return }
+            activeTab?.visibilityChanged()
+        }
+    }
     public private(set) var activeTab: BrowserTab? {
         willSet { onWillChange?() }
         didSet {
             guard activeTab !== oldValue else { return }
+            oldValue?.visibilityChanged()
+            activeTab?.visibilityChanged()
             showCursor(of: activeTab)
         }
     }

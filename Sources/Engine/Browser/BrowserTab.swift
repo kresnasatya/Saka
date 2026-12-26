@@ -582,6 +582,18 @@ public class BrowserTab: Identifiable {
         focusedFrame.enterKey()
     }
 
+    // HTML §6.2 "Page visibility"
+    var isVisible: Bool {
+        guard let browser: Browser else { return false }
+        return browser.isWindowVisible && browser.activeTab === self
+    }
+
+    func visibilityChanged() {
+        for frame: Frame in allFrames where frame.js != nil {
+            frame.js.dispatchVisibilityChange()
+        }
+    }
+
     func zoomBy(_ increment: Bool) {
         rootFrame.zoomBy(increment)
     }

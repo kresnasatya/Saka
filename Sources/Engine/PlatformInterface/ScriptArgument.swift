@@ -60,6 +60,7 @@ extension Array: ScriptArgument where Element: ScriptNumber {
 
 protocol ScriptNumber: ScriptArgument {
     init(scriptNumber: Double)
+    var scriptDouble: Double { get }
 }
 
 extension ScriptNumber {
@@ -75,12 +76,16 @@ extension ScriptNumber {
 }
 
 extension Double: ScriptNumber {
+    var scriptDouble: Double { self }
+
     init(scriptNumber: Double) {
         self = scriptNumber
     }
 }
 
 extension Int: ScriptNumber {
+    var scriptDouble: Double { Double(self) }
+
     init(scriptNumber: Double) {
         if let exact: Int = Int(exactly: scriptNumber.rounded(.towardZero)) {
             self = exact

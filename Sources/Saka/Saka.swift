@@ -95,6 +95,10 @@ public struct BrowserView: View {
                 window.contentMinSize = NSSize(width: 320, height: 240)
             }
         )
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { (notification: Notification) in
+            guard let window: NSWindow = notification.object as? NSWindow, window === browserWindow else { return }
+            app.isWindowVisible = window.occlusionState.contains(.visible)
+        }
         .onAppear {
             NSEvent.addLocalMonitorForEvents(
                 matching: .keyDown,

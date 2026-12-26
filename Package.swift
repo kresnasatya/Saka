@@ -50,6 +50,8 @@ let package = Package(
                 .process("Resources/runtime.js"),
                 .process("Resources/node-edits.js"),
                 .process("Resources/shadow-root.js"),
+                .process("Resources/geometry.js"),
+                .process("Resources/page-geometry.js"),
                 .process("Resources/message-ports.js"),
                 .process("Resources/structured-data.js"),
                 .process("Resources/text-encoding.js"),

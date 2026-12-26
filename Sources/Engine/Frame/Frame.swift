@@ -1137,7 +1137,7 @@ class Frame {
         return layoutInFlight && (!layoutJobMovesViewportOnly || layoutInFlightDirty)
     }
 
-    func render() {
+    func render(inBackground: Bool = true) {
         if !state.document.sheets.pending.counters.isEmpty {
             browser?.measure.counter("style.invalidation", state.document.sheets.pending.counters)
             state.document.sheets.pending.counters.removeAll(keepingCapacity: true)
@@ -1295,7 +1295,7 @@ class Frame {
             state.layout.tree.forced = false
         }
 
-        if state.layout.tree.isDirty, browser?.usesAsyncLayout == true {
+        if inBackground, state.layout.tree.isDirty, browser?.usesAsyncLayout == true {
             if !layoutInFlight {
                 startAsyncLayout(stylesDirty: stylesDirty, viewportStyle: viewportStyle)
             }
@@ -1801,6 +1801,27 @@ class Frame {
         styleSnapshotCache = nil
         transformedNodes = transformedNodes.filter({ dom.contains($0) })
         state.document.resources.images.lazy.removeAll(where: { !dom.contains($0) })
+    }
+
+    // CSSOM View §6: a script that asks for a size gets the one its latest changes lead to.
+    func settleLayout() {
+        parentFrame?.settleLayout()
+        let isStale: Bool = nodes.style.isDirty || nodes.style.hasDirtyDescendant || state.layout.tree.isDirty
+            || viewportGeometryPending || state.document.sheets.pending.byViewport
+        guard isStale || layoutInFlight else { return }
+        if layoutInFlight { abandonBackgroundLayout() }
+        render(inBackground: false)
+    }
+
+    private func abandonBackgroundLayout() {
+        layoutInFlight = false
+        layoutInFlightDirty = false
+        layoutJobKey = nil
+        layoutJobID &+= 1
+        state.layout.tree.box = nil
+        dom.layoutBox = nil
+        state.layout.tree.isDirty = true
+        state.layout.tree.forced = true
     }
 
     func startPendingLayout() {
