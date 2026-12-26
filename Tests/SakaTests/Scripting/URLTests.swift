@@ -42,6 +42,30 @@ struct URLTests {
         #expect(result == "true|true")
     }
 
+    @Test(arguments: [
+        "'https://'", "'http://'", "'https:///'", "'https://?q'", "'https://#top'", "'https://:443/a'",
+        "'https://', 'https://example.com/'", "'//', 'https://example.com/'", "'/a', 'https://'",
+    ])
+    func anAddressWithoutAHostThrowsTypeError(arguments: String) {
+        let js: JSRuntime = makeRuntime()
+        let result: String? = js.evaluate("""
+            var outcome;
+            try { outcome = new URL(\(arguments)).href; } catch (e) { outcome = String(e instanceof TypeError); }
+            outcome
+        """)
+        #expect(result == "true")
+    }
+
+    @Test(arguments: [
+        ("file:///tmp/a.html", "file:///tmp/a.html"), ("about:blank", "about:blank"), ("data:text/plain,x", "data:text/plain,x"),
+        ("https:///example.com/a", "https://example.com/a"), ("https://example.com?q", "https://example.com/?q"),
+    ])
+    func addressesThatNeedNoHostOrHaveOneAreStillAccepted(input: String, expected: String) {
+        let js: JSRuntime = makeRuntime()
+        let result: String? = js.evaluate("new URL('\(input)').href")
+        #expect(result == expected)
+    }
+
     @Test func turbopackCanSubclassAndCopyAURL() {
         let js: JSRuntime = makeRuntime()
         let result: String? = js.evaluate("""

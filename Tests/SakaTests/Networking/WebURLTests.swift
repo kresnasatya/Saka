@@ -55,6 +55,21 @@ import Testing
         #expect(url.toString() == "http://[2001:db8::1]:8080/a")
     }
 
+    @Test(arguments: [
+        ("https://example.com?q=/a", "example.com", "/?q=/a", nil),
+        ("https://example.com#top/a", "example.com", "/", "top/a"),
+        ("https://example.com:8080?q", "example.com", "/?q", nil),
+        ("https:///example.com/a", "example.com", "/a", nil),
+        ("https://?q", "", "/?q", nil),
+        ("file:///tmp/a.html", "", "/tmp/a.html", nil),
+    ] as [(String, String, String, String?)])
+    func theHostEndsWhereThePathQueryOrFragmentStarts(input: String, host: String, path: String, fragment: String?) {
+        let url: WebURL = WebURL(input)
+        #expect(url.host == host)
+        #expect(url.path == path)
+        #expect(url.fragment == fragment)
+    }
+
     @Test func missingPathDefaultsToSlash() {
         let url = WebURL("https://example.com")
         #expect(url.path == "/")
@@ -174,7 +189,7 @@ import Testing
         #expect(request.url.absoluteString == "https://example.com/x?" + expected)
     }
 
-    @Test(arguments: ["https://a b/", "https:///x"])
+    @Test(arguments: ["https://a b/", "https://:443/x"])
     func anImpossibleHostIsAnErrorNotACrash(address: String) async {
         await #expect(throws: URLError.self) { try await WebURL(address).makeHTTPRequest(.get, referrer: nil) }
     }

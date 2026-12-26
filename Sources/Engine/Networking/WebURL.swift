@@ -91,19 +91,22 @@ public class WebURL: @unchecked Sendable {
         }
         scheme = parsedScheme
 
-        var rest: String = String(rawURL[schemeRange.upperBound...])
-        if !rest.contains("/") {
-            rest += "/"
+        // URL Standard §4.4 "special authority ignore slashes state": extra slashes before the host of
+        // a web address do not count. A file address has no host, so there they start the path.
+        var rest: Substring = rawURL[schemeRange.upperBound...]
+        if scheme != "file" {
+            rest = rest.drop(while: { $0 == "/" })
         }
 
-        let slashIdx: String.Index = rest.firstIndex(of: "/")!
-        var hostPart: String = String(rest[rest.startIndex..<slashIdx])
-        let pathPart: String = String(rest[slashIdx...])
+        // URL Standard §4.4 "authority state": the host ends at "/", "?" or "#".
+        let hostEnd: String.Index = rest.firstIndex(where: { $0 == "/" || $0 == "?" || $0 == "#" }) ?? rest.endIndex
+        var hostPart: String = String(rest[..<hostEnd])
+        let pathPart: String = (rest[hostEnd...].hasPrefix("/") ? "" : "/") + rest[hostEnd...]
         if let hashIdx = pathPart.firstIndex(of: "#") {
             path = String(pathPart[pathPart.startIndex..<hashIdx])
             fragment = String(pathPart[pathPart.index(after: hashIdx)...])
         } else {
-            path = pathPart.isEmpty ? "/" : pathPart
+            path = pathPart
         }
 
         var defaultPort: Int = scheme == "https" ? 443 : (scheme == "http" ? 80 : 0)

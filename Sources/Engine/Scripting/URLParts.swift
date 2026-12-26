@@ -33,12 +33,18 @@ enum URLParts {
         if base.isEmpty || hasScheme(input) { return loadable(input) }
         guard let baseURL: WebURL = loadable(base) else { return nil }
         let resolved: WebURL = baseURL.resolve(input)
-        return resolved.scheme == "about" ? nil : resolved
+        return resolved.scheme == "about" || lacksHost(resolved) ? nil : resolved
     }
 
     private static func loadable(_ input: String) -> WebURL? {
         let url: WebURL = WebURL(input)
-        return url.scheme == "about" && !input.hasPrefix("about:") ? nil : url
+        if url.scheme == "about" && !input.hasPrefix("about:") { return nil }
+        return lacksHost(url) ? nil : url
+    }
+
+    // URL Standard §4.4 "host state": a web address without a host is a failure.
+    private static func lacksHost(_ url: WebURL) -> Bool {
+        return url.host.isEmpty && (url.scheme == "http" || url.scheme == "https")
     }
 
     // URL Standard §4.4 "scheme start state" and "scheme state": an ASCII letter, then
