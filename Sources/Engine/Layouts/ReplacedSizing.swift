@@ -1,8 +1,8 @@
 import Foundation
 
-// MARK: - ImageSizing
+// MARK: - ReplacedSizing
 
-struct ImageSizing {
+struct ReplacedSizing {
     let metrics: EmbedMetrics
     let containingWidth: CGFloat
     let zoom: CGFloat
@@ -22,6 +22,18 @@ struct ImageSizing {
         if let limit: CGFloat = contentWidth(style.constraints.maxWidth) { width = min(width, limit) }
         if let specifiedHeight: CGFloat { return Size(width: width, height: specifiedHeight) }
         return Size(width: width, height: ratio.map({ CGFloat($0.height(forWidth: Double(width))) }) ?? width)
+    }
+
+    // CSS 2.1 §10.3.2 and §10.6.2: the CSS width and height come first. What the element itself asks for is used where one of them is auto.
+    func usedSize(insteadOf own: (width: CGFloat, height: CGFloat)) -> Size {
+        let ratio: AspectRatio? = style.constraints.aspectRatio
+        let specifiedWidth: CGFloat? = contentWidth(style.width)
+        let specifiedHeight: CGFloat? = contentHeight(style.height)
+        let fromHeight: CGFloat? = specifiedHeight.flatMap({ (height: CGFloat) in ratio.map({ CGFloat($0.width(forHeight: Double(height))) }) })
+        var width: CGFloat = specifiedWidth ?? fromHeight ?? own.width
+        if let limit: CGFloat = contentWidth(style.constraints.maxWidth) { width = min(width, limit) }
+        let fromWidth: CGFloat? = specifiedWidth == nil ? nil : ratio.map({ CGFloat($0.height(forWidth: Double(width))) })
+        return Size(width: width, height: specifiedHeight ?? fromWidth ?? own.height)
     }
 
     private var style: BoxStyle.Size { metrics.style.box.size }

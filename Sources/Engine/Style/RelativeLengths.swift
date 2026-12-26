@@ -13,6 +13,8 @@ struct RelativeLengths {
 
     func px(_ raw: String?) -> CGFloat? {
         guard let raw else { return nil }
+        // CSS Values 4 §6: a zero length may leave out its unit.
+        if Double(raw) == 0 { return 0 }
         if raw.hasSuffix("rem") {
             guard let value = Double(raw.dropLast(3)) else { return nil }
             return CGFloat(value) * document.rootFontSize

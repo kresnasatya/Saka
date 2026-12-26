@@ -84,7 +84,7 @@ extension LayoutTree {
         layoutEmbedCommon(id)
         guard sizeDirty else { return }
         guard let el = domView(id).element else { return }
-        let size: Size = ImageSizing(
+        let size: Size = ReplacedSizing(
             metrics: EmbedMetrics(el),
             containingWidth: embedContainingWidth(id),
             zoom: zoom(id),
@@ -286,12 +286,12 @@ extension LayoutTree {
         guard let el = domView(id).element else { return }
 
         let metrics: EmbedMetrics = EmbedMetrics(el)
-        let size: (width: CGFloat, height: CGFloat) = replacedUsedSize(
-            iframeDisplaySize(metrics),
+        let size: Size = iframeUsedSize(ReplacedSizing(
             metrics: metrics,
+            containingWidth: embedContainingWidth(id),
             zoom: zoom(id),
             edges: embedEdges(id)
-        )
+        ))
         setField(.width, size.width, for: id)
         setField(.height, size.height, for: id)
         embedSetAscentFromHeight(id)
@@ -384,7 +384,7 @@ extension LayoutTree {
         let content: CGFloat
         switch node.tag {
         case "img":
-            let sizing: ImageSizing = ImageSizing(metrics: metrics, containingWidth: available, zoom: zoom, edges: edges)
+            let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containingWidth: available, zoom: zoom, edges: edges)
             return sizing.usedSize.width + edges.horizontal
         case "input":
             content = node.attributes["type"] == "checkbox"
@@ -397,7 +397,8 @@ extension LayoutTree {
                 available: available - edges.horizontal
             )
         case "iframe":
-            content = iframeDisplaySize(metrics).width * zoom
+            let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containingWidth: available, zoom: zoom, edges: edges)
+            return iframeUsedSize(sizing).width + edges.horizontal
         case "canvas":
             content = canvasContentSize(attributes: node.attributes).width * zoom
         default:
@@ -416,7 +417,7 @@ extension LayoutTree {
         let metrics: EmbedMetrics = EmbedMetrics(node)
         switch node.tag {
         case "img":
-            let size: Size = ImageSizing(
+            let size: Size = ReplacedSizing(
                 metrics: metrics,
                 containingWidth: width(block),
                 zoom: embedZoom,
@@ -428,12 +429,12 @@ extension LayoutTree {
         case "button":
             return InlineExtent(ascent: font.ascent + edges.top, descent: font.descent + edges.bottom)
         case "iframe":
-            let size: (width: CGFloat, height: CGFloat) = replacedUsedSize(
-                iframeDisplaySize(metrics),
+            let size: Size = iframeUsedSize(ReplacedSizing(
                 metrics: metrics,
+                containingWidth: width(block),
                 zoom: embedZoom,
                 edges: edges
-            )
+            ))
             return InlineExtent(ascent: size.height + edges.vertical, descent: 0)
         case "canvas":
             let size: (width: CGFloat, height: CGFloat) = replacedUsedSize(
@@ -467,6 +468,16 @@ func replacedUsedSize(
 
 let iframeDefaultWidthPx: CGFloat = 300
 let iframeDefaultHeightPx: CGFloat = 150
+
+func iframeUsedSize(_ sizing: ReplacedSizing) -> Size {
+    let own: (width: CGFloat, height: CGFloat) = replacedUsedSize(
+        iframeDisplaySize(sizing.metrics),
+        metrics: sizing.metrics,
+        zoom: sizing.zoom,
+        edges: sizing.edges
+    )
+    return sizing.usedSize(insteadOf: own)
+}
 
 func iframeDisplaySize(_ metrics: EmbedMetrics) -> (width: CGFloat, height: CGFloat) {
     let ratio: AspectRatio? = metrics.style.box.size.constraints.aspectRatio
