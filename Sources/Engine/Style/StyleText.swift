@@ -10,7 +10,7 @@ enum StyleText {
     static let longhands: [String] = (
         StyleProperty.allCases.map({ $0.cssName }).filter({ !shorthands.contains($0) })
             + sides.flatMap({ (side: String) -> [String] in ["width", "style", "color"].map({ "border-\(side)-\($0)" }) })
-            + corners.map({ "border-\($0)-radius" }) + ["cursor", "overflow-x", "overflow-y"]
+            + corners.map({ "border-\($0)-radius" }) + ["cursor", "overflow-x", "overflow-y", "pointer-events"]
     ).sorted()
 
     static let shorthands: Set<String> = Set(

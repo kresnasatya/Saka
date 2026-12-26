@@ -35,33 +35,38 @@ extension LayoutTree {
         }
 
         if let boxes {
-            for box in boxes.reversed() where inputs.style(box.dom).text.isVisible {
+            for box in boxes.reversed() {
                 let rect: Rect = Rect(
                     left: box.geometry.x,
                     top: self.y(id) + box.geometry.y,
                     right: box.geometry.x + box.geometry.width,
                     bottom: self.y(id) + box.geometry.y + box.text.font.linespace
                 )
-                if rect.containsPoint(x, y) {
+                if rect.containsPoint(x, y), canBeHit(box.dom) {
                     return LayoutHit(layout: id, dom: box.dom)
                 }
             }
         }
 
         if isLine(id) {
-            for fragment in self[line: id].inlineBoxes.fragments where inputs.style(fragment.dom).text.isVisible {
+            for fragment in self[line: id].inlineBoxes.fragments {
                 let rect: Rect = fragment.rect.translated(dx: self.x(id), dy: self.y(id))
-                if rect.containsPoint(x, y) {
+                if rect.containsPoint(x, y), canBeHit(fragment.dom) {
                     return LayoutHit(layout: id, dom: fragment.dom)
                 }
             }
         }
 
-        if inputs.style(domID(of: id)).text.isVisible, selfRect(id).containsPoint(x, y) {
+        if selfRect(id).containsPoint(x, y), canBeHit(domID(of: id)) {
             return LayoutHit(layout: id, dom: domID(of: id))
         }
 
         return nil
+    }
+
+    @MainActor
+    private func canBeHit(_ node: NodeID) -> Bool {
+        return inputs.style(node).text.isVisible && PointerEvents.used(by: node, in: dom) == .auto
     }
 
     @MainActor

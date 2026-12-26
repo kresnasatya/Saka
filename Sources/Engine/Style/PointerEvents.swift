@@ -1,0 +1,28 @@
+// MARK: - PointerEvents
+
+// CSS UI 4 §6.2 and SVG 2 §15.6: the other values choose parts of a shape, which Saka does not
+// draw as boxes, so they count as auto.
+enum PointerEvents: String {
+    case auto
+    case none
+
+    private init?(css: String) {
+        switch css.lowercased() {
+        case "none": self = .none
+        case "inherit", "unset": return nil
+        case "auto", "initial", "visiblepainted", "visiblefill", "visiblestroke", "visible", "painted", "fill", "stroke", "bounding-box", "all": self = .auto
+        default: return nil
+        }
+    }
+
+    // CSS UI 4 §6.2: inherited, with the initial value auto.
+    @MainActor
+    static func used(by node: NodeID, in dom: DOMTree) -> PointerEvents {
+        var current: NodeID? = node
+        while let id: NodeID = current {
+            if let raw: String = dom.style(of: id).unknownValue("pointer-events"), let value: PointerEvents = PointerEvents(css: raw) { return value }
+            current = dom.flatParent(of: id)
+        }
+        return .auto
+    }
+}

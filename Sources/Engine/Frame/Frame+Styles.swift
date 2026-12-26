@@ -11,6 +11,7 @@ extension Frame {
         let fields: StyleFields = dom.style(of: node)
         switch name {
         case "cursor": return cursorText(of: node)
+        case "pointer-events": return PointerEvents.used(by: node, in: dom).rawValue
         case "width", "height": return usedSize(name, of: node) ?? StyleText.value(name, in: fields.computed) ?? ""
         case "background-image":
             return fields.computed.visual.background.image.map({ "url(\"\(baseURL.resolve($0).toString())\")" }) ?? "none"
