@@ -18,13 +18,13 @@ struct OuterDisplayTests {
     // the box itself must still start on its own line, not flow inline with its neighbours.
     @Test func blockLevelDisplaysAreBlocks() throws {
         for value in ["flex", "grid", "flow-root", "list-item", "table"] {
-            #expect(try display(value) == .block, "display: \(value)")
+            #expect(try display(value).isBlockLevel, "display: \(value)")
         }
     }
 
     @Test func inlineLevelDisplaysStayOffTheBlockPath() throws {
         for value in ["inline-flex", "inline-block", "inline-grid"] {
-            #expect(try display(value) != .block, "display: \(value)")
+            #expect(try !display(value).isBlockLevel, "display: \(value)")
         }
     }
 }

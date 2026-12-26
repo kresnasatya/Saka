@@ -34,6 +34,7 @@ private func applyStyle(
 
     let direct: Bool = cascade.scope.map({ $0.matches(node) }) ?? true
     let applies: Bool = force || direct || node.style.isDirty
+    let wasGrid: Bool = node.style.computed.layout.display == .grid
     var inheritsChange: Bool = false
     let oldCustom: CustomProperties = node.style.customProperties
     let oldRootFontSize: CGFloat? = node.flatParent == nil ? node.style.computed.text.font.size : nil
@@ -77,6 +78,9 @@ private func applyStyle(
             inheritsChange = old.text != node.style.computed.text
         }
         inheritsChange = inheritsChange || oldCustom != node.style.customProperties
+    }
+    if wasGrid != (node.style.computed.layout.display == .grid) {
+        for child in node.flatChildren { child.style.markAll() }
     }
     if let oldRootFontSize {
         let rootFontSize: CGFloat = node.style.computed.text.font.size
@@ -171,6 +175,11 @@ private func applyNodeStyle(
             } else if hides {
                 newStyle["overflow"] = "hidden"
             }
+        }
+
+        // CSS Grid 1 §6.1: the items of a grid are blockified. A line break is not an item.
+        if let tag: String = node.element?.tag, tag != "br", node.flatParent?.style.computed.layout.display == .grid {
+            newStyle["display"] = LayoutStyle.Display.blockified(newStyle["display"])
         }
 
         let textDeclarations: [String: String]? = usesVariables

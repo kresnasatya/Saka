@@ -758,11 +758,11 @@ extension LayoutTree {
             built: current,
             previous: lastFlowChild(id, in: current)
         )
-        let startsInline: Bool = first.style.computed.layout.display != .block
+        let startsInline: Bool = !first.style.computed.layout.display.isBlockLevel
         if startsInline, let lastID: LayoutID = state.built.last {
             let extras: [LayoutDOMView] = blockExtraNodes(lastID)
             if !extras.isEmpty,
-                extras.allSatisfy({ $0.style.computed.layout.display != .block })
+                extras.allSatisfy({ !$0.style.computed.layout.display.isBlockLevel })
             {
                 state.built.removeLast()
                 state.inlineRun = extras
@@ -843,7 +843,7 @@ extension LayoutTree {
             return current
         }
 
-        let startsInline: Bool = first.style.computed.layout.display != .block
+        let startsInline: Bool = !first.style.computed.layout.display.isBlockLevel
         if startsInline, index > 0 {
             let previous: LayoutID = current[index - 1]
             if hasExtraNodes(previous) {
@@ -920,7 +920,7 @@ extension LayoutTree {
                 continue
             }
             let joinsRun: Bool = inputs.isFloat(child.id) && !state.inlineRun.isEmpty
-            let isBlock: Bool = child.style.computed.layout.display == .block && !joinsRun
+            let isBlock: Bool = child.style.computed.layout.display.isBlockLevel && !joinsRun
             if isBlock {
                 if let el = child.element, el.tag == "h6" {
                     flushInlineRun(id, &state, pool: &pool)

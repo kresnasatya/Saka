@@ -22,15 +22,33 @@ extension LayoutStyle {
     enum Display: Hashable {
         case inline
         case block
+        case grid
         case none
         case other(String)
+
+        var isBlockLevel: Bool {
+            return self == .block || self == .grid
+        }
+
+        // CSS Display 3 §2.7: a blockified box is block-level on the outside and keeps its inside
+        // layout. A value without a box of its own stays.
+        static func blockified(_ css: String?) -> String {
+            switch css {
+            case nil, "inline", "inline-block": return "block"
+            case "inline-flex": return "flex"
+            case "inline-grid": return "grid"
+            case "inline-table": return "table"
+            case let value?: return value
+            }
+        }
 
         // CSS Display 3 §2.2 and §2.3: a value that names only the inside layout (flex,
         // grid, flow-root, table) or list-item is block-level on the outside. Saka lays
         // the children out as normal blocks, but the box still starts on its own line.
         init(css: String?) {
             switch css {
-            case "block", "flex", "grid", "flow-root", "list-item", "table": self = .block
+            case "block", "flex", "flow-root", "list-item", "table": self = .block
+            case "grid": self = .grid
             case "none": self = .none
             case "inline": self = .inline
             case let value?: self = .other(value)

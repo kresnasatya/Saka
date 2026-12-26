@@ -93,7 +93,7 @@ struct LayoutInputs {
 
     func isInFlowBlock(_ id: NodeID) -> Bool {
         let layout: LayoutStyle = style(id).layout
-        return layout.display == .block && layout.position.floating.side == .none
+        return layout.display.isBlockLevel && layout.position.floating.side == .none
     }
 
     func isFloat(_ id: NodeID) -> Bool {

@@ -15,7 +15,7 @@ extension LayoutTree {
         for child: LayoutDOMView in inputs.boxChildren(node.id).map({ domView($0) }) {
             let layout: LayoutStyle = child.style.computed.layout
             if layout.position.kind == .absolute { continue }
-            if layout.display == .block {
+            if layout.display.isBlockLevel {
                 widths = widths.stacked(with: line.finish())
                 widths = widths.stacked(with: blockWidths(child, zoom: zoom, available: available))
             } else {

@@ -183,7 +183,7 @@ struct PaintSceneBuilder {
     // CSS 2.1 §9.2.1.1: an anonymous block inherits from the block around it, and every
     // property that does not inherit has its initial value.
     private func isAnonymousRun(_ tree: LayoutTree, _ id: LayoutID) -> Bool {
-        return tree.isBlock(id) && tree.hasExtraNodes(id) && tree.domRef(id).style.computed.layout.display != .block
+        return tree.isBlock(id) && tree.hasExtraNodes(id) && !tree.domRef(id).style.computed.layout.display.isBlockLevel
     }
 
     private func containingNode(of line: LayoutID, in tree: LayoutTree) -> NodeID {
