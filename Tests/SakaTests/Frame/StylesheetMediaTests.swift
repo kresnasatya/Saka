@@ -70,7 +70,7 @@ struct StylesheetMediaTests {
             """
 
         try await withPage(body: script) { tab in
-            let switched: Bool = await Self.wait({ Self.color(tab) == BrowserColor.parse("blue") })
+            let switched: Bool = await ScriptedSite.wait({ Self.color(tab) == BrowserColor.parse("blue") })
             #expect(switched)
         }
     }
@@ -140,17 +140,8 @@ struct StylesheetMediaTests {
             browser.newTab(site.url)
             browser.pauseAnimationTimer()
             let tab: BrowserTab = try #require(browser.activeTab)
-            try #require(await Self.wait({ tab.isLoaded }))
+            try #require(await ScriptedSite.wait({ tab.isLoaded }))
             try await check(tab)
         }
-    }
-
-    private static func wait(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(5)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 1_000_000)
-        }
-        return true
     }
 }
