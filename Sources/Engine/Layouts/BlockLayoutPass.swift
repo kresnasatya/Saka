@@ -339,12 +339,44 @@ extension LayoutTree {
         defer { setDirtyDescendants(false, at: id) }
         profiler.count("layout.visited")
         let style: BlockStyle = profiler.measure("layout.blockStyle", { blockStyle(id) })
-        var skipInlineChildren: Bool = false
+        let visitSpan: ProfileSpan = profiler.begin("layout.visit")
+        let work: BlockWork = prepareBlock(id, style: style)
+        if case .lines(let floats) = work {
+            let placeSpan: ProfileSpan = profiler.begin("layout.inline.place")
+            placeInlineItems(id, floats: floats)
+            profiler.end(placeSpan)
+        }
+        profiler.end(visitSpan)
+        if case .none = work {
+            profiler.count("layout.inline.children.skipped")
+            finishBlock(id, contentHeight: nil)
+            return
+        }
+
+        let childrenSpan: ProfileSpan = profiler.begin("layout.visit.children")
+        var gridHeight: CGFloat? = nil
+        if isGridContainer(id) {
+            gridHeight = layoutGrid(id)
+        } else {
+            for child in childrenIDs(of: id) { layout(child) }
+        }
+        profiler.end(childrenSpan)
+        setHeightInputs(id)
+        finishBlock(id, contentHeight: gridHeight ?? measuredFlowHeight(id))
+    }
+
+    private enum BlockWork {
+        case children
+        case lines(FloatExclusions)
+        case none
+    }
+
+    mutating private func prepareBlock(_ id: LayoutID, style: BlockStyle) -> BlockWork {
+        var work: BlockWork = .children
         let oldGeometry: GeometryFields = self[node: id].state.fields.geometry
         let widthWasDirty: Bool = isDirty(.width, at: id)
         let geometryDirty: Bool = isDirty(.zoom, at: id) || isDirty(.x, at: id)
             || isDirty(.y, at: id) || widthWasDirty || shrinksToFit(id, style: style)
-        let visitSpan: ProfileSpan = profiler.begin("layout.visit")
         do {
             profiler.count("layout.rebuilt")
             if geometryDirty {
@@ -432,21 +464,21 @@ extension LayoutTree {
                     canSkipInlineChildren(id)
                 {
                     updateInlineLineFrames(id)
-                    skipInlineChildren = true
+                    work = .none
                 }
                 if shouldPlace {
-                    let placeSpan: ProfileSpan = profiler.begin("layout.inline.place")
                     if canReusePlan, let plan, let oldPlan {
+                        let placeSpan: ProfileSpan = profiler.begin("layout.inline.place")
                         placeInlineItems(
                             id,
                             plan: plan.lines,
                             oldPlan: oldPlan.lines,
                             refreshMetrics: preservedItems
                         )
+                        profiler.end(placeSpan)
                     } else {
-                        placeInlineItems(id, floats: floats)
+                        work = .lines(floats)
                     }
-                    profiler.end(placeSpan)
                 } else {
                     setChildrenField(childrenIDs(of: id), of: id)
                 }
@@ -455,30 +487,18 @@ extension LayoutTree {
                 }
             }
         }
-        profiler.end(visitSpan)
+        return work
+    }
 
-        var measuredHeight: CGFloat? = nil
-        if !skipInlineChildren {
-            let childrenSpan: ProfileSpan = profiler.begin("layout.visit.children")
-            let isGrid: Bool = isGridContainer(id)
-            if isGrid {
-                measuredHeight = layoutGrid(id)
-            } else {
-                for child in childrenIDs(of: id) { layout(child) }
-            }
-            profiler.end(childrenSpan)
+    mutating private func measuredFlowHeight(_ id: LayoutID) -> CGFloat {
+        let heightSpan: ProfileSpan = profiler.begin("layout.height")
+        let height: CGFloat = flowHeight(of: childrenIDs(of: id), in: id)
+        profiler.end(heightSpan)
+        return height
+    }
 
-            setHeightInputs(id)
-            if !isGrid {
-                let heightSpan: ProfileSpan = profiler.begin("layout.height")
-                measuredHeight = flowHeight(of: childrenIDs(of: id), in: id)
-                profiler.end(heightSpan)
-            }
-        } else {
-            profiler.count("layout.inline.children.skipped")
-        }
-
-        if let sumHeight = measuredHeight {
+    mutating private func finishBlock(_ id: LayoutID, contentHeight: CGFloat?) {
+        if let sumHeight = contentHeight {
             if self[block: id].sizing.contentHeight != sumHeight {
                 self[block: id].sizing.contentHeight = sumHeight
             }
@@ -1067,37 +1087,63 @@ extension LayoutTree {
     // MARK: - Inline items
 
     mutating private func placeInlineItems(_ id: LayoutID, floats: FloatExclusions) {
-        let data: BlockData = self[block: id]
-        let items: [InlineItem] = data.content.inlineItems
+        var placement: InlinePlacement = startInlinePlacement(id, floats: floats)
+        let items: [InlineItem] = self[block: id].content.inlineItems
+        let itemsSpan: ProfileSpan = profiler.begin("layout.inline.place.items")
+        for index in items.indices {
+            if case .float(let element) = items[index] {
+                placeInlineFloat(id, element, index: index, into: &placement)
+            } else {
+                placeInlineItem(id, items[index], index: index, into: &placement)
+            }
+        }
+        profiler.end(itemsSpan)
+        finishInlinePlacement(id, items, &placement)
+    }
+
+    mutating private func startInlinePlacement(_ id: LayoutID, floats: FloatExclusions) -> InlinePlacement {
+        let content: BlockContent = self[block: id].content
         if textRuns[id] == nil {
-            textRuns[id] = TextRun(items: items)
+            textRuns[id] = TextRun(items: content.inlineItems)
         }
         let reusable: [LayoutID] = childrenIDs(of: id).filter({ isLine($0) })
         var placement: InlinePlacement = InlinePlacement(
             parent: id,
             reusableLines: reusable,
-            objects: data.content.inlineObjects
+            objects: content.inlineObjects
         )
         placement.wrap(around: floats, from: y(id))
         profiler.measure("layout.inline.place.setup", {
             placement.start(in: &self)
         })
-        profiler.measure("layout.inline.place.items", {
-            for (index, item) in items.enumerated() {
-                switch item {
-                case .lineBreak:
-                    placement.endLine(in: &self)
-                case .text(let text):
-                    placeText(id, text, index: index, into: &placement)
-                case .embed(let element):
-                    placeEmbed(id, element, index: index, into: &placement)
-                case .float(let element):
-                    placeInlineFloat(id, element, index: index, into: &placement)
-                case .boxEdge(let edge):
-                    placeBoxEdge(id, edge, into: &placement)
-                }
-            }
-        })
+        return placement
+    }
+
+    mutating private func placeInlineItem(
+        _ id: LayoutID,
+        _ item: InlineItem,
+        index: Int,
+        into placement: inout InlinePlacement
+    ) {
+        switch item {
+        case .lineBreak:
+            placement.endLine(in: &self)
+        case .text(let text):
+            placeText(id, text, index: index, into: &placement)
+        case .embed(let element):
+            placeEmbed(id, element, index: index, into: &placement)
+        case .boxEdge(let edge):
+            placeBoxEdge(id, edge, into: &placement)
+        case .float:
+            break
+        }
+    }
+
+    mutating private func finishInlinePlacement(
+        _ id: LayoutID,
+        _ items: [InlineItem],
+        _ placement: inout InlinePlacement
+    ) {
         profiler.measure("layout.inline.place.finish", {
             placement.finish(in: &self)
         })
@@ -1125,6 +1171,17 @@ extension LayoutTree {
         index: Int,
         into placement: inout InlinePlacement
     ) {
+        let float: LayoutID = positionInlineFloat(id, element, index: index, in: &placement)
+        layout(float)
+        wrapLines(of: id, around: float, in: &placement)
+    }
+
+    mutating private func positionInlineFloat(
+        _ id: LayoutID,
+        _ element: LayoutElementView,
+        index: Int,
+        in placement: inout InlinePlacement
+    ) -> LayoutID {
         let float: LayoutID
         if let cached: LayoutID = placement.object(at: index), contains(cached), isBlock(cached),
             !hasExtraNodes(cached), domID(of: cached) == element.id, parentID(of: cached) == id
@@ -1160,7 +1217,11 @@ extension LayoutTree {
         markField(.x, at: float)
         markField(.y, at: float)
         markField(.width, at: float)
-        layout(float)
+        return float
+    }
+
+    private func wrapLines(of id: LayoutID, around float: LayoutID, in placement: inout InlinePlacement) {
+        let blockWidth: CGFloat = width(id)
         guard let box: FloatBox = self[document: rootID].floats.boxes[float] else { return }
         let base: FloatExclusions = placement.floats.isEmpty
             ? FloatExclusions(boxes: [], left: x(id), right: x(id) + blockWidth, strut: fontFor(id, zoom: zoom(id)).linespace)

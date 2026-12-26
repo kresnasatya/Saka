@@ -16,6 +16,21 @@ extension LayoutTree {
 
     // CSS Grid 1 §11.1: the columns first, then the rows from the heights the items get in them.
     mutating func layoutGrid(_ id: LayoutID) -> CGFloat {
+        let pass: GridPass = placeColumns(of: id)
+        layoutRowByRow(pass)
+        let rows: GridTracks = gridRows(pass)
+        settleRowCells(pass, rows: pass.height.map({ rows.stretched(to: $0) }) ?? rows, in: id)
+        return rows.total
+    }
+
+    private struct GridPass {
+        let items: [LayoutID]
+        let placement: GridPlacement
+        let height: CGFloat?
+        let rowGap: CGFloat
+    }
+
+    private mutating func placeColumns(of id: LayoutID) -> GridPass {
         let items: [LayoutID] = gridItems(of: id)
         let style: GridStyle = domView(id).style.computed.layout.grid
         let template: GridTemplate = GridTemplate(style, space: .definite(width(id)), zoom: zoom(id))
@@ -25,10 +40,7 @@ extension LayoutTree {
         let height: CGFloat? = specifiedHeight(id) ?? stretchedHeight(id)
         let rowGap: CGFloat = max(0, style.gap.row?.resolved(available: height ?? 0, zoom: zoom(id)) ?? 0)
         placeColumnCells(items, grid.areas, columns: columns, in: id)
-        layoutRowByRow(items, placement.areas, rowGap: rowGap)
-        let rows: GridTracks = gridRows(items, placement, gap: rowGap)
-        settleRowCells(items, placement.areas, rows: height.map({ rows.stretched(to: $0) }) ?? rows, in: id)
-        return rows.total
+        return GridPass(items: items, placement: placement, height: height, rowGap: rowGap)
     }
 
     mutating func releaseGridCells(of id: LayoutID) {
@@ -173,36 +185,52 @@ extension LayoutTree {
         return min(max(widths.minContent, areaWidth), widths.maxContent)
     }
 
-    private mutating func layoutRowByRow(_ items: [LayoutID], _ areas: [GridArea], rowGap: CGFloat) {
-        let order: [Int] = items.indices.sorted(by: { (areas[$0].rows.lowerBound, $0) < (areas[$1].rows.lowerBound, $1) })
-        var row: Int = 0
-        var top: CGFloat = 0
-        var rowHeight: CGFloat = 0
-        for index: Int in order {
-            let item: LayoutID = items[index]
-            let area: GridArea = areas[index]
-            if area.rows.lowerBound > row {
-                top += rowHeight + rowGap * CGFloat(area.rows.lowerBound - row)
-                row = area.rows.lowerBound
-                rowHeight = 0
-            }
-            if var cell: GridCell = gridCell(item), blockLayoutNeeded(item) {
-                cell.origin.y = top
-                setGridCell(cell, for: item)
-                layout(item)
-            }
-            if area.rows.count == 1 { rowHeight = max(rowHeight, itemHeight(item)) }
+    private mutating func layoutRowByRow(_ pass: GridPass) {
+        var cursor: GridRowCursor = GridRowCursor()
+        for index: Int in rowOrder(pass.placement.areas) {
+            let item: LayoutID = pass.items[index]
+            cursor.enter(pass.placement.areas[index].rows.lowerBound, gap: pass.rowGap)
+            if moveRowCell(item, to: cursor.top) { layout(item) }
+            if pass.placement.areas[index].rows.count == 1 { cursor.grow(to: itemHeight(item)) }
+        }
+    }
+
+    private func rowOrder(_ areas: [GridArea]) -> [Int] {
+        return areas.indices.sorted(by: { (areas[$0].rows.lowerBound, $0) < (areas[$1].rows.lowerBound, $1) })
+    }
+
+    private mutating func moveRowCell(_ item: LayoutID, to top: CGFloat) -> Bool {
+        guard var cell: GridCell = gridCell(item), blockLayoutNeeded(item) else { return false }
+        cell.origin.y = top
+        setGridCell(cell, for: item)
+        return true
+    }
+
+    private struct GridRowCursor {
+        private(set) var top: CGFloat = 0
+        private var row: Int = 0
+        private var height: CGFloat = 0
+
+        mutating func enter(_ next: Int, gap: CGFloat) {
+            guard next > row else { return }
+            top += height + gap * CGFloat(next - row)
+            row = next
+            height = 0
+        }
+
+        mutating func grow(to itemHeight: CGFloat) {
+            height = max(height, itemHeight)
         }
     }
 
     // MARK: - Rows
 
-    private func gridRows(_ items: [LayoutID], _ placement: GridPlacement, gap: CGFloat) -> GridTracks {
-        let heights: [GridTrackItem] = zip(items, placement.areas).map({ (item: LayoutID, area: GridArea) -> GridTrackItem in
+    private func gridRows(_ pass: GridPass) -> GridTracks {
+        let heights: [GridTrackItem] = zip(pass.items, pass.placement.areas).map({ (item: LayoutID, area: GridArea) -> GridTrackItem in
             let height: CGFloat = itemHeight(item)
             return GridTrackItem(tracks: area.rows, widths: IntrinsicWidths(minContent: height, maxContent: height), minimum: .size)
         })
-        return GridTrackSizer.size(Array(repeating: .auto, count: placement.rowCount), items: heights, space: .maxContent, gap: gap)
+        return GridTrackSizer.size(Array(repeating: .auto, count: pass.placement.rowCount), items: heights, space: .maxContent, gap: pass.rowGap)
     }
 
     private func itemHeight(_ id: LayoutID) -> CGFloat {
@@ -220,18 +248,23 @@ extension LayoutTree {
     }
 
     // CSS Grid 1 §6.2: an item without a height fills its rows, unless it is aligned or replaced.
-    private mutating func settleRowCells(_ items: [LayoutID], _ areas: [GridArea], rows: GridTracks, in id: LayoutID) {
-        let alignItems: ItemAlignment = domView(id).style.computed.layout.grid.alignment.alignItems
-        for (item, area): (LayoutID, GridArea) in zip(items, areas) {
-            guard var cell: GridCell = gridCell(item) else { continue }
-            let alignment: ItemAlignment = itemAlignment(item).alignSelf ?? alignItems
-            let areaHeight: CGFloat = rows.length(of: area.rows)
-            let isReplaced: Bool = inputs.tag(domID(of: item)).map({ LayoutInputs.replacedTags.contains($0) }) ?? false
-            cell.origin.y = rows.start(of: area.rows) + alignment.offset(in: areaHeight - itemHeight(item))
-            cell.stretchedHeight = alignment.fills && !isReplaced && specifiedHeight(item) == nil ? areaHeight : nil
-            setGridCell(cell, for: item)
-            layout(item)
+    private mutating func settleRowCells(_ pass: GridPass, rows: GridTracks, in id: LayoutID) {
+        for index: Int in pass.items.indices {
+            let item: LayoutID = pass.items[index]
+            if settleRowCell(item, pass.placement.areas[index], rows: rows, in: id) { layout(item) }
         }
+    }
+
+    private mutating func settleRowCell(_ item: LayoutID, _ area: GridArea, rows: GridTracks, in id: LayoutID) -> Bool {
+        guard var cell: GridCell = gridCell(item) else { return false }
+        let alignItems: ItemAlignment = domView(id).style.computed.layout.grid.alignment.alignItems
+        let alignment: ItemAlignment = itemAlignment(item).alignSelf ?? alignItems
+        let areaHeight: CGFloat = rows.length(of: area.rows)
+        let isReplaced: Bool = inputs.tag(domID(of: item)).map({ LayoutInputs.replacedTags.contains($0) }) ?? false
+        cell.origin.y = rows.start(of: area.rows) + alignment.offset(in: areaHeight - itemHeight(item))
+        cell.stretchedHeight = alignment.fills && !isReplaced && specifiedHeight(item) == nil ? areaHeight : nil
+        setGridCell(cell, for: item)
+        return true
     }
 
     // MARK: - Widths of a whole grid

@@ -1181,11 +1181,17 @@ extension LayoutTree {
     }
 
     mutating func layout(_ id: LayoutID) {
-        switch kind(id) {
-        case .document:
-            break
-        case .block:
+        if isBlock(id) {
             layoutBlock(id)
+        } else {
+            layoutInlineContent(id)
+        }
+    }
+
+    private mutating func layoutInlineContent(_ id: LayoutID) {
+        switch kind(id) {
+        case .document, .block:
+            break
         case .line:
             layoutLine(id)
         case .text:
