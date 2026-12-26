@@ -187,6 +187,10 @@ class Frame {
         set { state.display.caches = newValue }
     }
     var title: String { state.document.meta.title }
+    func showDocumentTitle() {
+        let title: String = documentTitle
+        state.document.meta.title = title.isEmpty ? state.document.meta.url?.toString() ?? "" : title
+    }
     var isSecure: Bool { state.document.meta.isSecure }
 
     var scroll: CGFloat { state.layout.scroll.offset }
@@ -440,15 +444,7 @@ class Frame {
             let timing: NavigationTiming = NavigationTiming(kind: navigation.kind, address: url, resource: navigation.timer.finish(for: origin))
             setJSRuntime(profiler.measure("load.jsInit", { JSRuntime(frame: self, navigation: timing) }))
 
-            let titleText: String = profiler.measure("load.title", {
-                treeToList(nodes)
-                .compactMap({ $0.element })
-                .first(where: { $0.tag == "title" })?.children
-                .compactMap({ $0.text })
-                .map(\.text).joined()
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            })
-            state.document.meta.title = titleText.isEmpty ? url.toString() : titleText
+            profiler.measure("load.title", { showDocumentTitle() })
 
             state.document.resources.stylesheets = StylesheetResources()
             state.document.resources.scripts = ScriptResources()

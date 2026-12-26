@@ -95,6 +95,9 @@ __defineOnDocument("scripts", function () { return document.querySelectorAll("sc
 
 __defineOnDocument("documentElement", function () { return __nodeOrNull(_documentElement()); });
 
+// HTML §3.1.7
+__defineOnDocument("title", function () { return _documentTitle(); }, function (value) { _setDocumentTitle(String(value)); });
+
 // HTML §3.1.7: the head and body are looked for only among the children of the html element.
 __defineOnDocument("head", function () { return __nodeOrNull(_documentHead()); });
 

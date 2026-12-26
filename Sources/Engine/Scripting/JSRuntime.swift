@@ -881,6 +881,16 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({ self?.frame?.documentReferrer ?? "" })
         })
 
+        engine.define("_documentTitle", {
+            [weak self] () -> String in
+            return MainActor.assumeIsolated({ self?.frame?.documentTitle ?? "" })
+        })
+
+        engine.define("_setDocumentTitle", {
+            [weak self] (title: String) -> Void in
+            MainActor.assumeIsolated({ self?.frame?.setDocumentTitle(title) })
+        })
+
         engine.define("_isPageVisible", {
             [weak self] () -> Bool in
             return MainActor.assumeIsolated({ self?.frame?.tab?.isVisible ?? false })

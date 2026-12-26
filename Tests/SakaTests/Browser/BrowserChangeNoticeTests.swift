@@ -104,4 +104,22 @@ struct BrowserChangeNoticeTests {
         }
         #expect(notices > 0)
     }
+
+    @Test func aTitleSetByAScriptIsAnnouncedBeforeItChanges() throws {
+        let browser: Browser = makeBrowser()
+        defer { browser.stopAnimationTimer() }
+        browser.newTab(WebURL("about:blank"))
+        browser.pauseAnimationTimer()
+        let tab: BrowserTab = try #require(browser.activeTab)
+        tab.rootFrame.replaceDOM(HTMLParser(body: "<title>old</title>").parse())
+        tab.rootFrame.setJSRuntime(JSRuntime(frame: tab.rootFrame))
+        tab.rootFrame.js.run(script: "test", code: "document.title = 'first'")
+        var titles: [String] = []
+        browser.onWillChange = { titles.append(tab.title) }
+
+        tab.rootFrame.js.run(script: "test", code: "document.title = 'second'")
+
+        #expect(titles == ["first"])
+        #expect(tab.title == "second")
+    }
 }
