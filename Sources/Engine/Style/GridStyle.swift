@@ -3,13 +3,13 @@ import Foundation
 // MARK: - GridStyle
 
 struct GridStyle: Hashable {
-    var columns: [TrackSize]
+    var columns: TrackList
     var gap: Gap
     var place: Place
     var alignment: Alignment
 
     static let initial: GridStyle = GridStyle(
-        columns: [],
+        columns: .none,
         gap: Gap(row: nil, column: nil),
         place: Place(columns: .automatic, rows: .automatic),
         alignment: Alignment(alignItems: .normal, justifyItems: .normal, alignSelf: nil, justifySelf: nil)

@@ -63,8 +63,10 @@ struct RelativeLengths {
     private static func uses(_ units: [String], in raw: String) -> Bool {
         if units.contains(where: { raw.hasSuffix($0) }) { return true }
         guard CalcExpression.isCalc(raw) else {
-            return raw.contains(" ") && raw.split(whereSeparator: { $0 == " " || $0 == "(" || $0 == ")" || $0 == "," }).contains(where: { (part: Substring) -> Bool in
-                guard let first: Character = part.first, first.isNumber || first == "." else { return false }
+            guard raw.contains(where: { $0 == " " || $0 == "(" }) else { return false }
+            return raw.split(whereSeparator: { " (),*/".contains($0) }).contains(where: { (part: Substring) -> Bool in
+                let unsigned: Substring = part.first == "-" || part.first == "+" ? part.dropFirst() : part
+                guard let first: Character = unsigned.first, first.isNumber || first == "." else { return false }
                 return units.contains(where: { part.hasSuffix($0) })
             })
         }

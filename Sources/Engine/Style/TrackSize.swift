@@ -10,6 +10,13 @@ struct TrackSize: Hashable {
 
     static let auto: TrackSize = TrackSize(.auto)
 
+    // CSS Grid 1 §7.2: a <fixed-size> has a length on at least one side.
+    var isFixed: Bool {
+        if case .length = minimum { return true }
+        if case .length = maximum { return true }
+        return false
+    }
+
     init(minimum: Breadth, maximum: Breadth) {
         self.minimum = minimum
         self.maximum = maximum

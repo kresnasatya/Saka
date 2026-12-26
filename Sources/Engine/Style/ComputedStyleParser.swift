@@ -200,7 +200,7 @@ enum ComputedStyleParser {
             return take(name).flatMap({ GridDeclaration.alignment(GridValueScanner.normalized($0), for: name) })
         }
         return GridStyle(
-            columns: take("grid-template-columns").flatMap({ TrackListParser(units: units).parse($0) }) ?? [],
+            columns: take("grid-template-columns").flatMap({ TrackListParser(units: units).parse($0) }) ?? .none,
             gap: GridStyle.Gap(row: gap("row-gap"), column: gap("column-gap")),
             place: GridStyle.Place(
                 columns: GridStyle.Lines(start: line("grid-column-start"), end: line("grid-column-end")),

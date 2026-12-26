@@ -119,7 +119,7 @@ enum StyleText {
 
     private static func value(_ property: StyleProperty, in grid: GridStyle) -> String? {
         switch property {
-        case .gridTemplateColumns: return grid.columns.isEmpty ? "none" : grid.columns.map(text).joined(separator: " ")
+        case .gridTemplateColumns: return text(grid.columns)
         case .rowGap: return grid.gap.row.map(length) ?? "normal"
         case .columnGap: return grid.gap.column.map(length) ?? "normal"
         case .gridColumnStart: return text(grid.place.columns.start)
@@ -229,8 +229,18 @@ enum StyleText {
         }
     }
 
+    private static func text(_ list: TrackList) -> String {
+        guard list != .none else { return "none" }
+        var parts: [String] = list.tracks.map(text)
+        if let repetition: TrackList.Repetition = list.repetition {
+            parts.insert("repeat(\(repetition.dropsEmpty ? "auto-fit" : "auto-fill"), \(repetition.tracks.map(text).joined(separator: " ")))", at: repetition.index)
+        }
+        return parts.joined(separator: " ")
+    }
+
     private static func text(_ track: TrackSize) -> String {
-        return text(track.maximum)
+        guard track != TrackSize(track.maximum) else { return text(track.maximum) }
+        return "minmax(\(text(track.minimum)), \(text(track.maximum)))"
     }
 
     private static func text(_ breadth: TrackSize.Breadth) -> String {

@@ -28,6 +28,15 @@ struct GridStyleTests {
         #expect(try computed("grid-template-columns", css: "font-size: 20px; \(declaration)") == expected)
     }
 
+    // CSS Grid 1 §7.2.1 and §7.2.3
+    @Test(arguments: [
+        ("minmax(100px, 1fr)", "minmax(100px, 1fr)"), ("MINMAX( auto ,1fr )", "1fr"), ("minmax(10%,min-content)auto", "minmax(10%, min-content) auto"), ("repeat(2, 1fr 10px)", "1fr 10px 1fr 10px"), ("5px repeat(2,minmax(0,1fr)) 6px", "5px minmax(0px, 1fr) minmax(0px, 1fr) 6px"),
+        ("repeat(auto-fill, minmax(calc(10px * 2), 1fr))", "repeat(auto-fill, minmax(20px, 1fr))"), ("5px repeat(auto-fit, 10px 20px) repeat(2, 6px)", "5px repeat(auto-fit, 10px 20px) 6px 6px"),
+    ])
+    func rangesAndRepetitionsAreRead(value: String, expected: String) throws {
+        #expect(try computed("grid-template-columns", css: "grid-template-columns: \(value)") == expected)
+    }
+
     // CSS Grid 1 §10.1
     @Test(arguments: [
         ("gap: 6px", "6px", "6px"), ("gap: 6px 10%", "6px", "10%"), ("row-gap: 3px", "3px", "normal"), ("column-gap: calc(1px + 2px)", "normal", "3px"), ("gap: 5px; column-gap: normal", "5px", "normal"), ("", "normal", "normal"),
@@ -63,6 +72,8 @@ struct GridStyleTests {
 
     @Test(arguments: [
         "-5px auto", "30px -1fr", "1fr nonsense", "30zz", "1px, 2px", "1px / 2px", "1fr)", "auto none", "infpx", "nanfr", "[main] 1fr", "\"a b\"", "5",
+        "minmax(1fr, 10px)", "minmax(10px)", "minmax(1px, 2px, 3px)", "minmax(-1px, 1fr)", "minmax(1px 2px)", "minmax()", "repeat(0, 1px)", "repeat(-1, 1px)", "repeat(1.5, 1px)", "repeat(2)", "repeat(2, )", "repeat(2 1px)", "repeat(2, 1px, 2px)", "repeat(2, none)",
+        "repeat(2, repeat(2, 1px))", "repeat(auto-fill, 1fr)", "repeat(auto-fill, auto)", "repeat(auto-fill, minmax(auto, 1fr))", "repeat(auto-fill, 1px) 1fr", "auto repeat(auto-fit, 1px)", "repeat(auto-fill, 1px) repeat(auto-fit, 1px)", "repeat(auto, 1px)", "fit-content(1px)",
     ])
     func aWrongColumnListKeepsTheOneBefore(value: String) throws {
         #expect(try computed("grid-template-columns", css: "grid-template-columns: 7px 8px; grid-template-columns: \(value)") == "7px 8px")
@@ -113,15 +124,27 @@ struct GridStyleTests {
     }
 
     // CSS Values 4 §6.1.1
-    @Test func aFontRelativeColumnFollowsTheFont() throws {
-        let page: LayoutTestPage = LayoutTestPage(html: #"<html><body><div id="x">a</div></body></html>"#, rules: "html, body, #x { display: block; } #x { grid-template-columns: 2em auto; }")
+    @Test(arguments: ["auto", "minmax(10px,1fr)"])
+    func aFontRelativeColumnFollowsTheFont(rest: String) throws {
+        let page: LayoutTestPage = LayoutTestPage(html: #"<html><body><div id="x">a</div></body></html>"#, rules: "html, body, #x { display: block; } #x { grid-template-columns: 2em \(rest); }")
         let body: ElementRef = try #require(page.firstElement(tag: "body"))
         page.frame.setJSRuntime(JSRuntime(frame: page.frame))
         let read: String = "getComputedStyle(document.getElementById('x')).gridTemplateColumns"
         for size in [10, 30] {
             setInlineStyle(body, property: "font-size", value: "\(size)px")
             page.frame.setNeedsStyle(body.ref)
-            #expect(page.frame.js.evaluate(read) == "\(size * 2)px auto")
+            #expect(page.frame.js.evaluate(read) == "\(size * 2)px \(rest.replacingOccurrences(of: ",", with: ", "))")
+        }
+    }
+
+    @Test func aFontRelativeRangeFollowsTheFont() throws {
+        let page: LayoutTestPage = LayoutTestPage(html: #"<html><body><div id="x">a</div></body></html>"#, rules: "html, body, #x { display: block; } #x { grid-template-columns:repeat(auto-fill,minmax(3em,1fr)); }")
+        let body: ElementRef = try #require(page.firstElement(tag: "body"))
+        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
+        for size in [10, 30] {
+            setInlineStyle(body, property: "font-size", value: "\(size)px")
+            page.frame.setNeedsStyle(body.ref)
+            #expect(page.frame.js.evaluate("getComputedStyle(document.getElementById('x')).gridTemplateColumns") == "repeat(auto-fill, minmax(\(size * 3)px, 1fr))")
         }
     }
 

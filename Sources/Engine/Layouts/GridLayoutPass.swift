@@ -20,10 +20,11 @@ extension LayoutTree {
         let style: GridStyle = domView(id).style.computed.layout.grid
         let template: GridTemplate = GridTemplate(style, space: .definite(width(id)), zoom: zoom(id))
         let placement: GridPlacement = GridPlacement(items.map({ gridPlace(of: $0) }), explicitColumns: template.columns.count)
-        let columns: GridTracks = gridColumns(items, placement, template, in: id)
+        let grid: GridColumns = template.columns(for: placement)
+        let columns: GridTracks = columnTracks(items, grid, template, in: id)
         let height: CGFloat? = specifiedHeight(id) ?? stretchedHeight(id)
         let rowGap: CGFloat = max(0, style.gap.row?.resolved(available: height ?? 0, zoom: zoom(id)) ?? 0)
-        placeColumnCells(items, placement.areas, columns: columns, in: id)
+        placeColumnCells(items, grid.areas, columns: columns, in: id)
         layoutRowByRow(items, placement.areas, rowGap: rowGap)
         let rows: GridTracks = gridRows(items, placement, gap: rowGap)
         settleRowCells(items, placement.areas, rows: height.map({ rows.stretched(to: $0) }) ?? rows, in: id)
@@ -105,21 +106,20 @@ extension LayoutTree {
 
     // MARK: - Columns
 
-    private mutating func gridColumns(
+    private mutating func columnTracks(
         _ items: [LayoutID],
-        _ placement: GridPlacement,
+        _ grid: GridColumns,
         _ template: GridTemplate,
         in id: LayoutID
     ) -> GridTracks {
-        let tracks: [TrackSize] = template.tracks(for: placement)
         var measured: [GridTrackItem] = []
-        for (item, area): (LayoutID, GridArea) in zip(items, placement.areas) where area.columns.contains(where: { tracks[$0].needsContent }) {
+        for (item, area): (LayoutID, GridArea) in zip(items, grid.areas) where area.columns.contains(where: { grid.tracks[$0].needsContent }) {
             let widths: IntrinsicWidths = itemWidths(item, in: id)
             measured.append(hasExtraNodes(item)
                 ? GridTrackItem(tracks: area.columns, widths: widths)
                 : gridTrackItem(domView(item), area.columns, widths: widths, zoom: zoom(id)))
         }
-        return GridTrackSizer.size(tracks, items: measured, space: template.space, gap: template.gap)
+        return GridTrackSizer.size(grid.tracks, items: measured, space: template.space, gap: template.gap)
     }
 
     private mutating func itemWidths(_ item: LayoutID, in id: LayoutID) -> IntrinsicWidths {
@@ -246,13 +246,13 @@ extension LayoutTree {
         })
         func total(_ space: GridSpace) -> CGFloat {
             let template: GridTemplate = GridTemplate(style, space: space, zoom: zoom)
-            let placement: GridPlacement = GridPlacement(places, explicitColumns: template.columns.count)
+            let grid: GridColumns = template.columns(for: GridPlacement(places, explicitColumns: template.columns.count))
             let items: [GridTrackItem] = contents.indices.map({ (index: Int) -> GridTrackItem in
-                let tracks: Range<Int> = placement.areas[index].columns
+                let tracks: Range<Int> = grid.areas[index].columns
                 guard Self.isBox(contents[index]) else { return GridTrackItem(tracks: tracks, widths: measured[index]) }
                 return gridTrackItem(contents[index][0], tracks, widths: measured[index], zoom: zoom)
             })
-            return GridTrackSizer.size(template.tracks(for: placement), items: items, space: space, gap: template.gap).total
+            return GridTrackSizer.size(grid.tracks, items: items, space: space, gap: template.gap).total
         }
         return IntrinsicWidths(minContent: total(.minContent), maxContent: total(.maxContent))
     }
