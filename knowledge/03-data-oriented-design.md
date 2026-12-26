@@ -46,23 +46,25 @@ That is why real engines move toward DOD. Servo/Stylo computes style in parallel
 
 ## DOD in Saka
 
-Saka uses an **arena + handle** model. It is pragmatic DOD: not full SoA yet, but the foundation is there.
+Saka uses an **arena + handle** model. It is pragmatic DOD: not full SoA yet, but the foundation is there. This section covers how data is **stored**. How a pass should **walk** that data is in [Walking a tree](#walking-a-tree), and what does not follow DOD yet is in [Where Saka does not follow DOD yet](#where-saka-does-not-follow-dod-yet).
 
 ### 1. Integer handles, not references
 
-- `Sources/Engine/Core/NodeID.swift`: `NodeID` holds only `raw: UInt32`. It is 4 bytes, needs no ARC retain/release, and is `Sendable`.
+- `Sources/Engine/Parsing/NodeID.swift`: `NodeID` holds only `raw: UInt32`. It is 4 bytes, needs no ARC retain/release, and is `Sendable`.
+- `Sources/Engine/Layouts/LayoutID.swift`: `LayoutID` is the same idea for layout boxes, but holds an `Int`, so it is 8 bytes.
 - `Sources/Engine/Parsing/DOMRef.swift`: `DOMRef` = `id` + `dom`. It is a *view*, not the owner of data. Every property (`style`, `parent`, `isHovered`) forwards to `DOMTree` by id.
 - `Sources/Engine/Parsing/DOMBase.swift`: `parent: NodeID?` and `children: [NodeID]`. The tree is linked by index, so there are no reference cycles and no `weak var parent`.
 
 ### 2. Arena: one array per tree
 
-- `Sources/Engine/Parsing/DOMTree.swift`: `nodes: [DOMNode?]`. `node(_:)` is a bounds check plus an array index.
+- `Sources/Engine/Parsing/DOMNodeStore.swift`: `nodes: [DOMNode?]`, owned by `DOMTree`. Reading a node is a bounds check plus an array index.
 - `Sources/Engine/Layouts/LayoutTree.swift`: `nodes: [LayoutNode]`, `reserveCapacity(1024)`, and `LayoutID(raw: nodes.count)`. The id is the position in the array.
-- Removal uses a **tombstone**, not a free: `LayoutNode.removed` (`Sources/Engine/Layouts/LayoutNode.swift`), and `detached` / `needsSweep` in `LayoutTree` mark nodes to sweep later. An old ID stays safe to use because it never points at freed memory.
+- Removal uses a **tombstone**, not a free: `LayoutNode.removed` (`Sources/Engine/Layouts/LayoutNode.swift`), and `detached` / `needsSweep` in `LayoutTree` mark nodes to sweep later. An old ID never points at freed memory: `contains(_:)` answers `false` for it, and reading it through `LayoutTree` stops with a clear error.
+- The DOM does the same: `DOMNodeStore.free` sets the slot to `nil`. After a layout, `DOMTree.release(keeping:)` frees the removed elements that nothing uses any more.
 
 ### 3. SoA columns for frequently read data
 
-`Sources/Engine/Parsing/DOMTree.swift`:
+`Sources/Engine/Parsing/DOMNodeStore.swift`:
 
 ```swift
 private struct DOMNodeLookup {
@@ -72,7 +74,7 @@ private struct DOMNodeLookup {
 }
 ```
 
-This is pure SoA. `isElement(_:)` reads only the `Bool` array and never touches the `DOMNode` enum payload. Compare `isText(_:)`, which still goes through `node(id)?.text` and has to load the whole node. Those two functions show AoS vs SoA side by side in this codebase.
+`isElement` and `changedAt` are pure SoA columns: the values sit in the array itself. `styles` is a column of **references**, because `StyleFields` is a class, so reading a style still jumps to the heap. `isElement(_:)` reads only the `Bool` array and never touches the `DOMNode` enum payload. Compare `isText(_:)`, which still goes through `node(id)?.text` and has to load the whole node. Those two functions show AoS vs SoA side by side in this codebase.
 
 ### 4. Side tables for rare data
 
@@ -86,7 +88,7 @@ This is pure SoA. `isElement(_:)` reads only the `Bool` array and never touches 
 
 ### 6. The dependency graph is data
 
-`Sources/Engine/Core/DependencyIndex.swift`: incremental layout does not use observers or callbacks between objects. "Field A depends on field B" is stored as a `FieldKey → Set<FieldKey>` table. The table is copy-on-write through `isKnownUniquelyReferenced`. Invalidation becomes a table query, not a chain of method calls.
+`Sources/Engine/Layouts/DependencyIndex.swift`: incremental layout does not use observers or callbacks between objects. "Field A depends on field B" is stored as a `FieldKey → Set<FieldKey>` table. The table is copy-on-write through `isKnownUniquelyReferenced`. Invalidation becomes a table query, not a chain of method calls.
 
 ### 7. Revisions and effect queues
 
@@ -96,6 +98,64 @@ This is pure SoA. `isElement(_:)` reads only the `Bool` array and never touches 
 ### 8. A flat display list as values
 
 `Sources/Engine/Display/DisplayOp.swift`: `DisplayOp` is a `Sendable` `enum`, a flat array of commands rather than a tree of paint objects. It can be sent to raster threads without locks, and `execute` is one `switch` with no per-object dynamic dispatch.
+
+### 9. Equal values are stored once
+
+`Sources/Engine/Style/StyleTable.swift`: most elements look the same, so each different `ComputedStyle` is stored once as a `SharedStyle`, and every element with that look points to it. A Wikipedia article with 7,680 elements and pieces of text has only 226 different styles (commit `a5574b9`).
+
+## Walking a tree
+
+Storage is half of DOD. The other half is the pass that reads it. The rule for Saka:
+
+> **The progress of a tree walk is data too. Keep it in an array, not on the call stack, when the page controls the depth.**
+
+A recursive pass keeps one function frame alive for every open ancestor. A frame holds every local value and temporary of the function, not only what the parent still needs. The call stack also has a fixed size: about 8 MB on the main thread, but about 512 KB on the Swift concurrency threads that run background layout. A page that nests deeply enough overflows it, and the process dies.
+
+```swift
+// Recursive: every open ancestor keeps a whole frame on the call stack
+func visit(_ id: LayoutID) {
+    for child in childrenIDs(of: id) { visit(child) }
+}
+
+// Work list: every open ancestor is one small entry in an array on the heap
+var pending: [LayoutID] = [root]
+while let id: LayoutID = pending.popLast() {
+    pending.append(contentsOf: childrenIDs(of: id).reversed())
+}
+```
+
+The second form is already used by `DOMTree.descendants(of:tag:)`, `DOMTree.release(keeping:)`, and the layout `treeToList` in `LayoutTreeTraversal.swift`.
+
+### When a parent has work after its children
+
+A block needs its children's heights before it knows its own. Then an entry says which half of the work is next:
+
+```text
+enter 1  → prepare 1, push finish 1, push enter 2
+enter 2  → prepare 2, push finish 2
+finish 2 → height of 2
+finish 1 → height of 1
+```
+
+`prepare` returns before any child starts, so its frame is gone while the children run.
+
+### Why layout cannot be one loop over the array
+
+"Where there's one, there's many" has a limit here. In block layout the `y` of a box depends on the **finished height** of the box before it, and child boxes are created during the pass. The order must stay depth-first. A work list keeps that order; a plain loop over `nodes` does not.
+
+## Where Saka does not follow DOD yet
+
+| Where | Now | Cost |
+|---|---|---|
+| `LayoutTree.layoutBlock` | recursive, one box at a time | overflows the stack on deep pages, see [Case 3](#case-3-recursive-layout-overflows-the-stack) |
+| `LayoutTree.intrinsicWidths` | recursive over the DOM | the same, at a greater depth |
+| `LayoutTree.collectDetachedSubtree` | recursive | the depth is still set by the page |
+| `LayoutNode` | geometry, links, and rare data in one struct with a stride of 592 bytes | a loop that needs only `x` and `y` loads far more |
+| `LayoutKind` | an enum of 400 bytes, sized by its largest case | a text box pays for the largest case |
+| `LayoutID` | `Int`, 8 bytes | twice the size of `NodeID` in every list of children |
+| `children` in `DOMBase` and `LayoutLinks` | one array per node | see [Should `DOMTree` use firstChild/nextSibling?](#should-domtree-use-firstchildnextsibling) |
+
+Only the recursive rows can crash. The rest cost memory and speed, so moving to SoA does not fix a stack overflow.
 
 ## Swift: what helps and what gets in the way
 
@@ -157,7 +217,7 @@ Reading `[0]` brings the whole cache line into the cache, so `[1]` to `[7]` are 
 
 ```text
 nodes: [LayoutNode]   ◄── this buffer is contiguous ──►
-address: 0x1000                0x1080                0x1100
+address: 0x1000                0x1250                0x14A0      (stride 592)
         ┌─────────────────────┬─────────────────────┬─────────────────────┐
         │ node0               │ node1               │ node2               │
         │  kind, dom, state   │  kind, dom, state   │  kind, dom, state   │
@@ -172,7 +232,7 @@ address: 0x1000                0x1080                0x1100
                    separate buffers, random addresses, one allocation each
 ```
 
-Reading `kind` or `dom` of node0 → node1 → node2 stays fast because the buffer is contiguous. Once traversal enters `children`, every node sends the CPU to a new heap address.
+The next `kind` or `dom` is always at a known address because the buffer is contiguous. But one `LayoutNode` spans about 5 cache lines of 128 bytes, so every node still loads new lines. Once traversal enters `children`, every node also sends the CPU to a new heap address.
 
 **D. DOD version: child and sibling links as index columns**
 
@@ -230,6 +290,9 @@ Measured with `MemoryLayout` and `_isPOD` (Swift, arm64):
 | `String` | 16 | 16 | |
 | enum (`element(String, [String:String])` / `text(String)` / `comment`) | 25 | 32 | |
 | the same enum as optional (`Kind?`) | 25 | 32 | does not grow |
+| `LayoutID` | 8 | 8 | an `Int` |
+| `LayoutKind` | 400 | 400 | sized by its largest case |
+| `LayoutNode` | 590 | 592 | `LayoutKind` is about two thirds of it |
 
 An array of 10,000 nodes takes **stride × 10,000** bytes, not size × 10,000.
 
@@ -319,13 +382,35 @@ Every DOM change from JS called `Frame.syncIframes`, which flattened the whole d
 
 Lesson: **rare data belongs in a side table**, so code that needs it never walks the whole tree.
 
-### Still open: `markAll()` builds a 143-element `Set`
+### Case 3: recursive layout overflows the stack
 
-After Case 2, `appendChild` costs about 11.4 µs and scales linearly. About 57% of that is `StyleFields.markAll()`, which runs `Set(StyleProperty.allCases)` (143 cases) for the new child and for each ancestor on every append. A DOD-style fix keeps "everything is dirty" as one flag or bitmask instead of building the set.
+Status: **open**. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
+
+| For 30 nested `<div>`s | Memory |
+|---|---|
+| `nodes` array (35 × 592 bytes, heap) | 20,720 B |
+| Call stack (32 blocks × 21,072 bytes) | 674,304 B |
+| Stack of the background thread | about 524,288 B |
+
+Deepest nesting that still works on a 512 KB stack, debug build:
+
+| Nested content | Levels |
+|---|---|
+| Float after text | 10 |
+| `display: grid` | 15 |
+| Plain `<div>` | 21 |
+| `intrinsicWidths` alone | 55 |
+
+`DeepNestingLayoutTests` covers all four.
+
+Lesson: **flat storage does not help when the walk over it is recursive.** One level of the call stack took as much memory as all the nodes of the page.
+
+### Still open: `markAll()` builds a 57-element `Set`
+
+After Case 2, `appendChild` costs about 11.4 µs and scales linearly. About 57% of that is `StyleFields.markAll()`, which runs `Set(StyleProperty.allCases)` (57 cases) for the new child and for each ancestor on every append. A DOD-style fix keeps "everything is dirty" as one flag or bitmask instead of building the set.
 
 ## References
 
 - Mike Acton, "Data-Oriented Design and C++", CppCon 2014.
 - Richard Fabian, *Data-Oriented Design*.
 - Nelson Cowan, "The magical number 4 in short-term memory", *Behavioral and Brain Sciences*, 2001.
-- Saka result notes: `result/dom-mutate-in-place.md`, `result/iframe-sync-registry.md`.
