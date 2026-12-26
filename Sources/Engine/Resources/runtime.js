@@ -249,6 +249,16 @@ __defineOn([Element], "id", {
   },
 });
 
+// DOM §4.9
+__defineOn([Element], "className", {
+  get: function () {
+    return _getAttribute(this.handle, "class") || "";
+  },
+  set: function (value) {
+    _setAttribute(this.handle, "class", String(value));
+  },
+});
+
 __defineOn([Element], "innerHTML", {
   get: function () {
     return _serializeInner(this.handle);
