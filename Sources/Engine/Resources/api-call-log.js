@@ -113,7 +113,7 @@ var __startCallLog = (function () {
     watch(document, named("document"));
     watch(__location, named("location"));
     watch(history, named("history"));
-    [["event", Event], ["request", XMLHttpRequest], ["performance", Performance], ["crypto", Crypto], ["storage", Storage], ["port", MessagePort],
+    [["event", Event], ["request", XMLHttpRequest], ["performance", Performance], ["crypto", Crypto], ["navigator", Navigator], ["storage", Storage], ["port", MessagePort],
       ["canvas", CanvasRenderingContext2D], ["encoder", TextEncoder], ["decoder", TextDecoder], ["classList", DOMTokenList], ["blob", Blob],
       ["worker", Worker], ["stream", ReadableStream], ["reader", ReadableStreamDefaultReader],
       ["writable", WritableStream], ["writer", WritableStreamDefaultWriter], ["controller", AbortController], ["signal", AbortSignal],

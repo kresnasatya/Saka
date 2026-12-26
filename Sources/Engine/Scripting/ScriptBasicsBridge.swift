@@ -1,3 +1,5 @@
+import Foundation
+
 // MARK: - ScriptBasicsBridge
 
 struct ScriptBasicsBridge {
@@ -21,6 +23,15 @@ struct ScriptBasicsBridge {
             return (0..<min(max(count, 0), 65536)).map({ (_: Int) -> Int in
                 Int(UInt8.random(in: 0...255, using: &generator))
             })
+        })
+
+        engine.define("_browserFacts", { () -> [String: String] in
+            [
+                "userAgent": UserAgent.value,
+                "platform": UserAgent.platform,
+                "languages": PreferredLanguages.tags.joined(separator: ","),
+                "processors": String(ProcessInfo.processInfo.activeProcessorCount),
+            ]
         })
 
         engine.define("_timeOrigin", { [clock] () -> Double in clock.timeOrigin })

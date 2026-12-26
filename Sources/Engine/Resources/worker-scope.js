@@ -72,6 +72,19 @@ __exposeClass(class WorkerLocation {
   Object.defineProperty(__globalThis, "location", { enumerable: true, configurable: true, get: function () { return location; } });
 })();
 
+// MARK: - WorkerNavigator
+
+// HTML §10.3.2
+__exposeClass(class WorkerNavigator {
+  constructor() {
+    throw new TypeError("Illegal constructor");
+  }
+
+  get [Symbol.toStringTag]() { return "WorkerNavigator"; }
+});
+
+__openNavigator(WorkerNavigator, __sharedFactNames);
+
 // MARK: - Errors
 
 var __isReportingError = false;

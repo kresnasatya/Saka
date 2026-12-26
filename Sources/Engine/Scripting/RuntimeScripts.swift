@@ -6,9 +6,9 @@ enum RuntimeScripts {
     static let shared: [String] = [
         "globals", "events", "console", "base64", "url", "crypto", "performance", "timers", "string-compilation", "message-ports",
         "structured-data", "text-encoding", "abort", "streams", "writable-streams", "stream-pipes", "blob",
-        "performance-entries", "performance-observer",
+        "performance-entries", "performance-observer", "browser-facts",
     ]
-    static let page: [String] = ["requests", "nodes", "page-events", "resource-timing", "runtime", "windows", "workers"]
+    static let page: [String] = ["requests", "nodes", "page-events", "resource-timing", "navigator", "runtime", "windows", "workers"]
     static let worker: [String] = ["worker-scope"]
 
     static func source(of name: String) -> String {

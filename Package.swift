@@ -38,6 +38,8 @@ let package = Package(
                 .process("Resources/performance-entries.js"),
                 .process("Resources/performance-observer.js"),
                 .process("Resources/resource-timing.js"),
+                .process("Resources/browser-facts.js"),
+                .process("Resources/navigator.js"),
                 .process("Resources/timers.js"),
                 .process("Resources/string-compilation.js"),
                 .process("Resources/requests.js"),
