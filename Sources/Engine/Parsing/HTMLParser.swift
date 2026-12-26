@@ -96,7 +96,13 @@ class HTMLParser {
                     inTag = true
                     i = body.index(after: i)
                 case .comment(let opening, let closing):
-                    i = readComment(at: i, opening: opening, closing: closing)
+                    let comment: (data: String, end: String.Index) = readSection(at: i, opening: opening, closing: closing)
+                    addComment(comment.data, source: body[i..<comment.end])
+                    i = comment.end
+                case .cdata:
+                    let section: (data: String, end: String.Index) = readSection(at: i, opening: "<![CDATA[", closing: "]]>")
+                    addCDATA(section.data)
+                    i = section.end
                 }
             } else {
                 text.append(ch)
@@ -128,6 +134,12 @@ class HTMLParser {
         if unfinished.count == 1, !sawTag { return }
         guard let parent: NodeID = unfinished.last else { return }
         dom.append(dom.createComment(data), to: parent)
+    }
+
+    // HTML §13.2.5.69: "&" is an ordinary character in a CDATA section.
+    private func addCDATA(_ data: String) {
+        guard !data.isEmpty, let parent: NodeID = unfinished.last else { return }
+        dom.append(dom.createText(data), to: parent)
     }
 
     private func appendText(_ text: String, to parent: NodeID) {
@@ -201,6 +213,10 @@ class HTMLParser {
     private func closesItself(_ rawTag: String, tagName: String) -> Bool {
         guard rawTag.hasSuffix("/") else { return false }
         if HTMLParser.foreignRoots.contains(tagName) { return true }
+        return isInForeignContent
+    }
+
+    private var isInForeignContent: Bool {
         return unfinished.contains(where: { HTMLParser.foreignRoots.contains(dom.tag(of: $0) ?? "") })
     }
 
@@ -323,13 +339,13 @@ class HTMLParser {
     private func startOfTextOnly(_ rawTag: String) -> String? {
         let name: String = rawTag.prefix(while: { !$0.isWhitespace && $0 != "/" }).lowercased()
         guard HTMLParser.textOnlyTags.contains(name) else { return nil }
-        let isForeign: Bool = unfinished.contains(where: { HTMLParser.foreignRoots.contains(dom.tag(of: $0) ?? "") })
-        return isForeign && name != "script" ? nil : name
+        return isInForeignContent && name != "script" ? nil : name
     }
 
     private enum Markup {
         case tag
         case comment(opening: String, closing: String)
+        case cdata
     }
 
     // HTML §13.2.5.6: before anything else, or at the end of the page, a "<" is ordinary text.
@@ -340,11 +356,21 @@ class HTMLParser {
         guard next < body.endIndex else { return nil }
         switch body.unicodeScalars[next] {
         case "a"..."z", "A"..."Z": return .tag
-        case "!": return body[i...].hasPrefix("<!--") ? .comment(opening: "<!--", closing: "-->") : .tag
+        case "!": return declarationMarkup(at: i)
         case "?": return .comment(opening: "<", closing: ">")
         case "/": return endTagMarkup(at: body.index(after: next))
         default: return nil
         }
+    }
+
+    // HTML §13.2.5.42: "<!" starts a comment or a DOCTYPE, and in SVG and MathML also a CDATA section.
+    // Anything else is a comment up to the next ">".
+    private func declarationMarkup(at i: String.Index) -> Markup {
+        let rest: Substring = body[i...]
+        if rest.hasPrefix("<!--") { return .comment(opening: "<!--", closing: "-->") }
+        if rest.prefix("<!doctype".count).lowercased() == "<!doctype" { return .tag }
+        if rest.hasPrefix("<![CDATA["), isInForeignContent { return .cdata }
+        return .comment(opening: "<!", closing: ">")
     }
 
     // HTML §13.2.5.7: "</" before anything but a letter or ">" starts a comment, and at the end of the
@@ -357,16 +383,16 @@ class HTMLParser {
         }
     }
 
-    // HTML §13.2.5.41 and §13.2.5.45: a comment that never closes runs to the end of the page.
-    private func readComment(at start: String.Index, opening: String, closing: String) -> String.Index {
+    // HTML §13.2.5.41, §13.2.5.45 and §13.2.5.69: a comment or CDATA section that never closes runs to
+    // the end of the page.
+    private func readSection(at start: String.Index, opening: String, closing: String) -> (data: String, end: String.Index) {
         let dataStart: String.Index = body.index(start, offsetBy: opening.count)
         var dataEnd: String.Index = dataStart
         while dataEnd < body.endIndex, !body[dataEnd...].hasPrefix(closing) {
             dataEnd = body.index(after: dataEnd)
         }
         let end: String.Index = body.index(dataEnd, offsetBy: closing.count, limitedBy: body.endIndex) ?? body.endIndex
-        addComment(String(body[dataStart..<dataEnd]), source: body[start..<end])
-        return end
+        return (String(body[dataStart..<dataEnd]), end)
     }
 
     // HTML §13.2.5.11: the name of an end tag ends at a space, "/" or ">".

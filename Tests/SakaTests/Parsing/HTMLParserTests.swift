@@ -137,11 +137,31 @@ struct HTMLParserTests {
         ("<p>a<?never closed", ["\"a\"", "<!--?never closed-->"]),
         ("<p>a<?>c</p>", ["\"a\"", "<!--?-->", "\"c\""]),
         ("<p>a<!---->c</p>", ["\"a\"", "<!---->", "\"c\""]),
+        ("<p>a<!ELEMENT br EMPTY>c</p>", ["\"a\"", "<!--ELEMENT br EMPTY-->", "\"c\""]),
+        ("<p>a<!it's>c</p>", ["\"a\"", "<!--it's-->", "\"c\""]),
+        ("<p>a<!-x>c</p>", ["\"a\"", "<!---x-->", "\"c\""]),
+        ("<p>a<!>c</p>", ["\"a\"", "<!---->", "\"c\""]),
+        ("<p>a<!", ["\"a\"", "<!---->"]),
+        ("<p>a<![CDATA[ b ]]>c</p>", ["\"a\"", "<!--[CDATA[ b ]]-->", "\"c\""]),
+        ("<p>a<!doctype html>c</p>", ["\"a\"", "\"c\""]),
     ])
     func malformedTagsBecomeCommentsUpToTheNextGreaterThan(html: String, expected: [String]) throws {
         let dom: DOMTree = HTMLParser(body: html).parse()
         let p: NodeID = try #require(firstElement("p", dom))
         #expect(describe(p, dom) == expected)
+    }
+
+    @Test(arguments: [
+        ("<svg><style><![CDATA[ a > b { fill: red } ]]></style></svg>", "style", ["\" a > b { fill: red } \""]),
+        ("<svg><text>x<![CDATA[<b>&amp;]]></text></svg>", "text", ["\"x\"", "\"<b>&amp;\""]),
+        ("<svg><text><![CDATA[]]></text></svg>", "text", []),
+        ("<svg><text><![CDATA[never closed", "text", ["\"never closed\""]),
+        ("<math><mi><![CDATA[x]]></mi></math>", "mi", ["\"x\""]),
+    ] as [(String, String, [String])])
+    func aCDATASectionIsTextInSVGAndMathML(html: String, tag: String, expected: [String]) throws {
+        let dom: DOMTree = HTMLParser(body: html).parse()
+        let element: NodeID = try #require(firstElement(tag, dom))
+        #expect(describe(element, dom) == expected)
     }
 
     @Test func anEndTagWithoutANameIsDropped() throws {
