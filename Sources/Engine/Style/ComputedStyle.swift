@@ -44,6 +44,10 @@ extension ComputedStyle {
         case .gridColumnEnd: return layout.grid.place.columns.end == other.layout.grid.place.columns.end
         case .gridRowStart: return layout.grid.place.rows.start == other.layout.grid.place.rows.start
         case .gridRowEnd: return layout.grid.place.rows.end == other.layout.grid.place.rows.end
+        case .alignItems: return layout.grid.alignment.alignItems == other.layout.grid.alignment.alignItems
+        case .justifyItems: return layout.grid.alignment.justifyItems == other.layout.grid.alignment.justifyItems
+        case .alignSelf: return layout.grid.alignment.alignSelf == other.layout.grid.alignment.alignSelf
+        case .justifySelf: return layout.grid.alignment.justifySelf == other.layout.grid.alignment.justifySelf
         case .width: return box.size.width == other.box.size.width
         case .height: return box.size.height == other.box.size.height
         case .boxSizing: return box.size.boxSizing == other.box.size.boxSizing

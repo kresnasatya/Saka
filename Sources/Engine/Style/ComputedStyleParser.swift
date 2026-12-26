@@ -196,12 +196,21 @@ enum ComputedStyleParser {
         func gap(_ name: String) -> Length? {
             return take(name).flatMap({ units.positiveLength(GridValueScanner.normalized($0)) })
         }
+        func alignment(_ name: String) -> ItemAlignment? {
+            return take(name).flatMap({ GridDeclaration.alignment(GridValueScanner.normalized($0), for: name) })
+        }
         return GridStyle(
             columns: take("grid-template-columns").flatMap({ TrackListParser(units: units).parse($0) }) ?? [],
             gap: GridStyle.Gap(row: gap("row-gap"), column: gap("column-gap")),
             place: GridStyle.Place(
                 columns: GridStyle.Lines(start: line("grid-column-start"), end: line("grid-column-end")),
                 rows: GridStyle.Lines(start: line("grid-row-start"), end: line("grid-row-end"))
+            ),
+            alignment: GridStyle.Alignment(
+                alignItems: alignment("align-items") ?? .normal,
+                justifyItems: alignment("justify-items") ?? .normal,
+                alignSelf: alignment("align-self"),
+                justifySelf: alignment("justify-self")
             )
         )
     }

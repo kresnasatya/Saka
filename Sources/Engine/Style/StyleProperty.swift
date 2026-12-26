@@ -6,6 +6,7 @@ enum StyleProperty: CaseIterable, Hashable {
     case display, position, float, clear, overflow, zIndex
     case gridTemplateColumns, rowGap, columnGap
     case gridColumnStart, gridColumnEnd, gridRowStart, gridRowEnd
+    case alignItems, justifyItems, alignSelf, justifySelf
     case width, height, boxSizing, maxWidth, aspectRatio
     case marginTop, marginRight, marginBottom, marginLeft
     case paddingTop, paddingRight, paddingBottom, paddingLeft
@@ -31,6 +32,10 @@ enum StyleProperty: CaseIterable, Hashable {
         case "grid-column-end": self = .gridColumnEnd
         case "grid-row-start": self = .gridRowStart
         case "grid-row-end": self = .gridRowEnd
+        case "align-items": self = .alignItems
+        case "justify-items": self = .justifyItems
+        case "align-self": self = .alignSelf
+        case "justify-self": self = .justifySelf
         case "width": self = .width
         case "height": self = .height
         case "box-sizing": self = .boxSizing
@@ -98,6 +103,10 @@ enum StyleProperty: CaseIterable, Hashable {
         case .gridColumnEnd: return "grid-column-end"
         case .gridRowStart: return "grid-row-start"
         case .gridRowEnd: return "grid-row-end"
+        case .alignItems: return "align-items"
+        case .justifyItems: return "justify-items"
+        case .alignSelf: return "align-self"
+        case .justifySelf: return "justify-self"
         case .width: return "width"
         case .height: return "height"
         case .boxSizing: return "box-sizing"

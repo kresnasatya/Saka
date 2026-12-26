@@ -5,8 +5,9 @@ import Foundation
 enum GridDeclaration {
     private static let placeNames: [String] = ["grid-row-start", "grid-column-start", "grid-row-end", "grid-column-end"]
     private static let gapNames: [String] = ["row-gap", "column-gap"]
-    static let shorthands: Set<String> = ["gap", "grid-row", "grid-column", "grid-area"]
-    static let names: Set<String> = shorthands.union(placeNames + gapNames + ["grid-template-columns"])
+    private static let alignmentNames: [String] = ["align-items", "justify-items", "align-self", "justify-self"]
+    static let shorthands: Set<String> = ["gap", "grid-row", "grid-column", "grid-area", "place-items", "place-self"]
+    static let names: Set<String> = shorthands.union(placeNames + gapNames + alignmentNames + ["grid-template-columns"])
     private static let wideKeywords: Set<String> = ["initial", "unset", "revert", "revert-layer"]
 
     static func longhandNames(of shorthand: String) -> [String] {
@@ -14,6 +15,8 @@ enum GridDeclaration {
         case "gap": return gapNames
         case "grid-row", "grid-column": return ["\(shorthand)-start", "\(shorthand)-end"]
         case "grid-area": return placeNames
+        case "place-items": return ["align-items", "justify-items"]
+        case "place-self": return ["align-self", "justify-self"]
         default: return []
         }
     }
@@ -33,9 +36,9 @@ enum GridDeclaration {
     // MARK: - Shorthands
 
     private static func expanded(_ name: String, _ value: String) -> [String]? {
-        guard name == "gap" else { return places(value, count: longhandNames(of: name).count) }
-        guard let parts: [String] = GridValueScanner.components(value), let row: String = parts.first, parts.count <= 2 else { return nil }
-        return [row, parts.last ?? row]
+        guard name == "gap" || name.hasPrefix("place-") else { return places(value, count: longhandNames(of: name).count) }
+        guard let parts: [String] = GridValueScanner.components(value), let first: String = parts.first, parts.count <= 2 else { return nil }
+        return [first, parts.last ?? first]
     }
 
     // CSS Grid 1 §8.4: a missing line is automatic.
@@ -50,8 +53,17 @@ enum GridDeclaration {
         switch name {
         case "grid-template-columns": return TrackListParser(units: units).parse(value) != nil
         case "row-gap", "column-gap": return value == "normal" || units.positiveLength(value) != nil
+        case _ where alignmentNames.contains(name): return value == "auto" ? name.hasSuffix("-self") : alignment(value, for: name) != nil
         default: return line(value) != nil
         }
+    }
+
+    // MARK: - Alignment
+
+    // CSS Box Alignment 3 §6.1: "left" and "right" only mean something along the text.
+    static func alignment(_ value: String, for name: String) -> ItemAlignment? {
+        guard let alignment: ItemAlignment = ItemAlignment(rawValue: value) else { return nil }
+        return alignment.isHorizontal && name.hasPrefix("align-") ? nil : alignment
     }
 
     // MARK: - Lines

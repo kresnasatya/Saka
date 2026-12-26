@@ -3,8 +3,8 @@ import Foundation
 // MARK: - GridLayoutPass
 
 extension LayoutTree {
-    static let gridContainerProperties: [StyleProperty] = [.gridTemplateColumns, .rowGap, .columnGap]
-    static let gridItemProperties: [StyleProperty] = [.gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd, .overflow]
+    static let gridContainerProperties: [StyleProperty] = [.gridTemplateColumns, .rowGap, .columnGap, .alignItems, .justifyItems]
+    static let gridItemProperties: [StyleProperty] = [.gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd, .alignSelf, .justifySelf, .overflow]
 
     func isGridContainer(_ id: LayoutID) -> Bool {
         return isBlock(id) && !hasExtraNodes(id) && inputs.isGridContainer(domID(of: id))
@@ -26,7 +26,7 @@ extension LayoutTree {
         placeColumnCells(items, placement.areas, columns: columns, in: id)
         layoutRowByRow(items, placement.areas, rowGap: rowGap)
         let rows: GridTracks = gridRows(items, placement, gap: rowGap)
-        settleRowCells(items, placement.areas, rows: height.map({ rows.stretched(to: $0) }) ?? rows)
+        settleRowCells(items, placement.areas, rows: height.map({ rows.stretched(to: $0) }) ?? rows, in: id)
         return rows.total
     }
 
@@ -153,17 +153,24 @@ extension LayoutTree {
         for (item, area): (LayoutID, GridArea) in zip(items, areas) {
             let areaWidth: CGFloat = columns.length(of: area.columns)
             var cell: GridCell = gridCell(item) ?? GridCell(origin: Point(x: 0, y: 0), width: 0, stretchedHeight: nil)
-            cell.width = usedItemWidth(item, areaWidth: areaWidth, in: id)
-            let start: CGFloat = columns.start(of: area.columns)
+            let alignment: ItemAlignment = itemAlignment(item).justifySelf ?? domView(id).style.computed.layout.grid.alignment.justifyItems
+            cell.width = usedItemWidth(item, areaWidth: areaWidth, fills: alignment.fills, in: id)
+            let start: CGFloat = columns.start(of: area.columns) + alignment.offset(in: areaWidth - cell.width, isRightToLeft: isRightToLeft)
             cell.origin.x = isRightToLeft ? width(id) - start - cell.width : start
             setGridCell(cell, for: item)
         }
     }
 
-    // CSS Grid 1 §6.2: an item without a width fills its columns.
-    private mutating func usedItemWidth(_ item: LayoutID, areaWidth: CGFloat, in id: LayoutID) -> CGFloat {
-        guard !hasExtraNodes(item), domView(item).style.computed.box.size.width?.fixed != nil else { return areaWidth }
-        return itemWidths(item, in: id).maxContent
+    private func itemAlignment(_ id: LayoutID) -> GridStyle.Alignment {
+        return hasExtraNodes(id) ? GridStyle.initial.alignment : domView(id).style.computed.layout.grid.alignment
+    }
+
+    // CSS Grid 1 §6.2: an item without a width fills its columns, or fits its content when it is aligned.
+    private mutating func usedItemWidth(_ item: LayoutID, areaWidth: CGFloat, fills: Bool, in id: LayoutID) -> CGFloat {
+        let hasWidth: Bool = !hasExtraNodes(item) && domView(item).style.computed.box.size.width?.fixed != nil
+        guard hasWidth || !fills else { return areaWidth }
+        let widths: IntrinsicWidths = itemWidths(item, in: id)
+        return min(max(widths.minContent, areaWidth), widths.maxContent)
     }
 
     private mutating func layoutRowByRow(_ items: [LayoutID], _ areas: [GridArea], rowGap: CGFloat) {
@@ -212,12 +219,16 @@ extension LayoutTree {
         return gridCell(id)?.stretchedHeight.map({ max(0, $0 - outsideHeight(id)) })
     }
 
-    // CSS Grid 1 §6.2: an item without a height fills its rows.
-    private mutating func settleRowCells(_ items: [LayoutID], _ areas: [GridArea], rows: GridTracks) {
+    // CSS Grid 1 §6.2: an item without a height fills its rows, unless it is aligned or replaced.
+    private mutating func settleRowCells(_ items: [LayoutID], _ areas: [GridArea], rows: GridTracks, in id: LayoutID) {
+        let alignItems: ItemAlignment = domView(id).style.computed.layout.grid.alignment.alignItems
         for (item, area): (LayoutID, GridArea) in zip(items, areas) {
             guard var cell: GridCell = gridCell(item) else { continue }
-            cell.origin.y = rows.start(of: area.rows)
-            cell.stretchedHeight = specifiedHeight(item) == nil ? rows.length(of: area.rows) : nil
+            let alignment: ItemAlignment = itemAlignment(item).alignSelf ?? alignItems
+            let areaHeight: CGFloat = rows.length(of: area.rows)
+            let isReplaced: Bool = inputs.tag(domID(of: item)).map({ LayoutInputs.replacedTags.contains($0) }) ?? false
+            cell.origin.y = rows.start(of: area.rows) + alignment.offset(in: areaHeight - itemHeight(item))
+            cell.stretchedHeight = alignment.fills && !isReplaced && specifiedHeight(item) == nil ? areaHeight : nil
             setGridCell(cell, for: item)
             layout(item)
         }
