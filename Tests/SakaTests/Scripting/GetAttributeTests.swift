@@ -25,6 +25,23 @@ struct GetAttributeTests {
         #expect(result == "[null]")
     }
 
+    @Test func namesAreReadInLowercase() {
+        let result: String? = evaluate("JSON.stringify([p.getAttribute('TITLE'), p.hasAttribute('Hidden'), p.hasAttribute('LANG')])")
+        #expect(result == #"["t",true,false]"#)
+    }
+
+    @Test func namesAreWrittenInLowercase() {
+        let result: String? = evaluate("""
+            p.setAttribute('Title', 'new');
+            p.setAttribute('viewBox', '0 0 1 1');
+            p.setAttribute('CLASS', 'on');
+            var seen = [p.getAttribute('title'), p.getAttribute('viewBox'), p.getAttribute('viewbox'), p.classList.contains('on')];
+            p.removeAttribute('VIEWBOX');
+            JSON.stringify(seen.concat(p.hasAttribute('viewBox')))
+        """)
+        #expect(result == #"["new","0 0 1 1","0 0 1 1",true,false]"#)
+    }
+
     @Test func propertiesOfMissingAttributesStayEmptyStrings() {
         let result: String? = evaluate("JSON.stringify([b.id, b.media, b.href, b.nonce])")
         #expect(result == #"["","","",""]"#)

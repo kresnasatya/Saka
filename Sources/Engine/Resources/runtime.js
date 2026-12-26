@@ -130,9 +130,15 @@ document.createElementNS = function (namespace, qualifiedName) {
 Object.setPrototypeOf(Node.prototype, EventTarget.prototype);
 __defineHandlers(Node.prototype, __pageHandlers);
 
+// DOM §4.9: attribute methods of an HTML element use the name in lowercase. Saka's elements have no
+// namespace and its parser lowercases every name, so this holds for all of them.
+function __attributeName(name) {
+  return String(name).toLowerCase();
+}
+
 // DOM §4.9 "getAttribute": a missing attribute is null, an empty one is "".
 Node.prototype.getAttribute = function (attr) {
-  var value = _getAttribute(this.handle, attr);
+  var value = _getAttribute(this.handle, __attributeName(attr));
   return value === undefined ? null : value;
 };
 
@@ -205,16 +211,15 @@ Node.prototype.replaceChildren = function () {
 }
 
 Node.prototype.setAttribute = function (attr, value) {
-  _setAttribute(this.handle, attr, value.toString());
+  _setAttribute(this.handle, __attributeName(attr), value.toString());
 };
 
 Node.prototype.hasAttribute = function (attr) {
-  return _hasAttribute(this.handle, attr);
+  return _hasAttribute(this.handle, __attributeName(attr));
 };
 
-// DOM §4.9 "get an attribute by name": an HTML element looks the name up in lowercase.
 Node.prototype.removeAttribute = function (attr) {
-  _removeAttribute(this.handle, String(attr).toLowerCase());
+  _removeAttribute(this.handle, __attributeName(attr));
 };
 
 function DOMStringMap() {
