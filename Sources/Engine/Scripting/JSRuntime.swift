@@ -899,6 +899,12 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({ frame.dom.tag(of: id) ?? "" })
         })
 
+        engine.define("_isHTMLElement", {
+            [weak self] (handle: Int) -> Bool in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return false }
+            return MainActor.assumeIsolated({ frame.dom.isHTMLElement(id) })
+        })
+
         engine.define("_getData", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,

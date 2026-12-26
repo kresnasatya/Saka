@@ -392,6 +392,17 @@ Object.defineProperty(Node.prototype, "nodeType", {
   },
 });
 
+// DOM §4.9 "HTML-uppercased qualified name"
+Object.defineProperty(Node.prototype, "tagName", {
+  configurable: true,
+  enumerable: true,
+  get: function () {
+    var tag = _tagName(this.handle);
+    if (!tag) return undefined;
+    return _isHTMLElement(this.handle) ? tag.toUpperCase() : tag;
+  },
+});
+
 Object.defineProperty(Node.prototype, "data", {
   get: function () {
     return _getData(this.handle);
