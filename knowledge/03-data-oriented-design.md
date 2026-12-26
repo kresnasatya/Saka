@@ -124,7 +124,7 @@ while let id: LayoutID = pending.popLast() {
 }
 ```
 
-The second form is already used by `DOMTree.descendants(of:tag:)`, `DOMTree.release(keeping:)`, the layout `treeToList` in `LayoutTreeTraversal.swift`, and `LayoutTree.intrinsicWidths`.
+The second form is already used by `DOMTree.descendants(of:tag:)`, `DOMTree.release(keeping:)`, the layout `treeToList` in `LayoutTreeTraversal.swift`, `LayoutTree.intrinsicWidths`, and both walks of painting: `PaintSceneBuilder` and `PaintPass`.
 
 ### When a parent has work after its children
 
@@ -150,6 +150,7 @@ finish 1 → height of 1
 | Where | Now | Cost |
 |---|---|---|
 | `LayoutTree.layoutBlock` | recursive, one box at a time, but with a small frame | still overflows the stack on very deep pages, see [Case 3](#case-3-recursive-layout-overflows-the-stack) |
+| `applyStyle` | recursive, on the main thread | overflows first on a deep page: about 445 nested `<div>`s in a debug build, about 1,680 in a release build |
 | `LayoutTree.collectDetachedSubtree` | recursive | the depth is still set by the page |
 | `LayoutNode` | geometry, links, and rare data in one struct with a stride of 592 bytes | a loop that needs only `x` and `y` loads far more |
 | `LayoutKind` | an enum of 400 bytes, sized by its largest case | a text box pays for the largest case |
@@ -404,7 +405,9 @@ Deepest nesting that still works on a 512 KB stack, debug build:
 | Plain `<div>` | 21 | 210 |
 | `intrinsicWidths` alone | 55 | no limit found, 3,000 works |
 
-`DeepNestingLayoutTests` covers all four. A smaller frame moves the limit; keeping the progress in an array removes it.
+Painting had the same problem on the main thread: about 75 KB per level in a debug build, so about 105 levels used up 8 MB. `PaintPass` now has an `enter` and a `leave` step and keeps its open nodes in an array (`OpenPaintNode`). `leave` closes clips and effects and stores the line cache. `PaintSceneBuilder` works the same way (`OpenSceneNode`). `DeepNestingPaintTests` covers both. Keep the entries small: the first version carried a whole `DisplayOp` in each entry and copied every node twice, which made the paint pass up to 1.7 times slower.
+
+`DeepNestingLayoutTests` covers all four rows of the table. A smaller frame moves the limit; keeping the progress in an array removes it.
 
 Lesson: **flat storage does not help when the walk over it is recursive.** One level of the call stack took as much memory as all the nodes of the page. When a function must recurse, do the work before and after the recursive call in functions of their own.
 
