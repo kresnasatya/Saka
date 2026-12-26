@@ -489,12 +489,7 @@ class JSRuntime: @unchecked Sendable {
                 guard let self, let frame = self.frame,
                     let id = self.nodeID(handle), frame.dom.canHaveChildren(id)
                 else { return }
-                let text: NodeID = frame.dom.createText(value)
-                frame.dom.setChildren([text], of: id)
-                LayoutInvalidation.childrenChanged(frame.dom.ref(id))
-                frame.runNewScripts(in: frame.dom.ref(id))
-                frame.syncIframes()
-                frame.setNeedsStyle(frame.dom.ref(id))
+                _ = frame.replaceChildren(of: id, with: value.isEmpty ? [] : [frame.dom.createText(value)])
             })
         })
 
