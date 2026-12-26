@@ -249,6 +249,7 @@ public class WebURL: @unchecked Sendable {
         var headers: HTTPHeaders = HTTPHeaders([
             "Connection": "keep-alive",
             "User-Agent": UserAgent.value,
+            "Accept-Language": PreferredLanguages.header(for: PreferredLanguages.tags),
             "Accept-Encoding": "gzip",
         ])
         for (name, value) in content.headers.values {
