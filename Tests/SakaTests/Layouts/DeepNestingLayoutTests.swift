@@ -10,6 +10,8 @@ struct DeepNestingLayoutTests {
             try await Self.layOutInBackground(.blocks, depth: 5)
             try await Self.layOutInBackground(.grids, depth: 5)
             try await Self.layOutInBackground(.floats, depth: 5)
+            try await Self.measureInBackground(.blocks, depth: 5)
+            try await Self.measureInBackground(.grids, depth: 5)
         }
     }
 
@@ -28,6 +30,18 @@ struct DeepNestingLayoutTests {
     @Test func backgroundLayoutFinishesThirtyNestedFloats() async {
         await #expect(processExitsWith: .success) {
             try await Self.layOutInBackground(.floats, depth: 30)
+        }
+    }
+
+    @Test func intrinsicWidthsFinishAHundredNestedDivs() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.measureInBackground(.blocks, depth: 100)
+        }
+    }
+
+    @Test func intrinsicWidthsFinishAHundredNestedGrids() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.measureInBackground(.grids, depth: 100)
         }
     }
 
@@ -80,5 +94,19 @@ struct DeepNestingLayoutTests {
 
         let actual: Rect = page.tree.selfRect(try innermostBox(page))
         #expect(actual == expected)
+    }
+
+    @MainActor
+    private static func measureInBackground(_ nesting: Nesting, depth: Int) async throws {
+        let page: LayoutTestPage = try nestedPage(nesting, depth: depth)
+        let tree: LayoutTree = page.tree
+        let body: NodeID = try #require(page.firstElement(tag: "body")).ref.id
+        let expected: IntrinsicWidths = tree.intrinsicWidths(of: tree.domView(body), zoom: 1, available: 500)
+        let actual: IntrinsicWidths = await Task.detached(operation: { () -> IntrinsicWidths in
+            tree.intrinsicWidths(of: tree.domView(body), zoom: 1, available: 500)
+        }).value
+        #expect(expected.maxContent > 0)
+        #expect(actual.minContent == expected.minContent)
+        #expect(actual.maxContent == expected.maxContent)
     }
 }

@@ -270,13 +270,14 @@ extension LayoutTree {
     // MARK: - Widths of a whole grid
 
     // CSS Grid 1 §5.2: the smallest and the largest width of a grid are the sums of its columns.
-    func gridWidths(of node: LayoutDOMView, zoom: CGFloat, available: CGFloat) -> IntrinsicWidths {
-        let contents: [[LayoutDOMView]] = gridContents(of: node)
+    func gridWidths(
+        of node: LayoutDOMView,
+        _ contents: [[LayoutDOMView]],
+        measured: [IntrinsicWidths],
+        zoom: CGFloat
+    ) -> IntrinsicWidths {
         let style: GridStyle = node.style.computed.layout.grid
         let places: [GridStyle.Place] = contents.map({ Self.isBox($0) ? $0[0].style.computed.layout.grid.place : GridStyle.initial.place })
-        let measured: [IntrinsicWidths] = contents.map({ (content: [LayoutDOMView]) -> IntrinsicWidths in
-            Self.isBox(content) ? blockWidths(content[0], zoom: zoom, available: available) : runWidths(content, zoom: zoom, available: available)
-        })
         func total(_ space: GridSpace) -> CGFloat {
             let template: GridTemplate = GridTemplate(style, space: space, zoom: zoom)
             let grid: GridColumns = template.columns(for: GridPlacement(places, explicitColumns: template.columns.count))
@@ -290,11 +291,7 @@ extension LayoutTree {
         return IntrinsicWidths(minContent: total(.minContent), maxContent: total(.maxContent))
     }
 
-    private static func isBox(_ content: [LayoutDOMView]) -> Bool {
-        return content.count == 1 && content[0].style.computed.layout.display.isBlockLevel
-    }
-
-    private func gridContents(of node: LayoutDOMView) -> [[LayoutDOMView]] {
+    func gridContents(of node: LayoutDOMView) -> [[LayoutDOMView]] {
         var contents: [[LayoutDOMView]] = []
         var run: [LayoutDOMView] = []
         func endRun() {
