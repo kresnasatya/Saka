@@ -77,7 +77,7 @@ enum ComputedStyleParser {
         let positionKind: LayoutStyle.Position = style.layout.position.kind
         if positionKind == .absolute || positionKind == .fixed {
             style.layout.position.floating.side = .none
-        } else if style.layout.position.floating.side != .none, style.layout.display != .none {
+        } else if style.layout.position.floating.side != .none, style.layout.display != .none, style.layout.display != .grid {
             style.layout.display = .block
         }
         style.layout.overflow = LayoutStyle.Overflow(css: take("overflow"))

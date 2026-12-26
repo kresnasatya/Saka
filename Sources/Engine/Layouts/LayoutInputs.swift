@@ -96,6 +96,12 @@ struct LayoutInputs {
         return layout.display.isBlockLevel && layout.position.floating.side == .none
     }
 
+    // CSS Grid 1 §6.1: a replaced element does not generate a grid container box.
+    func isGridContainer(_ id: NodeID) -> Bool {
+        guard let tag: String = tag(id), !Self.replacedTags.contains(tag) else { return false }
+        return style(id).layout.display == .grid
+    }
+
     func isFloat(_ id: NodeID) -> Bool {
         let layout: LayoutStyle = style(id).layout
         return layout.display != .none && layout.position.floating.side != .none

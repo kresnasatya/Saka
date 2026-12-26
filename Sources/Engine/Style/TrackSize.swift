@@ -10,6 +10,11 @@ struct TrackSize: Hashable {
 
     static let auto: TrackSize = TrackSize(.auto)
 
+    init(minimum: Breadth, maximum: Breadth) {
+        self.minimum = minimum
+        self.maximum = maximum
+    }
+
     init(_ breadth: Breadth) {
         if case .fraction = breadth {
             self.minimum = .auto

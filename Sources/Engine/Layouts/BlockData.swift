@@ -4,13 +4,13 @@ import Foundation
 
 struct BlockData {
     var content: BlockContent
-    var scroll: BlockScroll
+    var sizing: BlockSizing
     var paint: BlockPaint
     var changes: BlockChanges
 
     init() {
         self.content = BlockContent()
-        self.scroll = BlockScroll()
+        self.sizing = BlockSizing()
         self.paint = BlockPaint()
         self.changes = BlockChanges()
     }
@@ -32,13 +32,17 @@ struct BlockContent {
     }
 }
 
-// MARK: - BlockScroll
+// MARK: - BlockSizing
 
-struct BlockScroll {
+struct BlockSizing {
     var contentHeight: CGFloat
+    var cell: GridCell?
+    var widths: MeasuredWidths?
 
     init() {
         self.contentHeight = 0
+        self.cell = nil
+        self.widths = nil
     }
 }
 

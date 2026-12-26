@@ -250,7 +250,14 @@ extension LayoutTree {
             .style(domID(of: id), .borderStyle),
             .style(domID(of: id), .overflow),
         ]
+        let isGrid: Bool = isGridContainer(id)
+        if isGrid {
+            inputs += Self.gridContainerProperties.map({ .style(domID(of: id), $0) })
+        }
         for child in childrenIDs(of: id) {
+            if isGrid {
+                inputs += Self.gridItemProperties.map({ .style(domID(of: child), $0) })
+            }
             inputs.append(.layout(child, .height))
             inputs.append(.style(domID(of: child), .position))
             inputs.append(.style(domID(of: child), .marginTop))
@@ -296,6 +303,7 @@ extension LayoutTree {
     // impact on later siblings, so a block is placed after the nearest earlier sibling that is
     // still in flow.
     func blockPrevious(_ id: LayoutID) -> LayoutID? {
+        if let parent: LayoutID = parentID(of: id), isGridContainer(parent) { return nil }
         var previous: LayoutID? = previousID(of: id)
         while let candidate: LayoutID = previous, isOutOfFlow(candidate) {
             previous = previousID(of: candidate)
@@ -359,12 +367,12 @@ extension LayoutTree {
             profiler.end(modeSpan)
             if mode == .block {
                 profiler.count("layout.mode.block")
-                if isDirty(.children, at: id) {
+                if isDirty(.children, at: id) || changesFormatting(id) {
                     setChildrenField(rebuildBlockChildren(id), of: id)
                 } else if !self[block: id].changes.childChanges.isEmpty {
                     let changes: [BlockChildChange] = self[block: id].changes.childChanges
                     self[block: id].changes.childChanges.removeAll()
-                    if let changed: [LayoutID] = applyBlockChanges(id, changes) {
+                    if !isGridContainer(id), let changed: [LayoutID] = applyBlockChanges(id, changes) {
                         countChildChanges(changes)
                         setChildrenField(changed, of: id)
                     } else {
@@ -375,6 +383,7 @@ extension LayoutTree {
                 if isDirty(.inlineContent, at: id) {
                     let revision: UInt64 = storedInlineContent(id) + 1
                     setInlineContentClean(revision, for: id)
+                    if !isGridContainer(id) { releaseGridCells(of: id) }
                     self[block: id].content.inlineObjects.removeAll(keepingCapacity: true)
                     self[block: id].content.inlineLinePlan = nil
                 }
@@ -451,44 +460,46 @@ extension LayoutTree {
         var measuredHeight: CGFloat? = nil
         if !skipInlineChildren {
             let childrenSpan: ProfileSpan = profiler.begin("layout.visit.children")
-            for child in childrenIDs(of: id) { layout(child) }
+            let isGrid: Bool = isGridContainer(id)
+            if isGrid {
+                measuredHeight = layoutGrid(id)
+            } else {
+                for child in childrenIDs(of: id) { layout(child) }
+            }
             profiler.end(childrenSpan)
 
             setHeightInputs(id)
-            let heightChildren: [LayoutID] = childrenIDs(of: id)
-            let heightSpan: ProfileSpan = profiler.begin("layout.height")
-            measuredHeight = flowHeight(of: heightChildren, in: id)
-            profiler.end(heightSpan)
+            if !isGrid {
+                let heightSpan: ProfileSpan = profiler.begin("layout.height")
+                measuredHeight = flowHeight(of: childrenIDs(of: id), in: id)
+                profiler.end(heightSpan)
+            }
         } else {
             profiler.count("layout.inline.children.skipped")
         }
 
-        let storedScroll: BlockScroll = self[block: id].scroll
-        var scroll: BlockScroll = storedScroll
         if let sumHeight = measuredHeight {
-            scroll.contentHeight = sumHeight
-            let size: BoxStyle.Size = domView(id).style.computed.box.size
-            if let h: CGFloat = size.height {
-                let styleHeightZoom: CGFloat = zoom(id)
-                let usedHeight: CGFloat = size.boxSizing.contentSize(
-                    specified: h * styleHeightZoom,
-                    paddingAndBorder: paddingVertical(id) + borderWidths(id).vertical
-                )
-                setField(.height, usedHeight, for: id)
-            } else {
-                setField(.height, sumHeight, for: id)
+            if self[block: id].sizing.contentHeight != sumHeight {
+                self[block: id].sizing.contentHeight = sumHeight
             }
+            setField(.height, specifiedHeight(id) ?? stretchedHeight(id) ?? sumHeight, for: id)
         }
 
         if let el = domView(id).element, el.attributes["id"] == "toc" {
             setField(.height, height(id) + VSTEP, for: id)
         }
 
-        if scroll.contentHeight != storedScroll.contentHeight {
-            self[block: id].scroll = scroll
-        }
         recordFloatBox(id)
         recordInk(id)
+    }
+
+    func specifiedHeight(_ id: LayoutID) -> CGFloat? {
+        let size: BoxStyle.Size = domView(id).style.computed.box.size
+        guard let height: CGFloat = size.height else { return nil }
+        return size.boxSizing.contentSize(
+            specified: height * zoom(id),
+            paddingAndBorder: paddingVertical(id) + borderWidths(id).vertical
+        )
     }
 
     private func countWidthChange(from old: GeometryFields, widthWasUsed: Bool, at id: LayoutID) {
@@ -527,7 +538,7 @@ extension LayoutTree {
             && blockFloating(id).side != .none
     }
 
-    private func blockOutsideWidth(_ id: LayoutID, style: BlockStyle, zoom zoomValue: CGFloat) -> CGFloat {
+    func blockOutsideWidth(_ id: LayoutID, style: BlockStyle, zoom zoomValue: CGFloat) -> CGFloat {
         guard !hasExtraNodes(id) else { return 0 }
         let ownBorder: EdgeInsets = borderValues(id).scaled(by: zoomValue)
         let margin: CGFloat = style.box.margin.left + style.box.margin.right
@@ -537,6 +548,11 @@ extension LayoutTree {
 
     mutating private func placeBlockFrame(_ id: LayoutID, style: BlockStyle) {
         let zoomValue: CGFloat = resolvedZoom(id)
+        if let cell: GridCell = gridCell(id) {
+            notePositioned(id, false)
+            commitBlockFrame(gridItemFrame(id, style: style, cell: cell, zoom: zoomValue), for: id)
+            return
+        }
         let isAbsolute: Bool = style.position == .absolute
         let parent: LayoutID = parentID(of: id)!
 
@@ -642,12 +658,16 @@ extension LayoutTree {
             frameY += VSTEP
         }
 
+        commitBlockFrame((zoom: zoomValue, x: frameX, y: frameY, width: frameWidth), for: id)
+    }
+
+    private mutating func commitBlockFrame(
+        _ frame: (zoom: CGFloat, x: CGFloat, y: CGFloat, width: CGFloat),
+        for id: LayoutID
+    ) {
         let oldGeometry: GeometryFields = self[node: id].state.fields.geometry
         let widthWasUsed: Bool = isUsed(.width, at: id)
-        setFrame(
-            (zoom: zoomValue, x: frameX, y: frameY, width: frameWidth),
-            for: id
-        )
+        setFrame(frame, for: id)
         countWidthChange(from: oldGeometry, widthWasUsed: widthWasUsed, at: id)
     }
 
@@ -689,7 +709,7 @@ extension LayoutTree {
         let node: NodeID = domID(of: id)
         let inputs: LayoutInputs = inputs
         if inputs.text(node) != nil { return .inline }
-        if inputs.hasBlockChild(node) { return .block }
+        if inputs.hasBlockChild(node) || inputs.isGridContainer(node) { return .block }
         guard let tag: String = inputs.tag(node) else { return .inline }
         let replaced: Bool = tag != "button" && LayoutInputs.replacedTags.contains(tag)
         return inputs.children(node).isEmpty && !replaced ? .block : .inline
@@ -922,7 +942,7 @@ extension LayoutTree {
             let joinsRun: Bool = inputs.isFloat(child.id) && !state.inlineRun.isEmpty
             let isBlock: Bool = child.style.computed.layout.display.isBlockLevel && !joinsRun
             if isBlock {
-                if let el = child.element, el.tag == "h6" {
+                if let el = child.element, el.tag == "h6", !isGridContainer(id) {
                     flushInlineRun(id, &state, pool: &pool)
                     state.pendingRunIn = el
                 } else {
@@ -955,6 +975,10 @@ extension LayoutTree {
         pool: inout BlockPool
     ) {
         guard !state.inlineRun.isEmpty else { return }
+        if isGridContainer(id), isBlankRun(state.inlineRun) {
+            state.inlineRun = []
+            return
+        }
         let run: [NodeID] = state.inlineRun.map({ $0.id })
         let anon: LayoutID = takeBlock(run[0], extraNodes: run, from: &pool, previous: state.previous)
             ?? makeAnonymousBlock(extraNodes: run, parent: id, previous: state.previous)
@@ -1987,14 +2011,14 @@ extension LayoutTree {
 
     @MainActor
     func blockPaintScrollbar(_ id: LayoutID) -> [DisplayOp] {
-        let scroll: BlockScroll = self[block: id].scroll
+        let contentHeight: CGFloat = blockContentHeight(id)
         guard domView(id).style.computed.layout.overflow == .scroll,
-            scroll.contentHeight > height(id)
+            contentHeight > height(id)
         else { return [] }
         let barWidth: CGFloat = 8
-        let ratio: CGFloat = height(id) / scroll.contentHeight
+        let ratio: CGFloat = height(id) / contentHeight
         let barHeight: CGFloat = ratio * height(id)
-        let barTop: CGFloat = y(id) + (blockScrollOffset(id) / scroll.contentHeight) * height(id)
+        let barTop: CGFloat = y(id) + (blockScrollOffset(id) / contentHeight) * height(id)
         let barRect: Rect = Rect(
             left: x(id) + width(id) - barWidth, top: barTop,
             right: x(id) + width(id), bottom: barTop + barHeight)
@@ -2047,7 +2071,7 @@ extension LayoutTree {
     }
 
     func blockContentHeight(_ id: LayoutID) -> CGFloat {
-        return self[block: id].scroll.contentHeight
+        return self[block: id].sizing.contentHeight
     }
 }
 

@@ -101,7 +101,8 @@ enum LayoutInputTable {
                 .style(dom, .clear),
             ]
             if let parent { keys.insert(.layout(parent, .y), at: 0) }
-            var sibling: LayoutID? = tree.previousID(of: id)
+            let isGridItem: Bool = parent.map({ tree.isGridContainer($0) }) ?? false
+            var sibling: LayoutID? = isGridItem ? nil : tree.previousID(of: id)
             while let skipped: LayoutID = sibling, tree.isOutOfFlow(skipped) {
                 keys.append(.style(tree.domID(of: skipped), .position))
                 sibling = tree.previousID(of: skipped)

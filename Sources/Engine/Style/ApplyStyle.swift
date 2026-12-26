@@ -180,6 +180,9 @@ private func applyNodeStyle(
         // CSS Grid 1 §6.1: the items of a grid are blockified. A line break is not an item.
         if let tag: String = node.element?.tag, tag != "br", node.flatParent?.style.computed.layout.display == .grid {
             newStyle["display"] = LayoutStyle.Display.blockified(newStyle["display"])
+            // CSS Grid 1 §5.1: float and clear have no effect on a grid item.
+            newStyle["float"] = nil
+            newStyle["clear"] = nil
         }
 
         let textDeclarations: [String: String]? = usesVariables
