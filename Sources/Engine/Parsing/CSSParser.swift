@@ -530,7 +530,7 @@ class CSSParser {
         return parts.count == 1 ? parts[0] : DescendantSelector(selectors: parts)
     }
 
-    private func selectorList() throws -> [any CSSSelector] {
+    func selectorList() throws -> [any CSSSelector] {
         var selectors: [any CSSSelector] = [selector()]
         skipWhitespace()
         while i < chars.count && chars[i] == "," {

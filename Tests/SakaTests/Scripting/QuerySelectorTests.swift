@@ -23,7 +23,7 @@ struct QuerySelectorTests {
         #expect(evaluate("document.querySelector('\(selector)').id") == expected)
     }
 
-    @Test(arguments: [(".x", "deep,second"), ("body p", "deep,second"), ("section", "first"), ("#outside", ""), ("#box", ""), ("em", "")])
+    @Test(arguments: [(".x", "deep,second"), ("em, section , #second", "first,second"), ("#outside,p", "deep,second"), ("body p", "deep,second"), ("section", "first"), ("#outside", ""), ("#box", ""), ("em", "")])
     func anElementSearchesOnlyInsideItself(selector: String, expected: String) {
         #expect(evaluate("box.querySelectorAll('\(selector)').map(function (n) { return n.id; }).join()") == expected)
         #expect(evaluate("var found = box.querySelector('\(selector)'); found === null ? '' : found.id")

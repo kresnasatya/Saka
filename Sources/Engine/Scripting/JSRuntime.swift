@@ -252,10 +252,10 @@ class JSRuntime: @unchecked Sendable {
     @MainActor
     private func handles(matching selectorText: String, in nodes: some Collection<DOMRef>) -> [Int] {
         guard let dom: DOMTree = nodes.first?.dom else { return [] }
-        let selector: any CSSSelector = CSSParser(selectorText).selector()
+        let list: [any CSSSelector] = (try? CSSParser(selectorText).selectorList()) ?? []
         let snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: dom)
         return nodes.compactMap({ (node: DOMRef) -> Int? in
-            guard let index: Int = snapshot.index(of: node.id), selector.matches(snapshot, index) else { return nil }
+            guard let index: Int = snapshot.index(of: node.id), list.contains(where: { $0.matches(snapshot, index) }) else { return nil }
             return getHandle(node)
         })
     }
