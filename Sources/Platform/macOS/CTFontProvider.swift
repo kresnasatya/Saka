@@ -15,19 +15,33 @@ struct CTFontProvider: FontProvider {
         return CTFontFace(CTFontCreateCopyWithSymbolicTraits(base, size, nil, traits, traits) ?? base)
     }
 
-    /// CSS Fonts 4 §2.1.5: `system-ui` renders text in the default user interface font.
-    /// Every family the engine does not know falls back to the serif face.
+    // CSS Fonts 4 §2.1: families are tried in the order of the list, and one that is not available
+    // is skipped. Saka ends every list with its serif face.
     private static func baseFont(family: String, size: CGFloat) -> CTFont {
-        switch family {
-        case "monospace":
-            return CTFontCreateWithName("Courier New" as CFString, size, nil)
-        case "system-ui":
-            if let interface: CTFont = CTFontCreateUIFontForLanguage(.system, size, nil) {
-                return interface
+        for name: FontFamilyName in FontFamilyName.list(family) {
+            if let font: CTFont = (name.isQuoted ? nil : genericFont(name.text.lowercased(), size: size)) ?? installedFont(name.text, size: size) {
+                return font
             }
-        default:
-            break
         }
         return CTFontCreateWithName("Georgia" as CFString, size, nil)
+    }
+
+    // CSS Fonts 4 §2.1.5: `system-ui` renders text in the default user interface font.
+    private static func genericFont(_ keyword: String, size: CGFloat) -> CTFont? {
+        switch keyword {
+        case "serif": return CTFontCreateWithName("Georgia" as CFString, size, nil)
+        case "sans-serif": return CTFontCreateWithName("Helvetica" as CFString, size, nil)
+        case "monospace": return CTFontCreateWithName("Courier New" as CFString, size, nil)
+        case "system-ui": return CTFontCreateUIFontForLanguage(.system, size, nil)
+        default: return nil
+        }
+    }
+
+    // CSS Fonts 4 §5.1: family names are matched without regard to case.
+    private static func installedFont(_ family: String, size: CGFloat) -> CTFont? {
+        let wanted: CTFontDescriptor = CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: family] as CFDictionary)
+        let required: CFSet = [kCTFontFamilyNameAttribute] as NSSet
+        guard let found: CTFontDescriptor = CTFontDescriptorCreateMatchingFontDescriptor(wanted, required) else { return nil }
+        return CTFontCreateWithFontDescriptor(found, size, nil)
     }
 }

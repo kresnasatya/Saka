@@ -93,7 +93,12 @@ class CSSParser {
         try literal(":")
         skipWhitespace()
         if CustomProperties.isCustom(prop) {
-            return (prop, customPropertyValue())
+            return (prop, rawValue())
+        }
+        if prop.lowercased() == "font-family" {
+            let list: String = rawValue()
+            guard !list.isEmpty else { throw CSSParseError.parseError }
+            return ("font-family", list)
         }
         var val: String = try word()
         if i < chars.count && chars[i] == "(" {
@@ -105,7 +110,7 @@ class CSSParser {
         return (prop.lowercased(), val)
     }
 
-    private func customPropertyValue() -> String {
+    private func rawValue() -> String {
         let start: Int = i
         var depth: Int = 0
         var quote: Character? = nil
