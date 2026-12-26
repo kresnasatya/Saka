@@ -149,7 +149,7 @@ class AccessibilityNode {
         if let text = childNode.text, text.text.allSatisfy({ $0.isWhitespace }) {
             return
         }
-        if let el = childNode.element, el.tag == "style" || el.tag == "script" {
+        if let el = childNode.element, el.tag == "style" || el.tag == "script" || el.tag == "noscript" {
             return
         }
         let child: AccessibilityNode

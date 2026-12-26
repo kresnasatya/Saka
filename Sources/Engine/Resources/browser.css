@@ -5,6 +5,9 @@ noframes, param, rp, script, style, template, title {
 [hidden] {
     display: none;
 }
+noscript {
+    display: none !important;
+}
 html {
     display: block;
 }

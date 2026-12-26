@@ -27,7 +27,8 @@ class HTMLParser {
     private static let lateHeadTags: Set<String> = headTags.subtracting(["noscript"])
 
     // HTML §13.2.5.3 and §13.2.5.4: "&" is an ordinary character in raw text and in scripts.
-    static let rawTextTags: Set<String> = ["script", "style", "xmp", "iframe", "noembed", "noframes"]
+    // §13.2.6.4.4 and §13.2.6.4.7: a noscript is raw text when scripting is on, as it always is in Saka.
+    static let rawTextTags: Set<String> = ["script", "style", "xmp", "iframe", "noembed", "noframes", "noscript"]
 
     // HTML §13.2.6.2: markup inside these is text up to their own end tag. In a title or a textarea
     // "&" still starts a character reference.

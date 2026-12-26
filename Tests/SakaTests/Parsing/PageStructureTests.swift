@@ -30,8 +30,8 @@ struct PageStructureTests {
         ("<head></head><script>s</script><p>x</p><script>s</script>", "html(head(script),body(p,script))"),
         ("<head></head><script>s</script><body class=c><p>x</p></body>", "html(head(script),body(p))"),
         ("<head></head>\n<script>s</script>\n<body><p>x</p></body>", "html(head(script),body(p))"),
-        ("<head></head><noscript><p>x</p></noscript>", "html(head,body(noscript(p)))"),
-        ("<head></head><script>s</script><noscript><p>x</p></noscript>", "html(head(script),body(noscript(p)))"),
+        ("<head></head><noscript><p>x</p></noscript>", "html(head,body(noscript))"),
+        ("<head></head><script>s</script><noscript><p>x</p></noscript>", "html(head(script),body(noscript))"),
         ("<head></head><p>x</p>", "html(head,body(p))"),
     ])
     func whatBelongsInTheHeadGoesToTheOneThatIsThere(html: String, expected: String) {
@@ -69,6 +69,10 @@ struct PageStructureTests {
         ("<head><style>a</stylex>b</style></head><p>x</p>", "html(head(style),body(p))"),
         ("<body><svg><title>a</title><style>b</style><g></g></svg><p>x</p></body>", "html(body(svg(title,style,g),p))"),
         ("<head><style>a < b", "html(head(style),body)"),
+        ("<head><noscript><link rel=stylesheet href=a.css><style>p {}</style></noscript></head><p>x</p>", "html(head(noscript),body(p))"),
+        ("<body><noscript><img src=a.png><p>old</p></noscript><p>x</p></body>", "html(body(noscript,p))"),
+        ("<body><p>a<noscript><div>b</div></noscript></p><p>x</p></body>", "html(body(p(noscript),p))"),
+        ("<body><noscript><p>never closed", "html(body(noscript))"),
     ])
     func markupInsideThemIsText(html: String, expected: String) {
         #expect(structure(html) == expected)
