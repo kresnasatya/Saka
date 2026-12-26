@@ -98,7 +98,7 @@ class HTMLParser {
                     i = body.index(i, offsetBy: 1)
                 }
             } else {
-                if ch == "<" {
+                if ch == "<", startsMarkup(at: i) {
                     if body[i...].hasPrefix("<!--") {
                         inComment = true
                         if !text.isEmpty {
@@ -347,6 +347,16 @@ class HTMLParser {
         guard HTMLParser.textOnlyTags.contains(name) else { return nil }
         let isForeign: Bool = unfinished.contains(where: { HTMLParser.foreignRoots.contains(dom.tag(of: $0) ?? "") })
         return isForeign && name != "script" ? nil : name
+    }
+
+    // HTML §13.2.5.6: before anything else, or at the end of the page, a "<" is ordinary text.
+    private func startsMarkup(at i: String.Index) -> Bool {
+        let next: String.Index = body.index(after: i)
+        guard next < body.endIndex else { return false }
+        switch body.unicodeScalars[next] {
+        case "!", "/", "?", "a"..."z", "A"..."Z": return true
+        default: return false
+        }
     }
 
     // HTML §13.2.5.11: the name of an end tag ends at a space, "/" or ">".

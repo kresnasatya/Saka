@@ -108,6 +108,29 @@ struct HTMLParserTests {
         #expect(descriptions == ["\"a\"", "<!-- never closed-->"])
     }
 
+    // MARK: - "<" in ordinary text
+
+    @Test(arguments: [
+        ("<p>1 < 2</p>", ["\"1 < 2\""]),
+        ("<p>I <3 you</p>", ["\"I <3 you\""]),
+        ("<p>a <= b</p>", ["\"a <= b\""]),
+        ("<p>1 < 2 &amp; 3 < 4<br>x</p>", ["\"1 < 2 & 3 < 4\"", "<br>", "\"x\""]),
+        ("<p><<b>x</b></p>", ["\"<\"", "<b>"]),
+        ("<p>a <", ["\"a <\""]),
+        ("<p>a<b>x</b></p>", ["\"a\"", "<b>"]),
+        ("<p>a <!-- b --></p>", ["\"a \"", "<!-- b -->"]),
+    ])
+    func lessThanStartsATagOnlyBeforeALetter(html: String, expected: [String]) throws {
+        let dom: DOMTree = HTMLParser(body: html).parse()
+        let p: NodeID = try #require(firstElement("p", dom))
+        #expect(describe(p, dom) == expected)
+    }
+
+    @Test func highlighterKeepsLessThanInText() {
+        let html: String = HTMLSyntaxHighlighter(body: "<p>1 < 2</p>").highlight()
+        #expect(html == "<pre>&lt;p&gt;<b>1 &lt; 2</b>&lt;/p&gt;</pre>")
+    }
+
     // MARK: - Syntax highlighter reads tokens without building a document
     @Test func highlighterDoesNotBuildImplicitTags() {
         let html: String = HTMLSyntaxHighlighter(body: "<p>x</p>").highlight()
