@@ -18,6 +18,7 @@ reader cancel closed read releaseLock
 blob arrayBuffer bytes size slice stream text textStream type
 URL canParse createObjectURL parse revokeObjectURL
 url hash host hostname href origin password pathname port protocol search searchParams toJSON username
+params append delete entries forEach get getAll has keys set size sort toString values
 worker onerror onmessage onmessageerror postMessage terminate
 port close onmessage onmessageerror postMessage start
 encoder encode encodeInto encoding

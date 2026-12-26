@@ -14,10 +14,10 @@ struct MissingAPILogTests {
         ("performance.interactionCount", "performance.interactionCount"), ("crypto.subtle", "crypto.subtle"), ("history.scrollRestoration", "history.scrollRestoration"),
         ("location.ancestorOrigins", "location.ancestorOrigins"), ("new XMLHttpRequest().upload", "request.upload"),
         ("document.createElement('canvas').getContext('2d').createConicGradient", "canvas.createConicGradient"),
-        ("typeof ReadableStream.from", "ReadableStream.from"), ("'from' in window.ReadableStream", "ReadableStream.from"), ("new Blob().textStream", "blob.textStream"), ("URL.canParse", "URL.canParse"),
+        ("typeof ReadableStream.from", "ReadableStream.from"), ("'from' in window.ReadableStream", "ReadableStream.from"), ("new Blob().textStream", "blob.textStream"), 
         ("Document.prototype.fonts", "document.fonts"), ("new Text().wholeText", "text.wholeText"), ("typeof HTMLDocument + typeof RTCPeerConnection", "RTCPeerConnection"),
         ("navigator.serviceWorker", "navigator.serviceWorker"), ("'gpu' in navigator", "navigator.gpu"),
-        ("new URL('https://a.example/').searchParams", "url.searchParams"),
+        ("new URL('https://a.example/').username", "url.username"),
     ])
     func aMissingFeatureIsNamedOnce(code: String, expected: String) {
         #expect(reports("\(code); \(code)") == [expected])
@@ -28,6 +28,7 @@ struct MissingAPILogTests {
         "typeof JSON + typeof WebAssembly + typeof Event", "document.body.innerHTML; document.cookie; window.parent; location.href; new Event('x').type",
         "document.getElementById('x')", "document.body.onclick", "new ReadableStream().getReader().closed; new Blob(['a']).stream().tee(); new URL('https://a.example/').href",
         "URL.revokeObjectURL(URL.createObjectURL(new Blob())); URL.name; new TextDecoder().decode(new TextEncoder().encode('a'))", "ReadableStream.prototype.mine",
+        "URL.canParse('x'); new URL('https://a.example/?a').searchParams.get('a'); new URLSearchParams().size",
         "navigator.userAgent; navigator.plugins.length; navigator.javaEnabled(); navigator.webdriver; navigator.oscpu; clientInformation; document.body.tagName",
         "PerformanceObserver.supportedEntryTypes; var o = new PerformanceObserver(function () {}); o.observe({ type: 'mark' }); o.takeRecords(); o.disconnect(); PerformanceObserverEntryList.prototype.mine",
         "new WritableStream().getWriter().ready; new AbortController().signal.aborted; typeof ReadableStream.prototype.pipeTo; AbortSignal.any([])",

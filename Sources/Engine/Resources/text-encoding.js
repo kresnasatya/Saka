@@ -168,6 +168,8 @@ __exposeClass(class TextDecoder {
   }
 });
 
+var __TextDecoder = TextDecoder;
+
 // MARK: - TextEncoder
 
 // Encoding Standard §8.1.2 "UTF-8 encoder". Half of a surrogate pair is written as U+FFFD (Web IDL

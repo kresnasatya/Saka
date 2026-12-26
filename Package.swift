@@ -32,6 +32,7 @@ let package = Package(
                 .process("Resources/events.js"),
                 .process("Resources/console.js"),
                 .process("Resources/base64.js"),
+                .process("Resources/url-search-params.js"),
                 .process("Resources/url.js"),
                 .process("Resources/crypto.js"),
                 .process("Resources/performance.js"),

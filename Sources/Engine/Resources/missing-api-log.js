@@ -37,7 +37,7 @@
   [["document", Document.prototype], ["event", Event.prototype], ["request", XMLHttpRequest.prototype], ["performance", Performance.prototype],
     ["crypto", Crypto.prototype], ["navigator", Navigator.prototype], ["location", location], ["history", history], ["canvas", CanvasRenderingContext2D.prototype],
     ["stream", ReadableStream.prototype], ["ReadableStream", ReadableStream], ["reader", ReadableStreamDefaultReader.prototype], ["blob", Blob.prototype],
-    ["URL", URL], ["url", URL.prototype], ["worker", Worker.prototype], ["port", MessagePort.prototype], ["encoder", TextEncoder.prototype],
+    ["URL", URL], ["url", URL.prototype], ["params", URLSearchParams.prototype], ["worker", Worker.prototype], ["port", MessagePort.prototype], ["encoder", TextEncoder.prototype],
     ["decoder", TextDecoder.prototype], ["writable", WritableStream.prototype], ["writer", WritableStreamDefaultWriter.prototype],
     ["controller", AbortController.prototype], ["signal", AbortSignal.prototype], ["AbortSignal", AbortSignal],
     ["PerformanceObserver", PerformanceObserver], ["performanceObserver", PerformanceObserver.prototype],

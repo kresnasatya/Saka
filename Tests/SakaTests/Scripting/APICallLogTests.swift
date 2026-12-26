@@ -13,6 +13,7 @@ struct APICallLogTests {
         ("btoa('a')", [#"btoa("a") → "YQ==""#]), ("new MessageChannel()", ["new MessageChannel() → object"]),
         ("window.parent", ["window.parent → window"]), ("location.href", ["window.location → object", #"location.href → "https://example.com/""#]),
         ("new PerformanceObserver(function () {}).observe({ type: 'mark' })", ["new PerformanceObserver(function) → object", "performanceObserver.observe(object) → undefined"]),
+        ("new URL('https://a.example/?a=1').searchParams.get('a')", [#"new URL("https://a.example/?a=1") → object"#, "url.searchParams → object", #"params.get("a") → "1""#]),
         ("navigator.platform", ["window.navigator → object", #"navigator.platform → "MacIntel""#]), ("navigator.javaEnabled()", ["window.navigator → object", "navigator.javaEnabled() → false"]),
         ("PerformanceObserver.supportedEntryTypes", ["PerformanceObserver.supportedEntryTypes → Array(4)"]),
         ("performance.now; [1, null, undefined, true, function () {}].forEach(function (x) { document.x = x; })", []),
