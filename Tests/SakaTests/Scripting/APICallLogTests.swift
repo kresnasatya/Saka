@@ -76,6 +76,32 @@ struct APICallLogTests {
         """) == "2,true,true,setTimeout,function,true,0,1,/b")
     }
 
+    // Web IDL §3.7.1 and §3.7.3: a class, its parent, and its prototype point at each other.
+    @Test(arguments: [
+        "new Event('x').constructor === Event", "new PointerEvent('x').constructor === PointerEvent", "document.getElementById('p').constructor === HTMLParagraphElement",
+        "Object.getPrototypeOf(PointerEvent) === MouseEvent && Object.getPrototypeOf(MouseEvent) === UIEvent && Object.getPrototypeOf(Event) === Function.prototype",
+        "Object.getOwnPropertyDescriptor(Event.prototype, 'constructor').enumerable === false", "class Mine extends MouseEvent {}; new Mine('x').constructor === Mine",
+        "Object.getOwnPropertyDescriptor(AbortSignal.prototype, 'aborted').get.name === 'get aborted'", "URL.prototype.constructor === URL && document.constructor === Document",
+    ])
+    func classesLookTheSameWhileTheyAreLogged(code: String) {
+        let page: LayoutTestPage = LayoutTestPage(html: "<p id=\"p\">x</p>", rules: "")
+        for calls: APICallLog? in [nil, APICallLog(output: { _ in })] {
+            #expect(JSRuntime(frame: page.frame, calls: calls).evaluate("String((0, eval)(`\(code)`))") == "true")
+        }
+    }
+
+    @Test func mouseEventsAreShown() {
+        #expect(lines("var e = new PointerEvent('x', { clientX: 3, pointerType: 'pen' }); e.clientX; e.detail; e.pointerType").suffix(3)
+            == ["event.clientX → 3", "event.detail → 0", #"event.pointerType → "pen""#])
+    }
+
+    @Test func aCrashIsShownWhereItHappens() {
+        let found: [String] = lines("addEventListener('x', function () { btoa('a'); throw new TypeError(); }); dispatchEvent(new Event('x')); btoa('b')")
+        let shown: [String] = found.filter({ $0.contains("btoa") || $0.contains("crashed") || $0.hasPrefix("}") })
+        #expect(shown.map({ String($0.prefix(29)) }) == [#"  btoa("a") → "YQ==""#, "  x event crashed: TypeError ", "} → true", #"btoa("b") → "Yg==""#])
+        #expect(found.last == #"btoa("b") → "Yg==""#)
+    }
+
     @Test func missingFeaturesAreShownBetweenTheCalls() {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
         var calls: [String] = []
