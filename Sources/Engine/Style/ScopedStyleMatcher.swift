@@ -4,7 +4,7 @@ struct ScopedStyleMatcher {
     private static let indexedThreshold: Int = 8
 
     private let selectors: [any CSSSelector]
-    private let buckets: Buckets?
+    private let buckets: SelectorBuckets?
 
     init(selectors: [any CSSSelector]) {
         self.selectors = selectors
@@ -12,33 +12,19 @@ struct ScopedStyleMatcher {
             self.buckets = nil
             return
         }
-        var universal: [Int] = []
-        var byTag: [String: [Int]] = [:]
-        var byClass: [String: [Int]] = [:]
-        var byID: [String: [Int]] = [:]
-        for (index, selector) in selectors.enumerated() {
-            switch selector.key {
-            case .tag(let tag):
-                byTag[tag, default: []].append(index)
-            case .className(let name):
-                byClass[name, default: []].append(index)
-            case .id(let id):
-                byID[id, default: []].append(index)
-            case .universal:
-                universal.append(index)
-            }
-        }
-        self.buckets = Buckets(
-            universal: universal,
-            byTag: byTag,
-            byClass: byClass,
-            byID: byID
-        )
+        self.buckets = SelectorBuckets(selectors.map({ $0.key }))
     }
 
     func directMatches(in snapshot: StyleSnapshot) -> Set<NodeID> {
+        return directMatches(under: snapshot.root, in: snapshot)
+    }
+
+    func directMatches(under root: Int, in snapshot: StyleSnapshot) -> Set<NodeID> {
         var matches: Set<NodeID> = []
-        collect(from: snapshot.root, snapshot: snapshot, into: &matches)
+        collect(from: root, snapshot: snapshot, into: &matches)
+        if let host: Int = snapshot.host(of: root), selectors.contains(where: { $0.matches(snapshot, root) }) {
+            matches.insert(snapshot.node(host).identity.id)
+        }
         return matches
     }
 
@@ -63,7 +49,7 @@ struct ScopedStyleMatcher {
         snapshot: StyleSnapshot,
         index: Int
     ) -> Bool {
-        guard let buckets: Buckets = buckets else {
+        guard let buckets: SelectorBuckets = buckets else {
             for selector in selectors where selector.matches(snapshot, index) {
                 return true
             }
@@ -81,7 +67,7 @@ struct ScopedStyleMatcher {
         content: StyleContent,
         snapshot: StyleSnapshot,
         index: Int,
-        buckets: Buckets
+        buckets: SelectorBuckets
     ) -> Bool {
         for ruleIndex in buckets.universal
         where selectors[ruleIndex].matches(snapshot, index) {
@@ -108,13 +94,4 @@ struct ScopedStyleMatcher {
         }
         return false
     }
-}
-
-// MARK: - Buckets
-
-private struct Buckets {
-    let universal: [Int]
-    let byTag: [String: [Int]]
-    let byClass: [String: [Int]]
-    let byID: [String: [Int]]
 }

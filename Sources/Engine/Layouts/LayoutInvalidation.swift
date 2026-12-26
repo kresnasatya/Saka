@@ -8,7 +8,7 @@ enum LayoutInvalidation {
     }
 
     static func childrenAppend(_ parent: DOMRef, _ child: DOMRef) {
-        guard !child.dom.isComment(child.id) else { return }
+        guard !child.dom.isComment(child.id), parent.shadowRoot == nil, let parent: DOMRef = shownOwner(of: parent) else { return }
         guard let block = ownBlock(parent) else {
             childrenChanged(parent)
             return
@@ -22,13 +22,18 @@ enum LayoutInvalidation {
         _ child: DOMRef,
         before reference: DOMRef
     ) {
-        guard !child.dom.isComment(child.id) else { return }
+        guard !child.dom.isComment(child.id), parent.shadowRoot == nil, let parent: DOMRef = shownOwner(of: parent) else { return }
         guard let block = ownBlock(parent) else {
             childrenChanged(parent)
             return
         }
         block.box.record(.childrenChanged(parent.id))
         block.box.tree.blockNoteInsertedChildren(block.id, [child.id], before: reference.id)
+    }
+
+    private static func shownOwner(of node: DOMRef) -> DOMRef? {
+        guard let fragment: DOMFragmentData = node.dom.fragment(node.id) else { return node }
+        return fragment.host.map({ node.dom.ref($0) })
     }
 
     private static func ownBlock(_ node: DOMRef) -> (box: LayoutBox, id: LayoutID)? {
@@ -75,12 +80,12 @@ enum LayoutInvalidation {
             }
             current = box.tree.parentID(of: id)
         }
-        var dom: DOMRef? = node.parent
+        var dom: DOMRef? = node.flatParent
         while let parent = dom {
             if let id = parent.layoutID, box.tree.isBlock(id) {
                 return (box, id)
             }
-            dom = parent.parent
+            dom = parent.flatParent
         }
         return nil
     }

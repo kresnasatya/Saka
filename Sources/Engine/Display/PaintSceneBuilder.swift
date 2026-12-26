@@ -371,7 +371,7 @@ struct PaintSceneBuilder {
             let rect: Rect = fragment.rect.translated(dx: tree.x(id), dy: tree.y(id))
             let node: DOMRef = DOMRef(id: fragment.dom, dom: tree.dom)
             areas[fragment.dom] = InlineArea(rect: rect, depth: inlineDepth(node, line: id, tree: tree), fragment: fragment)
-            coverBackgrounds(rect, from: node.parent, line: (id, tree), into: &areas)
+            coverBackgrounds(rect, from: node.flatParent, line: (id, tree), into: &areas)
         }
         if let boxes {
             for box in boxes {
@@ -381,7 +381,7 @@ struct PaintSceneBuilder {
                     right: max(box.geometry.x, box.geometry.x + box.geometry.width - box.text.font.spaceWidth),
                     bottom: tree.y(id) + box.geometry.y + box.text.font.linespace
                 )
-                coverBackgrounds(rect, from: DOMRef(id: box.dom, dom: tree.dom).parent, line: (id, tree), into: &areas)
+                coverBackgrounds(rect, from: DOMRef(id: box.dom, dom: tree.dom).flatParent, line: (id, tree), into: &areas)
             }
         } else {
             for child in tree.childrenIDs(of: id) where tree.isText(child) || tree.isEmbed(child) {
@@ -389,7 +389,7 @@ struct PaintSceneBuilder {
                 if tree.isText(child) {
                     rect.right = max(rect.left, rect.right - tree.font(child).spaceWidth)
                 }
-                coverBackgrounds(rect, from: tree.domRef(child).parent, line: (id, tree), into: &areas)
+                coverBackgrounds(rect, from: tree.domRef(child).flatParent, line: (id, tree), into: &areas)
             }
         }
         guard !areas.isEmpty else { return [] }
@@ -431,17 +431,17 @@ struct PaintSceneBuilder {
                     areas[ancestor.id] = InlineArea(rect: rect, depth: depth, fragment: nil)
                 }
             }
-            current = ancestor.parent
+            current = ancestor.flatParent
         }
     }
 
     private func inlineDepth(_ node: DOMRef, line: LayoutID, tree: LayoutTree) -> Int {
         let block: NodeID = containingNode(of: line, in: tree)
         var depth: Int = 0
-        var current: DOMRef? = node.parent
+        var current: DOMRef? = node.flatParent
         while let ancestor = current, ancestor.id != block {
             depth += 1
-            current = ancestor.parent
+            current = ancestor.flatParent
         }
         return depth
     }
@@ -452,10 +452,10 @@ struct PaintSceneBuilder {
         tree: LayoutTree
     ) -> DOMRef? {
         let block: NodeID = containingNode(of: line, in: tree)
-        var current: DOMRef? = start.parent
+        var current: DOMRef? = start.flatParent
         while let ancestor = current, ancestor.id != block {
             if ancestor.isFocusVisible { return ancestor }
-            current = ancestor.parent
+            current = ancestor.flatParent
         }
         return nil
     }

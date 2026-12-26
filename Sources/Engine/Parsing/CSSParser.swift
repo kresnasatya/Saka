@@ -490,6 +490,16 @@ class CSSParser {
                     let negation: NotSelector = NotSelector(rejecting: list)
                 else { return TagSelector(tag: "") }
                 parts.append(negation)
+            } else if keyword == "host" {
+                guard (try? literal("(")) != nil else {
+                    parts.append(HostSelector(argument: nil))
+                    continue
+                }
+                skipWhitespace()
+                guard let argument: any CSSSelector = parseCompoundSelector() else { return TagSelector(tag: "") }
+                skipWhitespace()
+                guard (try? literal(")")) != nil else { return TagSelector(tag: "") }
+                parts.append(HostSelector(argument: argument))
             } else {
                 let isKnown: Bool = PseudoclassSelector.supported.contains(keyword.lowercased())
                 let base: any CSSSelector =

@@ -216,13 +216,15 @@ __defineOn(__pageElements, "dataset", {
   },
 });
 
-// UI Events §3.3.4: focus and blur do not bubble and cannot be canceled. Saka sends an event on
+// UI Events §3.3.4: focus and blur do not bubble and cannot be canceled. HTML §4.10.22.3: submit
+// is not composed. Saka sends an event on
 // text to the element around it.
 function __dispatchInput(handle, type) {
   var node = __nodes.get(handle);
   var isFocus = type === "focus" || type === "blur";
   var target = node.nodeType === 1 ? node : node.parentNode;
-  return target ? __fire(target, new Event(type, { bubbles: !isFocus, cancelable: !isFocus })) : true;
+  if (__isShadowRoot(target)) target = target.host;
+  return target ? __fire(target, new Event(type, { bubbles: !isFocus, cancelable: !isFocus, composed: type !== "submit" })) : true;
 }
 
 function __dispatchResourceEvent(handle, type) {

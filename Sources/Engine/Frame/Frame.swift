@@ -60,6 +60,7 @@ class Frame {
 
     func setStyleRules(_ newRules: [RuleIndex.Rule]) {
         state.document.sheets.rules = newRules
+        state.document.sheets.index.shadows.trees = [:]
         state.document.sheets.index.list.rulesRevision += 1
         state.document.sheets.pending.needsHasPrecompute = true
     }
@@ -68,6 +69,38 @@ class Frame {
         state.document.sheets.rules.append(contentsOf: newRules)
         state.document.sheets.index.list.rulesRevision += 1
         state.document.sheets.pending.needsHasPrecompute = true
+    }
+
+    private var allStyleRules: [RuleIndex.Rule] {
+        let rules: [RuleIndex.Rule] = state.document.sheets.index.list.sorted
+        return state.document.sheets.index.shadows.trees.isEmpty ? rules : rules + state.document.sheets.index.shadows.rules
+    }
+
+    private var treeRules: TreeRules {
+        let index: RuleIndexState = state.document.sheets.index
+        return TreeRules(document: index.list.index, userAgent: index.shadows.userAgent, shadows: index.shadows.trees.mapValues({ $0.index }))
+    }
+
+    // CSS Shadow 1 §4.2: a name is looked for in its own tree first, and then in the trees around it.
+    private func keyframes(_ name: String, for node: NodeID) -> [Keyframe]? {
+        var tree: NodeID? = dom.shadowRoot(of: node) ?? dom.shadowRoot(around: node)
+        while let root: NodeID = tree {
+            if let found: [Keyframe] = state.document.sheets.index.shadows.trees[root]?.keyframes[name] { return found }
+            tree = dom.fragment(root)?.host.flatMap({ dom.shadowRoot(around: $0) })
+        }
+        return state.document.sheets.keyframes[name]
+    }
+
+    func attachShadow(to host: NodeID, mode: DOMFragmentData.Mode) -> NodeID? {
+        guard let root: NodeID = dom.attachShadow(to: host, mode: mode) else { return nil }
+        if !state.document.sheets.index.shadows.isUsed {
+            state.document.sheets.index.shadows.isUsed = true
+            state.document.sheets.index.list.rulesRevision += 1
+        }
+        LayoutInvalidation.childrenChanged(dom.ref(host))
+        markStructureChanged()
+        setNeedsStyleSubtree(dom.ref(host))
+        return root
     }
 
     func mergeKeyframes(_ newFrames: [String: [Keyframe]]) {
@@ -545,7 +578,7 @@ class Frame {
 
         js.defineIDs()
 
-        for element in inlineScripts where dom.isInclusiveAncestor(dom.root, of: element.id) {
+        for element in inlineScripts where dom.isConnected(element.id) {
             runInlineScript(element)
         }
 
@@ -732,7 +765,7 @@ class Frame {
         var changed: [IframeSource] = []
         for id in dom.side.embeds.iframes {
             profiler.count("iframes.examined")
-            guard dom.isInclusiveAncestor(dom.root, of: id), let iframe: ElementRef = dom.ref(id).element else { continue }
+            guard dom.isConnected(id), let iframe: ElementRef = dom.ref(id).element else { continue }
             let source: IframeSource = iframeSource(of: iframe)
             guard source.isBlank || allowedRequest(source.address, for: .frame) else {
                 print("Blocked iframe", source.address.toString(), "due to CSP")
@@ -946,11 +979,11 @@ class Frame {
     // and has a source or text. Text added to a script starts the script around it.
     func runNewScripts(in root: DOMRef) {
         let start: DOMRef = root.parent.flatMap({ $0.element?.tag == "script" ? $0 : nil }) ?? root
-        guard dom.isInclusiveAncestor(dom.root, of: start.id) else { return }
-        for node in treeToList(start) {
+        guard dom.isConnected(start.id) else { return }
+        for node in shadowIncludingTree(start) {
             guard let el = node.element, el.tag == "script", ScriptType.isClassic(el.attributes),
                 !state.document.resources.scripts.started.contains(el.id),
-                dom.isInclusiveAncestor(dom.root, of: el.id)
+                dom.isConnected(el.id)
             else { continue }
             guard let src = el.attributes["src"] else {
                 guard !Self.scriptText(of: el).isEmpty else { continue }
@@ -1006,7 +1039,7 @@ class Frame {
             if ancestor.element?.tag == "style" { return true }
             current = ancestor.parent
         }
-        return treeToList(node).contains(where: { (candidate: DOMRef) -> Bool in
+        return shadowIncludingTree(node).contains(where: { (candidate: DOMRef) -> Bool in
             guard let el = candidate.element else { return false }
             return el.tag == "style" || Self.isStylesheetLink(el)
         })
@@ -1033,7 +1066,7 @@ class Frame {
     }
 
     private func appendPageStylesheets(textOf text: (WebURL) -> String?) {
-        for element: ElementRef in treeToList(nodes).compactMap({ $0.element }) {
+        for element: ElementRef in shadowIncludingTree(nodes).compactMap({ $0.element }) {
             if element.tag == "style" {
                 appendStylesheet(element.children.compactMap({ $0.text }).map(\.text).joined(), of: element)
             } else if Self.isStylesheetLink(element), let href: String = element.attributes["href"] {
@@ -1050,12 +1083,17 @@ class Frame {
         let media: MediaQuery? = element.attributes["media"].map({ MediaQuery.parse($0) })
         guard media?.isNever != true else { return }
         let parsed: (rules: [RuleIndex.Rule], keyframes: [String : [Keyframe]]) = CSSParser(css, media: media).parse()
-        appendStyleRules(parsed.rules)
-        mergeKeyframes(parsed.keyframes)
+        guard let tree: NodeID = dom.shadowRoot(around: element.id) else {
+            appendStyleRules(parsed.rules)
+            mergeKeyframes(parsed.keyframes)
+            return
+        }
+        state.document.sheets.index.shadows.trees[tree, default: ShadowTreeStyles()].rules += parsed.rules
+        state.document.sheets.index.shadows.trees[tree]?.keyframes.merge(parsed.keyframes) { _, new in new }
     }
 
     private func stylesheetsToAnnounce() -> [ElementRef] {
-        return treeToList(nodes).compactMap({ $0.element }).filter({ (element: ElementRef) -> Bool in
+        return shadowIncludingTree(nodes).compactMap({ $0.element }).filter({ (element: ElementRef) -> Bool in
             guard Self.isStylesheetLink(element), !state.document.resources.stylesheets.announced.contains(element.id),
                 let href: String = element.attributes["href"]
             else { return false }
@@ -1120,7 +1158,8 @@ class Frame {
             if state.document.sheets.index.list.indexedRevision != state.document.sheets.index.list.rulesRevision {
                 state.document.sheets.index.list.sorted = CascadeOrder.sorted(state.document.sheets.rules)
                 state.document.sheets.index.list.index = RuleIndex(rules: state.document.sheets.index.list.sorted)
-                state.document.sheets.index.media.queries = Set(state.document.sheets.index.list.sorted.compactMap({ $0.0 }))
+                state.document.sheets.index.shadows.buildIndexes(from: state.document.sheets.index.list.sorted)
+                state.document.sheets.index.media.queries = Set(allStyleRules.compactMap({ $0.0 }))
                 state.document.sheets.index.list.indexedRevision = state.document.sheets.index.list.rulesRevision
                 profiler.count("style.rules", by: state.document.sheets.index.list.sorted.count)
             }
@@ -1128,7 +1167,7 @@ class Frame {
 
             browser?.measure.start("BrowserTab.style.has")
             if state.document.sheets.pending.needsHasPrecompute {
-                precomputeHas(node: nodes, rules: state.document.sheets.index.list.sorted)
+                precomputeHas(node: nodes, selectors: allStyleRules.flatMap({ $0.1.hasSelectors }))
                 state.document.sheets.pending.needsHasPrecompute = false
             }
             browser?.measure.stop("BrowserTab.style.has")
@@ -1146,7 +1185,7 @@ class Frame {
             profiler.count("style.flipped.queries", by: flipped.count)
             profiler.count("style.scope.direct", by: scope?.direct.count ?? 0)
             let cascade: StyleCascade = StyleCascade(
-                index: state.document.sheets.index.list.index,
+                rules: treeRules,
                 media: media,
                 scope: scope
             )
@@ -1208,11 +1247,11 @@ class Frame {
             browser?.measure.stop("BrowserTab.style.diff")
 
             browser?.measure.start("BrowserTab.style.keyframes")
-            if !state.document.sheets.keyframes.isEmpty {
+            if !state.document.sheets.keyframes.isEmpty || state.document.sheets.index.shadows.isUsed {
                 for node in cascade.appliedNodes {
                     guard let animDecl = node.style.unknownValue("animation"),
                         let playback = KeyframePlayback.parse(animDecl),
-                        let frames = state.document.sheets.keyframes[playback.name]
+                        let frames = keyframes(playback.name, for: node.id)
                     else { continue }
                     let key: AnimationKey = .keyframes(playback.name)
                     guard node.animations[key] == nil else { continue }
@@ -1437,7 +1476,7 @@ class Frame {
         for node in transformedNodes {
             var current: NodeID? = node
             while let id: NodeID = current, kept.insert(id).inserted {
-                current = dom.parent(of: id)
+                current = dom.flatParent(of: id)
             }
         }
         return kept
@@ -1463,7 +1502,7 @@ class Frame {
         var needsLayoutUpdate: Bool = false
         var animationFallbacks: Int = 0
         browser?.measure.start("BrowserTab.animScan")
-        let animated: [DOMRef] = state.runtime.animation.activeCount > 0 ? treeToList(nodes) : []
+        let animated: [DOMRef] = state.runtime.animation.activeCount > 0 ? shadowIncludingTree(nodes) : []
         for node in animated {
             for (key, animation) in node.animations {
                 let property: StyleProperty = animation.animatedProperty
@@ -1902,7 +1941,7 @@ class Frame {
         guard let doc = document else { return }
         let node: NodeID = elt.id
         let objs: [LayoutID] = treeToList(doc, doc.rootID).filter({
-            doc.domID(of: $0) == node || doc.domRef($0).parent?.id == node
+            doc.domID(of: $0) == node || doc.domRef($0).flatParent?.id == node
         })
         guard let obj = objs.first else { return }
         let y: CGFloat = doc.y(obj)
@@ -2158,7 +2197,7 @@ class Frame {
             if node.element != nil {
                 chain.append(node.id)
             }
-            current = node.parent
+            current = node.flatParent
         }
         setHoveredElements(chain)
     }
@@ -2174,8 +2213,7 @@ class Frame {
         let leaving: Set<NodeID> = Set(state.runtime.interaction.hovered)
         guard entering != leaving else { return }
 
-        let selectors: [any CSSSelector] = state.document.sheets.index.list.index.hoverAncestorSelectors
-        let before: StyleSnapshot? = selectors.isEmpty ? nil : StyleSnapshotBuilder.build(root: nodes)
+        let before: StyleSnapshot? = !hoverReachesOtherNodes ? nil : StyleSnapshotBuilder.build(root: nodes)
         var changed: [NodeID] = []
         for element in state.runtime.interaction.hovered where !entering.contains(element) {
             dom.setFlag(\.isHovered, false, of: element)
@@ -2194,7 +2232,7 @@ class Frame {
         }
 
         if let before {
-            markHoverDescendants(of: changed, selectors: selectors, before: before)
+            markHoverDescendants(of: changed, before: before)
         }
     }
 
@@ -2326,7 +2364,7 @@ class Frame {
                         cursor = c.parent
                     }
                 }
-                elt = node.parent
+                elt = node.flatParent
             }
         }
         setNeedsPaint()
@@ -2443,7 +2481,7 @@ class Frame {
 
     func setNeedsStyleSubtree(_ node: DOMRef) {
         noteStyleInvalidation("style.invalidate.subtree")
-        noteStyleInvalidation("style.invalidate.subtree.nodes", by: treeToList(node).count)
+        noteStyleInvalidation("style.invalidate.subtree.nodes", by: shadowIncludingTree(node).count)
         StyleInvalidation.markSubtreeAndAncestors(node)
         state.document.sheets.pending.needsHasPrecompute = true
         invalidateStyle()
@@ -2468,11 +2506,17 @@ class Frame {
         state.layout.tree.isDirty = true
     }
 
-    private func markHoverDescendants(
-        of changed: [NodeID],
-        selectors: [any CSSSelector],
-        before: StyleSnapshot
-    ) {
+    private var hoverReachesOtherNodes: Bool {
+        return state.document.sheets.index.list.index.hoverStylesDescendants
+            || state.document.sheets.index.shadows.trees.values.contains(where: { $0.index.hoverStylesDescendants })
+    }
+
+    private func hoverSelectors(in tree: NodeID?) -> [any CSSSelector] {
+        guard let tree: NodeID else { return state.document.sheets.index.list.index.hoverAncestorSelectors }
+        return state.document.sheets.index.shadows.trees[tree]?.index.hoverAncestorSelectors ?? []
+    }
+
+    private func markHoverDescendants(of changed: [NodeID], before: StyleSnapshot) {
         let after: StyleSnapshot = StyleSnapshotBuilder.build(root: nodes)
         let changedSet: Set<NodeID> = Set(changed)
 
@@ -2480,7 +2524,12 @@ class Frame {
 
         for element in changed {
             let ref: DOMRef = dom.ref(element)
+            if let root: DOMRef = ref.shadowRoot {
+                collectHoverMatches(under: root, selectors: hoverSelectors(in: root.id), snapshot: before, into: &matched)
+                collectHoverMatches(under: root, selectors: hoverSelectors(in: root.id), snapshot: after, into: &matched)
+            }
             guard !hasAncestor(ref, in: changedSet) else { continue }
+            let selectors: [any CSSSelector] = hoverSelectors(in: dom.shadowRoot(around: element))
             collectHoverMatches(under: ref, selectors: selectors, snapshot: before, into: &matched)
             collectHoverMatches(under: ref, selectors: selectors, snapshot: after, into: &matched)
         }
@@ -2507,6 +2556,7 @@ class Frame {
         snapshot: StyleSnapshot,
         into matched: inout [NodeID: DOMRef]
     ) {
+        guard !selectors.isEmpty else { return }
         for child in element.children {
             guard let childElement: ElementRef = child.element,
                 let index: Int = snapshot.index(of: child.id)
@@ -2533,6 +2583,8 @@ class Frame {
             return element.attributes["class"]?.split(separator: " ").contains(where: { $0 == cls }) == true
         case .id(let id):
             return element.attributes["id"] == id
+        case .host:
+            return false
         case .universal:
             return true
         }
@@ -2662,23 +2714,29 @@ class Frame {
         return snapshot
     }
 
+    private static func selectors(of rules: [RuleIndex.Rule], in queries: Set<MediaQuery>) -> [any CSSSelector] {
+        return rules.filter({ $0.0.map({ queries.contains($0) }) ?? false }).map({ $0.1 })
+    }
+
     private func scopedStyleScope(
         _ flipped: Set<MediaQuery>
     ) -> (scope: StyleScope?, snapshot: StyleSnapshot?) {
-        var selectors: [any CSSSelector] = []
-        for rule in state.document.sheets.index.list.sorted {
-            guard let query: MediaQuery = rule.0, flipped.contains(query) else { continue }
-            selectors.append(rule.1)
-        }
+        let selectors: [any CSSSelector] = Self.selectors(of: state.document.sheets.index.list.sorted, in: flipped)
+        let shadows: [NodeID: [any CSSSelector]] = state.document.sheets.index.shadows.trees
+            .mapValues({ Self.selectors(of: $0.index.orderedRules, in: flipped) })
+            .filter({ !$0.value.isEmpty })
         profiler.count("style.scope.rules", by: selectors.count)
-        guard !selectors.isEmpty else { return (StyleScope(direct: []), nil) }
+        guard !selectors.isEmpty || !shadows.isEmpty else { return (StyleScope(direct: []), nil) }
 
         let snapshot: StyleSnapshot = profiler.measure("style.snapshot.scope", {
             cachedStyleSnapshot()
         })
         let direct: Set<NodeID> = profiler.measure("style.scope.walk", {
-            let matches: Set<NodeID> = ScopedStyleMatcher(selectors: selectors)
-                .directMatches(in: snapshot)
+            var matches: Set<NodeID> = selectors.isEmpty ? [] : ScopedStyleMatcher(selectors: selectors).directMatches(in: snapshot)
+            for (root, selectors): (NodeID, [any CSSSelector]) in shadows {
+                guard let index: Int = snapshot.index(of: root) else { continue }
+                matches.formUnion(ScopedStyleMatcher(selectors: selectors).directMatches(under: index, in: snapshot))
+            }
             for id in matches {
                 StyleInvalidation.markNode(dom.ref(id))
             }

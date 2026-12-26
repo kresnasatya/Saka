@@ -8,6 +8,18 @@ function __eventPath(target) {
   return [target];
 }
 
+function __targetsAlong(path) {
+  return path;
+}
+
+function __isShadowRoot() {
+  return false;
+}
+
+function __visiblePath(path) {
+  return path.slice();
+}
+
 function __runHandlerAttribute() {}
 
 // MARK: - WorkerGlobalScope

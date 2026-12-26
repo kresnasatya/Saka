@@ -136,7 +136,7 @@ final class DOMTree {
 
     func nonce(of id: NodeID) -> String {
         guard let element: ElementData = element(id) else { return "" }
-        return element.nonce ?? element.attributes["nonce"] ?? ""
+        return element.slots.nonce ?? element.attributes["nonce"] ?? ""
     }
 
     // DOM §4.4 "list of elements with qualified name": Saka's parser and createElement
@@ -169,26 +169,76 @@ final class DOMTree {
         return node(id)?.base.state.animations ?? [:]
     }
 
-    func treeRoot(of id: NodeID) -> NodeID {
+    // MARK: - Shadow trees
+
+    func shadowRoot(of id: NodeID) -> NodeID? {
+        return element(id)?.slots.shadowRoot
+    }
+
+    func shadowRoot(around id: NodeID) -> NodeID? {
         var top: NodeID = id
         while let parent: NodeID = parent(of: top) { top = parent }
+        return fragment(top)?.host == nil ? nil : top
+    }
+
+    // DOM §4.9 "attach a shadow root"
+    func attachShadow(to host: NodeID, mode: DOMFragmentData.Mode) -> NodeID? {
+        guard isElement(host), shadowRoot(of: host) == nil else { return nil }
+        let root: NodeID = createFragment(DOMFragmentData(host: host, mode: mode))
+        mutate(host) { node in
+            guard case .element(var data) = node.kind else { return }
+            data.slots.shadowRoot = root
+            node.kind = .element(data)
+        }
+        return root
+    }
+
+    // CSS Shadow 1 §4.1: a shadow tree is shown in place of the children of its host.
+    func flatChildren(of id: NodeID) -> [NodeID] {
+        return children(of: shadowRoot(of: id) ?? id)
+    }
+
+    func flatParent(of id: NodeID) -> NodeID? {
+        guard let node: DOMNode = node(id) else { return nil }
+        guard let parent: NodeID = node.base.parent else { return node.fragment?.host }
+        return fragment(parent)?.host ?? parent
+    }
+
+    private func shadowIncludingParent(of id: NodeID) -> NodeID? {
+        guard let node: DOMNode = node(id) else { return nil }
+        return node.base.parent ?? node.fragment?.host
+    }
+
+    // MARK: - Ancestors
+
+    // DOM §4.8 "shadow-including root"
+    func treeRoot(of id: NodeID) -> NodeID {
+        var top: NodeID = id
+        while let parent: NodeID = shadowIncludingParent(of: top) { top = parent }
         return top
     }
 
+    // DOM §4.2.2 "connected"
+    func isConnected(_ id: NodeID) -> Bool {
+        return treeRoot(of: id) == root
+    }
+
+    // DOM §4.8 "shadow-including inclusive ancestor"
     func isInclusiveAncestor(_ ancestor: NodeID, of id: NodeID) -> Bool {
         var current: NodeID? = id
         while let candidate = current {
             if candidate == ancestor { return true }
-            current = parent(of: candidate)
+            current = shadowIncludingParent(of: candidate)
         }
         return false
     }
 
+    // DOM §4.8 "shadow-including tree order": a shadow root comes before the children of its host.
     func treeIndexPath(of id: NodeID) -> [Int] {
         var path: [Int] = []
         var current: NodeID = id
-        while let parent: NodeID = parent(of: current) {
-            path.append(children(of: parent).firstIndex(of: current) ?? 0)
+        while let parent: NodeID = shadowIncludingParent(of: current) {
+            path.append(children(of: parent).firstIndex(of: current) ?? -1)
             current = parent
         }
         path.reverse()
@@ -242,6 +292,7 @@ final class DOMTree {
                 guard !isKept[Int(id.raw)] else { continue }
                 isKept[Int(id.raw)] = true
                 pending.append(contentsOf: children(of: id))
+                shadowRoot(of: id).map({ pending.append($0) })
             }
         }
         var freed: [NodeID] = []
@@ -259,7 +310,7 @@ final class DOMTree {
             !isInclusiveAncestor(child, of: parent)
         else { return }
         detach(child)
-        mutate(parent) { $0.base.children.append(child) }
+        changeChildren(of: parent) { $0.base.children.append(child) }
         mutate(child) { $0.base.parent = parent }
     }
 
@@ -270,14 +321,14 @@ final class DOMTree {
         detach(child)
         let index: Int? = children(of: parent).firstIndex(of: reference)
         guard let index else { return }
-        mutate(parent) { $0.base.children.insert(child, at: index) }
+        changeChildren(of: parent) { $0.base.children.insert(child, at: index) }
         mutate(child) { $0.base.parent = parent }
     }
 
     @discardableResult
     func remove(_ child: NodeID, from parent: NodeID) -> Bool {
         guard let index: Int = children(of: parent).firstIndex(of: child) else { return false }
-        mutate(parent) { $0.base.children.remove(at: index) }
+        changeChildren(of: parent) { $0.base.children.remove(at: index) }
         mutate(child) { $0.base.parent = nil }
         return true
     }
@@ -300,15 +351,20 @@ final class DOMTree {
             detach(child)
             if !kept.contains(child) { kept.append(child) }
         }
-        mutate(parent) { $0.base.children = kept }
+        changeChildren(of: parent) { $0.base.children = kept }
         for child in kept {
             mutate(child) { $0.base.parent = parent }
         }
     }
 
+    private func changeChildren(of parent: NodeID, _ change: (inout DOMNode) -> Void) {
+        mutate(parent, change)
+        if let host: NodeID = fragment(parent)?.host { mutate(host) { _ in } }
+    }
+
     private func detach(_ child: NodeID) {
         guard let old = parent(of: child) else { return }
-        mutate(old) { $0.base.children.removeAll(where: { $0 == child }) }
+        changeChildren(of: old) { $0.base.children.removeAll(where: { $0 == child }) }
         mutate(child) { $0.base.parent = nil }
     }
 
@@ -326,7 +382,7 @@ final class DOMTree {
         mutate(id) { node in
             guard case .element(var data) = node.kind else { return }
             data.attributes[name] = value
-            if name == "nonce" { data.nonce = nil }
+            if name == "nonce" { data.slots.nonce = nil }
             node.kind = .element(data)
         }
     }
@@ -335,7 +391,7 @@ final class DOMTree {
         mutate(id) { node in
             guard case .element(var data) = node.kind else { return }
             data.attributes[name] = nil
-            if name == "nonce" { data.nonce = nil }
+            if name == "nonce" { data.slots.nonce = nil }
             node.kind = .element(data)
         }
     }
@@ -343,7 +399,7 @@ final class DOMTree {
     func setNonce(_ nonce: String, of id: NodeID) {
         mutate(id) { node in
             guard case .element(var data) = node.kind else { return }
-            data.nonce = nonce
+            data.slots.nonce = nonce
             node.kind = .element(data)
         }
     }

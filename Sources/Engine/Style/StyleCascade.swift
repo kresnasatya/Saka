@@ -16,44 +16,48 @@ struct StyleScope {
 
 @MainActor
 final class StyleCascade {
-    let index: RuleIndex
+    let rules: TreeRules
     let media: MediaFeatures
     let scope: StyleScope?
-    let ancestorKeys: AncestorSelectorKeys = AncestorSelectorKeys()
-    private var prePass: PrePassStyles = PrePassStyles()
-    private(set) var appliedNodes: [DOMRef] = []
-    private(set) var rootFontSize: CGFloat = TextStyle.initial.font.size
+    private var pass: StylePass = StylePass()
+
+    var ancestorKeys: AncestorSelectorKeys { pass.ancestorKeys }
+    var appliedNodes: [DOMRef] { pass.applied.nodes }
+    var tree: NodeID? {
+        get { pass.tree }
+        set { pass.tree = newValue }
+    }
 
     var document: DocumentMetrics {
-        return DocumentMetrics(rootFontSize: rootFontSize, viewport: media.viewport)
+        return DocumentMetrics(rootFontSize: pass.rootFontSize, viewport: media.viewport)
     }
 
     init(
-        index: RuleIndex,
+        rules: TreeRules,
         media: MediaFeatures,
         scope: StyleScope?
     ) {
-        self.index = index
+        self.rules = rules
         self.media = media
         self.scope = scope
     }
 
     func setRootFontSize(_ size: CGFloat) {
-        rootFontSize = size
+        pass.rootFontSize = size
     }
 
     func record(_ node: DOMRef, old: ComputedStyle) {
-        appliedNodes.append(node)
-        prePass.append(old)
+        pass.applied.nodes.append(node)
+        pass.applied.oldStyles.append(old)
     }
 
     func recordInherited(_ node: DOMRef, oldText: TextStyle) {
-        appliedNodes.append(node)
-        prePass.append(text: oldText)
+        pass.applied.nodes.append(node)
+        pass.applied.oldStyles.append(text: oldText)
     }
 
     func oldStyle(at index: Int) -> ComputedStyle {
-        switch prePass[index] {
+        switch pass.applied.oldStyles[index] {
         case .full(let style):
             return style
         case .text(let text):
@@ -62,4 +66,13 @@ final class StyleCascade {
             return style
         }
     }
+}
+
+// MARK: - StylePass
+
+private struct StylePass {
+    let ancestorKeys: AncestorSelectorKeys = AncestorSelectorKeys()
+    var applied: (nodes: [DOMRef], oldStyles: PrePassStyles) = ([], PrePassStyles())
+    var rootFontSize: CGFloat = TextStyle.initial.font.size
+    var tree: NodeID?
 }

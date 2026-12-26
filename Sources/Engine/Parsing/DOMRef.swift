@@ -28,7 +28,7 @@ extension DOMRef {
     }
 
     var inheritedStyleOwner: DOMRef {
-        if dom.isText(id), let parent { return parent }
+        if dom.isText(id), let flatParent { return flatParent }
         return self
     }
 
@@ -45,16 +45,24 @@ extension DOMRef {
         return dom.children(of: id).map({ DOMRef(id: $0, dom: dom) })
     }
 
+    var flatParent: DOMRef? {
+        return dom.flatParent(of: id).map({ DOMRef(id: $0, dom: dom) })
+    }
+
+    var flatChildren: [DOMRef] {
+        return dom.flatChildren(of: id).map({ DOMRef(id: $0, dom: dom) })
+    }
+
+    var shadowRoot: DOMRef? {
+        return dom.shadowRoot(of: id).map({ DOMRef(id: $0, dom: dom) })
+    }
+
     var element: ElementRef? {
         return dom.isElement(id) ? ElementRef(ref: self) : nil
     }
 
     var text: TextRef? {
         return dom.isText(id) ? TextRef(ref: self) : nil
-    }
-
-    func isInclusiveAncestor(of other: DOMRef) -> Bool {
-        return dom.isInclusiveAncestor(id, of: other.id)
     }
 
     var description: String {

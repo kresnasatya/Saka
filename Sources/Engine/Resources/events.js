@@ -50,7 +50,8 @@ __exposeClass(class Event {
   }
 
   composedPath() {
-    return __eventState(this).path.slice();
+    var state = __eventState(this);
+    return __visiblePath(state.path, state.currentTarget);
   }
 });
 
@@ -247,18 +248,23 @@ function __invoke(target, event, capture) {
 // DOM §2.9 "dispatch"
 function __dispatch(target, event, shownTarget) {
   var state = __eventState(event);
-  var path = __eventPath(target, state.type);
+  var path = __eventPath(target, state);
+  var targets = __targetsAlong(path);
   state.isDispatching = true;
-  state.target = shownTarget || target;
   state.path = path;
   for (var i = path.length - 1; i >= 0; i--) {
-    state.eventPhase = i === 0 ? Event.AT_TARGET : Event.CAPTURING_PHASE;
+    state.target = shownTarget || targets[i];
+    state.eventPhase = targets[i] === path[i] ? Event.AT_TARGET : Event.CAPTURING_PHASE;
     __invoke(path[i], event, true);
   }
-  for (var j = 0; j < (state.bubbles ? path.length : 1); j++) {
-    state.eventPhase = j === 0 ? Event.AT_TARGET : Event.BUBBLING_PHASE;
+  for (var j = 0; j < path.length; j++) {
+    var isTarget = targets[j] === path[j];
+    if (!isTarget && !state.bubbles) continue;
+    state.target = shownTarget || targets[j];
+    state.eventPhase = isTarget ? Event.AT_TARGET : Event.BUBBLING_PHASE;
     __invoke(path[j], event, false);
   }
+  state.target = __isShadowRoot(path[path.length - 1]) ? null : shownTarget || targets[path.length - 1];
   state.eventPhase = Event.NONE;
   state.currentTarget = null;
   state.path = [];

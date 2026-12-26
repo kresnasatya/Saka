@@ -450,7 +450,7 @@ class JSRuntime: @unchecked Sendable {
             [weak self] () -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated {
-                guard let id: NodeID = self.currentScript else { return -1 }
+                guard let id: NodeID = self.currentScript, frame.dom.shadowRoot(around: id) == nil else { return -1 }
                 return self.getHandle(frame.dom.ref(id))
             }
         })
@@ -757,6 +757,22 @@ class JSRuntime: @unchecked Sendable {
         })
         defineNodeEdit("_replaceChildren", { frame, nodes, parent, _ in
             frame.replaceChildren(of: parent, with: nodes)
+        })
+
+        engine.define("_attachShadow", {
+            [weak self] (handle: Int, mode: String) -> Int in
+            guard let self, let frame = self.frame, let host: NodeID = self.nodeID(handle),
+                let mode: DOMFragmentData.Mode = DOMFragmentData.Mode(rawValue: mode)
+            else { return -1 }
+            return MainActor.assumeIsolated({ frame.attachShadow(to: host, mode: mode).map({ self.getHandle(frame.dom.ref($0)) }) ?? -1 })
+        })
+        registerNodeLookup("_shadowRoot", { dom, id in dom.shadowRoot(of: id) })
+        registerNodeLookup("_shadowHost", { dom, id in dom.fragment(id)?.host })
+
+        engine.define("_shadowMode", {
+            [weak self] (handle: Int) -> String in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
+            return MainActor.assumeIsolated({ frame.dom.fragment(id)?.mode.rawValue ?? "" })
         })
 
         engine.define("_removeChild", {

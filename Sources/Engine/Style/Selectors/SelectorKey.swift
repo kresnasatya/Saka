@@ -5,9 +5,11 @@ enum SelectorKey: Hashable {
     case className(String)
     case id(String)
     case universal
+    case host
 
     var rank: Int {
         switch self {
+            case .host: return 4
             case .id: return 3
             case .className: return 2
             case .tag: return 1

@@ -51,8 +51,9 @@ enum StyleSnapshotBuilder {
         let element: ElementRef? = node.element
         let parent: Int? = dom.parent(of: id).flatMap({ indexByID[$0] })
         let children: [Int] = dom.children(of: id).compactMap({ indexByID[$0] })
+        let border: Int? = (dom.shadowRoot(of: id) ?? dom.fragment(id)?.host).flatMap({ indexByID[$0] })
         return StyleNode(
-            identity: StyleIdentity(id: id, parent: parent, children: children),
+            identity: StyleIdentity(id: id, parent: parent, children: children, border: border),
             content: StyleContent(
                 tag: element?.tag,
                 attributes: element?.attributes ?? [:],

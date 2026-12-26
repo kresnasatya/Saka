@@ -121,7 +121,7 @@ class AccessibilityNode {
 
     private static func descendantText(_ node: DOMRef) -> String {
         var parts: [String] = []
-        for child in node.children {
+        for child in node.flatChildren {
             if let text = child.text {
                 let trimmed: String = text.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !trimmed.isEmpty { parts.append(trimmed) }
@@ -134,7 +134,7 @@ class AccessibilityNode {
     }
 
     func build() {
-        for childNode in node.children {
+        for childNode in node.flatChildren {
             buildInternal(childNode)
         }
 
@@ -164,7 +164,7 @@ class AccessibilityNode {
             children.append(child)
             child.build()
         } else {
-            for grandchild in childNode.children {
+            for grandchild in childNode.flatChildren {
                 buildInternal(grandchild)
             }
         }

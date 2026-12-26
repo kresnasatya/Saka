@@ -49,7 +49,7 @@ private func tabOrderKey(_ target: FocusTarget, tab: BrowserTab?, offset: Int) -
 private func inDocumentOrder(of frame: Frame) -> [FocusTarget] {
     guard frame.document != nil else { return [] }
     var targets: [FocusTarget] = []
-    for node in treeToList(frame.nodes) {
+    for node in flatTreeToList(frame.nodes) {
         if isTabFocusable(node) {
             targets.append(FocusTarget(frame: frame.links.id, element: node.id))
         }

@@ -10,8 +10,7 @@ func isDescendantRule(_ selector: any CSSSelector) -> Bool {
 }
 
 @MainActor
-func precomputeHas(node: DOMRef, rules: [RuleIndex.Rule]) {
-    let allHasSelectors: [HasSelector] = rules.flatMap({ $0.1.hasSelectors })
+func precomputeHas(node: DOMRef, selectors allHasSelectors: [HasSelector]) {
     guard !allHasSelectors.isEmpty else { return }
 
     var snapshot: StyleSnapshot = StyleSnapshotBuilder.build(root: node)
@@ -41,7 +40,7 @@ func fillHas(_ snapshot: inout StyleSnapshot, selectors: [HasSelector]) {
 
 @MainActor
 private func writeBack(_ snapshot: inout StyleSnapshot, into root: DOMRef) {
-    for node in treeToList(root) {
+    for node in shadowIncludingTree(root) {
         guard let index: Int = snapshot.index(of: node.id) else { continue }
         node.satisfiedHas = snapshot.node(index).state.satisfiedHas
     }

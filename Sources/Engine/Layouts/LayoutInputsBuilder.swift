@@ -46,7 +46,7 @@ enum LayoutInputsBuilder {
             if !changes.isEmpty { styleChanges[id, default: []].formUnion(changes) }
             if node.element != nil { restyled.append(id) }
             let font: TextStyle.Font
-            if node.text != nil, let parent: NodeID = node.base.parent,
+            if node.text != nil, let parent: NodeID = dom.flatParent(of: id),
                 let parentNode: DOMNode = dom.node(parent)
             {
                 font = parentNode.base.style.computed.text.font
@@ -69,7 +69,7 @@ enum LayoutInputsBuilder {
             let elementRef: ElementRef? = ref.element
             nodes[index] = LayoutInput(
                 node: LayoutInputNode(
-                    parent: dom.parent(of: id),
+                    parent: dom.flatParent(of: id),
                     children: renderedChildren(of: id, in: dom),
                     isFocused: ref.isFocused,
                     isFocusVisible: ref.isFocusVisible
@@ -113,7 +113,7 @@ enum LayoutInputsBuilder {
 
     private static func refreshTextFonts(of parent: NodeID, in dom: DOMTree, nodes: inout [LayoutInput?]) {
         guard let font: TextStyle.Font = nodes[Int(parent.raw)]?.style.computed.text.font else { return }
-        for child in dom.children(of: parent) where dom.isText(child) {
+        for child in dom.flatChildren(of: parent) where dom.isText(child) {
             let index: Int = Int(child.raw)
             guard index < nodes.count, let current: LayoutInput = nodes[index], current.style.font != font
             else { continue }
@@ -124,7 +124,7 @@ enum LayoutInputsBuilder {
     }
 
     private static func renderedChildren(of id: NodeID, in dom: DOMTree) -> [NodeID] {
-        let children: [NodeID] = dom.children(of: id)
+        let children: [NodeID] = dom.flatChildren(of: id)
         guard children.contains(where: { dom.isComment($0) }) else { return children }
         return children.filter({ !dom.isComment($0) })
     }

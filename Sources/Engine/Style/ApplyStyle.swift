@@ -36,7 +36,7 @@ private func applyStyle(
     let applies: Bool = force || direct || node.style.isDirty
     var inheritsChange: Bool = false
     let oldCustom: CustomProperties = node.style.customProperties
-    let oldRootFontSize: CGFloat? = node.parent == nil ? node.style.computed.text.font.size : nil
+    let oldRootFontSize: CGFloat? = node.flatParent == nil ? node.style.computed.text.font.size : nil
     if applies {
         if force {
             profiler.count("style.apply.force")
@@ -49,11 +49,11 @@ private func applyStyle(
         if forceOnly {
             let oldText: TextStyle = node.style.computed.text
             let changed: Bool? = node.style.reapplyInherited(
-                parent: node.parent?.style.computed,
+                parent: node.flatParent?.style.computed,
                 document: cascade.document
             )
             if let changed {
-                node.style.customProperties = node.parent?.style.customProperties ?? .none
+                node.style.customProperties = node.flatParent?.style.customProperties ?? .none
                 if changed {
                     cascade.recordInherited(node, oldText: oldText)
                 }
@@ -82,7 +82,7 @@ private func applyStyle(
         let rootFontSize: CGFloat = node.style.computed.text.font.size
         cascade.setRootFontSize(rootFontSize)
         if rootFontSize != oldRootFontSize {
-            for child in node.children {
+            for child in node.flatChildren {
                 _ = StyleInvalidation.markDependents(child, on: .rootFont)
             }
         }
@@ -98,7 +98,10 @@ private func applyStyle(
         }
     }
 
-    for child in node.children {
+    let outerTree: NodeID? = cascade.tree
+    if let root: NodeID = node.dom.shadowRoot(of: node.id) { cascade.tree = root }
+    defer { cascade.tree = outerTree }
+    for child in node.flatChildren {
         applyStyle(node: child, cascade: cascade, snapshot: snapshot, force: inheritsChange)
     }
 }
@@ -123,38 +126,14 @@ private func applyNodeStyle(
             newStyle["direction"] = direction.rawValue
         }
 
-        let candidates: [Int] = profiler.measure("style.apply.flags", {
-            cascade.index.candidateIndices(
-                for: snapshot,
-                index: index,
-                ancestorKeys: cascade.ancestorKeys
-            )
-        })
-        profiler.count("style.candidates", by: candidates.count)
-        profiler.count("style.universalCandidates", by: cascade.index.universalRuleCount)
-
-        var descendantCandidates: Int = 0
-        var matchesTrue: Int = 0
-        var descendantTrue: Int = 0
-        var bodyWrites: Int = 0
-        profiler.measure("style.apply.test", {
-            for candidate in candidates {
-                let (mediaQuery, selector, body) = cascade.index.orderedRules[candidate]
-                let isDescendant: Bool = isDescendantRule(selector)
-                if isDescendant { descendantCandidates += 1 }
-                guard cascade.media.matches(mediaQuery), selector.matches(snapshot, index) else { continue }
-                matchesTrue += 1
-                if isDescendant { descendantTrue += 1 }
-                for (property, value) in body {
-                    newStyle[property] = value
-                    bodyWrites += 1
-                }
+        let subject: StyleSubject = StyleSubject(index: index, tree: cascade.tree, shadowRoot: node.dom.shadowRoot(of: node.id))
+        if subject.tree == nil, subject.shadowRoot == nil {
+            applyDocumentRules(to: &newStyle, cascade: cascade, snapshot: snapshot, index: index)
+        } else {
+            for body: [String: String] in cascade.rules.declarations(for: subject, snapshot, cascade) {
+                newStyle.merge(body, uniquingKeysWith: { $1 })
             }
-        })
-        profiler.count("style.descendantCandidates", by: descendantCandidates)
-        profiler.count("style.descendantTrue", by: descendantTrue)
-        profiler.count("style.matchesTrue", by: matchesTrue)
-        profiler.count("style.bodyWrites", by: bodyWrites)
+        }
     }
 
     profiler.measure("style.apply.inline", {
@@ -168,7 +147,7 @@ private func applyNodeStyle(
     })
 
     let usesVariables: Bool = profiler.measure("style.apply.variables", {
-        let inherited: CustomProperties = node.parent?.style.customProperties ?? .none
+        let inherited: CustomProperties = node.flatParent?.style.customProperties ?? .none
         guard CustomProperties.usesVariables(newStyle) else {
             node.style.customProperties = inherited
             return false
@@ -200,9 +179,50 @@ private func applyNodeStyle(
 
         node.style.apply(
             newStyle,
-            parent: node.parent?.style.computed,
+            parent: node.flatParent?.style.computed,
             textDeclarations: textDeclarations,
             document: cascade.document
         )
     })
+}
+
+@MainActor
+private func applyDocumentRules(
+    to newStyle: inout [String: String],
+    cascade: StyleCascade,
+    snapshot: StyleSnapshot,
+    index: Int
+) {
+    let candidates: [Int] = profiler.measure("style.apply.flags", {
+        cascade.rules.document.candidateIndices(
+            for: snapshot,
+            index: index,
+            ancestorKeys: cascade.ancestorKeys
+        )
+    })
+    profiler.count("style.candidates", by: candidates.count)
+    profiler.count("style.universalCandidates", by: cascade.rules.document.universalRuleCount)
+
+    var descendantCandidates: Int = 0
+    var matchesTrue: Int = 0
+    var descendantTrue: Int = 0
+    var bodyWrites: Int = 0
+    profiler.measure("style.apply.test", {
+        for candidate in candidates {
+            let (mediaQuery, selector, body) = cascade.rules.document.orderedRules[candidate]
+            let isDescendant: Bool = isDescendantRule(selector)
+            if isDescendant { descendantCandidates += 1 }
+            guard cascade.media.matches(mediaQuery), selector.matches(snapshot, index) else { continue }
+            matchesTrue += 1
+            if isDescendant { descendantTrue += 1 }
+            for (property, value) in body {
+                newStyle[property] = value
+                bodyWrites += 1
+            }
+        }
+    })
+    profiler.count("style.descendantCandidates", by: descendantCandidates)
+    profiler.count("style.descendantTrue", by: descendantTrue)
+    profiler.count("style.matchesTrue", by: matchesTrue)
+    profiler.count("style.bodyWrites", by: bodyWrites)
 }

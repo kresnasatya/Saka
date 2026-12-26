@@ -27,8 +27,16 @@ struct StyleSnapshot {
         return node(index).identity.children
     }
 
+    func host(of index: Int) -> Int? {
+        let node: StyleNode = node(index)
+        return node.content.tag == nil ? node.identity.border : nil
+    }
+
     func preorder(from index: Int, into order: inout [Int]) {
         order.append(index)
+        if let root: Int = node(index).identity.border, host(of: index) == nil {
+            preorder(from: root, into: &order)
+        }
         for child in children(of: index) {
             preorder(from: child, into: &order)
         }
@@ -47,6 +55,8 @@ struct StyleIdentity {
     var id: NodeID
     var parent: Int?
     var children: [Int]
+    // DOM §4.8: from a host to its shadow root, and from a shadow root to its host.
+    var border: Int?
 }
 
 struct StyleContent {

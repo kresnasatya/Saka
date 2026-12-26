@@ -2,23 +2,53 @@
 
 var __pageHandlers = ["click", "submit", "keydown", "focus", "blur", "load", "error"];
 
-// DOM §4.4 and §4.5 "get the parent": a load event does not go from the document to the window.
-function __eventPath(target, type) {
+// DOM §4.4, §4.5 and §4.8 "get the parent": a load event does not go from the document to the window,
+// and an event that is not composed does not leave the shadow tree it starts in.
+function __eventPath(target, state) {
   var path = [target];
   if (__isTreeNode(target)) {
-    for (var parent = _getParent(target.handle); parent !== -1; parent = _getParent(parent)) path.push(__nodes.get(parent));
+    var border = null;
+    for (var next = target; next; next = __parentForEvent(next, state.composed || next !== border)) {
+      if (next !== target) path.push(next);
+      border = border || __isShadowRoot(next) && next;
+    }
     if (path[path.length - 1].handle !== _documentElement()) return path;
     path.push(document);
   } else if (target !== document) {
     return path;
   }
-  if (type !== "load") path.push(window);
+  if (state.type !== "load") path.push(window);
   return path;
+}
+
+function __parentForEvent(node, crosses) {
+  var parent = _getParent(node.handle);
+  return __nodeOrNull(parent === -1 && crosses ? _shadowHost(node.handle) : parent);
+}
+
+function __isShadowRoot(value) {
+  return value instanceof ShadowRoot;
+}
+
+// DOM §2.9 "dispatch": outside a shadow tree, its host stands for what is inside.
+function __targetsAlong(path) {
+  var target = path[0];
+  return path.map(function (node, index) {
+    if (index > 0 && __isShadowRoot(path[index - 1])) target = node;
+    return target;
+  });
+}
+
+// DOM §2.2 "composedPath()"
+function __visiblePath(path, from) {
+  var start = path.indexOf(from);
+  while (start > 0 && !(__isShadowRoot(path[start - 1]) && path[start - 1].mode === "closed")) start--;
+  return path.slice(Math.max(start, 0));
 }
 
 // HTML §8.1.8.1: an attribute such as onclick="..." counts until a script sets the property.
 function __runHandlerAttribute(target, event) {
-  if (!__isTreeNode(target)) return;
+  if (!(target instanceof Element)) return;
   var state = __targetState(target);
   if (state && event.type in state.handlers) return;
   var code = target.getAttribute("on" + event.type);
