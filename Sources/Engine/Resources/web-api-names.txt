@@ -26,6 +26,9 @@ writer abort close closed desiredSize ready releaseLock write
 controller abort signal
 signal aborted onabort reason throwIfAborted
 AbortSignal abort any timeout
+PerformanceObserver supportedEntryTypes
+performanceObserver disconnect observe takeRecords
+observedEntries getEntries getEntriesByName getEntriesByType
 <html> version
 <title> text
 <base> href target

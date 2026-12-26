@@ -27,6 +27,10 @@ function setTimeout(handler, time_delta, ...args) {
   return handle;
 }
 
+function __queueTask(callback) {
+  __setTimeout(__addTimer(callback, []), 0);
+}
+
 function clearTimeout(handle) {
   clearInterval(handle);
 }

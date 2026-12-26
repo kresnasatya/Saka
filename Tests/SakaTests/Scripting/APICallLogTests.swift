@@ -12,6 +12,8 @@ struct APICallLogTests {
         ("document.getElementById('p').id = 'x'", [#"document.getElementById("p") → <p>"#, #"<p>.id = "x""#]),
         ("btoa('a')", [#"btoa("a") → "YQ==""#]), ("new MessageChannel()", ["new MessageChannel() → object"]),
         ("window.parent", ["window.parent → window"]), ("location.href", ["window.location → object", #"location.href → "https://example.com/""#]),
+        ("new PerformanceObserver(function () {}).observe({ type: 'mark' })", ["new PerformanceObserver(function) → object", "performanceObserver.observe(object) → undefined"]),
+        ("PerformanceObserver.supportedEntryTypes", ["PerformanceObserver.supportedEntryTypes → Array(4)"]),
         ("performance.now; [1, null, undefined, true, function () {}].forEach(function (x) { document.x = x; })", []),
         ("setTimeout(function () {}, 5, [1, 2], null)", ["setTimeout(function, 5, Array(2), null) → 1"]),
         ("btoa('" + String(repeating: "a", count: 200) + "').length", [

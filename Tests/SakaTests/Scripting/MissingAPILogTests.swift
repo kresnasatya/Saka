@@ -26,6 +26,7 @@ struct MissingAPILogTests {
         "typeof JSON + typeof WebAssembly + typeof Event", "document.body.innerHTML; document.cookie; window.parent; location.href; new Event('x').type",
         "document.getElementById('x')", "document.body.onclick", "new ReadableStream().getReader().closed; new Blob(['a']).stream().tee(); new URL('https://a.example/').href",
         "URL.revokeObjectURL(URL.createObjectURL(new Blob())); URL.name; new TextDecoder().decode(new TextEncoder().encode('a'))", "ReadableStream.prototype.mine",
+        "PerformanceObserver.supportedEntryTypes; var o = new PerformanceObserver(function () {}); o.observe({ type: 'mark' }); o.takeRecords(); o.disconnect(); PerformanceObserverEntryList.prototype.mine",
         "new WritableStream().getWriter().ready; new AbortController().signal.aborted; typeof ReadableStream.prototype.pipeTo; AbortSignal.any([])",
     ])
     func whatIsNotStandardOrNotMissingIsLeftOut(code: String) {

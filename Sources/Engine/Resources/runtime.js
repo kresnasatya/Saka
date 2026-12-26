@@ -60,6 +60,7 @@ function __finishLoading() {
   __navigationState.loadEventStart = _performanceNow();
   __fire(window, new Event("load"), document);
   __navigationState.loadEventEnd = _performanceNow();
+  __announceNavigation();
 }
 
 Object.defineProperty(document, "cookie", {

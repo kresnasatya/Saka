@@ -22,24 +22,32 @@ var __timeline = (function () {
     return number;
   }
 
-  function list(name, type) {
+  // Performance Timeline §5.5 "filter buffer by name and type"
+  function filter(entries, name, type) {
     return entries.filter(function (entry) {
       var state = states.get(entry);
       return (name === null || state.name === name) && (type === null || state.entryType === type);
     }).sort(function (a, b) { return states.get(a).startTime - states.get(b).startTime; });
   }
 
+  function list(name, type) {
+    return filter(entries, name, type);
+  }
+
   return {
     stateOf: stateOf,
     time: time,
+    filter: filter,
     list: list,
     isReserved: function (name) { return typeof document !== "undefined" && reserved.indexOf(name) !== -1; },
     keep: function (entry, state) {
       states.set(entry, state);
       return entry;
     },
+    store: function (entry) { entries.push(entry); },
     add: function (entry) {
       entries.push(entry);
+      __performanceObservers.announce(entry);
       return entry;
     },
     clear: function (type, name) {

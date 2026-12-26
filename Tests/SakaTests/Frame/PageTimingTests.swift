@@ -20,6 +20,7 @@ struct PageTimingTests {
                   n.domContentLoadedEventEnd, n.domComplete, n.loadEventStart, n.loadEventEnd];
                 order.every(function (x, i) { return i === 0 || x >= order[i - 1]; }) && n.requestStart > 0 && n.duration === n.loadEventEnd && performance.now() >= n.loadEventEnd ? 'in order' : order.join()
             """) == "in order")
+            #expect(js.evaluate("var json = n.toJSON(); json.duration === n.loadEventEnd && json.type === 'navigate' && json.entryType === 'navigation'") == true)
             #expect(js.evaluate("performance.measure('m', 'responseEnd', 'domInteractive').duration === n.domInteractive - n.responseEnd") == true)
         }
     }
