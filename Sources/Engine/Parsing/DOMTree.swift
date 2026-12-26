@@ -66,6 +66,14 @@ final class DOMTree {
         return node(id)?.comment != nil
     }
 
+    func fragment(_ id: NodeID) -> DOMFragmentData? {
+        return node(id)?.fragment
+    }
+
+    func canHaveChildren(_ id: NodeID) -> Bool {
+        return isElement(id) || fragment(id) != nil
+    }
+
     func element(_ id: NodeID) -> ElementData? {
         return node(id)?.element
     }
@@ -212,6 +220,10 @@ final class DOMTree {
         return store.add(
             DOMNode(kind: .comment(DOMCommentData(data: data)), base: DOMBase(epoch: styleEpoch))
         )
+    }
+
+    func createFragment(_ data: DOMFragmentData) -> NodeID {
+        return store.add(DOMNode(kind: .fragment(data), base: DOMBase(epoch: styleEpoch)))
     }
 
     // MARK: - Release
@@ -421,6 +433,10 @@ final class DOMTree {
             append(createText(data.text), to: parent)
         case .comment(let data):
             append(createComment(data.data), to: parent)
+        case .fragment:
+            for child in source.children(of: sourceID) {
+                cloneSubtree(source, child, into: parent)
+            }
         }
     }
 

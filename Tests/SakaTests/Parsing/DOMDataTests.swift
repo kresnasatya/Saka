@@ -72,6 +72,7 @@ struct DOMDataTests {
         #expect(describe(element) == "element:p checked:true")
         #expect(describe(text) == "text:hello")
         #expect(describe(comment) == "comment:$?")
+        #expect(describe(.fragment(DOMFragmentData(host: nil, mode: .closed))) == "fragment:closed")
     }
 
     private func describe(_ kind: DOMKind) -> String {
@@ -82,6 +83,8 @@ struct DOMDataTests {
             return "text:\(data.text)"
         case .comment(let data):
             return "comment:\(data.data)"
+        case .fragment(let data):
+            return "fragment:\(data.mode)"
         }
     }
 

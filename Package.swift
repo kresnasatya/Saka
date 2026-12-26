@@ -48,6 +48,7 @@ let package = Package(
                 .process("Resources/nodes.js"),
                 .process("Resources/node-interfaces.js"),
                 .process("Resources/runtime.js"),
+                .process("Resources/node-edits.js"),
                 .process("Resources/message-ports.js"),
                 .process("Resources/structured-data.js"),
                 .process("Resources/text-encoding.js"),

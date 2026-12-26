@@ -1,0 +1,158 @@
+// MARK: - Inserting
+
+// DOM §4.2.6 "convert nodes into a node": a text becomes a node, and a fragment stands for its children.
+function __nodesToInsert(items) {
+  var nodes = [];
+  Array.prototype.forEach.call(items, function (item) {
+    if (!(item instanceof Node) && !(Object(item) === item && "handle" in item)) item = new Text(String(item));
+    nodes = nodes.concat(__insertedNodes(item));
+  });
+  return nodes;
+}
+
+function __insertedNodes(node) {
+  __handleOf(node);
+  if (!(node instanceof DocumentFragment)) return [node];
+  if (node instanceof ShadowRoot) throw __domException("HierarchyRequestError", "A shadow root cannot be moved.");
+  return node.childNodes;
+}
+
+function __handles(nodes) {
+  return nodes.map(__handleOf);
+}
+
+function __checkEdit(outcome) {
+  if (outcome === 1) throw __domException("HierarchyRequestError", "The node cannot be put there.");
+  if (outcome === 2) throw __domException("NotFoundError", "The node is not a child of this node.");
+}
+
+function __insertNodes(parent, nodes, reference) {
+  __nodes.pin(parent);
+  nodes.forEach(function (node) { __nodes.pin(node); });
+  __checkEdit(_insertNodes(parent.handle, __handles(nodes), reference ? reference.handle : -1));
+}
+
+function __checkInsertion(parent, nodes, reference) {
+  __checkEdit(_checkInsertion(parent.handle, __handles(nodes), reference ? reference.handle : -1));
+}
+
+// The first node from here on that is not going to move.
+function __staying(node, moving) {
+  while (node && moving.indexOf(node) !== -1) node = node.nextSibling;
+  return node;
+}
+
+// MARK: - Node
+
+Node.prototype.appendChild = function (child) {
+  var nodes = __insertedNodes(child);
+  __checkInsertion(this, child instanceof DocumentFragment ? [child] : nodes, null);
+  __insertNodes(this, nodes, null);
+  return child;
+};
+
+Node.prototype.insertBefore = function (child, reference) {
+  if (reference === null || reference === undefined) return this.appendChild(child);
+  var nodes = __insertedNodes(child);
+  __handleOf(reference);
+  __checkInsertion(this, nodes, reference);
+  __insertNodes(this, nodes, __staying(reference, nodes));
+  return child;
+};
+
+Node.prototype.removeChild = function (child) {
+  __checkEdit(_removeChild(this.handle, __handleOf(child)));
+  return child;
+};
+
+// DOM §4.2.3 "replace"
+Node.prototype.replaceChild = function (child, old) {
+  var nodes = __insertedNodes(child);
+  __handleOf(old);
+  __checkInsertion(this, nodes, old);
+  var next = __staying(old.nextSibling, nodes);
+  if (nodes.indexOf(old) === -1) this.removeChild(old);
+  __insertNodes(this, nodes, next);
+  return old;
+};
+
+// MARK: - ParentNode
+
+// DOM §4.2.6
+var __parentMembers = {
+  querySelectorAll: function querySelectorAll(selectors) {
+    return _querySelectorAllInside(this.handle, String(selectors)).map(function (h) { return __nodes.get(h); });
+  },
+
+  querySelector: function querySelector(selectors) {
+    return this.querySelectorAll(selectors)[0] || null;
+  },
+
+  append: function append() {
+    __insertNodes(this, __nodesToInsert(arguments), null);
+  },
+
+  prepend: function prepend() {
+    var nodes = __nodesToInsert(arguments);
+    __insertNodes(this, nodes, __staying(this.firstChild, nodes));
+  },
+
+  replaceChildren: function replaceChildren() {
+    var nodes = __nodesToInsert(arguments);
+    __nodes.pin(this);
+    nodes.forEach(function (node) { __nodes.pin(node); });
+    __checkEdit(_replaceChildren(this.handle, __handles(nodes), -1));
+  },
+};
+
+Object.keys(__parentMembers).forEach(function (name) {
+  __defineOn([Element, DocumentFragment], name, { writable: true, value: __parentMembers[name] });
+});
+
+["append", "prepend"].forEach(function (name) {
+  __defineOn([Document], name, {
+    writable: true,
+    value: function () {
+      __needDocument(this);
+      __nodesToInsert(arguments).forEach(__refuseInDocument, this);
+    },
+  });
+});
+
+// MARK: - ChildNode
+
+// DOM §4.2.8
+var __childMembers = {
+  before: function before() {
+    var parent = this.parentNode;
+    if (!parent) return;
+    var nodes = __nodesToInsert(arguments);
+    __insertNodes(parent, nodes, __staying(this, nodes));
+  },
+
+  after: function after() {
+    var parent = this.parentNode;
+    if (!parent) return;
+    var nodes = __nodesToInsert(arguments);
+    __insertNodes(parent, nodes, __staying(this.nextSibling, nodes));
+  },
+
+  replaceWith: function replaceWith() {
+    var parent = this.parentNode;
+    if (!parent) return;
+    var nodes = __nodesToInsert(arguments);
+    __checkInsertion(parent, nodes, null);
+    var next = __staying(this.nextSibling, nodes);
+    if (nodes.indexOf(this) === -1) parent.removeChild(this);
+    __insertNodes(parent, nodes, next);
+  },
+
+  remove: function remove() {
+    var parent = this.parentNode;
+    if (parent) parent.removeChild(this);
+  },
+};
+
+Object.keys(__childMembers).forEach(function (name) {
+  __defineOn([Element, CharacterData], name, { writable: true, value: __childMembers[name] });
+});

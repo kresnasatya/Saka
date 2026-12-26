@@ -219,7 +219,7 @@ class JSRuntime: @unchecked Sendable {
         if let comment: DOMCommentData = node.dom.comment(node.id) {
             return "<!--\(comment.data)-->"
         }
-        guard let el = node.element else { return "" }
+        guard let el = node.element else { return node.children.map({ serialize($0) }).joined() }
         let attrs: String = el.attributes.map { " \($0.key)=\($0.value)" }.joined()
         let inner: String = el.children.map { serialize($0) }.joined()
         return "<\(el.tag)\(attrs)>\(inner)</\(el.tag)>"
@@ -228,8 +228,7 @@ class JSRuntime: @unchecked Sendable {
     @MainActor
     private func textContent(of node: DOMRef) -> String {
         if let text = node.text { return text.text }
-        guard let el = node.element else { return "" }
-        return el.children.map { self.textContent(of: $0) }.joined()
+        return node.children.map({ self.textContent(of: $0) }).joined()
     }
 
     @MainActor
@@ -339,6 +338,15 @@ class JSRuntime: @unchecked Sendable {
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated({
                 let found: DOMRef? = treeToList(frame.nodes).first(where: { $0.element?.attributes["id"] == wanted })
+                return found.map({ self.getHandle($0) }) ?? -1
+            })
+        })
+
+        engine.define("_elementByIDInside", {
+            [weak self] (handle: Int, wanted: String) -> Int in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return -1 }
+            return MainActor.assumeIsolated({
+                let found: DOMRef? = treeToList(frame.dom.ref(id)).dropFirst().first(where: { $0.element?.attributes["id"] == wanted })
                 return found.map({ self.getHandle($0) }) ?? -1
             })
         })
@@ -479,7 +487,7 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (handle: Int, value: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
-                    let id = self.nodeID(handle), frame.dom.isElement(id)
+                    let id = self.nodeID(handle), frame.dom.canHaveChildren(id)
                 else { return }
                 let text: NodeID = frame.dom.createText(value)
                 frame.dom.setChildren([text], of: id)
@@ -494,7 +502,7 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (handle: Int, s: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
-                    let id = self.nodeID(handle), frame.dom.isElement(id)
+                    let id = self.nodeID(handle), frame.dom.canHaveChildren(id)
                 else { return }
                 let ref: DOMRef = frame.dom.ref(id)
                 let replacedSheets: Bool = frame.touchesStylesheets(ref)
@@ -545,132 +553,7 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({ self.getHandle(frame.dom.ref(frame.dom.createComment(data))) })
         })
 
-        engine.define("_appendChild", {
-            [weak self] (parentHandle: Int, childHandle: Int) -> Void in
-            MainActor.assumeIsolated({
-                guard let self, let frame = self.frame,
-                    let parent = self.nodeID(parentHandle),
-                    let child = self.nodeID(childHandle)
-                else { return }
-
-                let oldParent: NodeID? = frame.dom.parent(of: child)
-                let wasSameParent: Bool = oldParent == parent
-                frame.dom.append(child, to: parent)
-                if let oldParent, oldParent != parent {
-                    LayoutInvalidation.childrenChanged(frame.dom.ref(oldParent))
-                    frame.setNeedsStyle(frame.dom.ref(oldParent))
-                }
-                if wasSameParent {
-                    LayoutInvalidation.childrenChanged(frame.dom.ref(parent))
-                } else {
-                    LayoutInvalidation.childrenAppend(frame.dom.ref(parent), frame.dom.ref(child))
-                }
-                frame.markStructureChanged()
-                frame.runNewScripts(in: frame.dom.ref(child))
-                if frame.touchesStylesheets(frame.dom.ref(child))
-                    || oldParent.map({ frame.touchesStylesheets(frame.dom.ref($0)) }) == true
-                {
-                    frame.reloadStylesheets()
-                }
-                frame.syncIframes()
-                frame.setNeedsStyleSubtree(frame.dom.ref(child))
-            })
-        })
-
-        engine.define("_removeChild", {
-            [weak self] (parentHandle: Int, childHandle: Int) -> Int in
-            return MainActor.assumeIsolated({
-                guard let self, let frame = self.frame,
-                    let parent = self.nodeID(parentHandle),
-                    let child = self.nodeID(childHandle)
-                else { return -1 }
-                let removedSheets: Bool = frame.touchesStylesheets(frame.dom.ref(child))
-                guard frame.dom.remove(child, from: parent) else { return -1 }
-                LayoutInvalidation.childrenChanged(frame.dom.ref(parent))
-                frame.markStructureChanged()
-                if removedSheets {
-                    frame.reloadStylesheets()
-                }
-                frame.syncIframes()
-                frame.setNeedsStyle(frame.dom.ref(parent))
-                return childHandle
-            })
-        })
-
-        engine.define("_replaceChildren", {
-            [weak self] (handle: Int, childHandles: [Int]) -> Void in
-            MainActor.assumeIsolated({
-                guard let self, let frame = self.frame,
-                    let el = self.nodeID(handle), frame.dom.isElement(el)
-                else { return }
-
-                let newChildren: [NodeID] = childHandles.compactMap({ self.nodeID($0) })
-                guard newChildren.allSatisfy({ !frame.dom.isInclusiveAncestor($0, of: el) }) else {
-                    return
-                }
-
-                let oldParents: [NodeID] = newChildren.compactMap({ frame.dom.parent(of: $0) })
-                let replacedSheets: Bool = frame.touchesStylesheets(frame.dom.ref(el))
-                frame.dom.setChildren(newChildren, of: el)
-
-                for parent in oldParents where parent != el {
-                    LayoutInvalidation.childrenChanged(frame.dom.ref(parent))
-                }
-
-                LayoutInvalidation.childrenChanged(frame.dom.ref(el))
-                frame.markStructureChanged()
-                for child in newChildren { frame.runNewScripts(in: frame.dom.ref(child)) }
-                if replacedSheets || frame.touchesStylesheets(frame.dom.ref(el))
-                    || oldParents.contains(where: { $0 != el && frame.touchesStylesheets(frame.dom.ref($0)) })
-                {
-                    frame.reloadStylesheets()
-                }
-                frame.syncIframes()
-                frame.setNeedsStyle(frame.dom.ref(el))
-                for child in newChildren {
-                    frame.setNeedsStyleSubtree(frame.dom.ref(child))
-                }
-            })
-        })
-
-        engine.define("_insertBefore", {
-            [weak self] (parentHandle: Int, childHandle: Int, refHandle: Int) -> Void in
-            MainActor.assumeIsolated({
-                guard let self, let frame = self.frame,
-                    let parent = self.nodeID(parentHandle),
-                    let child = self.nodeID(childHandle),
-                    let ref = self.nodeID(refHandle),
-                    child != ref,
-                    !frame.dom.isInclusiveAncestor(child, of: parent),
-                    frame.dom.children(of: parent).contains(ref)
-                else { return }
-                let oldParent: NodeID? = frame.dom.parent(of: child)
-                let wasSameParent: Bool = oldParent == parent
-                frame.dom.insert(child, before: ref, in: parent)
-                if let oldParent, oldParent != parent {
-                    LayoutInvalidation.childrenChanged(frame.dom.ref(oldParent))
-                    frame.setNeedsStyle(frame.dom.ref(oldParent))
-                }
-                if wasSameParent {
-                    LayoutInvalidation.childrenChanged(frame.dom.ref(parent))
-                } else {
-                    LayoutInvalidation.childrenInsert(
-                        frame.dom.ref(parent),
-                        frame.dom.ref(child),
-                        before: frame.dom.ref(ref)
-                    )
-                }
-                frame.markStructureChanged()
-                frame.runNewScripts(in: frame.dom.ref(child))
-                if frame.touchesStylesheets(frame.dom.ref(child))
-                    || oldParent.map({ frame.touchesStylesheets(frame.dom.ref($0)) }) == true
-                {
-                    frame.reloadStylesheets()
-                }
-                frame.syncIframes()
-                frame.setNeedsStyleSubtree(frame.dom.ref(child))
-            })
-        })
+        registerNodeEdits()
 
         engine.define("_requestAnimationFrame", {
             [weak self] () -> Void in
@@ -864,6 +747,42 @@ class JSRuntime: @unchecked Sendable {
         ).register()
     }
 
+    private func registerNodeEdits() {
+        engine.define("_createFragment", {
+            [weak self] () -> Int in
+            guard let self, let frame = self.frame else { return -1 }
+            return MainActor.assumeIsolated({ self.getHandle(frame.dom.ref(frame.dom.createFragment(DOMFragmentData()))) })
+        })
+
+        defineNodeEdit("_checkInsertion", { frame, nodes, parent, reference in
+            frame.checkInsertion(of: nodes, into: parent, before: reference)
+        })
+        defineNodeEdit("_insertNodes", { frame, nodes, parent, reference in
+            frame.insertNodes(nodes, into: parent, before: reference)
+        })
+        defineNodeEdit("_replaceChildren", { frame, nodes, parent, _ in
+            frame.replaceChildren(of: parent, with: nodes)
+        })
+
+        engine.define("_removeChild", {
+            [weak self] (parentHandle: Int, childHandle: Int) -> Int in
+            guard let self, let frame = self.frame, let parent: NodeID = self.nodeID(parentHandle), let child: NodeID = self.nodeID(childHandle)
+            else { return NodeEditOutcome.notAChild.rawValue }
+            return MainActor.assumeIsolated({ frame.removeNode(child, from: parent).rawValue })
+        })
+    }
+
+    private func defineNodeEdit(
+        _ name: String, _ edit: @escaping @MainActor (Frame, _ nodes: [NodeID], _ parent: NodeID, _ reference: NodeID?) -> NodeEditOutcome
+    ) {
+        engine.define(name, {
+            [weak self] (parentHandle: Int, handles: [Int], referenceHandle: Int) -> Int in
+            guard let self, let frame = self.frame, let parent: NodeID = self.nodeID(parentHandle) else { return NodeEditOutcome.wrongPlace.rawValue }
+            let nodes: [NodeID] = handles.compactMap({ self.nodeID($0) })
+            return MainActor.assumeIsolated({ edit(frame, nodes, parent, self.nodeID(referenceHandle)).rawValue })
+        })
+    }
+
     private func registerNodeTraversal() {
         registerNodeLookup("_getParent", { dom, id in dom.parent(of: id) })
         registerNodeLookup("_firstChild", { dom, id in dom.children(of: id).first })
@@ -896,11 +815,12 @@ class JSRuntime: @unchecked Sendable {
             else { return 0 }
             return MainActor.assumeIsolated {
                 guard let node: DOMNode = frame.dom.node(id) else { return 0 }
-                // DOM §4.4: ELEMENT_NODE is 1, TEXT_NODE is 3, COMMENT_NODE is 8.
+                // DOM §4.4: ELEMENT_NODE is 1, TEXT_NODE is 3, COMMENT_NODE is 8, DOCUMENT_FRAGMENT_NODE is 11.
                 switch node.kind {
                 case .element: return 1
                 case .text: return 3
                 case .comment: return 8
+                case .fragment: return 11
                 }
             }
         })
@@ -915,8 +835,13 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
             return MainActor.assumeIsolated({
-                guard let tag: String = frame.dom.tag(of: id) else { return frame.dom.isText(id) ? "#text" : "#comment" }
-                return frame.dom.foreignRoot(around: id).map({ $0 + " " + tag }) ?? tag
+                guard let node: DOMNode = frame.dom.node(id) else { return "" }
+                switch node.kind {
+                case .element(let data): return frame.dom.foreignRoot(around: id).map({ $0 + " " + data.tag }) ?? data.tag
+                case .text: return "#text"
+                case .comment: return "#comment"
+                case .fragment(let data): return data.host == nil ? "#fragment" : "#shadow"
+                }
             })
         })
 

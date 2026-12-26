@@ -67,6 +67,9 @@ extension DOMRef {
         if let comment: DOMCommentData = dom.comment(id) {
             return "<!--\(comment.data)-->"
         }
+        if dom.fragment(id) != nil {
+            return "#fragment"
+        }
         return "<missing>"
     }
 }

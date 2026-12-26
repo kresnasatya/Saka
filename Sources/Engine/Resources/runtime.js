@@ -42,6 +42,11 @@ Document.prototype.createComment = function (data) {
   return new Comment(String(data));
 };
 
+Document.prototype.createDocumentFragment = function () {
+  __needDocument(this);
+  return new DocumentFragment();
+};
+
 __defineHandlers(Document.prototype, __pageHandlers.concat("readystatechange"));
 
 var __readyState = "loading";
@@ -146,67 +151,11 @@ function __handleOf(node) {
   throw new TypeError("The argument is not a Node");
 }
 
-Node.prototype.appendChild = function (child) {
-  var handle = __handleOf(child);
-  __nodes.pin(this);
-  __nodes.pin(child);
-  _appendChild(this.handle, handle);
-  return child;
-};
-
 Element.prototype.getElementsByTagName = function (name) {
   return _getElementsByTagName(this.handle, String(name)).map(function (h) {
     return __nodes.get(h);
   });
 };
-
-Element.prototype.querySelectorAll = function (selectors) {
-  return _querySelectorAllInside(this.handle, String(selectors)).map(function (h) {
-    return __nodes.get(h);
-  });
-};
-
-Element.prototype.querySelector = function (selectors) {
-  return this.querySelectorAll(selectors)[0] || null;
-};
-
-Node.prototype.insertBefore = function (child, ref) {
-  if (ref === null || ref === undefined) return this.appendChild(child);
-  var handle = __handleOf(child);
-  var next = __handleOf(ref);
-  __nodes.pin(this);
-  __nodes.pin(child);
-  _insertBefore(this.handle, handle, next);
-  return child;
-};
-
-Node.prototype.removeChild = function (child) {
-  // DOM §4.2.3 "pre-remove"
-  if (_removeChild(this.handle, __handleOf(child)) === -1) {
-    throw __domException("NotFoundError", "The node is not a child of this node.");
-  }
-  return child;
-};
-
-// DOM §4.2.8 "ChildNode"
-__defineOn([Element, CharacterData], "remove", {
-  writable: true,
-  value: function remove() {
-    var parent = this.parentNode;
-    if (parent) parent.removeChild(this);
-  },
-});
-
-Element.prototype.replaceChildren = function () {
-  var handles = [];
-  for (var i = 0; i < arguments.length; i++) {
-    handles.push(__handleOf(arguments[i]));
-  }
-
-  __nodes.pin(this);
-  for (var j = 0; j < arguments.length; j++) __nodes.pin(arguments[j]);
-  _replaceChildren(this.handle, handles);
-}
 
 Element.prototype.setAttribute = function (attr, value) {
   _setAttribute(this.handle, __attributeName(attr), value.toString());
@@ -333,7 +282,7 @@ __defineOn([HTMLScriptElement], "text", {
   },
 });
 
-__defineOn([Element], "children", {
+__defineOn([Element, DocumentFragment], "children", {
   get: function () {
     var handles = _children(this.handle);
     return handles.map(function (h) {
@@ -342,7 +291,7 @@ __defineOn([Element], "children", {
   },
 });
 
-__defineOn([Element], "firstElementChild", {
+__defineOn([Element, DocumentFragment], "firstElementChild", {
   get: function () {
     return this.children[0] || null;
   },

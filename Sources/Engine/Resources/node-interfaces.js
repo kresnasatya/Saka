@@ -54,6 +54,22 @@ __exposeNodeInterface(class Comment extends CharacterData {
   }
 });
 
+// MARK: - Fragments
+
+// DOM §4.7
+__exposeNodeInterface(class DocumentFragment extends Node {
+  constructor() {
+    return __nodes.get(_createFragment());
+  }
+
+  getElementById(id) {
+    return __nodeOrNull(_elementByIDInside(this.handle, String(id)));
+  }
+});
+
+// DOM §4.8
+__makeInterface("ShadowRoot", DocumentFragment);
+
 // MARK: - Elements
 
 // DOM §4.9, HTML §3.2.2, SVG 2 §4.6 and MathML Core §2.1.6
@@ -68,7 +84,8 @@ __makeInterface("HTMLMediaElement", HTMLElement);
 var __pageElements = [HTMLElement, SVGElement, MathMLElement];
 
 var __prototypeOfKind = (function () {
-  var prototypes = { __proto__: null, "#text": Text.prototype, "#comment": Comment.prototype };
+  var prototypes = { __proto__: null, "#text": Text.prototype, "#comment": Comment.prototype, "#fragment": DocumentFragment.prototype,
+    "#shadow": ShadowRoot.prototype };
 
   function assign(interface, names, parent) {
     var prototype = (interface ? __makeInterface("HTML" + interface + "Element", parent || HTMLElement) : HTMLElement).prototype;
