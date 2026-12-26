@@ -93,8 +93,9 @@ struct IframeDocumentTests {
                 f.contentDocument.body.innerHTML = '<p>text</p>';
             """)
             tab.browser?.advanceFrame()
-            let child: Frame = try #require(tab.allFrames.first(where: { $0 !== tab.rootFrame }))
-            child.click(x: 20, y: 43)
+            let x: Double = try #require(tab.rootFrame.js.evaluate("f.getBoundingClientRect().left + 20"))
+            let y: Double = try #require(tab.rootFrame.js.evaluate("f.getBoundingClientRect().top + 43"))
+            tab.click(x: x, y: y)
             #expect(tab.rootFrame.js.evaluate("clicks") == 1)
         }
     }

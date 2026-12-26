@@ -1811,7 +1811,7 @@ class Frame {
         guard isLayoutSettled, let box: LayoutBox = state.layout.tree.box else { return }
         let dom: DOMTree = self.dom
         var held: [NodeID] = reachable + state.runtime.interaction.hovered + dom.side.embeds.frames.keys
-        held += [focus, state.runtime.interaction.scrollFocus].compactMap({ $0 })
+        held += [focus, state.runtime.interaction.scrollFocus].compactMap({ $0 }) + (tab?.pointer.nodes(in: self) ?? [])
         if let selection: TextSelection = textSelection {
             held += [selection.anchor, selection.focus].flatMap({ [$0.start.node, $0.end.node] })
         }
@@ -2344,76 +2344,9 @@ class Frame {
         setNeedsLayout()
     }
 
-    func click(x: CGFloat, y: CGFloat) {
-        focusElement(nil)
-        let clickY: CGFloat = y + scroll
-
-        guard let doc = document,
-            let hit: LayoutHit = doc.hitTest(doc.rootID, x: x, y: clickY)
-        else {
-            setNeedsPaint()
-            return
-        }
-
-        state.runtime.interaction.scrollFocus = scrollableAncestor(of: hit.layout, in: doc)
-
-        let source: DOMRef = DOMRef(id: hit.dom, dom: doc.dom)
-        let prevented: Bool = js.dispatchEvent(type: "click", el: source)
-
-        if !prevented {
-            var elt: DOMRef? = source
-            while let node = elt {
-                if node.text != nil {
-
-                } else if let el = node.element, el.tag == "iframe" {
-                    guard let tree: LayoutTree = node.dom.layoutBox?.tree,
-                        let layoutID: LayoutID = node.layoutID,
-                        let child = el.frame, child.loaded
-                    else {
-                        return
-                    }
-                    let origin: Point = CommittedGeometry.read({ tree.absoluteContentOrigin(layoutID) })
-                    child.click(x: x - origin.x, y: clickY - origin.y)
-                    return
-                } else if let el = node.element, el.tag == "a", let href = el.attributes["href"]
-                {
-                    let resolved: WebURL = baseURL.resolve(href)
-                    if href.hasPrefix("#") {
-                        tab?.navigateToFragment(resolved, in: self)
-                    } else {
-                        tab?.load(resolved, in: self)
-                    }
-                    return
-                } else if let el = node.element, el.tag == "input", ["submit", "image"].contains(el.attributes["type"]?.lowercased()) {
-                    focusElement(el, showRing: false)
-                    if let form: ElementRef = form(around: node) { requestSubmit(form, by: el) }
-                    return
-                } else if let el = node.element, el.tag == "input" {
-                    if el.attributes["type"] == "checkbox" {
-                        el.isChecked.toggle()
-                        setNeedsStyle(node)
-                        return
-                    }
-                    el.attributes["value"] = ""
-                    focusElement(el, showRing: true)
-                    setNeedsStyle(node)
-                    return
-                } else if let el = node.element, el.attributes["contenteditable"] != nil {
-                    focusElement(el, showRing: true)
-                    return
-                } else if let el = node.element, el.tag == "button" {
-                    focusElement(el, showRing: false)
-                    // HTML §4.10.6: a button submits its form unless its type says otherwise.
-                    let isPlain: Bool = ["button", "reset"].contains(el.attributes["type"]?.lowercased())
-                    if !isPlain, let form: ElementRef = form(around: node) {
-                        requestSubmit(form, by: el)
-                        return
-                    }
-                }
-                elt = node.flatParent
-            }
-        }
-        setNeedsPaint()
+    func noteScrollFocus(_ node: NodeID) {
+        guard let tree: LayoutTree = document, let block: LayoutID = LayoutInvalidation.nearestBlock(dom.ref(node))?.id else { return }
+        state.runtime.interaction.scrollFocus = scrollableAncestor(of: block, in: tree)
     }
 
     // MARK: - Text selection

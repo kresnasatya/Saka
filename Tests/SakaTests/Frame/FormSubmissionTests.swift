@@ -58,7 +58,7 @@ struct FormSubmissionTests {
                 let js: JSRuntime = tab.rootFrame.js
                 let x: Double = try #require(js.evaluate("document.getElementById('\(name)').getBoundingClientRect().left + 4"))
                 let y: Double = try #require(js.evaluate("document.getElementById('\(name)').getBoundingClientRect().top + 4"))
-                tab.rootFrame.click(x: x, y: y)
+                tab.click(x: x, y: y)
                 try? await Task.sleep(nanoseconds: 20_000_000)
             }
             try #require(await ScriptedSite.wait({ server.requests.count == 2 && !tab.isLoading }))

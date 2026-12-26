@@ -78,15 +78,6 @@ public struct BrowserView: View {
                 .onGeometryChange(for: CGSize.self, of: { $0.size }) { newSize in
                     app.resize(to: Size(cgSize: newSize), deferLayout: true)
                 }
-                .gesture(
-                    SpatialTapGesture()
-                        .onEnded({ value in
-                            Task { @MainActor in
-                                addressFocus.blur()
-                                app.activeTab?.click(x: value.location.x, y: value.location.y)
-                            }
-                        })
-                )
         }
         .background(
             WindowReader { window in
@@ -211,29 +202,36 @@ public struct BrowserView: View {
             )
             NSEvent.addLocalMonitorForEvents(
                 matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp],
-                handler: { [weak app] event in
+                handler: { [weak app, addressFocus] event in
                     guard let window: NSWindow = event.window, window === browserWindow, let app else { return event }
                     let type: NSEvent.EventType = event.type
                     let location: NSPoint = event.locationInWindow
                     let clickCount: Int = event.clickCount
+                    let input: MouseInput = MouseInput(event, contentHeight: app.windowSize.height)
                     let consumed: Bool = MainActor.assumeIsolated {
                         let y: CGFloat = app.windowSize.height - location.y
                         switch type {
                         case .leftMouseDown:
                             guard y >= 0, window.contentReceivesPress(at: location) else { return false }
                             if app.pressScrollbar(x: location.x, y: y) { return true }
+                            addressFocus.blur()
                             app.activeTab?.pressText(x: location.x, y: y, clickCount: clickCount)
+                            app.activeTab?.press(input)
                             return false
                         case .leftMouseDragged:
                             guard app.isPressingScrollbar else {
                                 app.activeTab?.dragText(x: location.x, y: y)
+                                app.activeTab?.move(input)
                                 return false
                             }
                             app.dragScrollbar(y: y)
                             return true
                         default:
                             app.activeTab?.releaseText()
-                            guard app.isPressingScrollbar else { return false }
+                            guard app.isPressingScrollbar else {
+                                Task { @MainActor in app.activeTab?.release(input) }
+                                return false
+                            }
                             app.releaseScrollbar()
                             return true
                         }
@@ -269,7 +267,7 @@ public struct BrowserView: View {
                             app.activeTab?.clearHover()
                             return
                         }
-                        app.handleHover(x: loc.x, y: y)
+                        app.handleHover(MouseInput(event, contentHeight: app.windowSize.height))
                     }
                     return event
                 })

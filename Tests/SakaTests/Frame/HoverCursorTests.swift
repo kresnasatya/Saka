@@ -239,11 +239,11 @@ struct HoverCursorTests {
         let link: Point = try Self.textCenter(of: "link", in: tab.rootFrame)
         let after: Point = try Self.textCenter(of: "after", in: tab.rootFrame)
 
-        browser.handleHover(x: link.x * zoom, y: link.y * zoom)
+        browser.handleHover(MouseInput(position: Point(x: link.x * zoom, y: link.y * zoom)))
         browser.advanceFrame()
-        browser.handleHover(x: link.x * zoom + 1, y: link.y * zoom)
+        browser.handleHover(MouseInput(position: Point(x: link.x * zoom + 1, y: link.y * zoom)))
         browser.advanceFrame()
-        browser.handleHover(x: after.x * zoom, y: after.y * zoom)
+        browser.handleHover(MouseInput(position: Point(x: after.x * zoom, y: after.y * zoom)))
         browser.advanceFrame()
 
         if replaced.last != browser.cursor { replaced.append(browser.cursor) }

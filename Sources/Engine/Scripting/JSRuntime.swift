@@ -101,6 +101,25 @@ class JSRuntime: @unchecked Sendable {
         return !runsDefault
     }
 
+    func dispatchMouse(_ event: PageMouseEvent, to node: NodeID, isTrusted: Bool = true) -> Bool {
+        guard isAttached, let handle: Int = frame.map({ (frame: Frame) -> Int in MainActor.assumeIsolated({ getHandle(frame.dom.ref(node)) }) }) else { return false }
+        engine.setGlobal("__mouseMessage", event.scriptValue)
+        var runsDefault: Bool = true
+        report("\(event.type) event", { runsDefault = try engine.evaluate("__mouse.send(\(handle), __mouseMessage, \(isTrusted))") })
+        return !runsDefault
+    }
+
+    func crossMouse(from left: NodeID?, to entered: NodeID?, _ event: PageMouseEvent) {
+        guard isAttached, let frame else { return }
+        let handles: [Int] = MainActor.assumeIsolated({ [left, entered].map({ (node: NodeID?) -> Int in node.map({ getHandle(frame.dom.ref($0)) }) ?? -1 }) })
+        engine.setGlobal("__mouseMessage", event.scriptValue)
+        report("mouse event", { try engine.run("__mouse.cross(\(handles[0]), \(handles[1]), __mouseMessage)") })
+    }
+
+    func dispatchChange(of element: DOMRef) {
+        report("change event", { try engine.run("__dispatchChange(\(getHandle(element)))") })
+    }
+
     func dispatchSubmit(_ form: DOMRef, submitter: DOMRef?) -> Bool {
         let handles: (form: Int, submitter: Int) = (getHandle(form), submitter.map({ getHandle($0) }) ?? -1)
         var runsDefault: Bool = false
@@ -656,6 +675,7 @@ class JSRuntime: @unchecked Sendable {
 
         registerStyles()
         registerStylesheets()
+        registerMouse()
         registerForms()
 
         engine.define("_getLocationHref", {
@@ -804,6 +824,36 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (handle: Int) -> Void in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
             MainActor.assumeIsolated({ frame.stylesheetEdited(id) })
+        })
+    }
+
+    private func registerMouse() {
+        engine.define("_clickElement", {
+            [weak self] (handle: Int) -> Void in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
+            MainActor.assumeIsolated({ frame.clickFromScript(id) })
+        })
+        engine.define("_isChecked", {
+            [weak self] (handle: Int) -> Bool in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return false }
+            return MainActor.assumeIsolated({ frame.dom.isChecked(id) })
+        })
+        engine.define("_setChecked", {
+            [weak self] (handle: Int, isChecked: Bool) -> Void in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
+            MainActor.assumeIsolated({
+                guard let element: ElementRef = frame.dom.ref(id).element else { return }
+                frame.setChecked(isChecked, of: element)
+            })
+        })
+        engine.define("_boxSizes", {
+            [weak self] (handle: Int) -> [Double] in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [0, 0, 0, 0, 0, 0] }
+            return MainActor.assumeIsolated({ frame.boxSizes(of: id).map({ Double($0).rounded() }) })
+        })
+        engine.define("_devicePixelRatio", {
+            [weak self] () -> Double in
+            return MainActor.assumeIsolated({ self?.frame?.devicePixelRatio ?? 1 })
         })
     }
 

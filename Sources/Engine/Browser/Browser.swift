@@ -1029,10 +1029,10 @@ public class Browser {
         needsSpeakHoveredNode = false
     }
 
-    public func handleHover(x: CGFloat, y: CGFloat) {
-        activeTab?.hover(x: x, y: y)
+    public func handleHover(_ input: MouseInput) {
+        activeTab?.move(input)
         guard accessibilityIsOn, activeTab?.accessibilityTree != nil else { return }
-        pendingHover = Point(x: x, y: y)
+        pendingHover = input.position
         setNeedsDrawOnly()
         scheduleRasterAndDraw()
     }

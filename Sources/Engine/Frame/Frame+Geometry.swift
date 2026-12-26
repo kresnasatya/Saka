@@ -9,6 +9,22 @@ extension Frame {
         return Size(width: frameWidth, height: frameHeight)
     }
 
+    // CSSOM View §4
+    var devicePixelRatio: Double {
+        guard let browser: Browser = tab?.browser else { return 1 }
+        return Double(ContentScale(display: browser.displayScale, page: pageZoom).effective)
+    }
+
+    // CSSOM View §6 and §7: the border box, the padding box, and the borders before it. An inline box has no padding box.
+    func boxSizes(of node: NodeID) -> [CGFloat] {
+        guard let outer: Rect = boundingRect(of: node), let tree: LayoutTree = document else { return [0, 0, 0, 0, 0, 0] }
+        let size: Size = Size(width: outer.right - outer.left, height: outer.bottom - outer.top)
+        if node == dom.root { return [size.width, size.height, windowSize.width, windowSize.height, 0, 0] }
+        guard let id: LayoutID = tree.primaryLayout(for: node), !tree.isText(id) else { return [size.width, size.height, 0, 0, 0, 0] }
+        let border: EdgeInsets = tree.borderWidths(id)
+        return [size.width, size.height, size.width - border.left - border.right, size.height - border.top - border.bottom, border.left, border.top]
+    }
+
     // CSSOM View §5 "elementFromPoint()": nothing outside the viewport, and the root element where no other is hit.
     func element(at point: Point) -> NodeID? {
         let size: Size = windowSize

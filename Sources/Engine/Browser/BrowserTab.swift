@@ -91,6 +91,7 @@ public class BrowserTab: Identifiable {
         return focusedFrame.dom.ref(focused).element
     }
     var pendingHover: Point? = nil
+    var pointer: PointerState = PointerState()
     public private(set) var cursor: CursorKind = .auto
     var presentation: TabPresentation = .empty
     private(set) var accessibilityTree: AccessibilityNode? = nil
@@ -279,6 +280,7 @@ public class BrowserTab: Identifiable {
 
     func runAnimationFrame() {
         browser?.beginFrame()
+        deliverPointerMove()
         let frames: [Frame] = allFrames.sorted(by: { $0.windowID < $1.windowID })
         for frame in frames where frame.loaded {
             inlineCacheProbe(frame, "tab-before-frame-\(frame.links.id)")
@@ -538,11 +540,6 @@ public class BrowserTab: Identifiable {
         return true
     }
 
-    public func click(x: CGFloat, y: CGFloat) {
-        let zoom: CGFloat = rootFrame.pageZoom
-        rootFrame.click(x: x / zoom, y: y / zoom)
-    }
-
     public func pressText(x: CGFloat, y: CGFloat, clickCount: Int) {
         let zoom: CGFloat = rootFrame.pageZoom
         rootFrame.pressText(x: x / zoom, y: y / zoom, clickCount: clickCount)
@@ -569,6 +566,7 @@ public class BrowserTab: Identifiable {
 
     public func clearHover() {
         pendingHover = nil
+        leavePage()
         rootFrame.clearHover()
     }
 

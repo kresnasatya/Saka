@@ -64,6 +64,9 @@ __exposeClass(class Event {
 });
 
 // DOM §2.2
+Object.defineProperty(Event.prototype, "srcElement", { configurable: true, enumerable: true, get: function () { return __eventState(this).target; } });
+
+// DOM §2.2
 ["NONE", "CAPTURING_PHASE", "AT_TARGET", "BUBBLING_PHASE"].forEach(function (name, value) {
   Object.defineProperty(Event, name, { value: value, enumerable: true });
   Object.defineProperty(Event.prototype, name, { value: value, enumerable: true });

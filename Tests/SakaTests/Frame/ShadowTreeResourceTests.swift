@@ -34,7 +34,7 @@ struct ShadowTreeResourceTests {
             let child: Frame = try #require(tab.allFrames.first(where: { $0.links.parent == tab.rootFrameID }))
             child.js.run(script: "test", code: "var clicks = 0; addEventListener('click', function () { clicks++; })")
             tab.browser?.advanceFrame()
-            tab.rootFrame.click(x: 60, y: 60)
+            tab.click(x: 60, y: 60)
             #expect(child.js.evaluate("clicks") == 1)
         }
     }

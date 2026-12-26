@@ -1,0 +1,125 @@
+import Foundation
+
+// MARK: - Mouse targets
+
+extension Frame {
+    // An iframe hands the mouse over to its own page.
+    func pointerTarget(at point: Point) -> PointerTarget? {
+        guard js != nil, point.x >= 0, point.y >= 0, point.x <= frameWidth, point.y <= frameHeight, let tree: LayoutTree = document else { return nil }
+        guard let hit: LayoutHit = tree.hitTest(tree.rootID, x: point.x, y: point.y + scroll) else {
+            return PointerTarget(frame: self, node: dom.root, position: point)
+        }
+        let source: DOMRef = dom.ref(hit.dom)
+        if source.element?.tag == "iframe" {
+            guard let child: Frame = source.element?.frame, child.loaded, let layoutID: LayoutID = source.layoutID else { return nil }
+            let origin: Point = CommittedGeometry.read({ tree.absoluteContentOrigin(layoutID) })
+            return child.pointerTarget(at: Point(x: max(0, point.x - origin.x), y: max(0, point.y + scroll - origin.y)))
+        }
+        guard let node: NodeID = dom.isElement(hit.dom) ? hit.dom : dom.flatParent(of: hit.dom) else { return nil }
+        return PointerTarget(frame: self, node: node, position: point)
+    }
+}
+
+// MARK: - Clicks
+
+extension Frame {
+    func click(_ node: NodeID, _ input: MouseInput) {
+        for frame: Frame in sequence(first: self, next: { $0.parentFrame }).reversed() { frame.focusElement(nil) }
+        noteScrollFocus(node)
+        guard dom.contains(node) else { return }
+        sendClick(to: dom.ref(node), input, isTrusted: true)
+        setNeedsPaint()
+        guard input.clickCount == 2, dom.contains(node) else { return }
+        _ = js.dispatchMouse(PageMouseEvent(type: "dblclick", input: input), to: node)
+    }
+
+    // HTML §6.5 "click()"
+    func clickFromScript(_ node: NodeID) {
+        sendClick(to: dom.ref(node), MouseInput(position: .zero, clickCount: 0), isTrusted: false)
+    }
+
+    // HTML §4.10.5.4 "legacy-pre-activation behavior": a checkbox changes before its click event, and back if that is canceled.
+    private func sendClick(to source: DOMRef, _ input: MouseInput, isTrusted: Bool) {
+        let checkbox: ElementRef? = source.element.flatMap({ $0.isCheckbox ? $0 : nil })
+        if let checkbox { setChecked(!checkbox.isChecked, of: checkbox) }
+        let isCanceled: Bool = js.dispatchMouse(PageMouseEvent(type: "click", input: input), to: source.id, isTrusted: isTrusted)
+        guard source.dom === dom, dom.contains(source.id) else { return }
+        guard let checkbox else {
+            if !isCanceled { activate(source, input, isTrusted: isTrusted) }
+            return
+        }
+        if isCanceled { return setChecked(!checkbox.isChecked, of: checkbox) }
+        // HTML §4.10.5.1.15
+        guard dom.isConnected(source.id) else { return }
+        js.dispatchChange(of: source)
+    }
+
+    func setChecked(_ isChecked: Bool, of element: ElementRef) {
+        guard element.isChecked != isChecked else { return }
+        element.isChecked = isChecked
+        setNeedsStyle(element.ref)
+    }
+
+    private func activate(_ source: DOMRef, _ input: MouseInput, isTrusted: Bool) {
+        for node: DOMRef in sequence(first: source, next: { $0.flatParent }) {
+            guard let element: ElementRef = node.element else { continue }
+            if element.tag == "label" { return activateLabel(node, from: source, { sendClick(to: $0, input, isTrusted: isTrusted) }) }
+            if activate(element, at: node) { return }
+        }
+    }
+
+    private func activate(_ element: ElementRef, at node: DOMRef) -> Bool {
+        let type: String? = element.attributes["type"]?.lowercased()
+        if element.tag == "a", let href: String = element.attributes["href"] {
+            follow(href)
+        } else if element.tag == "input", ["submit", "image"].contains(type) {
+            focusElement(element, showRing: false)
+            if let form: ElementRef = form(around: node) { requestSubmit(form, by: element) }
+        } else if element.isCheckbox {
+            return true
+        } else if element.tag == "input" {
+            element.attributes["value"] = ""
+            focusElement(element, showRing: true)
+            setNeedsStyle(node)
+        } else if element.attributes["contenteditable"] != nil {
+            focusElement(element, showRing: true)
+        } else if element.tag == "button" {
+            focusElement(element, showRing: false)
+            // HTML §4.10.6: a button submits its form unless its type says otherwise.
+            guard !["button", "reset"].contains(type), let form: ElementRef = form(around: node) else { return false }
+            requestSubmit(form, by: element)
+        } else {
+            return false
+        }
+        return true
+    }
+
+    private func follow(_ href: String) {
+        let resolved: WebURL = baseURL.resolve(href)
+        if href.hasPrefix("#") {
+            tab?.navigateToFragment(resolved, in: self)
+        } else {
+            tab?.load(resolved, in: self)
+        }
+    }
+
+    // HTML §4.10.4: a label names its field with for, or holds it.
+    private func activateLabel(_ label: DOMRef, from source: DOMRef, _ click: (DOMRef) -> Void) {
+        let fields: Set<String> = ["input", "button", "select", "textarea"]
+        let field: DOMRef?
+        if let name: String = label.element?.attributes["for"] {
+            let root: DOMRef = dom.ref(dom.treeRoot(of: label.id))
+            field = treeToList(root).first(where: { $0.element?.attributes["id"] == name })
+        } else {
+            field = treeToList(label).first(where: { fields.contains($0.element?.tag ?? "") && $0.element?.attributes["type"]?.lowercased() != "hidden" })
+        }
+        guard let field, field.id != source.id, fields.contains(field.element?.tag ?? "") else { return }
+        click(field)
+    }
+}
+
+// MARK: - Checkboxes
+
+private extension ElementRef {
+    var isCheckbox: Bool { return tag == "input" && attributes["type"]?.lowercased() == "checkbox" }
+}

@@ -9,6 +9,8 @@ function __eventPath(target, state) {
   if (__isTreeNode(target)) {
     var border = null;
     for (var next = target; next; next = __parentForEvent(next, state.composed || next !== border)) {
+      // DOM §2.9: an event between two nodes of one shadow tree is not seen outside.
+      if (state.related && next !== target && __isShadowRoot(path[path.length - 1]) && __isTreeNode(state.related) && __retarget(state.related, next) === next) return path;
       if (next !== target) path.push(next);
       border = border || __isShadowRoot(next) && next;
     }
