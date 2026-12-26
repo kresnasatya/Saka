@@ -13,7 +13,7 @@ import Testing
         "@import url(https://fonts.example/css2?family=Inter:wght@400;700&display=swap);", #"@import url("a;b{c}.css") screen;"#,
         #"@import "a;{b}.css";"#, #"@import 'it\';s.css';"#, "@import /* ; { */ 'a.css';", "@import url(a.css) supports(display: grid) (width > 1px);",
         "@import 'a.css';@import 'b.css';", " @import 'a.css' ;\n", "@unknown;", "@;", "@import url(a\\);b.css);",
-        "@font-face { font-family: a; src: url(a.woff) }", "@supports (display: grid) { p { color: blue } }", "@container (width > 1px) { p { color: blue } }", "@media print { p { color: blue } }",
+        "@font-face { font-family: a; src: url(a.woff) }", "@supports (display: flex) { p { color: blue } }", "@container (width > 1px) { p { color: blue } }", "@media print { p { color: blue } }",
         "@page { margin: 1px }", "@keyframes a { nonsense { color: blue } p { color: blue } }",
     ])
     func theNextRuleSurvives(atRule: String) {

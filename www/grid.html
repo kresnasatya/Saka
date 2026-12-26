@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Grid</title>
+<style>
+body { font-family: sans-serif; }
+h2 { font-size: 18px; margin-bottom: 6px; }
+.grid { display: grid; gap: 8px; margin-bottom: 20px; }
+.box { background-color: lightblue; padding: 8px; }
+.dark { background-color: steelblue; color: white; padding: 8px; }
+.wide { grid-column: span 2; }
+.row { grid-template-columns: 30px auto; }
+.share { grid-template-columns: 1fr 2fr 1fr; }
+.cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.fit { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.places { grid-template-columns: repeat(4, 1fr); }
+.middle { grid-template-columns: repeat(3, 1fr); height: 120px; place-items: center; background-color: whitesmoke; }
+.same { grid-area: 1 / 1; }
+.note { background-color: gold; padding: 8px; display: none; }
+@supports (display: grid) { .note { display: block; } }
+</style>
+</head>
+<body>
+<p class="note">This browser says that it can lay out a grid.</p>
+
+<h2>30px auto: two boxes share the first cell</h2>
+<div class="grid row">
+  <div class="dark same"></div>
+  <div class="box same" style="width: 0; height: 10px"></div>
+  <div style="grid-column: 2; align-self: center">Success!</div>
+</div>
+
+<h2>1fr 2fr 1fr</h2>
+<div class="grid share">
+  <div class="box">A longer text that needs more than one line in its column</div>
+  <div class="box">Two shares</div>
+  <div class="box">One share</div>
+  <div class="dark wide">Covers two columns</div>
+  loose text
+</div>
+
+<h2>auto-fill: make the window narrower and the cards move</h2>
+<div class="grid cards">
+  <div class="box">One</div><div class="box">Two</div><div class="box">Three</div>
+</div>
+
+<h2>auto-fit: empty columns are taken away</h2>
+<div class="grid fit">
+  <div class="box">One</div><div class="box">Two</div><div class="box">Three</div>
+</div>
+
+<h2>Chosen places</h2>
+<div class="grid places">
+  <div class="dark" style="grid-area: 1 / 2 / span 2 / span 2">2 / span 2</div>
+  <div class="box">First</div>
+  <div class="box">Second</div>
+  <div class="box" style="grid-column: 1 / -1">1 / -1</div>
+</div>
+
+<h2>place-items: center</h2>
+<div class="grid middle">
+  <div class="box">Center</div>
+  <div class="box" style="align-self: end">End</div>
+  <div class="box" style="place-self: stretch">Stretch</div>
+</div>
+</body>
+</html>
