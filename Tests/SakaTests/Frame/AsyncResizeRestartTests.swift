@@ -106,10 +106,7 @@ struct AsyncResizeRestartTests {
 
         page.tab.resize(width: 400, height: 600)
         page.frame.runAnimationFrame()
-        let deadline: Date = Date().addingTimeInterval(5)
-        while page.frame.isLayoutInFlight, Date() < deadline {
-            try await Task.sleep(nanoseconds: 5_000_000)
-        }
+        #expect(await ScriptedSite.wait({ !page.frame.isLayoutInFlight }))
 
         page.tab.resize(width: 300, height: 600)
         profiler.reset()
@@ -431,11 +428,7 @@ struct AsyncResizeRestartTests {
     }
 
     private static func settle(_ page: LayoutTestPage) async throws {
-        let deadline: Date = Date().addingTimeInterval(5)
-        while page.frame.isLayoutInFlight, Date() < deadline {
-            try await Task.sleep(nanoseconds: 5_000_000)
-        }
-        #expect(!page.frame.isLayoutInFlight)
+        #expect(await ScriptedSite.wait({ !page.frame.isLayoutInFlight }))
     }
 
     private static func traceEvents(_ path: String) throws -> [[String: Any]] {

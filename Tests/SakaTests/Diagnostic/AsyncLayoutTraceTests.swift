@@ -31,10 +31,7 @@ struct AsyncLayoutTraceTests {
         page.frame.runAnimationFrame()
         page.tab.resize(width: 300, height: 600)
         page.frame.runAnimationFrame()
-        let deadline: Date = Date().addingTimeInterval(5)
-        while page.frame.isLayoutInFlight, Date() < deadline {
-            try await Task.sleep(nanoseconds: 5_000_000)
-        }
+        #expect(await ScriptedSite.wait({ !page.frame.isLayoutInFlight }))
         browser.measure.close()
 
         let trace: String = try String(contentsOfFile: path, encoding: .utf8)
@@ -67,10 +64,7 @@ struct AsyncLayoutTraceTests {
         for width in [400, 300] {
             page.tab.resize(width: CGFloat(width), height: 600)
             page.frame.runAnimationFrame()
-            let deadline: Date = Date().addingTimeInterval(5)
-            while page.frame.isLayoutInFlight, Date() < deadline {
-                try await Task.sleep(nanoseconds: 5_000_000)
-            }
+            #expect(await ScriptedSite.wait({ !page.frame.isLayoutInFlight }))
         }
         browser.measure.close()
 
@@ -110,10 +104,7 @@ struct AsyncLayoutTraceTests {
         page.frame.runAnimationFrame()
         try #require(page.frame.isLayoutInFlight)
         page.tab.resize(width: 300, height: 600)
-        let deadline: Date = Date().addingTimeInterval(5)
-        while page.frame.isLayoutInFlight, Date() < deadline {
-            try await Task.sleep(nanoseconds: 5_000_000)
-        }
+        #expect(await ScriptedSite.wait({ !page.frame.isLayoutInFlight }))
         browser.measure.close()
 
         let data: Data = try Data(contentsOf: URL(fileURLWithPath: path))

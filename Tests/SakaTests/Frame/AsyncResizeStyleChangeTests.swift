@@ -31,10 +31,7 @@ struct AsyncResizeStyleChangeTests {
         page.frame.setJSRuntime(JSRuntime(frame: page.frame))
 
         func settle() async throws {
-            let deadline: Date = Date().addingTimeInterval(5)
-            while page.frame.isLayoutInFlight, Date() < deadline {
-                try await Task.sleep(nanoseconds: 2_000_000)
-            }
+            #expect(await ScriptedSite.wait({ !page.frame.isLayoutInFlight }))
         }
 
         page.tab.resize(width: 900, height: page.frame.frameHeight)

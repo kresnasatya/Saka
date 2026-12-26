@@ -91,10 +91,7 @@ struct BackgroundLayoutTests {
 
         page.frame.render()
         #expect(page.frame.isLayoutInFlight)
-        for _ in 0..<200 where page.frame.isLayoutInFlight {
-            try await Task.sleep(nanoseconds: 5_000_000)
-        }
-        #expect(!page.frame.isLayoutInFlight)
+        #expect(await ScriptedSite.wait({ !page.frame.isLayoutInFlight }))
 
         let background: String = renderSignature(page.frame)
         let main: String = renderSignature(control.frame)
@@ -124,9 +121,7 @@ struct BackgroundLayoutTests {
                 text.append(word)
                 target.frame.setNeedsRender()
                 target.frame.render()
-                for _ in 0..<200 where target.frame.isLayoutInFlight {
-                    try await Task.sleep(nanoseconds: 5_000_000)
-                }
+                #expect(await ScriptedSite.wait({ !target.frame.isLayoutInFlight }))
             }
         }
         #expect(!page.frame.isLayoutInFlight)
@@ -161,10 +156,7 @@ struct BackgroundLayoutTests {
 
         func settle() async throws {
             page.frame.render()
-            for _ in 0..<400 where page.frame.isLayoutInFlight {
-                try await Task.sleep(nanoseconds: 5_000_000)
-            }
-            #expect(!page.frame.isLayoutInFlight)
+            #expect(await ScriptedSite.wait({ !page.frame.isLayoutInFlight }))
         }
 
         page.tab.resize(width: 400, height: page.frame.frameHeight)

@@ -24,20 +24,11 @@ struct TileContinuationTests {
             browser.newTab(WebURL("https://tiles.example\(path)"))
             browser.pauseAnimationTimer()
             let tab: BrowserTab = try #require(browser.activeTab)
-            #expect(await Self.wait({ tab.isLoaded }))
+            #expect(await ScriptedSite.wait({ tab.isLoaded }))
 
             browser.advanceFrame()
 
-            #expect(await Self.wait({ browser.isRenderIdle }))
+            #expect(await ScriptedSite.wait({ browser.isRenderIdle }))
         }
-    }
-
-    private static func wait(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(5)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 1_000_000)
-        }
-        return true
     }
 }
