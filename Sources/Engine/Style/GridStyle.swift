@@ -62,3 +62,24 @@ extension GridStyle {
         case span(Int)
     }
 }
+
+// MARK: - Diff
+
+extension GridStyle {
+    func matches(_ other: GridStyle, for property: StyleProperty) -> Bool {
+        switch property {
+        case .gridTemplateColumns: return columns == other.columns
+        case .rowGap: return gap.row == other.gap.row
+        case .columnGap: return gap.column == other.gap.column
+        case .gridColumnStart: return place.columns.start == other.place.columns.start
+        case .gridColumnEnd: return place.columns.end == other.place.columns.end
+        case .gridRowStart: return place.rows.start == other.place.rows.start
+        case .gridRowEnd: return place.rows.end == other.place.rows.end
+        case .alignItems: return alignment.alignItems == other.alignment.alignItems
+        case .justifyItems: return alignment.justifyItems == other.alignment.justifyItems
+        case .alignSelf: return alignment.alignSelf == other.alignment.alignSelf
+        case .justifySelf: return alignment.justifySelf == other.alignment.justifySelf
+        default: return true
+        }
+    }
+}

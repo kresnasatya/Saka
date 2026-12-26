@@ -82,7 +82,9 @@ enum ComputedStyleParser {
         }
         style.layout.overflow = LayoutStyle.Overflow(css: take("overflow"))
         style.layout.zIndex = take("z-index").flatMap({ Int($0) })
-        style.layout.grid = gridStyle(take, units: units)
+        if css.keys.contains(where: { GridDeclaration.isGridName($0) }) {
+            style.layout.grid = gridStyle(take, units: units)
+        }
 
         // MARK: - Box
         style.box.size.width = units.length(take("width"))

@@ -31,7 +31,21 @@ struct LayoutStyle: Hashable {
 extension LayoutStyle {
     struct Arrangement: Hashable {
         var display: Display
-        var grid: GridStyle
+        private var sharedGrid: SharedGridStyle?
+
+        init(display: Display, grid: GridStyle) {
+            self.display = display
+            self.grid = grid
+        }
+
+        var grid: GridStyle {
+            get { return sharedGrid?.value ?? .initial }
+            set { sharedGrid = newValue == .initial ? nil : SharedGridStyle(newValue) }
+        }
+
+        func sharesGrid(with other: Arrangement) -> Bool {
+            return sharedGrid === other.sharedGrid
+        }
     }
 }
 

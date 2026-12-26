@@ -10,6 +10,14 @@ enum GridDeclaration {
     static let names: Set<String> = shorthands.union(placeNames + gapNames + alignmentNames + ["grid-template-columns"])
     private static let wideKeywords: Set<String> = ["initial", "unset", "revert", "revert-layer"]
 
+    static func isGridName(_ name: String) -> Bool {
+        guard let first: UInt8 = name.utf8.first else { return false }
+        switch first {
+        case UInt8(ascii: "a"), UInt8(ascii: "c"), UInt8(ascii: "g"), UInt8(ascii: "j"), UInt8(ascii: "p"), UInt8(ascii: "r"): return names.contains(name)
+        default: return false
+        }
+    }
+
     static func longhandNames(of shorthand: String) -> [String] {
         switch shorthand {
         case "gap": return gapNames

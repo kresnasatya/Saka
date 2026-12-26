@@ -37,17 +37,9 @@ extension ComputedStyle {
         case .clear: return layout.position.floating.clear == other.layout.position.floating.clear
         case .overflow: return layout.overflow == other.layout.overflow
         case .zIndex: return layout.zIndex == other.layout.zIndex
-        case .gridTemplateColumns: return layout.grid.columns == other.layout.grid.columns
-        case .rowGap: return layout.grid.gap.row == other.layout.grid.gap.row
-        case .columnGap: return layout.grid.gap.column == other.layout.grid.gap.column
-        case .gridColumnStart: return layout.grid.place.columns.start == other.layout.grid.place.columns.start
-        case .gridColumnEnd: return layout.grid.place.columns.end == other.layout.grid.place.columns.end
-        case .gridRowStart: return layout.grid.place.rows.start == other.layout.grid.place.rows.start
-        case .gridRowEnd: return layout.grid.place.rows.end == other.layout.grid.place.rows.end
-        case .alignItems: return layout.grid.alignment.alignItems == other.layout.grid.alignment.alignItems
-        case .justifyItems: return layout.grid.alignment.justifyItems == other.layout.grid.alignment.justifyItems
-        case .alignSelf: return layout.grid.alignment.alignSelf == other.layout.grid.alignment.alignSelf
-        case .justifySelf: return layout.grid.alignment.justifySelf == other.layout.grid.alignment.justifySelf
+        case .gridTemplateColumns, .rowGap, .columnGap, .gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd,
+            .alignItems, .justifyItems, .alignSelf, .justifySelf:
+            return layout.arrangement.sharesGrid(with: other.layout.arrangement) || layout.grid.matches(other.layout.grid, for: property)
         case .width: return box.size.width == other.box.size.width
         case .height: return box.size.height == other.box.size.height
         case .boxSizing: return box.size.boxSizing == other.box.size.boxSizing
