@@ -857,6 +857,39 @@ class JSRuntime: @unchecked Sendable {
         registerNodeLookup("_previousSibling", { dom, id in dom.previousSibling(of: id) })
         registerNodeLookup("_nextSibling", { dom, id in dom.nextSibling(of: id) })
 
+        engine.define("_comparePosition", {
+            [weak self] (handle: Int, other: Int) -> Int in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle), let other: NodeID = self.nodeID(other) else { return 0x21 }
+            return MainActor.assumeIsolated({ frame.dom.position(of: other, from: id) })
+        })
+        engine.define("_closest", {
+            [weak self] (handle: Int, selector: String, climbs: Bool) -> Int in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return -1 }
+            return MainActor.assumeIsolated({
+                let node: DOMRef = frame.dom.ref(id)
+                let chain: [DOMRef] = climbs ? Array(sequence(first: node, next: { $0.parent })) : [node]
+                return self.handles(matching: selector, in: chain).first ?? -1
+            })
+        })
+        engine.define("_cloneNode", {
+            [weak self] (handle: Int, isDeep: Bool) -> Int in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return -1 }
+            return MainActor.assumeIsolated({ frame.dom.clone(id, isDeep: isDeep).map({ self.getHandle(frame.dom.ref($0)) }) ?? -1 })
+        })
+        engine.define("_elementFromPoint", {
+            [weak self] (x: Double, y: Double) -> Int in
+            guard let self, let frame = self.frame else { return -1 }
+            return MainActor.assumeIsolated({ frame.element(at: Point(x: x, y: y)).map({ self.getHandle(frame.dom.ref($0)) }) ?? -1 })
+        })
+        engine.define("_focusedElement", {
+            [weak self] () -> Int in
+            guard let self, let frame = self.frame else { return -1 }
+            return MainActor.assumeIsolated({
+                guard let focus: NodeID = frame.focus, frame.dom.isConnected(focus) else { return -1 }
+                return self.getHandle(frame.dom.ref(focus))
+            })
+        })
+
         engine.define("_documentElement", {
             [weak self] () -> Int in
             guard let self, let frame = self.frame else { return -1 }

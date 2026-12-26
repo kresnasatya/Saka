@@ -176,9 +176,38 @@ final class DOMTree {
     }
 
     func shadowRoot(around id: NodeID) -> NodeID? {
+        let top: NodeID = nodeTreeRoot(of: id)
+        return fragment(top)?.host == nil ? nil : top
+    }
+
+    private func nodeTreeRoot(of id: NodeID) -> NodeID {
         var top: NodeID = id
         while let parent: NodeID = parent(of: top) { top = parent }
-        return fragment(top)?.host == nil ? nil : top
+        return top
+    }
+
+    // DOM §4.4 "compareDocumentPosition()": where the other node is, seen from the first.
+    func position(of other: NodeID, from id: NodeID) -> Int {
+        guard nodeTreeRoot(of: id) == nodeTreeRoot(of: other) else { return 0x21 | (other.raw < id.raw ? 0x02 : 0x04) }
+        if isInclusiveAncestor(other, of: id) { return 0x0A }
+        if isInclusiveAncestor(id, of: other) { return 0x14 }
+        return treeIndexPath(of: other).lexicographicallyPrecedes(treeIndexPath(of: id)) ? 0x02 : 0x04
+    }
+
+    // DOM §4.4 "clone a node": a shadow root is not copied.
+    func clone(_ id: NodeID, isDeep: Bool) -> NodeID? {
+        let holder: NodeID = createFragment(DOMFragmentData())
+        if isDeep || !canHaveChildren(id) {
+            cloneSubtree(self, id, into: holder)
+        } else if let element: ElementData = element(id) {
+            let copy: NodeID = createElement(tag: element.tag, attributes: element.attributes)
+            setChecked(element.isChecked, of: copy)
+            append(copy, to: holder)
+        }
+        if fragment(id) != nil { return holder }
+        guard let copy: NodeID = children(of: holder).first else { return nil }
+        remove(copy, from: holder)
+        return copy
     }
 
     // DOM §4.9 "attach a shadow root"

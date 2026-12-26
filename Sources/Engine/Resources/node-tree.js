@@ -1,0 +1,142 @@
+// MARK: - Relations
+
+// DOM §4.4
+["DISCONNECTED", "PRECEDING", "FOLLOWING", "CONTAINS", "CONTAINED_BY", "IMPLEMENTATION_SPECIFIC"].forEach(function (name, index) {
+  var property = { enumerable: true, value: 1 << index };
+  Object.defineProperty(Node, "DOCUMENT_POSITION_" + name, property);
+  Object.defineProperty(Node.prototype, "DOCUMENT_POSITION_" + name, property);
+});
+
+Node.prototype.contains = function contains(other) {
+  __needArguments(arguments, 1);
+  if (other === null || other === undefined) return false;
+  if (!(other instanceof Node)) throw new TypeError("Not a node");
+  if (this === __document) return other.getRootNode() === __document;
+  if (other === __document) return false;
+  for (var handle = other.handle; handle !== -1; handle = _getParent(handle)) if (handle === this.handle) return true;
+  return false;
+};
+
+Node.prototype.compareDocumentPosition = function compareDocumentPosition(other) {
+  if (!(other instanceof Node)) throw new TypeError("Not a node");
+  if (this === other) return 0;
+  if (this === __document || other === __document) {
+    var node = this === __document ? other : this;
+    if (node.getRootNode() !== __document) return this === __document ? 37 : 35;
+    return this === __document ? 20 : 10;
+  }
+  return _comparePosition(this.handle, other.handle);
+};
+
+__defineOn([Node], "ownerDocument", {
+  get: function () { return this === __document ? null : __document; },
+});
+
+__defineOn([Node], "lastChild", {
+  get: function () {
+    var nodes = this.childNodes;
+    return nodes[nodes.length - 1] || null;
+  },
+});
+
+Node.prototype.hasChildNodes = function hasChildNodes() {
+  return this.firstChild !== null;
+};
+
+// DOM §4.2.6
+__defineOn([Element, DocumentFragment, Document], "lastElementChild", {
+  get: function () {
+    var elements = this.children;
+    return elements[elements.length - 1] || null;
+  },
+});
+
+__defineOn([Element, DocumentFragment, Document], "childElementCount", {
+  get: function () { return this.children.length; },
+});
+
+// DOM §4.2.7
+[["previousElementSibling", "previousSibling"], ["nextElementSibling", "nextSibling"]].forEach(function (pair) {
+  __defineOn([Element, CharacterData], pair[0], {
+    get: function () {
+      for (var node = this[pair[1]]; node; node = node[pair[1]]) if (node instanceof Element) return node;
+      return null;
+    },
+  });
+});
+
+// DOM §4.9
+Element.prototype.closest = function closest(selectors) {
+  __needArguments(arguments, 1);
+  return __nodeOrNull(_closest(this.handle, String(selectors), true));
+};
+
+Element.prototype.matches = function matches(selectors) {
+  __needArguments(arguments, 1);
+  return _closest(this.handle, String(selectors), false) !== -1;
+};
+
+// MARK: - Copies
+
+Node.prototype.cloneNode = function cloneNode(deep) {
+  if (this === __document) throw __domException("NotSupportedError", "Saka cannot make another document yet.");
+  if (this instanceof ShadowRoot) throw __domException("NotSupportedError", "A shadow root cannot be copied.");
+  return __nodes.get(_cloneNode(this.handle, !!deep));
+};
+
+// DOM §4.5
+Document.prototype.importNode = function importNode(node, deep) {
+  __needDocument(this);
+  __handleOf(node);
+  return node.cloneNode(deep !== null && typeof deep === "object" ? !deep.selfOnly : deep);
+};
+
+// MARK: - Points and focus
+
+// CSSOM View §5 and DOM §4.8 "retarget": outside a shadow tree, its host stands for what is inside.
+__defineOn([Document, ShadowRoot], "elementFromPoint", {
+  writable: true,
+  value: function elementFromPoint(x, y) {
+    __needArguments(arguments, 2);
+    return __shownIn(this, _elementFromPoint(Number(x), Number(y)));
+  },
+});
+
+// HTML §6.6.6
+__defineOn([Document, ShadowRoot], "activeElement", {
+  get: function () {
+    var element = __shownIn(this, _focusedElement());
+    return element || (this === __document ? this.body : null);
+  },
+});
+
+function __shownIn(tree, handle) {
+  while (handle !== -1) {
+    var node = __nodes.get(handle);
+    var root = node.getRootNode();
+    if (root === tree) return node;
+    if (!(root instanceof ShadowRoot)) return null;
+    handle = _shadowHost(root.handle);
+  }
+  return null;
+}
+
+// MARK: - Fields
+
+// HTML §4.10.5
+var __inputTypes = ("hidden text search tel url email password date month week time datetime-local number range color checkbox radio file submit image reset button").split(" ");
+
+__defineOn([HTMLInputElement], "type", {
+  get: function () {
+    var type = (_getAttribute(this.handle, "type") || "").toLowerCase();
+    return __inputTypes.indexOf(type) === -1 ? "text" : type;
+  },
+  set: function (value) { _setAttribute(this.handle, "type", String(value)); },
+});
+
+["name", "value"].forEach(function (name) {
+  __defineOn([HTMLInputElement], name, {
+    get: function () { return _getAttribute(this.handle, name) || ""; },
+    set: function (value) { _setAttribute(this.handle, name, value === null && name === "value" ? "" : String(value)); },
+  });
+});

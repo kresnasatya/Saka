@@ -9,6 +9,15 @@ extension Frame {
         return Size(width: frameWidth, height: frameHeight)
     }
 
+    // CSSOM View §5 "elementFromPoint()": nothing outside the viewport, and the root element where no other is hit.
+    func element(at point: Point) -> NodeID? {
+        let size: Size = windowSize
+        settleLayout()
+        guard point.x >= 0, point.y >= 0, point.x <= size.width, point.y <= size.height, let tree: LayoutTree = document else { return nil }
+        guard let hit: LayoutHit = tree.hitTest(tree.rootID, x: point.x, y: point.y + scroll) else { return dom.root }
+        return dom.isElement(hit.dom) ? hit.dom : dom.flatParent(of: hit.dom)
+    }
+
     // CSSOM View §6 "getBoundingClientRect()": all rectangles without an area are left out, if there are others.
     func boundingRect(of node: NodeID) -> Rect? {
         guard dom.isConnected(node) else { return nil }
