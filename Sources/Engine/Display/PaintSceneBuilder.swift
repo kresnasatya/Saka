@@ -27,66 +27,81 @@ struct PaintSceneBuilder {
         sink.owners.append(frame)
         sink.scenes.append(PaintFrame(nodes: [], epoch: frame.paintEpoch, revisions: []))
 
-        var nodes: [PaintNode] = []
-        nodes.reserveCapacity(64)
-        var revisions: [UInt64] = []
-        revisions.reserveCapacity(64)
+        var scene: PaintFrame = PaintFrame(nodes: [], epoch: frame.paintEpoch, revisions: [])
+        scene.nodes.reserveCapacity(64)
+        scene.revisions.reserveCapacity(64)
         let parentHighlights: [LayoutID: [Rect]] = highlights
         let parentKept: Set<NodeID>? = keptByTransforms
         highlights = frame.selectionHighlights(in: tree)
         keptByTransforms = frame.nodesKeptByTransforms()
-        _ = appendNode(tree, root, parent: nil, nodes: &nodes, revisions: &revisions)
+        appendNodes(tree, root, into: &scene)
         highlights = parentHighlights
         keptByTransforms = parentKept
-        sink.scenes[index] = PaintFrame(
-            nodes: nodes,
-            epoch: frame.paintEpoch,
-            revisions: revisions
-        )
+        sink.scenes[index] = scene
         return index
     }
 
     // MARK: - Nodes
 
-    private mutating func appendNode(
+    private mutating func appendNodes(_ tree: LayoutTree, _ root: LayoutID, into scene: inout PaintFrame) {
+        var open: [OpenSceneNode] = []
+        if let node: OpenSceneNode = enter(tree, root, parent: nil, into: &scene) {
+            open.append(node)
+        }
+        while let last: Int = open.indices.last {
+            guard let child: LayoutID = open[last].contents.popNext() else {
+                leave(tree, open.removeLast(), into: &scene)
+                continue
+            }
+            if let scrollport: PaintWindow = open[last].contents.scrollport,
+                !scrollport.intersects(tree.selfRect(child))
+            { continue }
+            if let node: OpenSceneNode = enter(tree, child, parent: open[last].slot.index, into: &scene) {
+                open[last].contents.built.append(node.slot.index)
+                open.append(node)
+            }
+        }
+    }
+
+    private mutating func enter(
         _ tree: LayoutTree,
         _ id: LayoutID,
         parent: Int?,
-        nodes: inout [PaintNode],
-        revisions: inout [UInt64]
-    ) -> Int? {
+        into scene: inout PaintFrame
+    ) -> OpenSceneNode? {
         guard !culledAtBuild(tree, id) else { return nil }
         let boxes: [InlineBox]? = tree.isLine(id) ? tree.currentInlineBoxes(id) : nil
-        let index: Int = nodes.count
-        nodes.append(placeholder(id: id, dom: tree.domID(of: id)))
-        revisions.append(0)
-        var children: [Int] = []
+        let index: Int = scene.nodes.count
+        scene.nodes.append(placeholder(id: id, dom: tree.domID(of: id)))
+        scene.revisions.append(0)
         var childIDs: [LayoutID] = tree.childrenIDs(of: id)
         if boxes != nil {
             childIDs.removeAll(where: { tree.isText($0) })
         }
-        children.reserveCapacity(childIDs.count)
         let outerWindow: PaintWindow = window
         let scrollport: PaintWindow? = scrollport(tree, id)
         if tree.isBlock(id) {
             window = window.scrolled(by: tree.blockScrollOffset(id))
         }
-        for child in childIDs {
-            if let scrollport, !scrollport.intersects(tree.selfRect(child)) { continue }
-            if let childIndex: Int = appendNode(
-                tree,
-                child,
-                parent: index,
-                nodes: &nodes,
-                revisions: &revisions
-            ) {
-                children.append(childIndex)
-            }
-        }
-        window = outerWindow
-        nodes[index] = makeNode(tree, id, parent: parent, children: children, boxes: boxes)
-        revisions[index] = paintRevision(tree, id, boxes: boxes)
-        return index
+        return OpenSceneNode(
+            slot: SceneSlot(id: id, index: index, parent: parent),
+            boxes: boxes,
+            outerWindow: outerWindow,
+            contents: OpenSceneContents(scrollport: scrollport, ids: childIDs)
+        )
+    }
+
+    private mutating func leave(_ tree: LayoutTree, _ open: OpenSceneNode, into scene: inout PaintFrame) {
+        let slot: SceneSlot = open.slot
+        window = open.outerWindow
+        scene.nodes[slot.index] = makeNode(
+            tree,
+            slot.id,
+            parent: slot.parent,
+            children: open.contents.built,
+            boxes: open.boxes
+        )
+        scene.revisions[slot.index] = paintRevision(tree, slot.id, boxes: open.boxes)
     }
 
     private func scrollport(_ tree: LayoutTree, _ id: LayoutID) -> PaintWindow? {

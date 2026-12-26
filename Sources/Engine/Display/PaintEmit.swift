@@ -341,7 +341,7 @@ func openIframeScopes(
     iframe: PaintIframe,
     into ops: inout [DisplayOp],
     session: inout PaintSession
-) -> IframeScopes {
+) {
     let rect: Rect = node.geometry.rect
     let scroll: CGFloat = iframe.scroll
     let clipRect: Rect = Rect(
@@ -376,29 +376,26 @@ func openIframeScopes(
         animatedTransform: false
     ).placed(rect: iframe.inner)
     ops.append(.beginEffect(clip))
-
-    return IframeScopes(bar: iframe.bar, rect: rect)
 }
 
 func closeIframeScopes(
     _ node: PaintNode,
     iframe: PaintIframe,
-    scopes: IframeScopes,
     into ops: inout [DisplayOp]
 ) {
     ops.append(.endEffect)
     ops.append(.endEffect)
-    if let bar = scopes.bar {
+    if let bar = iframe.bar {
         ops.append(bar)
     }
     ops.append(.endEffect)
 
     BorderPainter(
-        box: scopes.rect,
+        box: node.geometry.rect,
         border: node.surface.style.box.decoration.border,
         widths: node.geometry.border
     ).emit(into: &ops)
-    if let outline: DisplayOp = DisplayOp.fromStyle(node.surface.style, rect: scopes.rect) {
+    if let outline: DisplayOp = DisplayOp.fromStyle(node.surface.style, rect: node.geometry.rect) {
         ops.append(outline)
     }
 }

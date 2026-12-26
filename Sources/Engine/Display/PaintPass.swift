@@ -11,17 +11,33 @@ struct PaintPass {
         into ops: inout [DisplayOp],
         session: inout PaintSession
     ) {
-        paintNode(0, frame: frame, into: &ops, session: &session)
+        var open: [OpenPaintNode] = []
+        if let root: OpenPaintNode = enter(PaintPlace(frame: frame, index: 0), into: &ops, session: &session) {
+            open.append(root)
+        }
+        while let last: Int = open.indices.last {
+            guard let child: PaintPlace = open[last].contents.children.popNext() else {
+                let done: OpenPaintNode = open.removeLast()
+                if done.closing != nil {
+                    leave(done, node: scene.frames[done.place.frame].nodes[done.place.index], into: &ops)
+                }
+                continue
+            }
+            if let node: OpenPaintNode = enter(child, into: &ops, session: &open[last].contents.session) {
+                open.append(node)
+            }
+        }
     }
 
     // MARK: - Walk
 
-    private mutating func paintNode(
-        _ index: Int,
-        frame: Int,
+    private mutating func enter(
+        _ place: PaintPlace,
         into ops: inout [DisplayOp],
         session: inout PaintSession
-    ) {
+    ) -> OpenPaintNode? {
+        let frame: Int = place.frame
+        let index: Int = place.index
         let node: PaintNode = scene.frames[frame].nodes[index]
         let rect: Rect = node.geometry.rect
         let epoch: UInt = session.epoch
@@ -31,7 +47,7 @@ struct PaintPass {
         case .line, .text:
             guard session.window.intersects(rect) else {
                 profiler.count("paint.nodes.culled")
-                return
+                return nil
             }
         default:
             break
@@ -53,7 +69,7 @@ struct PaintPass {
                     currentY: node.geometry.frame.top
                 )
                 profiler.count("paint.cache.hit.lines", by: 1)
-                return
+                return nil
             }
         }
 
@@ -86,49 +102,83 @@ struct PaintPass {
         }
         profiler.count("paint.own.items", by: ops.count - ownStart)
 
-        paintChildren(node, frame: frame, into: &ops, session: &session)
+        let contents: OpenPaintContents = openContents(node, frame: frame, into: &ops, session: &session)
+        let closes: Bool = !opened.isEmpty || contents.scope != .none || hasClosingContent(node)
+        let open: OpenPaintNode = OpenPaintNode(
+            place: place,
+            closing: closes ? PaintClosing(start: start, scopes: opened) : nil,
+            contents: contents
+        )
+        guard contents.children.isEmpty else { return open }
+        leave(open, node: node, into: &ops)
+        return nil
+    }
+
+    private func hasClosingContent(_ node: PaintNode) -> Bool {
+        switch node.content {
+        case .block(let block): return !block.extras.trailing.isEmpty
+        case .line(let line): return line.canCache
+        case .document, .text, .embed: return false
+        }
+    }
+
+    private mutating func leave(_ open: OpenPaintNode, node: PaintNode, into ops: inout [DisplayOp]) {
+        guard let closing: PaintClosing = open.closing else { return }
+        let frame: Int = open.place.frame
+
+        switch open.contents.scope {
+        case .none:
+            break
+        case .effect:
+            ops.append(.endEffect)
+        case .iframe:
+            if case .embed(.iframe(let iframe)) = node.content {
+                closeIframeScopes(node, iframe: iframe, into: &ops)
+            }
+        }
 
         if case .block(let block) = node.content, !block.extras.trailing.isEmpty {
             ops.append(contentsOf: block.extras.trailing)
         }
 
-        closeScopes(opened, node: node, ops: &ops)
+        closeScopes(closing.scopes, node: node, ops: &ops)
 
         if case .line(let line) = node.content, line.canCache {
             let key: LinePaintKey = LinePaintKey(
                 x: node.geometry.frame.left,
                 y: node.geometry.frame.top,
-                epoch: epoch,
+                epoch: open.contents.session.epoch,
                 version: LinePaintVersion(
                     generation: line.generation,
-                    style: styleRevision
+                    style: scene.frames[frame].revisions[open.place.index]
                 )
             )
             var cache: LinePaintCache = caches[frame].line(node.links.id)
-            cache.store(items: Array(ops[start...]), key: key)
+            cache.store(items: Array(ops[closing.start...]), key: key)
             caches[frame].setLine(cache, for: node.links.id)
             profiler.count("paint.cache.store.lines", by: 1)
         }
     }
 
-    private mutating func paintChildren(
+    // MARK: - Contents
+
+    private func openContents(
         _ node: PaintNode,
         frame: Int,
         into ops: inout [DisplayOp],
         session: inout PaintSession
-    ) {
+    ) -> OpenPaintContents {
         if case .embed(.iframe(let iframe)) = node.content {
-            guard node.surface.style.text.isVisible else { return }
-            let scopes: IframeScopes = openIframeScopes(node, iframe: iframe, into: &ops, session: &session)
-            if let child: Int = iframe.frame {
-                var childSession: PaintSession = session.with(
-                    epoch: scene.frames[child].epoch,
-                    window: session.window
-                )
-                paintNode(0, frame: child, into: &ops, session: &childSession)
+            guard node.surface.style.text.isVisible else { return .none(session: session) }
+            openIframeScopes(node, iframe: iframe, into: &ops, session: &session)
+            guard let child: Int = iframe.frame else {
+                return OpenPaintContents(scope: .iframe, session: session, children: PaintChildren(frame: frame, order: []))
             }
-            closeIframeScopes(node, iframe: iframe, scopes: scopes, into: &ops)
-            return
+            return OpenPaintContents(
+                scope: .iframe,
+                session: session.with(epoch: scene.frames[child].epoch, window: session.window),
+                children: PaintChildren(frame: child, order: [0])
+            )
         }
 
         if case .block(let block) = node.content, node.surface.style.layout.overflow == .scroll {
@@ -153,15 +203,14 @@ struct PaintPass {
                 animatedTransform: false
             ).placed(rect: shape.rect)
             ops.append(.beginEffect(scope))
-            var scrolled: PaintSession = session.with(
-                epoch: session.epoch,
-                window: session.window.scrolled(by: block.scrollOffset)
+            return OpenPaintContents(
+                scope: .effect,
+                session: session.with(
+                    epoch: session.epoch,
+                    window: session.window.scrolled(by: block.scrollOffset)
+                ),
+                children: PaintChildren(frame: frame, order: paintOrder(visible, frame: frame))
             )
-            for child in paintOrder(visible, frame: frame) {
-                paintNode(child, frame: frame, into: &ops, session: &scrolled)
-            }
-            ops.append(.endEffect)
-            return
         }
 
         if case .block = node.content,
@@ -178,16 +227,18 @@ struct PaintPass {
                 animatedTransform: false
             ).placed(rect: box)
             ops.append(.beginEffect(scope))
-            for child in paintOrder(node.links.children, frame: frame) {
-                paintNode(child, frame: frame, into: &ops, session: &session)
-            }
-            ops.append(.endEffect)
-            return
+            return OpenPaintContents(
+                scope: .effect,
+                session: session,
+                children: PaintChildren(frame: frame, order: paintOrder(node.links.children, frame: frame))
+            )
         }
 
-        for child in paintOrder(node.links.children, frame: frame) {
-            paintNode(child, frame: frame, into: &ops, session: &session)
-        }
+        return OpenPaintContents(
+            scope: .none,
+            session: session,
+            children: PaintChildren(frame: frame, order: paintOrder(node.links.children, frame: frame))
+        )
     }
 
     // MARK: - Order
@@ -226,9 +277,4 @@ struct PaintPass {
 struct OpenScope {
     let index: Int
     let scope: EffectScope
-}
-
-struct IframeScopes {
-    let bar: DisplayOp?
-    let rect: Rect
 }
