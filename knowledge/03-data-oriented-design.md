@@ -149,13 +149,12 @@ finish 1 → height of 1
 
 | Where | Now | Cost |
 |---|---|---|
-| `hitTestBox` | calls itself for every nested box | the call stack grows with the depth of the page; its limit is not measured |
 | `LayoutNode` | geometry, links, and rare data in one struct with a stride of 592 bytes | a loop that needs only `x` and `y` loads far more |
 | `LayoutKind` | an enum of 400 bytes, sized by its largest case | a text box pays for the largest case |
 | `LayoutID` | `Int`, 8 bytes | twice the size of `NodeID` in every list of children |
 | `children` in `DOMBase` and `LayoutLinks` | one array per node | see [Should `DOMTree` use firstChild/nextSibling?](#should-domtree-use-firstchildnextsibling) |
 
-Only the recursive rows can crash. The rest cost memory and speed, so moving to SoA does not fix a stack overflow.
+These cost memory and speed, not crashes. Moving to SoA does not fix a stack overflow, see [Case 3](#case-3-recursive-layout-overflows-the-stack).
 
 ## Swift: what helps and what gets in the way
 
@@ -384,7 +383,7 @@ Lesson: **rare data belongs in a side table**, so code that needs it never walks
 
 ### Case 3: recursive layout overflows the stack
 
-Status: **partly fixed**. `intrinsicWidths` keeps its progress in an array now, and so does `layoutBlock` for blocks, grids and floats. Collecting the label of a button and the inline content of a block are work lists too. A few smaller walks still call themselves. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
+Status: **fixed for every walk found so far**. `intrinsicWidths` keeps its progress in an array now, and so does `layoutBlock` for blocks, grids and floats. Collecting the label of a button and the inline content of a block are work lists too. So are the smaller walks for floats, the caret, selecting text and hit testing. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
 
 | For 30 nested `<div>`s, before the fix | Memory |
 |---|---|
