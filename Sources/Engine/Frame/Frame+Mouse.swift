@@ -29,7 +29,7 @@ extension Frame {
         guard dom.contains(node) else { return }
         sendClick(to: dom.ref(node), input, isTrusted: true)
         setNeedsPaint()
-        guard input.clickCount == 2, dom.contains(node) else { return }
+        guard input.clickCount == 2, dom.contains(node), !dom.isDisabledField(node) else { return }
         _ = js.dispatchMouse(PageMouseEvent(type: "dblclick", input: input), to: node)
     }
 
@@ -40,6 +40,8 @@ extension Frame {
 
     // HTML §4.10.5.4 "legacy-pre-activation behavior": a checkbox or radio button changes before its click event, and back if that is canceled.
     private func sendClick(to source: DOMRef, _ input: MouseInput, isTrusted: Bool) {
+        // HTML §4.10.19.5: a disabled field gets no click events.
+        guard !dom.isDisabledField(source.id) else { return }
         let field: ElementRef? = source.element.flatMap({ $0.toggle == nil ? nil : $0 })
         let wasChecked: Bool = field?.isChecked ?? false
         let replaced: ElementRef? = field.flatMap({ radioGroup(of: $0).first(where: { $0.isChecked }) })
@@ -85,6 +87,7 @@ extension Frame {
     private func activate(_ source: DOMRef, _ input: MouseInput, isTrusted: Bool) {
         for node: DOMRef in sequence(first: source, next: { $0.flatParent }) {
             guard let element: ElementRef = node.element else { continue }
+            if dom.isDisabledField(element.id) { return }
             if element.tag == "label" { return activateLabel(node, from: source, { sendClick(to: $0, input, isTrusted: isTrusted) }) }
             if activate(element, at: node) { return }
         }

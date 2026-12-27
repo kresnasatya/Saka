@@ -209,8 +209,7 @@ function __dispatchChange(handle) {
 (function () {
   var clicking = new WeakSet();
   HTMLElement.prototype.click = function click() {
-    var isField = this instanceof HTMLInputElement || this instanceof HTMLButtonElement || this instanceof HTMLSelectElement || this instanceof HTMLTextAreaElement;
-    if (isField && this.hasAttribute("disabled") || clicking.has(this)) return;
+    if (clicking.has(this)) return;
     clicking.add(this);
     try { _clickElement(this.handle); } finally { clicking.delete(this); }
   };

@@ -2339,7 +2339,7 @@ class Frame {
     // MARK: - Interaction
 
     func keypress(_ char: String) {
-        guard let f = focus else { return }
+        guard let f = focus, !dom.isDisabledField(f) else { return }
         let focusRef: DOMRef = dom.ref(f)
         if js.dispatchEvent(type: "keydown", el: focusRef) { return }
 
@@ -2454,6 +2454,7 @@ class Frame {
     // HTML §4.10.22.2 "Implicit submission"
     func enterKey() {
         guard let focus, let form: ElementRef = form(around: dom.ref(focus)) else { return }
+        if let button: ElementRef = defaultButton(of: form), dom.isDisabledField(button.id) { return }
         requestSubmit(form, by: nil)
     }
 

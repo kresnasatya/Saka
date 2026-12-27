@@ -1,6 +1,7 @@
 @MainActor
 func isFocusable(_ node: DOMRef) -> Bool {
-    guard let el = node.element else { return false }
+    // HTML §6.6.2: a disabled element is not a focusable area.
+    guard let el = node.element, !node.dom.isDisabledField(node.id) else { return false }
     return ["input", "button", "a"].contains(el.tag)
         || el.attributes["tabindex"] != nil
         || el.attributes["contenteditable"] != nil
