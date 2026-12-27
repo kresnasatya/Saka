@@ -8,6 +8,7 @@ var __startCallLog = (function () {
   var pending = null;
   var isInside = false;
   var tracedClasses = new Map();
+  var itemLimit = 6, callerLimit = 4;
 
   Object.defineProperty = function (object, name, property) {
     return define(object, name, "configurable" in property ? property : Object.assign({}, property, { configurable: true }));
@@ -40,6 +41,44 @@ var __startCallLog = (function () {
       return Object.prototype.toString.call(list).slice(8, -1) + "(" + __nodeLists.stateOf(list).length() + ")";
     } catch (error) {
       return "object";
+    }
+  }
+
+  function list(count, item) {
+    var shown = [];
+    for (var index = 0; index < Math.min(count, itemLimit); index++) shown.push(item(index));
+    if (count > itemLimit) shown.push("… " + (count - itemLimit) + " more");
+    return shown.join(", ");
+  }
+
+  function showItem(object, name) {
+    var property = Object.getOwnPropertyDescriptor(object, name);
+    return !property ? "undefined" : "value" in property ? show(property.value) : "getter";
+  }
+
+  function showGiven(value) {
+    if (typeof value === "function") return ("function " + showName(value)).trim();
+    if (Array.isArray(value)) return "[" + list(value.length, function (index) { return showItem(value, index); }) + "]";
+    if (Object(value) !== value || Object.getPrototypeOf(value) !== Object.prototype) return show(value);
+    var names = Object.keys(value);
+    return "{" + list(names.length, function (index) { return names[index] + ": " + showItem(value, names[index]); }) + "}";
+  }
+
+  function showName(body) {
+    var name = Object.getOwnPropertyDescriptor(body, "name");
+    return name && typeof name.value === "string" ? name.value : "";
+  }
+
+  function readGiven(body) {
+    try { return body.arguments; } catch (error) { return null; }
+  }
+
+  function noteGiven(body) {
+    for (var count = 0; body && count < callerLimit; count++) {
+      var given = readGiven(body);
+      if (!given) return;
+      if (given.length) _noteCall("  ".repeat(depth + 1) + (showName(body) || "function") + " was given (" + Array.prototype.map.call(given, showGiven).join(", ") + ")");
+      body = body.caller;
     }
   }
 
@@ -148,7 +187,7 @@ var __startCallLog = (function () {
   function traceError(name) {
     var original = global[name];
     var traced = new Proxy(original, {
-      construct: function (body, args, target) {
+      construct: function construct(body, args, target) {
         var error = Reflect.construct(body, args, target);
         var calls = String(error.stack).split("\n");
         while (calls.length > 1 && /^construct@|@\[native code\]$/.test(calls[0])) calls.shift();
@@ -156,6 +195,8 @@ var __startCallLog = (function () {
         if (!isInside) {
           openPending();
           _noteCall("  ".repeat(depth) + "new " + name + "(" + args.map(show).join(", ") + ") at " + calls[0]);
+          isInside = true;
+          try { noteGiven(construct.caller); } finally { isInside = false; }
         }
         return error;
       },

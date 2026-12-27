@@ -126,6 +126,35 @@ struct APICallLogTests {
         #expect(found.last?.hasPrefix(#"new RangeError("far") at "#) == true)
     }
 
+    @Test func anErrorThePageMakesIsShownWithWhatItsFunctionsWereGiven() {
+        let found: [String] = lines("""
+            var read = 0, thing = { name: 'blur', get size() { read++; return 1; }, run: undefined };
+            function check(callee, self, args) { if (typeof callee !== 'function') throw new TypeError(); }
+            function step(state) { check(state.run, state, [1, 'a', document.body]); }
+            function strict() { 'use strict'; step(thing); }
+            try { strict(5); } catch (error) {}
+            btoa(String(read));
+        """)
+        #expect(found.dropFirst(2) == [
+            #"  check was given (undefined, {name: "blur", size: getter, run: undefined}, [1, "a", <body>])"#,
+            #"  step was given ({name: "blur", size: getter, run: undefined})"#, #"btoa("0") → "MA==""#,
+        ], "\(found)")
+    }
+
+    @Test(arguments: [
+        ("(function a(x) { return new TypeError(); })([1, 2, 3, 4, 5, 6, 7, 8])", "  a was given ([1, 2, 3, 4, 5, 6, … 2 more])"),
+        ("(function a(x) { return new TypeError(); })([[1], { b: {} }])", "  a was given ([Array(1), object])"),
+        ("(function a(x) { return new TypeError(); })(function named() {})", "  a was given (function named)"),
+    ])
+    func whatAFunctionWasGivenIsShort(code: String, expected: String) {
+        #expect(lines(code).last == expected)
+    }
+
+    @Test(arguments: ["((x) => new TypeError())(1)", "(function (x) { 'use strict'; return new TypeError(); })(1)", "(function () { return new TypeError(); })()", "new TypeError()"])
+    func nothingIsShownWhenThereIsNothingToTell(code: String) {
+        #expect(lines(code).count == 1)
+    }
+
     @Test(arguments: ["try { null.x; } catch (error) {}", "try { undefined(); } catch (error) {}", "try { new Array(-1); } catch (error) {}"])
     func anErrorOfTheEngineIsNotShownAsMadeByThePage(code: String) {
         #expect(lines(code) == [])
