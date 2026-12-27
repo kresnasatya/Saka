@@ -114,6 +114,7 @@ var __nodeLists = (function () {
     },
 
     nodes: function (read) { return make(NodeList, withoutNames(live(_treeRevision, read))); },
+    nodesByAttribute: function (read) { return make(NodeList, withoutNames(live(_domRevision, read))); },
     elements: function (read) { return make(HTMLCollection, withNames(live(_treeRevision, read), first)); },
     elementsByAttribute: function (read) { return make(HTMLCollection, withNames(live(_domRevision, read), first)); },
     controls: function (read) {

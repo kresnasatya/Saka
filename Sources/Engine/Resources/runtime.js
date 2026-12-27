@@ -21,6 +21,16 @@ Document.prototype.getElementsByTagName = function (name) {
   return __nodeLists.elements(function () { return _documentElementsByTagName(name); });
 };
 
+// HTML §3.1.7 "getElementsByName()"
+Document.prototype.getElementsByName = function getElementsByName(name) {
+  __needDocument(this);
+  __needArguments(arguments, 1);
+  name = String(name);
+  return __nodeLists.nodesByAttribute(function () {
+    return _querySelectorAll("[name]").filter(function (handle) { return _getAttribute(handle, "name") === name && __nodes.get(handle) instanceof HTMLElement; });
+  });
+};
+
 // DOM §4.5 "createElement": in an HTML document the element is always an HTML element.
 Document.prototype.createElement = function (tag) {
   __needDocument(this);
