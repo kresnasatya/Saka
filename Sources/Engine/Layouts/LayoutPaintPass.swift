@@ -32,8 +32,19 @@ extension LayoutTree {
         return nil
     }
 
+    // CSS 2.1 §9.2.1.1: an anonymous block inherits from the block around it, and every
+    // property that does not inherit has its initial value.
+    func isAnonymousRun(_ id: LayoutID) -> Bool {
+        return isBlock(id) && hasExtraNodes(id) && !inputs.style(domID(of: id)).layout.display.isBlockLevel
+    }
+
+    func translation(of id: LayoutID) -> Point? {
+        guard !isLine(id), let shift: Point = inputs.style(domID(of: id)).visual.effects.translation else { return nil }
+        return isAnonymousRun(id) ? nil : shift
+    }
+
     private func pointInside(_ id: LayoutID, _ point: Point) -> Point {
-        guard let t: Point = inputs.style(domID(of: id)).visual.effects.translation else { return point }
+        guard let t: Point = translation(of: id) else { return point }
         return Point(x: point.x - t.x, y: point.y - t.y)
     }
 

@@ -290,7 +290,7 @@ private struct TextPieceCollector {
     private mutating func visit(_ id: LayoutID, shift: Point) -> Point? {
         if tree.isEmbed(id) { return nil }
         var shift: Point = shift
-        if !tree.isLine(id), let t: Point = tree.inputs.style(tree.domID(of: id)).visual.effects.translation {
+        if let t: Point = tree.translation(of: id) {
             shift = Point(x: shift.x + t.x, y: shift.y + t.y)
         }
         if tree.isText(id), let line: LayoutID = tree.parentID(of: id) {

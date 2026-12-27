@@ -81,6 +81,43 @@ struct HitTestOrderTests {
         #expect(try hit(page, 10, 20) == "body")
     }
 
+    @Test(arguments: [
+        (#"<p class="moved">word</p>"#, 1), (#"<div class="moved"><p>word</p></div>"#, 1), (#"<div class="moved"><p class="moved">word</p></div>"#, 2),
+        (#"<div class="moved">word<p>block</p></div>"#, 1), (#"<p><button class="moved">word</button></p>"#, 1),
+    ])
+    func textInATransformedBoxIsHitWhereItShows(html: String, moves: Int) throws {
+        let still: LayoutTestPage = page(html, "")
+        let moved: LayoutTestPage = page(html, ".moved { transform: translate(150px, 100px); }")
+        let word: Point = still.textPoint("word", offset: 1)
+        let expected: NodeID = try #require(still.tree.hitTest(still.tree.rootID, x: word.x, y: word.y)).dom
+        try #require(still.tree.inputs.text(expected) != nil)
+
+        let shown: Point = Point(x: word.x + 150 * CGFloat(moves), y: word.y + 100 * CGFloat(moves))
+        #expect(moved.tree.hitTest(moved.tree.rootID, x: shown.x, y: shown.y)?.dom == expected)
+        #expect(moved.tree.hitTest(moved.tree.rootID, x: word.x, y: word.y)?.dom != expected)
+    }
+
+    // CSS Transforms 1 §2: transforms apply to transformable elements, and an inline box that is
+    // not replaced is not one of them.
+    @Test func aTransformDoesNotMoveAnInlineElementBesideABlock() throws {
+        let page: LayoutTestPage = page(
+            #"<div><span id="s">word</span><p>block</p></div>"#,
+            "#s { transform: translate(150px, 100px); }"
+        )
+        let word: Point = page.textPoint("word", offset: 1)
+        let hit: LayoutHit = try #require(page.tree.hitTest(page.tree.rootID, x: word.x, y: word.y))
+        #expect(page.tree.inputs.parent(hit.dom) == page.firstElement(id: "s")?.id)
+    }
+
+    @Test func aLinkInATransformedParagraphCanBeClicked() throws {
+        let page: LayoutTestPage = page(
+            #"<p id="p">see <a href="/there">link</a></p>"#,
+            "#p { transform: translate(150px, 100px); }"
+        )
+        let link: Point = page.textPoint("link", offset: 1)
+        #expect(page.tree.linkHref(page.tree.rootID, x: link.x + 150, y: link.y + 100) == "/there")
+    }
+
     @Test func aBoxFiveThousandLevelsDownIsHit() async {
         await #expect(processExitsWith: .success) { try await Self.hitDeepBox(depth: 5000) }
     }

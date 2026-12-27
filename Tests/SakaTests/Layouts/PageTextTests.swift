@@ -190,6 +190,19 @@ struct PageTextTests {
         }
     }
 
+    // CSS Transforms 1 §2: transforms apply to transformable elements, and an inline box that is
+    // not replaced is not one of them.
+    @Test func aTransformDoesNotMoveInlineTextBesideABlock() throws {
+        let page: LayoutTestPage = LayoutTestPage(
+            html: #"<div><span id="s">word</span><p>block</p></div>"#,
+            rules: Self.rules + "div { display: block; } #s { transform: translate(60px, 0px); }"
+        )
+        let span: ElementRef = try #require(page.firstElement(id: "s"))
+        let gap: TextRange = try range(page, .character, at: page.textPoint("word", offset: 2))
+
+        #expect(gap.start == TextPosition(node: try textNode(of: span), offset: 2))
+    }
+
     @Test func textOfNestedBoxesKeepsThePageOrder() throws {
         let page: LayoutTestPage = LayoutTestPage(
             html: "<p>first</p><div><p>b</p><div><p>c</p><p>d</p></div><p>e</p></div><p>last</p>",

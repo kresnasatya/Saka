@@ -153,7 +153,7 @@ struct PaintSceneBuilder {
         boxes: [InlineBox]?
     ) -> PaintNode {
         let node: DOMRef = tree.domRef(id)
-        let isAnonymous: Bool = isAnonymousRun(tree, id)
+        let isAnonymous: Bool = tree.isAnonymousRun(id)
         let style: ComputedStyle = isAnonymous ? .inheriting(from: node.style.computed) : node.style.computed
         let animatedTransform: Bool = !isAnonymous && node.animations[.property(.transform)] != nil
         let animatedOpacity: Bool = !isAnonymous && node.animations[.property(.opacity)] != nil
@@ -195,14 +195,8 @@ struct PaintSceneBuilder {
         )
     }
 
-    // CSS 2.1 §9.2.1.1: an anonymous block inherits from the block around it, and every
-    // property that does not inherit has its initial value.
-    private func isAnonymousRun(_ tree: LayoutTree, _ id: LayoutID) -> Bool {
-        return tree.isBlock(id) && tree.hasExtraNodes(id) && !tree.domRef(id).style.computed.layout.display.isBlockLevel
-    }
-
     private func containingNode(of line: LayoutID, in tree: LayoutTree) -> NodeID {
-        guard let block: LayoutID = tree.parentID(of: line), isAnonymousRun(tree, block),
+        guard let block: LayoutID = tree.parentID(of: line), tree.isAnonymousRun(block),
             let container: LayoutID = tree.parentID(of: block)
         else { return tree.domID(of: line) }
         return tree.domID(of: container)
@@ -235,7 +229,7 @@ struct PaintSceneBuilder {
                 isListItem: node.element?.tag == "li",
                 scrollOffset: tree.blockScrollOffset(id),
                 extras: PaintBlockExtras(
-                    backgroundImage: isAnonymousRun(tree, id) ? nil : node.element?.backgroundImage,
+                    backgroundImage: tree.isAnonymousRun(id) ? nil : node.element?.backgroundImage,
                     trailing: isVisible ? trailing : []
                 )
             ))
