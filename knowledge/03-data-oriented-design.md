@@ -149,7 +149,7 @@ finish 1 → height of 1
 
 | Where | Now | Cost |
 |---|---|---|
-| `lastTextLayout`, `hitTestBox` and the walk in `PageText.swift` | call themselves for every nested box | the call stack grows with the depth of the page; their limits are not measured |
+| `hitTestBox` and the walk in `PageText.swift` | call themselves for every nested box | the call stack grows with the depth of the page; their limits are not measured |
 | `LayoutNode` | geometry, links, and rare data in one struct with a stride of 592 bytes | a loop that needs only `x` and `y` loads far more |
 | `LayoutKind` | an enum of 400 bytes, sized by its largest case | a text box pays for the largest case |
 | `LayoutID` | `Int`, 8 bytes | twice the size of `NodeID` in every list of children |
