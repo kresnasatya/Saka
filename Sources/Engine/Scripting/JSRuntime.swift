@@ -805,6 +805,9 @@ class JSRuntime: @unchecked Sendable {
         ).register()
 
         ScriptRequestBridge(host: self).register(on: engine)
+        CryptoBridge(host: { [weak self] in self }, isSecure: { [weak self] () -> Bool in
+            MainActor.assumeIsolated({ self?.frame?.isSecureContext ?? false })
+        }).register(on: engine)
 
         CanvasBridge(
             engine: engine,
@@ -1292,13 +1295,13 @@ extension JSRuntime: ScriptRequestHost {
         Task { @MainActor in work() }
     }
 
-    func finishRequest(_ id: Int, _ response: [String: String]) {
+    func finishRequest(_ callback: String, _ id: Int, _ response: [String: String]) {
         MainActor.assumeIsolated({
             guard let frame, let tab = frame.tab else { return }
             let task: BrowserTask = BrowserTask(name: "finishRequest", priority: .low, measure: tab.browser?.measure) { [weak self] in
                 guard let self, frame.js === self else { return }
                 self.engine.setGlobal("__response", response.scriptValue)
-                self.report("request", { try self.engine.run("__finishRequest(\(id), __response)") })
+                self.report("request", { try self.engine.run("\(callback)(\(id), __response)") })
             }
             tab.taskRunner.scheduleTask(task)
         })

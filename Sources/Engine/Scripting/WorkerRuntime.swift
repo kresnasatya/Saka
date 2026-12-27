@@ -54,6 +54,7 @@ final class WorkerRuntime: @unchecked Sendable {
         }).register(on: engine)
         BlobURLBridge(page: { [weak self] in self.map({ ($0, $0.settings.origin) }) }).register(on: engine)
         ScriptRequestBridge(host: self).register(on: engine)
+        CryptoBridge(host: { [weak self] in self }, isSecure: { [settings] in settings.origin.address?.isTrustworthy ?? false }).register(on: engine)
         registerScope(on: engine)
         for name: String in RuntimeScripts.shared + RuntimeScripts.worker {
             do {
@@ -119,9 +120,9 @@ extension WorkerRuntime: ScriptRequestHost {
         thread.perform(work)
     }
 
-    func finishRequest(_ id: Int, _ response: [String: String]) {
+    func finishRequest(_ callback: String, _ id: Int, _ response: [String: String]) {
         engine?.setGlobal("__response", response.scriptValue)
-        run("__finishRequest(\(id), __response)")
+        run("\(callback)(\(id), __response)")
     }
 }
 

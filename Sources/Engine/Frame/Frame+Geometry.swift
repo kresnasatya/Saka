@@ -9,6 +9,11 @@ extension Frame {
         return Size(width: frameWidth, height: frameHeight)
     }
 
+    // HTML §8.1.3.5 "secure contexts": the page at the top decides for all its frames.
+    var isSecureContext: Bool {
+        return (tab?.rootFrame.url ?? url)?.isTrustworthy ?? false
+    }
+
     // CSSOM View §4
     var devicePixelRatio: Double {
         guard let browser: Browser = tab?.browser else { return 1 }

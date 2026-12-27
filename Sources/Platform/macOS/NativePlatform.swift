@@ -16,6 +16,7 @@ private struct MacOSBackend: PlatformBackend {
     let imageDecoder: any ImageDecoder = ImageIODecoder()
     let fontProvider: any FontProvider = CTFontProvider()
     let httpTransport: any HTTPTransport = URLSessionHTTPTransport()
+    let crypto: any CryptoProvider = CryptoKitProvider()
 
     func makeBitmapSurface(size: Size, target: RasterTarget) -> (any BitmapSurface)? {
         return CGBitmapSurface(size: size, target: target)

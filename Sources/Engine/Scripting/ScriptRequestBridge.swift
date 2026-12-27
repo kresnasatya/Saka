@@ -155,7 +155,7 @@ final class ScriptRequestBridge: @unchecked Sendable {
         host?.performRequestWork({ [weak self] in
             guard let self, running.removeValue(forKey: id) != nil else { return }
             if let timing { report(timing.timer, to: timing.origin) }
-            host?.finishRequest(id, fields)
+            host?.finishRequest("__finishRequest", id, fields)
         })
     }
 

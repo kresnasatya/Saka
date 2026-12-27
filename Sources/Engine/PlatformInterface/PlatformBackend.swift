@@ -6,6 +6,7 @@ package protocol PlatformBackend: Sendable {
     var imageDecoder: any ImageDecoder { get }
     var fontProvider: any FontProvider { get }
     var httpTransport: any HTTPTransport { get }
+    var crypto: any CryptoProvider { get }
 
     func makeBitmapSurface(size: Size, target: RasterTarget) -> (any BitmapSurface)?
     func makeImage(pixels: [UInt32], width: Int, height: Int) -> (any BrowserImage)?

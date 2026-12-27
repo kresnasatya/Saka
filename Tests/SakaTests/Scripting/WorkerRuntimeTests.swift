@@ -47,6 +47,16 @@ struct WorkerRuntimeTests {
         worker.stop()
     }
 
+    // Web Cryptography Level 2 §14
+    @Test func aWorkerCanEncryptAndHash() async {
+        let (log, worker): (Log, WorkerRuntime) = start("""
+            crypto.subtle.digest('SHA-1', new TextEncoder().encode('abc')).then(function (digest) { postMessage([isSecureContext, new Uint8Array(digest)[0]].join()); });
+        """)
+        #expect(await log.wait(for: 1))
+        #expect(log.messages == ["\"true,169\""])
+        worker.stop()
+    }
+
     // MARK: - Messages and timers
 
     @Test func messagesWaitForTheScriptAndKeepTheirOrder() async {
