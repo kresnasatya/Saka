@@ -15,6 +15,15 @@ struct APICallLogTests {
         ("new PerformanceObserver(function () {}).observe({ type: 'mark' })", ["new PerformanceObserver(function) → object", "performanceObserver.observe(object) → undefined"]),
         ("new URL('https://a.example/?a=1').searchParams.get('a')", [#"new URL("https://a.example/?a=1") → object"#, "url.searchParams → object", #"params.get("a") → "1""#]),
         ("navigator.platform", ["window.navigator → object", #"navigator.platform → "MacIntel""#]), ("navigator.javaEnabled()", ["window.navigator → object", "navigator.javaEnabled() → false"]),
+        ("screen.width", ["window.screen → object", "screen.width → 800"]),
+        ("document.querySelectorAll('p').item(0)", [#"document.querySelectorAll("p") → NodeList(1)"#, "list.item(0) → <p>"]),
+        ("document.forms.namedItem('x')", ["document.forms → HTMLCollection(0)", #"collection.namedItem("x") → null"#]),
+        ("var s = document.getElementById('p').style; s.color; s.color = 'red'", [
+            #"document.getElementById("p") → <p>"#, "<p>.style → object", #"style.color → """#, #"style.color = "red""#,
+        ]),
+        ("getComputedStyle(document.getElementById('p')).display", [#"document.getElementById("p") → <p>"#, "getComputedStyle(<p>) → object", #"style.display → "inline""#]),
+        ("WebAssembly.validate(new Uint8Array(1))", ["WebAssembly.validate(object) → false"]),
+        ("Function.prototype.toString.call(function mine() {}).length", [#"mine.toString() → "function mine() {}""#]),
         ("PerformanceObserver.supportedEntryTypes", ["PerformanceObserver.supportedEntryTypes → Array(4)"]),
         ("performance.now; [1, null, undefined, true, function () {}].forEach(function (x) { document.x = x; })", []),
         ("setTimeout(function () {}, 5, [1, 2], null)", ["setTimeout(function, 5, Array(2), null) → 1"]),
@@ -76,12 +85,20 @@ struct APICallLogTests {
         """) == "2,true,true,setTimeout,function,true,0,1,/b")
     }
 
+    @Test func anIteratorNoticesRemovalsWhileItIsLogged() {
+        let page: LayoutTestPage = LayoutTestPage(html: "<p id=\"p\"><b>x</b></p>", rules: "")
+        #expect(JSRuntime(frame: page.frame, calls: APICallLog(output: { _ in })).evaluate("""
+            var p = document.getElementById('p'), t = document.createNodeIterator(p); t.nextNode(); t.nextNode(); p.textContent = ''; t.referenceNode === p
+        """) == true)
+    }
+
     // Web IDL §3.7.1 and §3.7.3: a class, its parent, and its prototype point at each other.
     @Test(arguments: [
         "new Event('x').constructor === Event", "new PointerEvent('x').constructor === PointerEvent", "document.getElementById('p').constructor === HTMLParagraphElement",
         "Object.getPrototypeOf(PointerEvent) === MouseEvent && Object.getPrototypeOf(MouseEvent) === UIEvent && Object.getPrototypeOf(Event) === Function.prototype",
         "Object.getOwnPropertyDescriptor(Event.prototype, 'constructor').enumerable === false", "class Mine extends MouseEvent {}; new Mine('x').constructor === Mine",
         "Object.getOwnPropertyDescriptor(AbortSignal.prototype, 'aborted').get.name === 'get aborted'", "URL.prototype.constructor === URL && document.constructor === Document",
+        "NodeList.prototype.forEach === Array.prototype.forEach", "URLSearchParams.prototype.entries === URLSearchParams.prototype[Symbol.iterator]",
     ])
     func classesLookTheSameWhileTheyAreLogged(code: String) {
         let page: LayoutTestPage = LayoutTestPage(html: "<p id=\"p\">x</p>", rules: "")
@@ -100,6 +117,49 @@ struct APICallLogTests {
         let shown: [String] = found.filter({ $0.contains("btoa") || $0.contains("crashed") || $0.hasPrefix("}") })
         #expect(shown.map({ String($0.prefix(29)) }) == [#"  btoa("a") → "YQ==""#, "  x event crashed: TypeError ", "} → true", #"btoa("b") → "Yg==""#])
         #expect(found.last == #"btoa("b") → "Yg==""#)
+    }
+
+    @Test func anErrorThePageMakesIsShownWithItsPlace() {
+        let found: [String] = lines("function broken() { return new TypeError(); } broken(); new RangeError('far')")
+        #expect(found.count == 2, "\(found)")
+        #expect(found.first?.hasPrefix("new TypeError() at broken@") == true)
+        #expect(found.last?.hasPrefix(#"new RangeError("far") at "#) == true)
+    }
+
+    @Test(arguments: ["try { null.x; } catch (error) {}", "try { undefined(); } catch (error) {}", "try { new Array(-1); } catch (error) {}"])
+    func anErrorOfTheEngineIsNotShownAsMadeByThePage(code: String) {
+        #expect(lines(code) == [])
+    }
+
+    @Test func anErrorOfSakaIsShownOnce() {
+        #expect(lines("try { document.body.removeChild(5); } catch (error) {}") == ["document.body → <body>", "<body>.removeChild(5) threw TypeError: The argument is not a Node"])
+    }
+
+    @Test func aLoggedErrorLooksTheSame() {
+        let page: LayoutTestPage = LayoutTestPage(html: "<p id=\"p\">x</p>", rules: "")
+        for calls: APICallLog? in [nil, APICallLog(output: { _ in })] {
+            #expect(JSRuntime(frame: page.frame, calls: calls).evaluate("""
+                function broken() { return new TypeError('m'); } var e = broken(), own = TypeError('n'); class Mine extends TypeError {} var caught; try { null.x; } catch (error) { caught = error; }
+                [e instanceof TypeError, e instanceof Error, e.constructor === TypeError, e.message, own.message, e.stack.split('\\n')[0].indexOf('broken@') === 0, new Mine('x') instanceof Mine,
+                  new Mine().constructor === Mine, Object.getPrototypeOf(TypeError) === Error, caught instanceof TypeError, caught.constructor === TypeError, TypeError.name, TypeError.length].join()
+            """) == "true,true,true,m,n,true,true,true,true,true,true,TypeError,1")
+        }
+    }
+
+    @Test func readingAStackIsShown() {
+        let found: [String] = lines("var e = new Error(); e.stack; e.stack = 'mine'; if (e.stack !== 'mine') btoa('wrong')")
+        #expect(found.count == 2, "\(found)")
+        #expect(found.last?.hasPrefix(#"error.stack → ""#) == true)
+    }
+
+    @Test func aCrashIsShownWithItsWholeStack() {
+        let found: [String] = lines("""
+            function inner() { throw new TypeError(); } function middle() { inner(); }
+            addEventListener('x', function outer() { middle(); }); dispatchEvent(new Event('x'));
+        """)
+        let stack: [String] = found.drop(while: { !$0.contains("crashed") }).prefix(3).map({ $0.trimmingCharacters(in: .whitespaces) })
+        #expect(stack.first?.hasPrefix("x event crashed: TypeError at inner@") == true)
+        #expect(stack.dropFirst().map({ String($0.prefix(9)) }) == ["at middle", "at outer@"])
     }
 
     @Test func missingFeaturesAreShownBetweenTheCalls() {

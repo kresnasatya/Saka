@@ -6,6 +6,7 @@ var __startCallLog = (function () {
   var define = Object.defineProperty;
   var depth = 0;
   var pending = null;
+  var isInside = false;
   var tracedClasses = new Map();
 
   Object.defineProperty = function (object, name, property) {
@@ -26,11 +27,20 @@ var __startCallLog = (function () {
     if (value === document) return "document";
     if (Object(value) !== value) return String(value);
     if (Array.isArray(value)) return "Array(" + value.length + ")";
+    if (value instanceof NodeList || value instanceof HTMLCollection) return listText(value);
     if (value instanceof Node && Object.prototype.hasOwnProperty.call(value, "handle")) {
       var tag = _tagName(value.handle);
       return tag ? "<" + tag + ">" : _nodeKind(value.handle);
     }
     return "object";
+  }
+
+  function listText(list) {
+    try {
+      return Object.prototype.toString.call(list).slice(8, -1) + "(" + __nodeLists.stateOf(list).length() + ")";
+    } catch (error) {
+      return "object";
+    }
   }
 
   function openPending() {
@@ -40,11 +50,12 @@ var __startCallLog = (function () {
     _noteCall("  ".repeat(depth - 1) + opening + " {");
   }
 
-  function run(name, body) {
+  function run(name, body, isPageCode) {
     openPending();
     pending = name;
     depth += 1;
-    var ending;
+    var ending, wasInside = isInside;
+    isInside = !isPageCode;
     try {
       var result = body();
       ending = name.indexOf(" = ") === -1 ? " → " + show(result) : "";
@@ -53,6 +64,7 @@ var __startCallLog = (function () {
       ending = " threw " + (Object(error) === error ? error.name + ": " + error.message : show(error));
       throw error;
     } finally {
+      isInside = wasInside;
       depth -= 1;
       var start = pending === null ? "}" : name;
       pending = null;
@@ -98,10 +110,15 @@ var __startCallLog = (function () {
     }
   }
 
+  // Web IDL §3.7.9: some functions are shared, with Array.prototype or with Symbol.iterator, and stay shared.
   function watch(object, receiver) {
-    Object.getOwnPropertyNames(object).forEach(function (name) {
-      if (name[0] !== "_" && name !== "constructor") watchProperty(object, name, receiver);
+    var names = Object.getOwnPropertyNames(object).filter(function (name) {
+      var property = Object.getOwnPropertyDescriptor(object, name);
+      return name[0] !== "_" && name !== "constructor" && !(property.value && property.value === Array.prototype[name]);
     });
+    var iterator = object[Symbol.iterator], shared = names.find(function (name) { return iterator && Object.getOwnPropertyDescriptor(object, name).value === iterator; });
+    names.forEach(function (name) { watchProperty(object, name, receiver); });
+    if (shared) object[Symbol.iterator] = object[shared];
   }
 
   // Web IDL §3.7.3: the prototype of a class points back at the class.
@@ -114,6 +131,54 @@ var __startCallLog = (function () {
     if (link && link.value === original && link.configurable) define(prototype, "constructor", Object.assign(link, { value: global[name] }));
   }
 
+  function watchStack(error, stack) {
+    define(error, "stack", {
+      configurable: true, enumerable: false,
+      get: function () {
+        if (!isInside) {
+          openPending();
+          _noteCall("  ".repeat(depth) + "error.stack → " + show(stack));
+        }
+        return stack;
+      },
+      set: function (value) { define(this, "stack", { configurable: true, writable: true, enumerable: false, value: value }); },
+    });
+  }
+
+  function traceError(name) {
+    var original = global[name];
+    var traced = new Proxy(original, {
+      construct: function (body, args, target) {
+        var error = Reflect.construct(body, args, target);
+        var calls = String(error.stack).split("\n");
+        while (calls.length > 1 && /^construct@|@\[native code\]$/.test(calls[0])) calls.shift();
+        watchStack(error, calls.join("\n"));
+        if (!isInside) {
+          openPending();
+          _noteCall("  ".repeat(depth) + "new " + name + "(" + args.map(show).join(", ") + ") at " + calls[0]);
+        }
+        return error;
+      },
+      getPrototypeOf: function (body) {
+        var parent = Reflect.getPrototypeOf(body);
+        return tracedClasses.get(parent) || parent;
+      },
+    });
+    tracedClasses.set(original, traced);
+    define(global, name, Object.assign(Object.getOwnPropertyDescriptor(global, name), { value: traced }));
+    define(original.prototype, "constructor", Object.assign(Object.getOwnPropertyDescriptor(original.prototype, "constructor"), { value: traced }));
+  }
+
+  function traceStyles() {
+    var make = __styles.make;
+    __styles.make = function (own) {
+      return make(Object.assign({}, own, {
+        read: function (name) { return run("style." + name, function () { return own.read(name); }); },
+        write: function (name, value, priority) { run("style." + name + " = " + show(value), function () { own.write(name, value, priority); }); },
+      }));
+    };
+  }
+
   function named(name) {
     return function () { return name; };
   }
@@ -123,33 +188,47 @@ var __startCallLog = (function () {
 
     var fire = __fire;
     __fire = function (target, event, shownTarget) {
-      return run("event " + __eventState(event).type + " on " + show(target), function () { return fire(target, event, shownTarget); });
+      return run("event " + __eventState(event).type + " on " + show(target), function () { return fire(target, event, shownTarget); }, true);
     };
     var callTimer = __callTimer;
     __callTimer = function (timer) {
-      return run("timer", function () { return callTimer(timer); });
+      return run("timer", function () { return callTimer(timer); }, true);
+    };
+
+    var stackText = __stackText;
+    __stackText = function (error) {
+      var wasInside = isInside;
+      isInside = true;
+      try { return stackText(error); } finally { isInside = wasInside; }
     };
 
     var reportException = _reportException;
     _reportException = function (script, message, stack) {
       openPending();
-      _noteCall("  ".repeat(depth) + script + " crashed: " + message + (stack ? " at " + String(stack).split("\n")[0] : ""));
+      String(stack || "").split("\n").forEach(function (call, index) {
+        _noteCall("  ".repeat(depth) + (index === 0 ? script + " crashed: " + message + (call && " at " + call) : "  at " + call));
+      });
       reportException(script, message, stack);
     };
 
     watch(Document.prototype, named("document"));
     watch(__location, named("location"));
     watch(history, named("history"));
-    [["event", Event], ["request", XMLHttpRequest], ["performance", Performance], ["crypto", Crypto], ["navigator", Navigator], ["storage", Storage], ["port", MessagePort],
+    [["event", Event], ["request", XMLHttpRequest], ["performance", Performance], ["crypto", Crypto], ["navigator", Navigator], ["screen", Screen], ["storage", Storage], ["port", MessagePort],
       ["canvas", CanvasRenderingContext2D], ["encoder", TextEncoder], ["decoder", TextDecoder], ["classList", DOMTokenList], ["blob", Blob], ["url", URL], ["params", URLSearchParams],
       ["worker", Worker], ["stream", ReadableStream], ["reader", ReadableStreamDefaultReader],
       ["writable", WritableStream], ["writer", WritableStreamDefaultWriter], ["controller", AbortController], ["signal", AbortSignal],
-      ["performanceObserver", PerformanceObserver], ["observedEntries", PerformanceObserverEntryList], ["rect", DOMRectReadOnly], ["style", CSSStyleDeclaration], ["attributes", NamedNodeMap], ["iterator", NodeIterator], ["walker", TreeWalker], ["sheet", CSSStyleSheet]].forEach(function (pair) {
+      ["performanceObserver", PerformanceObserver], ["observedEntries", PerformanceObserverEntryList], ["rect", DOMRectReadOnly], ["style", CSSStyleDeclaration], ["attributes", NamedNodeMap], ["iterator", NodeIterator], ["walker", TreeWalker], ["sheet", CSSStyleSheet],
+      ["list", NodeList], ["collection", HTMLCollection]].forEach(function (pair) {
       watch(pair[1].prototype, named(pair[0]));
     });
     watch(URL, named("URL"));
     watch(AbortSignal, named("AbortSignal"));
     watch(PerformanceObserver, named("PerformanceObserver"));
+    watch(WebAssembly, named("WebAssembly"));
+    watchProperty(Function.prototype, "toString", function (body) { return typeof body === "function" && body.name || "function"; });
+    traceStyles();
+    ["Error", "TypeError", "RangeError", "SyntaxError", "ReferenceError", "EvalError", "URIError"].forEach(traceError);
     watch(EventTarget.prototype, show);
     __nodeInterfaces.forEach(function (constructor) {
       if (constructor !== Document) watch(constructor.prototype, show);

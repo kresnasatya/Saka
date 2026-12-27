@@ -64,7 +64,7 @@ var __traversers = (function () {
         root: root, whatToShow: whatToShow === undefined ? NodeFilter.SHOW_ALL : whatToShow >>> 0, filter: filter || null, isActive: false,
         current: root, pointer: { node: root, isBefore: true }, candidate: null,
       });
-      if (constructor === NodeIterator) iterators.add(new WeakRef(traverser));
+      if (traverser instanceof NodeIterator) iterators.add(new WeakRef(traverser));
       return traverser;
     },
 
