@@ -166,7 +166,7 @@ extension LayoutTree {
     func paintOrder(_ children: [LayoutID]) -> [LayoutID] {
         guard
             children.contains(where: {
-                inputs.style(domID(of: $0)).layout.position.kind != .staticFlow
+                paintLevel($0) != .flow
             })
         else { return children }
         return children.enumerated()
@@ -179,7 +179,6 @@ extension LayoutTree {
     }
 
     private func paintLevel(_ id: LayoutID) -> PaintLevel {
-        let layout: LayoutStyle = isAnonymousRun(id) ? .initial : inputs.style(domID(of: id)).layout
-        return layout.paintLevel
+        return isAnonymousRun(id) ? .flow : inputs.style(domID(of: id)).paintLevel
     }
 }

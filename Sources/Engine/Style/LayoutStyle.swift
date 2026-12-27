@@ -18,12 +18,6 @@ struct LayoutStyle: Hashable {
         set { arrangement.grid = newValue }
     }
 
-    // CSS 2.1 Appendix E.2: positioned boxes with "z-index: auto" or 0 come after the boxes in the flow.
-    var paintLevel: PaintLevel {
-        guard position.kind != .staticFlow else { return PaintLevel(zIndex: 0, isPositioned: false) }
-        return PaintLevel(zIndex: zIndex ?? 0, isPositioned: true)
-    }
-
     static let initial: LayoutStyle = LayoutStyle(
         arrangement: Arrangement(display: .inline, grid: .initial),
         position: Positioning(kind: .staticFlow, insets: .auto, wasInline: false, floating: .none),
@@ -36,11 +30,13 @@ struct LayoutStyle: Hashable {
 
 struct PaintLevel: Comparable {
     let zIndex: Int
-    let isPositioned: Bool
+    let isRaised: Bool
+
+    static let flow: PaintLevel = PaintLevel(zIndex: 0, isRaised: false)
 
     static func < (a: PaintLevel, b: PaintLevel) -> Bool {
         guard a.zIndex == b.zIndex else { return a.zIndex < b.zIndex }
-        return !a.isPositioned && b.isPositioned
+        return !a.isRaised && b.isRaised
     }
 }
 

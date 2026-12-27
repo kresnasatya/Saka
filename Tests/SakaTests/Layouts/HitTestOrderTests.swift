@@ -77,11 +77,15 @@ struct HitTestOrderTests {
     }
 
     // CSS 2.1 Appendix E.2: a positioned box is above its siblings in the flow, before or after it.
-    @Test(arguments: [("", "a"), ("#a { z-index: 0; }", "a"), ("#a { z-index: -1; }", "b"), ("#a { position: static; }", "b"), ("#b { position: relative; }", "b"), ("#b { position: relative; } #a { z-index: 1; }", "a")])
+    // CSS Transforms 1 §2 and CSS Color 3 §3.2: so is a box with a transform or an opacity below 1.
+    @Test(arguments: [
+        ("", "a"), ("#a { z-index: 0; }", "a"), ("#a { z-index: -1; }", "b"), ("#a { position: static; }", "b"), ("#b { position: relative; }", "b"), ("#b { position: relative; } #a { z-index: 1; }", "a"),
+        ("#a { position: static; transform: translate(0px, 0px); }", "a"), ("#a { position: static; opacity: 0.5; }", "a"), ("#a { position: static; opacity: 0.5; z-index: -1; }", "a"), ("#b { transform: translate(0px, 0px); }", "b"), ("#b { opacity: 0.5; }", "b"),
+    ])
     func aPositionedBoxIsAboveTheFlow(extra: String, expected: String) throws {
         let page: LayoutTestPage = page(
             #"<div id="a"></div><div id="b"></div>"#,
-            "#a, #b { height: 100px; width: 100px; } #a { position: relative; background-color: red; } #b { transform: translate(0px, -50px); background-color: blue; } " + extra
+            "#a, #b { height: 100px; width: 100px; } #a { position: relative; background-color: red; } #b { margin-top: -50px; background-color: blue; } " + extra
         )
         #expect(try hit(page, 50, 75) == expected)
         page.frame.paint()

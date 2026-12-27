@@ -94,6 +94,17 @@ extension ComputedStyle {
     }
 }
 
+// MARK: - Paint order
+
+extension ComputedStyle {
+    // CSS 2.1 Appendix E.2: positioned boxes with "z-index: auto" or 0 come after the boxes in the flow.
+    // CSS Transforms 1 §2 and CSS Color 3 §3.2: so do boxes with a transform or an opacity below 1.
+    var paintLevel: PaintLevel {
+        if layout.position.kind != .staticFlow { return PaintLevel(zIndex: layout.zIndex ?? 0, isRaised: true) }
+        return PaintLevel(zIndex: 0, isRaised: visual.effects.translation != nil || visual.effects.opacity < 1)
+    }
+}
+
 // MARK: - Animation bridge
 
 extension ComputedStyle {

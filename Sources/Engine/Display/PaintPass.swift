@@ -247,13 +247,13 @@ struct PaintPass {
         let nodes: [PaintNode] = scene.frames[frame].nodes
         guard
             children.contains(where: {
-                nodes[$0].surface.style.layout.position.kind != .staticFlow
+                nodes[$0].surface.style.paintLevel != .flow
             })
         else { return children }
         return children.enumerated()
             .sorted { a, b in
-                let levelA: PaintLevel = nodes[a.element].surface.style.layout.paintLevel
-                let levelB: PaintLevel = nodes[b.element].surface.style.layout.paintLevel
+                let levelA: PaintLevel = nodes[a.element].surface.style.paintLevel
+                let levelB: PaintLevel = nodes[b.element].surface.style.paintLevel
                 return levelA == levelB ? a.offset < b.offset : levelA < levelB
             }
             .map { $0.element }
