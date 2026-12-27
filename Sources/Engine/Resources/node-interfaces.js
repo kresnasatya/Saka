@@ -59,6 +59,18 @@ __exposeNodeInterface(class Comment extends CharacterData {
   }
 });
 
+// MARK: - Documents
+
+// DOM §4.5
+__exposeNodeInterface(class Document extends Node {
+  constructor() {
+    throw __domException("NotSupportedError", "Saka cannot make XML documents yet.");
+  }
+});
+
+// DOM §4.6
+__makeInterface("DocumentType", Node);
+
 // MARK: - Fragments
 
 // DOM §4.7
@@ -90,7 +102,7 @@ var __pageElements = [HTMLElement, SVGElement, MathMLElement];
 
 var __prototypeOfKind = (function () {
   var prototypes = { __proto__: null, "#text": Text.prototype, "#comment": Comment.prototype, "#fragment": DocumentFragment.prototype,
-    "#shadow": ShadowRoot.prototype };
+    "#shadow": ShadowRoot.prototype, "#document": Document.prototype, "#doctype": DocumentType.prototype };
 
   function assign(interface, names, parent) {
     var prototype = (interface ? __makeInterface("HTML" + interface + "Element", parent || HTMLElement) : HTMLElement).prototype;
@@ -126,31 +138,58 @@ var __prototypeOfKind = (function () {
 
 // MARK: - Document
 
-// DOM §4.5
-__exposeNodeInterface(class Document extends Node {
-  constructor() {
-    throw __domException("NotSupportedError", "Saka cannot make another document yet.");
-  }
-});
-
 document = Object.create(Document.prototype);
 var __document = document;
 
-function __needDocument(object) {
-  if (object !== __document) throw new TypeError("Not the document of this page");
+// The document of the page has no node of its own. Any other one is a node with a handle.
+function __isOtherDocument(object) {
+  return object instanceof Document && object !== __document && __nodes.has(object);
 }
 
-function __defineOnDocument(name, get, set) {
+function __needDocument(object) {
+  if (object !== __document && !__isOtherDocument(object)) throw new TypeError("Not a document of this page");
+}
+
+function __defineOnDocument(name, ofPage, ofOther, set) {
   __defineOn([Document], name, {
     get: function () {
       __needDocument(this);
-      return get();
+      return this === __document ? ofPage() : ofOther(this);
     },
     set: set && function (value) {
       __needDocument(this);
-      set(value);
+      set(value, this);
     },
   });
+}
+
+function __defineDocumentEdit(name, onPage) {
+  __defineOn([Document], name, {
+    writable: true,
+    value: {
+      [name]: function () {
+        __needDocument(this);
+        return (this === __document ? onPage : __parentMembers[name] || Node.prototype[name]).apply(this, arguments);
+      },
+    }[name],
+  });
+}
+
+function __nothing() { return null; }
+
+function __rootOf(other) {
+  var elements = _children(other.handle);
+  return elements.length ? __nodes.get(elements[0]) : null;
+}
+
+function __childOfRoot(other, tags) {
+  var root = __rootOf(other);
+  return root && __childNodesOf(root).find(function (node) { return node instanceof HTMLElement && tags.indexOf(_tagName(node.handle)) !== -1; }) || null;
+}
+
+function __ownedBy(owner, node) {
+  if (owner !== __document) _setOwnerDocument(node.handle, owner.handle);
+  return node;
 }
 
 function __isTreeNode(value) {
@@ -165,38 +204,32 @@ function __refuseInDocument(node) {
   throw __domException("HierarchyRequestError", "The document already has its root element.");
 }
 
-__defineOn([Document], "appendChild", { value: __refuseInDocument, writable: true });
-__defineOn([Document], "insertBefore", { value: __refuseInDocument, writable: true });
+__defineDocumentEdit("appendChild", __refuseInDocument);
+__defineDocumentEdit("insertBefore", __refuseInDocument);
 
-__defineOn([Document], "removeChild", {
-  writable: true,
-  value: function removeChild(child) {
-    __needDocument(this);
-    if (__handleOf(child) !== _documentElement()) throw __domException("NotFoundError", "The node is not a child of the document.");
-    throw __domException("NotSupportedError", "Saka cannot remove the root element yet.");
-  },
+__defineDocumentEdit("removeChild", function (child) {
+  if (__handleOf(child) !== _documentElement()) throw __domException("NotFoundError", "The node is not a child of the document.");
+  throw __domException("NotSupportedError", "Saka cannot remove the root element yet.");
 });
 
-__defineOn([Document], "replaceChildren", {
-  writable: true,
-  value: function replaceChildren() {
-    __needDocument(this);
-    throw __domException("NotSupportedError", "Saka cannot replace the root element yet.");
-  },
+__defineDocumentEdit("replaceChildren", function () {
+  throw __domException("NotSupportedError", "Saka cannot replace the root element yet.");
 });
 
-__defineOnDocument("nodeType", function () { return 9; });
-["parentNode", "previousSibling", "nextSibling"].forEach(function (name) {
-  __defineOnDocument(name, function () { return null; });
+["append", "prepend"].forEach(function (name) {
+  __defineDocumentEdit(name, function () { __nodesToInsert(arguments).forEach(__refuseInDocument, this); });
 });
-["firstChild", "firstElementChild"].forEach(function (name) {
-  __defineOnDocument(name, function () { return __nodeOrNull(_documentElement()); });
-});
-[["childNodes", "nodes"], ["children", "elements"]].forEach(function (pair) {
-  __defineOnDocument(pair[0], function () {
-    return __nodeLists.ownedBy(__document, pair[0], function () { return __nodeLists[pair[1]](function () { return [_documentElement()]; }); });
+
+__defineOnDocument("nodeType", function () { return 9; }, function () { return 9; });
+["parentNode", "previousSibling", "nextSibling"].forEach(function (name) { __defineOnDocument(name, __nothing, __nothing); });
+__defineOnDocument("firstChild", function () { return __nodeOrNull(_documentElement()); }, function (other) { return __nodeOrNull(_firstChild(other.handle)); });
+__defineOnDocument("firstElementChild", function () { return __nodeOrNull(_documentElement()); }, __rootOf);
+[["childNodes", "nodes", _childNodes], ["children", "elements", _children]].forEach(function (row) {
+  function list(owner, read) { return __nodeLists.ownedBy(owner, row[0], function () { return __nodeLists[row[1]](read); }); }
+  __defineOnDocument(row[0], function () { return list(__document, function () { return [_documentElement()]; }); }, function (other) {
+    return list(other, function () { return row[2](other.handle); });
   });
 });
 
 // DOM §4.4 "textContent": a document has none, and setting it does nothing.
-__defineOnDocument("textContent", function () { return null; }, function () {});
+__defineOnDocument("textContent", __nothing, __nothing, function () {});

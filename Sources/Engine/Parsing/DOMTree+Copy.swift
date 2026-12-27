@@ -32,6 +32,8 @@ extension DOMTree {
             return createText(data.text)
         case .comment(let data):
             return createComment(data.data)
+        case .doctype(let data):
+            return createDoctype(data)
         case .fragment(let data):
             return data.host == nil ? createFragment(DOMFragmentData()) : nil
         }

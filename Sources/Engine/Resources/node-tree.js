@@ -32,7 +32,12 @@ Node.prototype.compareDocumentPosition = function compareDocumentPosition(other)
 };
 
 __defineOn([Node], "ownerDocument", {
-  get: function () { return this === __document ? null : __document; },
+  get: function () {
+    if (this instanceof Document) return null;
+    var element = this instanceof Attr ? __attrs.state(this).element : this;
+    var owner = element ? _ownerDocument(element.handle) : -1;
+    return owner === -1 ? __document : __nodes.get(owner);
+  },
 });
 
 __defineOn([Node], "lastChild", {
@@ -82,7 +87,7 @@ Element.prototype.matches = function matches(selectors) {
 // MARK: - Copies
 
 Node.prototype.cloneNode = function cloneNode(deep) {
-  if (this === __document) throw __domException("NotSupportedError", "Saka cannot make another document yet.");
+  if (this === __document) throw __domException("NotSupportedError", "Saka cannot copy the document of the page yet.");
   if (this instanceof ShadowRoot) throw __domException("NotSupportedError", "A shadow root cannot be copied.");
   return __nodes.get(_cloneNode(this.handle, !!deep));
 };
@@ -102,7 +107,7 @@ __defineOn([Document, ShadowRoot], "elementFromPoint", {
 __defineOn([Document, ShadowRoot], "activeElement", {
   get: function () {
     var element = __shownIn(this, _focusedElement());
-    return element || (this === __document ? this.body : null);
+    return element || (this instanceof Document ? this.body : null);
   },
 });
 

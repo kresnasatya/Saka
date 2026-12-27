@@ -12,22 +12,26 @@ Document.prototype.querySelector = function (selectors) {
 
 Document.prototype.getElementById = function (id) {
   __needDocument(this);
-  return __nodeOrNull(_elementByID(String(id)));
+  return __nodeOrNull(this === __document ? _elementByID(String(id)) : _elementByIDInside(this.handle, String(id)));
 };
 
 Document.prototype.getElementsByTagName = function (name) {
   __needDocument(this);
-  name = String(name);
-  return __nodeLists.elements(function () { return _documentElementsByTagName(name); });
+  return __elementsNamed(this, String(name));
 };
+
+function __elementsNamed(owner, name) {
+  return __nodeLists.elements(function () { return owner === __document ? _documentElementsByTagName(name) : _getElementsByTagName(owner.handle, name); });
+}
 
 // HTML §3.1.7 "getElementsByName()"
 Document.prototype.getElementsByName = function getElementsByName(name) {
   __needDocument(this);
   __needArguments(arguments, 1);
+  var owner = this;
   name = String(name);
   return __nodeLists.nodesByAttribute(function () {
-    return _querySelectorAll("[name]").filter(function (handle) { return _getAttribute(handle, "name") === name && __nodes.get(handle) instanceof HTMLElement; });
+    return __handles(__selectIn(owner, "[name]").filter(function (node) { return _getAttribute(node.handle, "name") === name && node instanceof HTMLElement; }));
   });
 };
 
@@ -35,31 +39,31 @@ Document.prototype.getElementsByName = function getElementsByName(name) {
 Document.prototype.createElement = function (tag) {
   __needDocument(this);
   tag = String(tag).toLowerCase();
-  return __nodes.add(_createElement(tag), tag);
+  return __ownedBy(this, __nodes.add(_createElement(tag), tag));
 };
 
 Document.prototype.createTextNode = function (data) {
   __needDocument(this);
   __needArguments(arguments, 1);
-  return new Text(String(data));
+  return __ownedBy(this, new Text(String(data)));
 };
 
 Document.prototype.createComment = function (data) {
   __needDocument(this);
   __needArguments(arguments, 1);
-  return new Comment(String(data));
+  return __ownedBy(this, new Comment(String(data)));
 };
 
 Document.prototype.createDocumentFragment = function () {
   __needDocument(this);
-  return new DocumentFragment();
+  return __ownedBy(this, new DocumentFragment());
 };
 
 __defineHandlers(Document.prototype, __pageHandlers.concat("readystatechange"));
 
 var __readyState = "loading";
 
-__defineOnDocument("readyState", function () { return __readyState; });
+__defineOnDocument("readyState", function () { return __readyState; }, function () { return "complete"; });
 
 // HTML §3.1.5 "update the current document readiness"
 function __setReadyState(state) {
@@ -92,28 +96,38 @@ function __finishLoading() {
   __announceNavigation();
 }
 
-__defineOnDocument("cookie", function () { return _getCookie(); }, function (s) { _setCookie(s.toString()); });
-
-// HTML §3.1.3
-__defineOnDocument("referrer", function () { return _documentReferrer(); });
-
-__defineOnDocument("currentScript", function () { return __nodeOrNull(_currentScript()); });
-
-__defineOnDocument("scripts", function () {
-  return __nodeLists.ownedBy(__document, "scripts", function () {
-    return __nodeLists.elements(function () { return _documentElementsByTagName("script"); });
-  });
+// HTML §3.1.4: a document that is not shown has no cookies.
+__defineOnDocument("cookie", function () { return _getCookie(); }, function () { return ""; }, function (value, owner) {
+  if (owner === __document) _setCookie(value.toString());
 });
 
-__defineOnDocument("documentElement", function () { return __nodeOrNull(_documentElement()); });
+// HTML §3.1.3
+__defineOnDocument("referrer", function () { return _documentReferrer(); }, function () { return ""; });
+
+__defineOnDocument("currentScript", function () { return __nodeOrNull(_currentScript()); }, __nothing);
+
+// HTML §3.1.6
+[["scripts", "script"], ["forms", "form"], ["images", "img"]].forEach(function (pair) {
+  function list(owner) { return __nodeLists.ownedBy(owner, pair[0], function () { return __elementsNamed(owner, pair[1]); }); }
+  __defineOnDocument(pair[0], function () { return list(__document); }, list);
+});
+
+__defineOnDocument("documentElement", function () { return __nodeOrNull(_documentElement()); }, __rootOf);
 
 // HTML §3.1.7
-__defineOnDocument("title", function () { return _documentTitle(); }, function (value) { _setDocumentTitle(String(value)); });
+__defineOnDocument("title", function () { return _documentTitle(); }, function (other) {
+  var root = __rootOf(other);
+  return root ? _titleIn(root.handle) : "";
+}, function (value, owner) {
+  if (owner === __document) return _setDocumentTitle(String(value));
+  var root = __rootOf(owner);
+  if (root) _setTitleIn(root.handle, String(value));
+});
 
 // HTML §3.1.7: the head and body are looked for only among the children of the html element.
-__defineOnDocument("head", function () { return __nodeOrNull(_documentHead()); });
+__defineOnDocument("head", function () { return __nodeOrNull(_documentHead()); }, function (other) { return __childOfRoot(other, ["head"]); });
 
-__defineOnDocument("body", function () { return __nodeOrNull(_documentBody()); });
+__defineOnDocument("body", function () { return __nodeOrNull(_documentBody()); }, function (other) { return __childOfRoot(other, ["body", "frameset"]); });
 
 // DOM §1.4 "valid element local name"
 function __isElementName(name) {
@@ -139,7 +153,7 @@ Document.prototype.createElementNS = function (namespace, qualifiedName) {
     throw __domException("NamespaceError", "A prefix needs a namespace.");
   }
   var kind = __namespaceKinds[namespace];
-  return __nodes.add(_createElement(localName), (kind === undefined ? " " : kind) + localName.toLowerCase());
+  return __ownedBy(this, __nodes.add(_createElement(localName), (kind === undefined ? " " : kind) + localName.toLowerCase()));
 };
 
 // MARK: - Node members
@@ -339,7 +353,7 @@ __defineOn([Node], "parentNode", {
   get: function () {
     var parent = _getParent(this.handle);
     if (parent !== -1) return __nodes.get(parent);
-    return this.handle === _documentElement() ? __document : null;
+    return this.handle === _documentElement() || this.handle === _pageDoctype() ? __document : null;
   },
 });
 
@@ -390,7 +404,8 @@ __defineOn([Node], "nodeName", {
   get: function () {
     if (this === __document) return "#document";
     if (this instanceof Element) return __tagNameOf(this);
-    return { 3: "#text", 8: "#comment", 11: "#document-fragment" }[_nodeType(this.handle)];
+    if (this instanceof DocumentType) return this.name;
+    return { 3: "#text", 8: "#comment", 9: "#document", 11: "#document-fragment" }[_nodeType(this.handle)];
   },
 });
 

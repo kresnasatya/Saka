@@ -149,19 +149,14 @@ __defineOn([HTMLButtonElement], "type", {
 });
 
 // HTML §3.1.6
-[["forms", "form"], ["images", "img"]].forEach(function (pair) {
-  __defineOnDocument(pair[0], function () {
-    return __nodeLists.ownedBy(__document, pair[0], function () {
-      return __nodeLists.elements(function () { return _documentElementsByTagName(pair[1]); });
+(function () {
+  function list(owner) {
+    return __nodeLists.ownedBy(owner, "links", function () {
+      return __nodeLists.elementsByAttribute(function () { return __handles(__selectIn(owner, "a[href], area[href]")); });
     });
-  });
-});
-
-__defineOnDocument("links", function () {
-  return __nodeLists.ownedBy(__document, "links", function () {
-    return __nodeLists.elementsByAttribute(function () { return __handles(__selectIn(__document, "a[href], area[href]")); });
-  });
-});
+  }
+  __defineOnDocument("links", function () { return list(__document); }, list);
+})();
 
 // MARK: - CSS
 

@@ -72,6 +72,10 @@ final class DOMTree {
         return node(id)?.fragment
     }
 
+    func doctype(_ id: NodeID) -> DOMDoctypeData? {
+        return node(id)?.doctype
+    }
+
     func canHaveChildren(_ id: NodeID) -> Bool {
         return isElement(id) || fragment(id) != nil
     }
@@ -198,7 +202,8 @@ final class DOMTree {
 
     // DOM §4.4 "clone a node": a shadow root is not copied.
     func clone(_ id: NodeID, isDeep: Bool) -> NodeID? {
-        let holder: NodeID = createFragment(DOMFragmentData())
+        let holder: NodeID = createFragment(DOMFragmentData(host: nil, mode: .open, isDocument: isDocument(id)))
+        if !isDocument(id) { links.documents.setOwner(ownerDocument(of: id), of: holder) }
         if isDeep || !canHaveChildren(id) {
             cloneSubtree(self, id, into: holder)
         } else if let element: ElementData = element(id) {
@@ -311,6 +316,10 @@ final class DOMTree {
         return store.add(DOMNode(kind: .fragment(data), base: DOMBase(epoch: styleEpoch)))
     }
 
+    func createDoctype(_ data: DOMDoctypeData) -> NodeID {
+        return store.add(DOMNode(kind: .doctype(data), base: DOMBase(epoch: styleEpoch)))
+    }
+
     // MARK: - Release
 
     var isReleaseDue: Bool { store.occupancy.count > store.occupancy.limit }
@@ -321,19 +330,21 @@ final class DOMTree {
 
     func release(keeping held: [NodeID]) -> [NodeID] {
         var isKept: [Bool] = Array(repeating: false, count: store.count)
-        for node in [root] + held where contains(node) {
+        for node in [root] + [links.documents.pageDoctype].compactMap({ $0 }) + held where contains(node) {
             var pending: [NodeID] = [treeRoot(of: node)]
             while let id: NodeID = pending.popLast() {
                 guard !isKept[Int(id.raw)] else { continue }
                 isKept[Int(id.raw)] = true
                 pending.append(contentsOf: children(of: id))
                 shadowRoot(of: id).map({ pending.append($0) })
+                links.documents.owners[id].map({ pending.append($0) })
             }
         }
         var freed: [NodeID] = []
         forEachNode({ if !isKept[Int($0.raw)] { freed.append($0) } })
         for id in freed { store.free(id) }
         side.forget(freed)
+        links.documents.forget(freed)
         store.scheduleNextRelease()
         return freed
     }
@@ -346,7 +357,7 @@ final class DOMTree {
         else { return }
         detach(child)
         changeChildren(of: parent) { $0.base.children.append(child) }
-        mutate(child) { $0.base.parent = parent }
+        setParent(parent, of: child)
     }
 
     func insert(_ child: NodeID, before reference: NodeID, in parent: NodeID) {
@@ -357,14 +368,16 @@ final class DOMTree {
         let index: Int? = children(of: parent).firstIndex(of: reference)
         guard let index else { return }
         changeChildren(of: parent) { $0.base.children.insert(child, at: index) }
-        mutate(child) { $0.base.parent = parent }
+        setParent(parent, of: child)
     }
 
     @discardableResult
     func remove(_ child: NodeID, from parent: NodeID) -> Bool {
         guard let index: Int = children(of: parent).firstIndex(of: child) else { return false }
+        let document: NodeID? = ownerDocument(of: parent)
         changeChildren(of: parent) { $0.base.children.remove(at: index) }
-        mutate(child) { $0.base.parent = nil }
+        setParent(nil, of: child)
+        links.documents.setOwner(document, of: child)
         return true
     }
 
@@ -374,8 +387,10 @@ final class DOMTree {
 
     func setChildren(_ children: [NodeID], of parent: NodeID) {
         guard node(parent) != nil else { return }
+        let document: NodeID? = ownerDocument(of: parent)
         for child in self.children(of: parent) {
-            mutate(child) { $0.base.parent = nil }
+            setParent(nil, of: child)
+            links.documents.setOwner(document, of: child)
         }
         var kept: [NodeID] = []
         kept.reserveCapacity(children.count)
@@ -387,9 +402,12 @@ final class DOMTree {
             if !kept.contains(child) { kept.append(child) }
         }
         changeChildren(of: parent) { $0.base.children = kept }
-        for child in kept {
-            mutate(child) { $0.base.parent = parent }
-        }
+        for child in kept { setParent(parent, of: child) }
+    }
+
+    private func setParent(_ parent: NodeID?, of child: NodeID) {
+        mutate(child) { $0.base.parent = parent }
+        links.documents.setOwner(nil, of: child)
     }
 
     private func changeChildren(of parent: NodeID, _ change: (inout DOMNode) -> Void) {
@@ -541,6 +559,8 @@ final class DOMTree {
             append(createText(data.text), to: parent)
         case .comment(let data):
             append(createComment(data.data), to: parent)
+        case .doctype(let data):
+            append(createDoctype(data), to: parent)
         case .fragment:
             for child in source.children(of: sourceID) {
                 cloneSubtree(source, child, into: parent)

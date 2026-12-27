@@ -70,7 +70,8 @@ extension Frame {
 
     private func activate(_ element: ElementRef, at node: DOMRef) -> Bool {
         let type: String? = element.attributes["type"]?.lowercased()
-        if element.tag == "a", let href: String = element.attributes["href"] {
+        // HTML §4.6.5 "cannot navigate": a link in a document that is not shown leads nowhere.
+        if element.tag == "a", let href: String = element.attributes["href"], dom.ownerDocument(of: node.id) == nil {
             follow(href)
         } else if element.tag == "input", ["submit", "image"].contains(type) {
             focusElement(element, showRing: false)

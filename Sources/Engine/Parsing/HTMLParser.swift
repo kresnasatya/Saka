@@ -4,7 +4,7 @@ import Foundation
 
 @MainActor
 class HTMLParser {
-    private let body: String
+    private let input: Input
     let dom: DOMTree = DOMTree()
     private var unfinished: [NodeID]
     private var sawTag: Bool
@@ -27,20 +27,30 @@ class HTMLParser {
     private static let lateHeadTags: Set<String> = headTags.subtracting(["noscript"])
 
     // HTML §13.2.5.3 and §13.2.5.4: "&" is an ordinary character in raw text and in scripts.
-    // §13.2.6.4.4 and §13.2.6.4.7: a noscript is raw text when scripting is on, as it always is in Saka.
+    // §13.2.6.4.4 and §13.2.6.4.7: a noscript is raw text when scripting is on, as it is in every page.
     static let rawTextTags: Set<String> = ["script", "style", "xmp", "iframe", "noembed", "noframes", "noscript"]
 
     // HTML §13.2.6.2: markup inside these is text up to their own end tag. In a title or a textarea
     // "&" still starts a character reference.
     private static let textOnlyTags: Set<String> = rawTextTags.union(["title", "textarea"])
 
+    // HTML §13.2.6.4.5 "in head noscript"
+    private static let headNoscriptTags: Set<String> = ["basefont", "bgsound", "link", "meta", "noframes", "style"]
+
     static let formattingTags: Set<String> = [
         "b", "i", "u", "em", "strong", "small",
         "s", "span", "code", "cite", "mark",
     ]
 
-    init(body: String) {
-        self.body = body
+    private struct Input {
+        let body: String
+        let isScripting: Bool
+    }
+
+    private var body: String { input.body }
+
+    init(body: String, isScripting: Bool = true) {
+        self.input = Input(body: body, isScripting: isScripting)
         self.unfinished = []
         self.sawTag = false
         self.unfinished = [dom.root]
@@ -143,17 +153,26 @@ class HTMLParser {
     }
 
     private func appendText(_ text: String, to parent: NodeID) {
-        let isRaw: Bool = HTMLParser.rawTextTags.contains(dom.tag(of: parent) ?? "")
+        let isRaw: Bool = holdsRawText(dom.tag(of: parent) ?? "")
         let node: NodeID = dom.createText(isRaw ? text : CharacterReferences.decode(text, inAttribute: false))
         dom.append(node, to: parent)
+    }
+
+    private func holdsRawText(_ tag: String) -> Bool {
+        return HTMLParser.rawTextTags.contains(tag) && (input.isScripting || tag != "noscript")
+    }
+
+    // HTML §13.2.6.4.1: only the first DOCTYPE before everything else counts.
+    private func noteDoctype(_ tag: String) {
+        guard unfinished.count == 1, !sawTag, dom.links.documents.pageDoctype == nil else { return }
+        dom.links.documents.pageDoctype = dom.createDoctype(DOMDoctypeData(markup: tag))
     }
 
     func addTag(_ tag: String) {
         let (tagName, attributes) = getAttributes(tag)
         // HTML §13.2.5.7: "</>" is dropped.
-        if tagName.isEmpty || tagName.hasPrefix("!") {
-            return
-        }
+        if tagName.isEmpty { return }
+        if tagName.hasPrefix("!") { return noteDoctype(tag) }
         sawTag = true
         if tagName == "html" {
             dom.setAttributeList(attributes, of: dom.root)
@@ -304,6 +323,11 @@ class HTMLParser {
         return isReopened ? HTMLParser.lateHeadTags.contains(tag) : HTMLParser.headTags.contains(tag)
     }
 
+    private func leavesHeadNoscript(_ tag: String?) -> Bool {
+        guard let tag: String else { return true }
+        return !tag.hasPrefix("/") && !HTMLParser.headNoscriptTags.contains(tag)
+    }
+
     private func implicitTags(_ tag: String?) {
         while true {
             let openTags: [String] = unfinished.compactMap({ dom.tag(of: $0) })
@@ -313,6 +337,8 @@ class HTMLParser {
                 openSection(for: tag)
             } else if openTags == ["html", "head"], tag != "/head", !belongsInOpenHead(tag) {
                 addTag("/head")
+            } else if openTags == ["html", "head", "noscript"], !input.isScripting, leavesHeadNoscript(tag) {
+                addTag("/noscript")
             } else {
                 break
             }
@@ -338,7 +364,7 @@ class HTMLParser {
     // HTML §13.2.6.5: inside SVG and MathML only a script holds text alone.
     private func startOfTextOnly(_ rawTag: String) -> String? {
         let name: String = rawTag.prefix(while: { !$0.isWhitespace && $0 != "/" }).lowercased()
-        guard HTMLParser.textOnlyTags.contains(name) else { return nil }
+        guard HTMLParser.textOnlyTags.contains(name), input.isScripting || name != "noscript" else { return nil }
         return isInForeignContent && name != "script" ? nil : name
     }
 

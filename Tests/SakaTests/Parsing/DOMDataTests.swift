@@ -73,6 +73,7 @@ struct DOMDataTests {
         #expect(describe(text) == "text:hello")
         #expect(describe(comment) == "comment:$?")
         #expect(describe(.fragment(DOMFragmentData(host: nil, mode: .closed))) == "fragment:closed")
+        #expect(describe(.doctype(DOMDoctypeData(name: "html", publicID: "", systemID: ""))) == "doctype:html")
     }
 
     private func describe(_ kind: DOMKind) -> String {
@@ -85,6 +86,8 @@ struct DOMDataTests {
             return "comment:\(data.data)"
         case .fragment(let data):
             return "fragment:\(data.mode)"
+        case .doctype(let data):
+            return "doctype:\(data.name)"
         }
     }
 

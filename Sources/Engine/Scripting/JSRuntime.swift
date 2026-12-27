@@ -300,11 +300,11 @@ class JSRuntime: @unchecked Sendable {
     // plain text.
     @MainActor
     private func setMarkup(_ markup: String, of id: NodeID, in dom: DOMTree, context: NodeID? = nil) {
-        if HTMLParser.rawTextTags.contains(dom.tag(of: context ?? id) ?? "") {
+        if dom.holdsRawText(context ?? id) {
             dom.setChildren(markup.isEmpty ? [] : [dom.createText(markup)], of: id)
             return
         }
-        let parsed: DOMTree = HTMLParser(body: "<html><body>\(markup)</body></html>").parse()
+        let parsed: DOMTree = HTMLParser(body: "<html><body>\(markup)</body></html>", isScripting: dom.ownerDocument(of: context ?? id) == nil).parse()
         let body: NodeID? = parsed.children(of: parsed.root).first(where: { parsed.tag(of: $0) == "body" })
         dom.setChildren([], of: id)
         for child in body.map({ parsed.children(of: $0) }) ?? [] {
@@ -747,6 +747,7 @@ class JSRuntime: @unchecked Sendable {
         })
 
         HistoryBridge(frame: { [weak self] in self?.frame }).register(on: engine)
+        DocumentBridge(frame: { [weak self] in self?.frame }, node: { [weak self] in self?.nodeID($0) }).register(on: engine)
         LayoutObserverBridge(frame: { [weak self] in self?.frame }, node: { [weak self] in self?.nodeID($0) }).register(on: engine)
 
         WindowBridge(
@@ -1068,12 +1069,14 @@ class JSRuntime: @unchecked Sendable {
             else { return 0 }
             return MainActor.assumeIsolated {
                 guard let node: DOMNode = frame.dom.node(id) else { return 0 }
-                // DOM §4.4: ELEMENT_NODE is 1, TEXT_NODE is 3, COMMENT_NODE is 8, DOCUMENT_FRAGMENT_NODE is 11.
+                // DOM §4.4: ELEMENT_NODE is 1, TEXT_NODE is 3, COMMENT_NODE is 8, DOCUMENT_NODE is 9,
+                // DOCUMENT_TYPE_NODE is 10, DOCUMENT_FRAGMENT_NODE is 11.
                 switch node.kind {
                 case .element: return 1
                 case .text: return 3
                 case .comment: return 8
-                case .fragment: return 11
+                case .doctype: return 10
+                case .fragment(let data): return data.isDocument ? 9 : 11
                 }
             }
         })
@@ -1093,7 +1096,8 @@ class JSRuntime: @unchecked Sendable {
                 case .element(let data): return frame.dom.foreignRoot(around: id).map({ $0 + " " + data.tag }) ?? data.tag
                 case .text: return "#text"
                 case .comment: return "#comment"
-                case .fragment(let data): return data.host == nil ? "#fragment" : "#shadow"
+                case .doctype: return "#doctype"
+                case .fragment(let data): return data.isDocument ? "#document" : data.host == nil ? "#fragment" : "#shadow"
                 }
             })
         })

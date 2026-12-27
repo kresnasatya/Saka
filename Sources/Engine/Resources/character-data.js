@@ -71,7 +71,7 @@
       offset = offset >>> 0;
       var data = dataOf(this);
       checkOffset(data, offset);
-      var made = new Text(data.slice(offset));
+      var made = __ownedBy(this.ownerDocument, new Text(data.slice(offset)));
       var parent = this.parentNode;
       if (parent) parent.insertBefore(made, this.nextSibling);
       replace(this, offset, data.length - offset, "");

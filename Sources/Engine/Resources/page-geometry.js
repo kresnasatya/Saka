@@ -65,8 +65,8 @@ Element.prototype.getClientRects = function getClientRects() {
 // MARK: - Page visibility
 
 // HTML §6.2
-__defineOnDocument("hidden", function () { return !_isPageVisible(); });
-__defineOnDocument("visibilityState", function () { return _isPageVisible() ? "visible" : "hidden"; });
+__defineOnDocument("hidden", function () { return !_isPageVisible(); }, function () { return true; });
+__defineOnDocument("visibilityState", function () { return _isPageVisible() ? "visible" : "hidden"; }, function () { return "hidden"; });
 __defineHandlers(Document.prototype, ["visibilitychange"]);
 
 function __dispatchVisibilityChange() {

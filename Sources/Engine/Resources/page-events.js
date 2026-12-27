@@ -54,7 +54,8 @@ function __runHandlerAttribute(target, event) {
   var state = __targetState(target);
   if (state && event.type in state.handlers) return;
   var code = target.getAttribute("on" + event.type);
-  if (code && __allowsEventHandler(target.handle, code)) return __compileEventHandler(code).call(target, event);
+  // HTML §8.1.8.1: where scripting is disabled, such an attribute gives no handler.
+  if (code && _ownerDocument(target.handle) === -1 && __allowsEventHandler(target.handle, code)) return __compileEventHandler(code).call(target, event);
 }
 
 var __compileEventHandler = (function (compile) {

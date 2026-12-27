@@ -5,4 +5,5 @@ enum DOMKind {
     case text(DOMTextData)
     case comment(DOMCommentData)
     case fragment(DOMFragmentData)
+    case doctype(DOMDoctypeData)
 }

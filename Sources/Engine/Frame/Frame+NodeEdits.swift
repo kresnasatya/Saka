@@ -11,6 +11,8 @@ enum NodeEditOutcome: Int {
 extension Frame {
     // DOM §4.2.3 "ensure pre-insert validity"
     func checkInsertion(of nodes: [NodeID], into parent: NodeID, before reference: NodeID?) -> NodeEditOutcome {
+        // DOM §4.2.3: only a document holds a doctype.
+        guard dom.isDocument(parent) || !nodes.contains(where: { dom.doctype($0) != nil }) else { return .wrongPlace }
         guard dom.canHaveChildren(parent), !nodes.contains(where: { dom.isInclusiveAncestor($0, of: parent) }) else { return .wrongPlace }
         guard let reference: NodeID else { return .done }
         return dom.parent(of: reference) == parent ? .done : .notAChild

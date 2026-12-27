@@ -26,5 +26,10 @@ extension DOMNode {
         return data
     }
 
+    var doctype: DOMDoctypeData? {
+        guard case .doctype(let data) = kind else { return nil }
+        return data
+    }
+
     var tag: String? { element?.tag }
 }

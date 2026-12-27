@@ -64,5 +64,5 @@ function __parentAcross(handle, composed) {
 }
 
 __defineOn([Node], "isConnected", {
-  get: function () { return this.getRootNode({ composed: true }) === __document; },
+  get: function () { return this.getRootNode({ composed: true }) instanceof Document; },
 });

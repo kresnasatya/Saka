@@ -12,7 +12,9 @@ function __nodesToInsert(items) {
 
 function __insertedNodes(node) {
   var owner = __adoption.neededOwner(node);
-  if (owner._nodeType(node.handle) !== 11) return [node];
+  var type = owner._nodeType(node.handle);
+  if (type === 9) throw __domException("HierarchyRequestError", "A document cannot be put into another node.");
+  if (type !== 11) return [node];
   if (__adoption.isShadowRoot(node, owner)) throw __domException("HierarchyRequestError", "A shadow root cannot be moved.");
   return owner.__childNodesOf(node);
 }
@@ -26,7 +28,18 @@ function __checkEdit(outcome) {
   if (outcome === 2) throw __domException("NotFoundError", "The node is not a child of this node.");
 }
 
+// DOM §4.2.3 "ensure pre-insert validity": a document holds comments, one doctype and one element after it.
+function __checkDocument(parent, nodes, reference, leaving) {
+  if (!(parent instanceof Document)) return;
+  var children = __childNodesOf(parent).filter(function (child) { return leaving.indexOf(child) === -1 && nodes.indexOf(child) === -1; });
+  var place = reference ? children.indexOf(reference) : -1;
+  children.splice(place === -1 ? children.length : place, 0, ...nodes);
+  var types = children.map(function (child) { return child.nodeType; }).filter(function (type) { return type !== 8; });
+  if (!/^(10)?,?1?$/.test(types.join())) throw __domException("HierarchyRequestError", "The document cannot hold the node there.");
+}
+
 function __insertNodes(parent, nodes, reference) {
+  __checkDocument(parent, nodes, reference, []);
   nodes.forEach(__adoption.adopt);
   __nodes.pin(parent);
   nodes.forEach(function (node) { __nodes.pin(node); });
@@ -77,6 +90,7 @@ Node.prototype.replaceChild = function (child, old) {
   __handleOf(old);
   __checkInsertion(this, nodes, old);
   var next = __staying(old.nextSibling, nodes);
+  __checkDocument(this, nodes, next, [old]);
   if (nodes.indexOf(old) === -1) {
     __mutations.willReplace(this, old);
     this.removeChild(old);
@@ -111,6 +125,7 @@ var __parentMembers = {
   replaceChildren: function replaceChildren() {
     var nodes = __nodesToInsert(arguments);
     __checkInsertion(this, nodes, null);
+    __checkDocument(this, nodes, null, __childNodesOf(this));
     nodes.forEach(__adoption.adopt);
     __nodes.pin(this);
     nodes.forEach(function (node) { __nodes.pin(node); });
@@ -121,16 +136,6 @@ var __parentMembers = {
 
 Object.keys(__parentMembers).forEach(function (name) {
   __defineOn([Element, DocumentFragment], name, { writable: true, value: __parentMembers[name] });
-});
-
-["append", "prepend"].forEach(function (name) {
-  __defineOn([Document], name, {
-    writable: true,
-    value: function () {
-      __needDocument(this);
-      __nodesToInsert(arguments).forEach(__refuseInDocument, this);
-    },
-  });
 });
 
 // MARK: - Markup
@@ -174,6 +179,7 @@ var __childMembers = {
     var nodes = __nodesToInsert(arguments);
     __checkInsertion(parent, nodes, null);
     var next = __staying(this.nextSibling, nodes);
+    __checkDocument(parent, nodes, next, [this]);
     if (nodes.indexOf(this) === -1) {
       __mutations.willReplace(parent, this);
       parent.removeChild(this);
@@ -188,5 +194,5 @@ var __childMembers = {
 };
 
 Object.keys(__childMembers).forEach(function (name) {
-  __defineOn([Element, CharacterData], name, { writable: true, value: __childMembers[name] });
+  __defineOn([Element, CharacterData, DocumentType], name, { writable: true, value: __childMembers[name] });
 });

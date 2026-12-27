@@ -71,6 +71,7 @@ let package = Package(
                 .process("Resources/css-style.js"),
                 .process("Resources/node-tree.js"),
                 .process("Resources/character-data.js"),
+                .process("Resources/documents.js"),
                 .process("Resources/attributes.js"),
                 .process("Resources/forms.js"),
                 .process("Resources/traversal.js"),

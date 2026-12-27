@@ -261,7 +261,7 @@ Object.defineProperty(window, "closed", {
 });
 
 // HTML §7.2.2 "defaultView"
-__defineOnDocument("defaultView", function () { return window.closed ? null : window; });
+__defineOnDocument("defaultView", function () { return window.closed ? null : window; }, __nothing);
 
 // HTML §7.2.2.4: a page of another origin does not get the element that holds it.
 Object.defineProperty(window, "frameElement", {

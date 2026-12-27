@@ -3,7 +3,7 @@
 // HTML §3.2.7
 __defineOn([HTMLElement], "innerText", {
   get: function () {
-    if (!this.isConnected || getComputedStyle(this).display === "none") return this.textContent;
+    if (this.getRootNode({ composed: true }) !== __document || getComputedStyle(this).display === "none") return this.textContent;
     var pieces = [];
     __childNodesOf(this).forEach(function (child) { __renderedText(child, this, pieces); }, this);
     return __joinRendered(pieces);

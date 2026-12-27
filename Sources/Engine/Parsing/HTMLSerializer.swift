@@ -5,12 +5,13 @@
 enum HTMLSerializer {
     static func markup(of node: DOMRef) -> String {
         if let text: DOMTextData = node.dom.text(node.id) {
-            let isRaw: Bool = node.parent?.element.map({ HTMLParser.rawTextTags.contains($0.tag) }) ?? false
+            let isRaw: Bool = node.parent.map({ $0.dom.holdsRawText($0.id) }) ?? false
             return isRaw ? text.text : escaped(text.text, inAttribute: false)
         }
         if let comment: DOMCommentData = node.dom.comment(node.id) {
             return "<!--\(comment.data)-->"
         }
+        if let doctype: DOMDoctypeData = node.dom.doctype(node.id) { return "<!DOCTYPE \(doctype.name)>" }
         guard let element: ElementData = node.dom.element(node.id) else { return inner(of: node) }
         let attributes: String = element.list.names
             .map({ " \($0)=\"\(escaped(element.attributes[$0] ?? "", inAttribute: true))\"" })
