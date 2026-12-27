@@ -159,8 +159,8 @@ func emitInput(_ node: PaintNode, input: PaintInput, into items: inout [DisplayO
         ))
         if input.isChecked {
             let font: BrowserFont = node.surface.font
-            let x: CGFloat = node.geometry.frame.left
-            let y: CGFloat = node.geometry.frame.top
+            let x: CGFloat = (node.geometry.frame.left + node.geometry.frame.right - font.measure("X")) / 2
+            let y: CGFloat = (node.geometry.frame.top + node.geometry.frame.bottom - font.linespace) / 2
             items.append(.text(
                 text: "X",
                 font: font,
@@ -178,7 +178,7 @@ func emitInput(_ node: PaintNode, input: PaintInput, into items: inout [DisplayO
 
     let font: BrowserFont = node.surface.font
     let x: CGFloat = node.geometry.frame.left
-    let y: CGFloat = node.geometry.frame.top
+    let y: CGFloat = (node.geometry.frame.top + node.geometry.frame.bottom - font.linespace) / 2
     items.append(.text(
         text: input.text,
         font: font,
@@ -194,7 +194,7 @@ func emitInput(_ node: PaintNode, input: PaintInput, into items: inout [DisplayO
     if node.surface.state.isFocused {
         items.append(drawCursor(
             origin: Point(x: x, y: y),
-            height: node.geometry.frame.bottom - y,
+            height: font.linespace,
             offset: font.measure(input.text)
         ))
     }

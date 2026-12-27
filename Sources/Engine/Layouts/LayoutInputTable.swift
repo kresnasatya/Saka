@@ -248,6 +248,7 @@ enum LayoutInputTable {
             return embedWidthInputs(id, dom: dom, data: data) + containerWidths(of: id, data: data, in: tree)
         case .height:
             var keys: [FieldKey] = embedHeightInputs(id, dom: dom, data: data)
+            if case .input = data { keys += containerWidths(of: id, data: data, in: tree) }
             if case .button = data {
                 keys += tree.children(of: id).map({ .layout($0, .height) })
             }
@@ -288,7 +289,7 @@ enum LayoutInputTable {
                 .style(dom, .height),
             ] + sizedByAttributeKeys(dom)
         case .input:
-            return [.layout(id, .font), .layout(id, .zoom)]
+            return inputSizeKeys(id, dom)
         case .button:
             return [.layout(id, .font), .layout(id, .zoom)] + boxEdgeKeys(dom)
         case .iframe:
@@ -314,7 +315,7 @@ enum LayoutInputTable {
                 .style(dom, .height),
             ] + sizedByAttributeKeys(dom)
         case .input:
-            return [.layout(id, .font)]
+            return inputSizeKeys(id, dom)
         case .button:
             return [.layout(id, .font)]
         case .iframe:
@@ -332,6 +333,15 @@ enum LayoutInputTable {
 
     static func boxEdgeKeys(_ dom: NodeID) -> [FieldKey] {
         return boxEdgeProperties.map({ .style(dom, $0) })
+    }
+
+    private static func inputSizeKeys(_ id: LayoutID, _ dom: NodeID) -> [FieldKey] {
+        return [.layout(id, .font), .layout(id, .zoom)] + embedSizeKeys(dom)
+    }
+
+    static func embedSizeKeys(_ dom: NodeID) -> [FieldKey] {
+        let keys: [FieldKey] = [.style(dom, .width), .style(dom, .height), .style(dom, .maxWidth), .style(dom, .aspectRatio)]
+        return keys + sizedByAttributeKeys(dom)
     }
 
     private static func sizedByAttributeKeys(_ dom: NodeID) -> [FieldKey] {

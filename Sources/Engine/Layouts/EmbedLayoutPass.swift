@@ -114,13 +114,11 @@ extension LayoutTree {
         setDirtyDescendants(false, at: id)
         layoutEmbedCommon(id)
         guard sizeDirty else { return }
-        let isCheckbox: Bool = domView(id).element?.attributes["type"] == "checkbox"
-        if isCheckbox {
-            setField(.width, font(id).linespace, for: id)
-        } else {
-            setField(.width, inputWidthPx * zoom(id), for: id)
-        }
-        setField(.height, font(id).linespace, for: id)
+        guard let element: LayoutElementView = domView(id).element else { return }
+        let isInButton: Bool = parentID(of: id).flatMap({ parentID(of: $0) }).map({ isEmbed($0) }) ?? false
+        let size: Size = inputUsedSize(element, containingWidth: isInButton ? nil : embedContainingWidth(id), zoom: zoom(id), edges: embedEdges(id))
+        setField(.width, size.width, for: id)
+        setField(.height, size.height, for: id)
         embedSetAscentFromHeight(id)
     }
 
@@ -216,9 +214,9 @@ extension LayoutTree {
     }
 
     private func appendButtonInput(_ el: LayoutElementView, zoom: CGFloat, to pieces: inout [ButtonLabelPiece]) {
-        let isCheckbox: Bool = el.attributes["type"] == "checkbox"
-        let content: CGFloat = isCheckbox ? fontFor(el.id, zoom: zoom).linespace : inputWidthPx * zoom
-        let edges: EdgeInsets = el.style.computed.box.paddingAndBorder.scaled(by: zoom)
+        let box: BoxStyle = el.style.computed.box
+        let edges: EdgeInsets = box.paddingAndBorder.scaled(by: zoom)
+        let content: CGFloat = inputUsedSize(el, containingWidth: nil, zoom: zoom * (box.zoom ?? 1), edges: edges).width
         let piece: ButtonLabelPiece = ButtonLabelPiece(
             kind: .input,
             dom: el.id,
@@ -357,6 +355,13 @@ extension EmbedMetrics {
         guard attributes[attribute] != nil else { return size }
         return style.box.size.boxSizing.contentSize(specified: size, paddingAndBorder: paddingAndBorder)
     }
+
+    var withoutPercentages: EmbedMetrics {
+        var style: ComputedStyle = style
+        if style.box.size.width?.fixed == nil { style.box.size.width = nil }
+        if style.box.size.constraints.maxWidth?.fixed == nil { style.box.size.constraints.maxWidth = nil }
+        return EmbedMetrics(image: image, style: style, attributes: attributes)
+    }
 }
 
 extension LayoutTree {
@@ -388,6 +393,21 @@ extension LayoutTree {
         return parent
     }
 
+    // CSS Sizing 3 §5.2.1: a percentage counts as auto while the width it refers to is found from
+    // the content. Saka does this for every input in a button.
+    private func inputUsedSize(_ element: LayoutElementView, containingWidth: CGFloat?, zoom: CGFloat, edges: EdgeInsets) -> Size {
+        let line: CGFloat = fontFor(element.ref.id, zoom: zoom).linespace
+        let isCheckbox: Bool = element.attributes["type"] == "checkbox"
+        let metrics: EmbedMetrics = EmbedMetrics(element)
+        let sizing: ReplacedSizing = ReplacedSizing(
+            metrics: containingWidth == nil ? metrics.withoutPercentages : metrics,
+            containingWidth: containingWidth ?? 0,
+            zoom: zoom,
+            edges: edges
+        )
+        return sizing.usedSize(insteadOf: (width: isCheckbox ? line : inputWidthPx * zoom, height: line))
+    }
+
     func embedLineWidth(_ node: LayoutElementView, available: CGFloat, zoom: CGFloat) -> CGFloat {
         let metrics: EmbedMetrics = EmbedMetrics(node)
         let edges: EdgeInsets = metrics.style.box.paddingAndBorder.scaled(by: zoom)
@@ -398,9 +418,7 @@ extension LayoutTree {
             let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containingWidth: available, zoom: ownZoom, edges: edges)
             return sizing.usedSize.width + edges.horizontal
         case "input":
-            content = node.attributes["type"] == "checkbox"
-                ? fontFor(node.ref.id, zoom: ownZoom).linespace
-                : inputWidthPx * ownZoom
+            return inputUsedSize(node, containingWidth: available, zoom: ownZoom, edges: edges).width + edges.horizontal
         case "button":
             content = ButtonLabelPiece.shrinkToFit(
                 buttonLabelPieces(node.ref, zoom: ownZoom),
@@ -436,7 +454,8 @@ extension LayoutTree {
             ).usedSize
             return InlineExtent(ascent: max(size.height, font.linespace) + edges.vertical, descent: 0)
         case "input":
-            return InlineExtent(ascent: font.linespace + edges.vertical, descent: 0)
+            let size: Size = inputUsedSize(node, containingWidth: containingWidth, zoom: embedZoom, edges: edges)
+            return InlineExtent(ascent: size.height + edges.vertical, descent: 0)
         case "button":
             return InlineExtent(ascent: font.ascent + edges.top, descent: font.descent + edges.bottom)
         case "iframe":

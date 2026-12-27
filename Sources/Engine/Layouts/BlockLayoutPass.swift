@@ -80,15 +80,13 @@ extension LayoutTree {
             inputs.append(.style(owner.id, .whiteSpace))
             inputs.append(contentsOf: fontInputs(for: leaf.id, in: self.inputs))
             if let el = leaf.element {
-                inputs.append(.style(el.ref.id, .aspectRatio))
-                inputs.append(.style(el.ref.id, .maxWidth))
-                inputs.append(.style(el.ref.id, .width))
-                inputs.append(.style(el.ref.id, .height))
-                inputs.append(.style(el.ref.id, .boxSizing))
+                inputs.append(contentsOf: LayoutInputTable.embedSizeKeys(el.ref.id))
                 inputs.append(.style(el.ref.id, .display))
                 inputs.append(.style(el.ref.id, .float))
                 inputs.append(.style(el.ref.id, .position))
-                inputs.append(contentsOf: LayoutInputTable.boxEdgeKeys(el.ref.id))
+                if el.tag == "button" {
+                    for input in inputsInside(el.ref.id) { inputs.append(contentsOf: LayoutInputTable.embedSizeKeys(input)) }
+                }
             }
             var ancestor: LayoutDOMView? = leaf.parent
             while let node = ancestor, node.style.computed.layout.display == .inline {
@@ -105,6 +103,16 @@ extension LayoutTree {
             inputs.append(.style(node, .display))
         }
         return inputs
+    }
+
+    private func inputsInside(_ button: NodeID) -> [NodeID] {
+        var found: [NodeID] = []
+        var pending: [NodeID] = inputs.allChildren(button)
+        while let node: NodeID = pending.popLast() {
+            if inputs.tag(node) == "input" { found.append(node) }
+            pending.append(contentsOf: inputs.allChildren(node))
+        }
+        return found
     }
 
     private func inlineLeaves(_ id: LayoutID) -> [LayoutDOMView] {

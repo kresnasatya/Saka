@@ -79,7 +79,7 @@ struct BlockLevelReplacedTests {
 
     @Test(arguments: ["display: block", "float: left", "position: absolute"])
     func aPercentageIsTakenOnce(css: String) throws {
-        for html: String in [#"<img id="x" width="50%" height="40">"#] {
+        for html: String in [#"<img id="x" width="50%" height="40">"#, #"<input id="x" style="width: 50%">"#] {
             #expect(try size(page(html, css)).width == 300, "\(html)")
         }
     }
