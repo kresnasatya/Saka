@@ -93,14 +93,17 @@ class Frame {
 
     func attachShadow(to host: NodeID, mode: DOMFragmentData.Mode) -> NodeID? {
         guard let root: NodeID = dom.attachShadow(to: host, mode: mode) else { return nil }
-        if !state.document.sheets.index.shadows.isUsed {
-            state.document.sheets.index.shadows.isUsed = true
-            state.document.sheets.index.list.rulesRevision += 1
-        }
+        noteShadowTree()
         LayoutInvalidation.childrenChanged(dom.ref(host))
         markStructureChanged()
         setNeedsStyleSubtree(dom.ref(host))
         return root
+    }
+
+    func noteShadowTree() {
+        guard !state.document.sheets.index.shadows.isUsed else { return }
+        state.document.sheets.index.shadows.isUsed = true
+        state.document.sheets.index.list.rulesRevision += 1
     }
 
     func mergeKeyframes(_ newFrames: [String: [Keyframe]]) {

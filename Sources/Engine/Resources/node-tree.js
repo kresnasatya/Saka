@@ -10,7 +10,10 @@
 Node.prototype.contains = function contains(other) {
   __needArguments(arguments, 1);
   if (other === null || other === undefined) return false;
-  if (!(other instanceof Node)) throw new TypeError("Not a node");
+  if (!(other instanceof Node)) {
+    __adoption.neededOwner(other);
+    return false;
+  }
   if (this === __document) return other.getRootNode() === __document;
   if (other === __document) return false;
   for (var handle = other.handle; handle !== -1; handle = _getParent(handle)) if (handle === this.handle) return true;
@@ -82,13 +85,6 @@ Node.prototype.cloneNode = function cloneNode(deep) {
   if (this === __document) throw __domException("NotSupportedError", "Saka cannot make another document yet.");
   if (this instanceof ShadowRoot) throw __domException("NotSupportedError", "A shadow root cannot be copied.");
   return __nodes.get(_cloneNode(this.handle, !!deep));
-};
-
-// DOM §4.5
-Document.prototype.importNode = function importNode(node, deep) {
-  __needDocument(this);
-  __handleOf(node);
-  return node.cloneNode(deep !== null && typeof deep === "object" ? !deep.selfOnly : deep);
 };
 
 // MARK: - Points and focus

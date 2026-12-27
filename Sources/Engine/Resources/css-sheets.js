@@ -361,7 +361,7 @@ var __sheets = (function () {
     var sheet = Object.create(CSSStyleSheet.prototype);
     var own = {
       element: element, isDisabled: false,
-      record: __cssRules.sheet(source, function () { if (of(element) === sheet) _noteSheetEdit(element.handle); }),
+      record: __cssRules.sheet(source, function () { if (of(element) === sheet) _noteSheetEdit(__adoption.handleHere(element)); }),
       owner: function () { return of(element) === sheet ? element : null; },
     };
     own.record.object = sheet;
@@ -373,7 +373,7 @@ var __sheets = (function () {
   function of(element) {
     var version = _stylesheetVersion(), known = byElement.get(element);
     if (known && known.version === version) return known.sheet;
-    var source = _stylesheetSource(element.handle);
+    var source = _stylesheetSource(__adoption.handleHere(element));
     if (!known || known.source !== source) known = { source: source, sheet: source === undefined ? null : make(element, source) };
     known.version = version;
     byElement.set(element, known);

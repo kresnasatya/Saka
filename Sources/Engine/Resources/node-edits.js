@@ -4,17 +4,17 @@
 function __nodesToInsert(items) {
   var nodes = [];
   Array.prototype.forEach.call(items, function (item) {
-    if (!(item instanceof Node) && !(Object(item) === item && "handle" in item)) item = new Text(String(item));
+    if (!(item instanceof Node) && !__adoption.ownerOf(item)) item = new Text(String(item));
     nodes = nodes.concat(__insertedNodes(item));
   });
   return nodes;
 }
 
 function __insertedNodes(node) {
-  __handleOf(node);
-  if (!(node instanceof DocumentFragment)) return [node];
-  if (node instanceof ShadowRoot) throw __domException("HierarchyRequestError", "A shadow root cannot be moved.");
-  return __childNodesOf(node);
+  var owner = __adoption.neededOwner(node);
+  if (owner._nodeType(node.handle) !== 11) return [node];
+  if (__adoption.isShadowRoot(node, owner)) throw __domException("HierarchyRequestError", "A shadow root cannot be moved.");
+  return owner.__childNodesOf(node);
 }
 
 function __handles(nodes) {
@@ -27,6 +27,7 @@ function __checkEdit(outcome) {
 }
 
 function __insertNodes(parent, nodes, reference) {
+  nodes.forEach(__adoption.adopt);
   __nodes.pin(parent);
   nodes.forEach(function (node) { __nodes.pin(node); });
   __noteLeaving(null, nodes);
@@ -34,7 +35,8 @@ function __insertNodes(parent, nodes, reference) {
 }
 
 function __checkInsertion(parent, nodes, reference) {
-  __checkEdit(_checkInsertion(parent.handle, __handles(nodes), reference ? reference.handle : -1));
+  var own = nodes.filter(function (node) { return node instanceof Node; });
+  __checkEdit(_checkInsertion(parent.handle, __handles(own), reference ? reference.handle : -1));
 }
 
 // The first node from here on that is not going to move.
@@ -105,9 +107,10 @@ var __parentMembers = {
 
   replaceChildren: function replaceChildren() {
     var nodes = __nodesToInsert(arguments);
+    __checkInsertion(this, nodes, null);
+    nodes.forEach(__adoption.adopt);
     __nodes.pin(this);
     nodes.forEach(function (node) { __nodes.pin(node); });
-    __checkInsertion(this, nodes, null);
     __noteLeaving(this, nodes);
     __checkEdit(_replaceChildren(this.handle, __handles(nodes), -1));
   },

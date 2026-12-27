@@ -24,6 +24,16 @@ var __attrs = (function () {
   return {
     state: state,
     make: make,
+    nodesOf: function (element) { return elements.get(element); },
+    adopt: function (element, source) {
+      var nodes = source.nodesOf(element);
+      if (!nodes) return;
+      elements.set(element, nodes);
+      nodes.forEach(function (attr) {
+        states.set(attr, source.state(attr));
+        Object.setPrototypeOf(attr, Attr.prototype);
+      });
+    },
     get: function (element, name) {
       if (!element.hasAttribute(name)) return null;
       var nodes = known(element);
@@ -88,7 +98,7 @@ Document.prototype.createAttribute = function createAttribute(name) {
 };
 
 function __attributeNames(element) {
-  var text = _attributeNameText(element.handle);
+  var owner = __adoption.ownerOf(element), text = owner && owner._attributeNameText(element.handle);
   return text ? text.split("\n") : [];
 }
 

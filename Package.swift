@@ -56,6 +56,7 @@ let package = Package(
                 .process("Resources/node-lists.js"),
                 .process("Resources/runtime.js"),
                 .process("Resources/node-edits.js"),
+                .process("Resources/adoption.js"),
                 .process("Resources/shadow-root.js"),
                 .process("Resources/geometry.js"),
                 .process("Resources/page-geometry.js"),

@@ -65,13 +65,16 @@ struct WindowAccessTests {
         }
     }
 
-    @Test(arguments: ["body.appendChild(own)", "body.insertBefore(own, body.firstChild)", "body.insertBefore(body.firstChild, own)", "body.replaceChildren(own)", "body.removeChild(own)"])
-    func anElementOfAnotherDocumentIsRefusedInsteadOfMixedUp(code: String) async throws {
+    @Test(arguments: [
+        ("body.appendChild(own)", "NotSupportedError"), ("body.insertBefore(own, body.firstChild)", "NotSupportedError"), ("body.replaceChildren(own)", "NotSupportedError"),
+        ("body.insertBefore(body.firstChild, own)", "NotFoundError"), ("body.removeChild(own)", "NotFoundError"),
+    ])
+    func theBoxOfAFrameIsRefusedInsideItInsteadOfMixedUp(code: String, expected: String) async throws {
         try await IframePage.open(.sameOrigin) { page in
             #expect(page.outer.evaluate("""
                 var body = f.contentDocument.body, before = body.innerHTML, own = document.getElementById('box');
                 nameOf(function () { \(code); }) + (body.innerHTML === before) + (own.parentNode === document.body)
-            """) == "NotSupportedErrortruetrue")
+            """) == expected + "truetrue")
         }
     }
 

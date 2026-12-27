@@ -149,13 +149,9 @@ Element.prototype.getAttribute = function (attr) {
   return value === undefined ? null : value;
 };
 
-// DOM §4.5 "adopt": Saka cannot move a node between documents yet. A number means another node in
-// another document, so a node from there is refused.
 function __handleOf(node) {
   if (node instanceof Node) return node.handle;
-  if (node && typeof node === "object" && "handle" in node) {
-    throw __domException("NotSupportedError", "Saka cannot move a node to another document yet.");
-  }
+  if (__adoption.ownerOf(node)) throw __domException("NotFoundError", "The node is in another document.");
   throw new TypeError("The argument is not a Node");
 }
 
@@ -163,7 +159,7 @@ Element.prototype.getElementsByTagName = function (name) {
   var element = this;
   name = String(name);
   __handleOf(element);
-  return __nodeLists.elements(function () { return _getElementsByTagName(element.handle, name); });
+  return __nodeLists.elements(function () { return _getElementsByTagName(__adoption.handleHere(element), name); });
 };
 
 Element.prototype.setAttribute = function (attr, value) {
@@ -208,7 +204,8 @@ __defineOn(__pageElements, "dataset", {
         element.removeAttribute(__dataAttribute(name));
       },
       names: function () {
-        var attrs = Object.keys(_attributes(element.handle)).filter(function (attr) {
+        var owner = __adoption.ownerOf(element);
+        var attrs = Object.keys(owner ? owner._attributes(element.handle) : {}).filter(function (attr) {
           return /^data-[^A-Z]*$/.test(attr);
         });
         return attrs.map(function (attr) {
@@ -305,7 +302,7 @@ __defineOn([Element, DocumentFragment], "children", {
     var node = this;
     __handleOf(node);
     return __nodeLists.ownedBy(node, "children", function () {
-      return __nodeLists.elements(function () { return _children(node.handle); });
+      return __nodeLists.elements(function () { return _children(__adoption.handleHere(node)); });
     });
   },
 });
@@ -321,7 +318,7 @@ __defineOn([Node], "childNodes", {
     var node = this;
     __handleOf(node);
     return __nodeLists.ownedBy(node, "childNodes", function () {
-      return __nodeLists.nodes(function () { return _childNodes(node.handle); });
+      return __nodeLists.nodes(function () { return _childNodes(__adoption.handleHere(node)); });
     });
   },
 });

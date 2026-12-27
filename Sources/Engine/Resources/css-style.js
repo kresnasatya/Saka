@@ -110,10 +110,15 @@ __defineOn(__pageElements, "style", {
   get: function () {
     var element = this, handle = this.handle;
     if (!__inlineStyles.has(element)) {
-      __inlineStyles.set(element, __textStyle(function () { return _getAttribute(element.handle, "style") || ""; }, function (text, name, value, priority) {
-        __nodes.pin(element);
-        if (name === undefined) _setAttribute(element.handle, "style", text);
-        else _setInlineStyle(element.handle, name, value, priority === "important");
+      __inlineStyles.set(element, __textStyle(function () {
+        var owner = __adoption.ownerOf(element);
+        return owner && owner._getAttribute(element.handle, "style") || "";
+      }, function (text, name, value, priority) {
+        var owner = __adoption.ownerOf(element);
+        if (!owner) return;
+        owner.__nodes.pin(element);
+        if (name === undefined) owner._setAttribute(element.handle, "style", text);
+        else owner._setInlineStyle(element.handle, name, value, priority === "important");
       }));
     }
     return handle === undefined ? undefined : __inlineStyles.get(element);
@@ -140,7 +145,7 @@ function getComputedStyle(element, pseudo) {
   var handle = element.handle;
   var isEmpty = pseudo !== undefined && pseudo !== null && String(pseudo)[0] === ":";
   return __styles.make({
-    read: function (name) { return isEmpty ? "" : _computedStyle(element.handle, name); },
+    read: function (name) { return isEmpty ? "" : _computedStyle(__adoption.handleHere(element), name); },
     priority: function () { return ""; },
     names: function () { return isEmpty || _computedStyle(handle, "display") === "" ? [] : __splitNames(_computedStyleNames()); },
     text: function () { return ""; },

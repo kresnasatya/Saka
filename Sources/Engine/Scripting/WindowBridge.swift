@@ -88,6 +88,16 @@ final class WindowBridge {
             })
         })
 
+        engine.define("_adoptNode", {
+            [self] (id: Int, handle: Int) -> [Int] in
+            MainActor.assumeIsolated({
+                guard let target: Frame = frame(), let source: Frame = window(id), source !== target, source.origin.isSameOrigin(as: target.origin),
+                    let node: UInt32 = UInt32(exactly: handle)
+                else { return [] }
+                return target.adopt(NodeID(raw: node), from: source).flatMap({ [Int($0.old.raw), Int($0.new.raw)] })
+            })
+        })
+
         engine.define("_frameElement", {
             [self] () -> Int in
             MainActor.assumeIsolated({ frame()?.links.element.map({ Int($0.raw) }) ?? -1 })

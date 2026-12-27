@@ -15,7 +15,11 @@ var __nodes = (function () {
   var trees = new WeakMap();
 
   function make(handle, kind) {
-    var node = Object.create(__prototypeOfKind(kind), { handle: { value: handle } });
+    return hold(Object.create(__prototypeOfKind(kind)), handle);
+  }
+
+  function hold(node, handle) {
+    Object.defineProperty(node, "handle", { value: handle, configurable: true });
     references.set(handle, new WeakRef(node));
     pinned.set(handle, node);
     if (references.size > limit && !isScheduled) {
@@ -42,6 +46,24 @@ var __nodes = (function () {
     },
 
     add: make,
+
+    has: function (node) {
+      if (Object(node) !== node || !Object.prototype.hasOwnProperty.call(node, "handle")) return false;
+      var reference = references.get(node.handle);
+      return reference !== undefined && reference.deref() === node;
+    },
+
+    release: function (handle) {
+      var reference = references.get(handle), node = reference && reference.deref();
+      references.delete(handle);
+      pinned.delete(handle);
+      return node;
+    },
+
+    receive: function (node, handle, prototype) {
+      Object.setPrototypeOf(node, prototype);
+      hold(node, handle);
+    },
 
     pin: function (node) {
       var tree = trees.get(node);

@@ -160,7 +160,7 @@ function __isTreeNode(value) {
 // DOM §4.2.3 "ensure pre-insert validity": a document has one root element and no text.
 function __refuseInDocument(node) {
   __needDocument(this);
-  __handleOf(node);
+  __adoption.neededOwner(node);
   if (node.nodeType === 8) throw __domException("NotSupportedError", "Saka cannot keep a comment outside the root element yet.");
   throw __domException("HierarchyRequestError", "The document already has its root element.");
 }
