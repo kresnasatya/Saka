@@ -125,7 +125,7 @@ struct ShadowTreeStyleTests {
         let page: LayoutTestPage = Self.page(inside: "<style>div:has(b) { color: green; }</style><div id=inside><b>x</b></div>", ownRules: "div:has(b) { height: 77px; }")
         #expect(try Self.color(of: "inside", in: page) == "green")
         #expect(try Self.color(of: "host", in: page) == "black")
-        #expect(try Self.style(of: "host", in: page).box.size.height != 77)
+        #expect(try Self.style(of: "host", in: page).box.size.height != .px(77))
     }
 
     // MARK: - Helpers

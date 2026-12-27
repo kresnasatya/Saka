@@ -137,6 +137,10 @@ struct LayoutInputs {
         }
     }
 
+    func hasTransform(_ id: NodeID) -> Bool {
+        return style(id).visual.effects.translation != nil
+    }
+
     // CSS 2.1 §9.3: floats and absolutely positioned boxes are out of the flow.
     func isOutOfFlow(_ id: NodeID) -> Bool {
         return isFloat(id) || isAbsolute(id)

@@ -96,7 +96,7 @@ enum ComputedStyleParser {
 
         // MARK: - Box
         style.box.size.width = units.length(take("width"))
-        style.box.size.height = units.length(take("height"))?.fixed
+        style.box.size.height = units.length(take("height"))
         style.box.size.boxSizing = BoxSizing(css: take("box-sizing"))
         style.box.size.constraints.maxWidth = units.length(take("max-width"))
         style.box.size.constraints.aspectRatio = AspectRatio(css: take("aspect-ratio"))

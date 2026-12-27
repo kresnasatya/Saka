@@ -43,7 +43,7 @@ struct BackgroundLayoutTests {
             DispatchQueue.global(qos: .userInitiated).async {
                 var result: LayoutTree = box.tree
                 result.markDocumentGeometryDirty()
-                result.layoutDocument(availableWidth: 220, zoom: 1, pageZoom: 1)
+                result.layoutDocument(viewport: Size(width: 220, height: 600), zoom: 1, pageZoom: 1)
                 box.tree = result
                 continuation.resume()
             }

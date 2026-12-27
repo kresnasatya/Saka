@@ -15,7 +15,9 @@ struct BoxStyle: Hashable {
         if let width: CGFloat = size.width?.fixed {
             outer.width = .px(size.boxSizing.contentSize(specified: width * factor, paddingAndBorder: edges.horizontal) + edges.horizontal)
         }
-        outer.height = size.height.map({ size.boxSizing.contentSize(specified: $0 * factor, paddingAndBorder: edges.vertical) + edges.vertical })
+        if let height: CGFloat = size.height?.fixed {
+            outer.height = .px(size.boxSizing.contentSize(specified: height * factor, paddingAndBorder: edges.vertical) + edges.vertical)
+        }
         return outer
     }
 
@@ -45,7 +47,7 @@ struct BoxStyle: Hashable {
 extension BoxStyle {
     struct Size: Hashable {
         var width: Length?
-        var height: CGFloat?
+        var height: Length?
         var boxSizing: BoxSizing
         var constraints: Constraints
 

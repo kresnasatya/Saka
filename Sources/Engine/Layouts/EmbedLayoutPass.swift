@@ -86,7 +86,7 @@ extension LayoutTree {
         guard let el = domView(id).element else { return }
         let size: Size = ReplacedSizing(
             metrics: EmbedMetrics(el),
-            containingWidth: embedContainingWidth(id),
+            containing: embedContainingSize(id),
             zoom: zoom(id),
             edges: embedEdges(id)
         ).usedSize
@@ -116,7 +116,7 @@ extension LayoutTree {
         guard sizeDirty else { return }
         guard let element: LayoutElementView = domView(id).element else { return }
         let isInButton: Bool = parentID(of: id).flatMap({ parentID(of: $0) }).map({ isEmbed($0) }) ?? false
-        let size: Size = inputUsedSize(element, containingWidth: isInButton ? nil : embedContainingWidth(id), zoom: zoom(id), edges: embedEdges(id))
+        let size: Size = inputUsedSize(element, containing: isInButton ? nil : embedContainingSize(id), zoom: zoom(id), edges: embedEdges(id))
         setField(.width, size.width, for: id)
         setField(.height, size.height, for: id)
         embedSetAscentFromHeight(id)
@@ -143,7 +143,7 @@ extension LayoutTree {
         guard contentDirty else { return }
 
         let pieces: [ButtonLabelPiece] = buttonLabelPieces(domView(id), zoom: zoom(id))
-        let available: CGFloat = embedContainingWidth(id) - embedEdges(id).horizontal
+        let available: CGFloat = embedContainingSize(id).width - embedEdges(id).horizontal
         setField(.width, ButtonLabelPiece.shrinkToFit(pieces, available: available), for: id)
 
         setChildrenField([], of: id)
@@ -216,7 +216,7 @@ extension LayoutTree {
     private func appendButtonInput(_ el: LayoutElementView, zoom: CGFloat, to pieces: inout [ButtonLabelPiece]) {
         let box: BoxStyle = el.style.computed.box
         let edges: EdgeInsets = box.paddingAndBorder.scaled(by: zoom)
-        let content: CGFloat = inputUsedSize(el, containingWidth: nil, zoom: zoom * (box.zoom ?? 1), edges: edges).width
+        let content: CGFloat = inputUsedSize(el, containing: nil, zoom: zoom * (box.zoom ?? 1), edges: edges).width
         let piece: ButtonLabelPiece = ButtonLabelPiece(
             kind: .input,
             dom: el.id,
@@ -291,7 +291,7 @@ extension LayoutTree {
         let metrics: EmbedMetrics = EmbedMetrics(el)
         let size: Size = iframeUsedSize(ReplacedSizing(
             metrics: metrics,
-            containingWidth: embedContainingWidth(id),
+            containing: embedContainingSize(id),
             zoom: zoom(id),
             edges: embedEdges(id)
         ))
@@ -383,15 +383,17 @@ extension LayoutTree {
 
     /// CSS 2.1 §10.1: percentages resolve against the containing block, the content edge of
     /// the block that owns the line, not the line, which floats may shorten.
-    private func embedContainingWidth(_ id: LayoutID) -> CGFloat {
-        guard let line: LayoutID = parentID(of: id) else { return 0 }
-        return containingWidth(inside: parentID(of: line) ?? line)
+    private func embedContainingSize(_ id: LayoutID) -> ContainingSize {
+        guard let line: LayoutID = parentID(of: id) else { return ContainingSize(width: 0, height: nil) }
+        return containingSize(inside: parentID(of: line) ?? line)
     }
 
-    func containingWidth(inside block: LayoutID) -> CGFloat {
-        guard holdsReplacedElement(block), isOutOfFlow(block) else { return width(embedContainer(in: block)) }
+    func containingSize(inside block: LayoutID) -> ContainingSize {
+        guard holdsReplacedElement(block), isOutOfFlow(block) else {
+            return ContainingSize(width: width(embedContainer(in: block)), height: nil)
+        }
         let box: Rect = containingBox(of: block)
-        return box.right - box.left
+        return ContainingSize(width: box.right - box.left, height: box.bottom - box.top)
     }
 
     func embedContainer(in block: LayoutID) -> LayoutID {
@@ -401,37 +403,37 @@ extension LayoutTree {
 
     // CSS Sizing 3 §5.2.1: a percentage counts as auto while the width it refers to is found from
     // the content. Saka does this for every input in a button.
-    private func inputUsedSize(_ element: LayoutElementView, containingWidth: CGFloat?, zoom: CGFloat, edges: EdgeInsets) -> Size {
+    private func inputUsedSize(_ element: LayoutElementView, containing: ContainingSize?, zoom: CGFloat, edges: EdgeInsets) -> Size {
         let line: CGFloat = fontFor(element.ref.id, zoom: zoom).linespace
         let isCheckbox: Bool = element.attributes["type"] == "checkbox"
         let metrics: EmbedMetrics = EmbedMetrics(element)
         let sizing: ReplacedSizing = ReplacedSizing(
-            metrics: containingWidth == nil ? metrics.withoutPercentages : metrics,
-            containingWidth: containingWidth ?? 0,
+            metrics: containing == nil ? metrics.withoutPercentages : metrics,
+            containing: containing ?? ContainingSize(width: 0, height: nil),
             zoom: zoom,
             edges: edges
         )
         return sizing.usedSize(insteadOf: (width: isCheckbox ? line : inputWidthPx * zoom, height: line))
     }
 
-    func embedLineWidth(_ node: LayoutElementView, available: CGFloat, zoom: CGFloat) -> CGFloat {
+    func embedLineWidth(_ node: LayoutElementView, available: ContainingSize, zoom: CGFloat) -> CGFloat {
         let metrics: EmbedMetrics = EmbedMetrics(node)
         let edges: EdgeInsets = metrics.style.box.paddingAndBorder.scaled(by: zoom)
         let ownZoom: CGFloat = zoom * (metrics.style.box.zoom ?? 1)
         let content: CGFloat
         switch node.tag {
         case "img":
-            let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containingWidth: available, zoom: ownZoom, edges: edges)
+            let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containing: available, zoom: ownZoom, edges: edges)
             return sizing.usedSize.width + edges.horizontal
         case "input":
-            return inputUsedSize(node, containingWidth: available, zoom: ownZoom, edges: edges).width + edges.horizontal
+            return inputUsedSize(node, containing: available, zoom: ownZoom, edges: edges).width + edges.horizontal
         case "button":
             content = ButtonLabelPiece.shrinkToFit(
                 buttonLabelPieces(node.ref, zoom: ownZoom),
-                available: available - edges.horizontal
+                available: available.width - edges.horizontal
             )
         case "iframe":
-            let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containingWidth: available, zoom: ownZoom, edges: edges)
+            let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containing: available, zoom: ownZoom, edges: edges)
             return iframeUsedSize(sizing).width + edges.horizontal
         case "canvas":
             content = canvasContentSize(attributes: node.attributes).width * ownZoom
@@ -449,25 +451,25 @@ extension LayoutTree {
         let edges: EdgeInsets = style.box.paddingAndBorder.scaled(by: lineZoom)
         let font: BrowserFont = fontFor(node.ref.id, zoom: embedZoom)
         let metrics: EmbedMetrics = EmbedMetrics(node)
-        let containingWidth: CGFloat = containingWidth(inside: block)
+        let containing: ContainingSize = containingSize(inside: block)
         switch node.tag {
         case "img":
             let size: Size = ReplacedSizing(
                 metrics: metrics,
-                containingWidth: containingWidth,
+                containing: containing,
                 zoom: embedZoom,
                 edges: edges
             ).usedSize
             return InlineExtent(ascent: max(size.height, font.linespace) + edges.vertical, descent: 0)
         case "input":
-            let size: Size = inputUsedSize(node, containingWidth: containingWidth, zoom: embedZoom, edges: edges)
+            let size: Size = inputUsedSize(node, containing: containing, zoom: embedZoom, edges: edges)
             return InlineExtent(ascent: size.height + edges.vertical, descent: 0)
         case "button":
             return InlineExtent(ascent: font.ascent + edges.top, descent: font.descent + edges.bottom)
         case "iframe":
             let size: Size = iframeUsedSize(ReplacedSizing(
                 metrics: metrics,
-                containingWidth: containingWidth,
+                containing: containing,
                 zoom: embedZoom,
                 edges: edges
             ))

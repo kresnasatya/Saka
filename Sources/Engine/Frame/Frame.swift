@@ -1360,7 +1360,7 @@ class Frame {
             })
             profiler.measure("layout.document", {
                 box.tree.layoutDocument(
-                    availableWidth: frameWidth,
+                    viewport: Size(width: frameWidth, height: frameHeight),
                     zoom: 1.0,
                     pageZoom: pageZoom
                 )
@@ -1693,16 +1693,16 @@ class Frame {
         viewportGeometryPending = false
         browser?.measure.stop("layout.async.start.refresh")
 
-        let width: CGFloat = frameWidth
+        let viewport: Size = Size(width: frameWidth, height: frameHeight)
         let pageZoom: CGFloat = self.pageZoom
         layoutJobKey = LayoutJobKey(
-            size: Size(width: width, height: frameHeight),
+            size: viewport,
             zoom: pageZoom,
             targetsRevision: state.layout.targets.revision
         )
         let measure: MeasureTime? = browser?.measure
         let jobFrame: Int? = measure?.frame
-        Task.detached(priority: .userInitiated) { [handoff, marksGeometry, width, pageZoom, jobID, measure, jobFrame] in
+        Task.detached(priority: .userInitiated) { [handoff, marksGeometry, viewport, pageZoom, jobID, measure, jobFrame] in
             var tree: LayoutTree = handoff.take()
             let lane: TraceLane? = measure?.beginThreadLane("browser.layout")
             profiler.reset()
@@ -1710,7 +1710,7 @@ class Frame {
                 tree.markDocumentGeometryDirty()
             }
             measure?.start("layout.async.document")
-            tree.layoutDocument(availableWidth: width, zoom: 1.0, pageZoom: pageZoom)
+            tree.layoutDocument(viewport: viewport, zoom: 1.0, pageZoom: pageZoom)
             let effects: [LayoutEffect] = tree.takeEffects()
             let removed: Set<LayoutID> = tree.needsSweep ? tree.sweepUnreachable() : []
             measure?.stop("layout.async.document")

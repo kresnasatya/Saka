@@ -102,7 +102,7 @@ struct StyleFieldsTests {
 
         style.apply(["width": "10px", "height": "5px"])
         #expect(style.computed.box.size.width == .px(10))
-        #expect(style.computed.box.size.height == 5)
+        #expect(style.computed.box.size.height == .px(5))
 
         style.apply(["width": "10px"])
         #expect(style.computed.box.size.height == nil)

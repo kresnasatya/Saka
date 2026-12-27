@@ -4,7 +4,7 @@ import Foundation
 
 struct ReplacedSizing {
     let metrics: EmbedMetrics
-    let containingWidth: CGFloat
+    let containing: ContainingSize
     let zoom: CGFloat
     let edges: EdgeInsets
 
@@ -58,13 +58,16 @@ struct ReplacedSizing {
     private func contentWidth(_ length: Length?) -> CGFloat? {
         guard let length: Length else { return nil }
         return style.boxSizing.contentSize(
-            specified: max(0, length.resolved(available: containingWidth, zoom: zoom)),
+            specified: max(0, length.resolved(available: containing.width, zoom: zoom)),
             paddingAndBorder: edges.horizontal
         )
     }
 
-    private func contentHeight(_ height: CGFloat?) -> CGFloat? {
-        guard let height: CGFloat else { return nil }
-        return style.boxSizing.contentSize(specified: max(0, height * zoom), paddingAndBorder: edges.vertical)
+    private func contentHeight(_ length: Length?) -> CGFloat? {
+        guard let length: Length, let available: CGFloat = length.percent == 0 ? 0 : containing.height else { return nil }
+        return style.boxSizing.contentSize(
+            specified: max(0, length.resolved(available: available, zoom: zoom)),
+            paddingAndBorder: edges.vertical
+        )
     }
 }

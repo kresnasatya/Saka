@@ -102,6 +102,7 @@ extension LayoutTree {
         for node in hidden {
             inputs.append(.style(node, .display))
         }
+        if holdsReplacedElement(id) { inputs += containingBoxKeys(of: id, along: [.width, .height]) }
         return inputs
     }
 
@@ -248,6 +249,10 @@ extension LayoutTree {
             .style(domID(of: id), .borderStyle),
             .style(domID(of: id), .overflow),
         ]
+        if isOutOfFlow(id) {
+            inputs += Self.absoluteHeightProperties.map({ .style(domID(of: id), $0) })
+            inputs += containingBoxKeys(of: id, along: [.height])
+        }
         let isGrid: Bool = isGridContainer(id)
         if isGrid {
             inputs += Self.gridContainerProperties.map({ .style(domID(of: id), $0) })
@@ -364,8 +369,14 @@ extension LayoutTree {
 
     mutating private func nextChild(in open: inout OpenBlocks) -> LayoutID? {
         while open.lastIsPlacingAbsolutes {
-            if let box: LayoutID = open.absolutes[open.absolutes.count - 1].popNext() { return box }
-            finishAbsoluteBoxes(open.absolutes.removeLast())
+            guard let step: AbsoluteStep = open.absolutes[open.absolutes.count - 1].popNext() else {
+                finishAbsoluteBoxes(open.absolutes.removeLast())
+                continue
+            }
+            switch step {
+            case .place(let box): return box
+            case .settle(let box): if movesToBottomEdge(box) { return box }
+            }
         }
         if open.lastIsPlacingLines {
             if let float: LayoutID = nextInlineFloat(&open.lines[open.lines.count - 1]) { return float }
@@ -580,13 +591,25 @@ extension LayoutTree {
     }
 
     func specifiedHeight(_ id: LayoutID) -> CGFloat? {
+        return specifiedHeight(id, zoom: zoom(id))
+    }
+
+    // CSS 2.1 §10.5: a percentage is of the height of the containing block. Saka knows that height
+    // for absolutely positioned boxes only, and takes auto for the others.
+    func specifiedHeight(_ id: LayoutID, zoom: CGFloat) -> CGFloat? {
         guard !isAnonymousRun(id) else { return nil }
         let size: BoxStyle.Size = holdsReplacedElement(id) ? sizeAround(domID(of: id)) : domView(id).style.computed.box.size
-        guard let height: CGFloat = size.height else { return nil }
+        guard let height: Length = size.height, height.percent == 0 || isOutOfFlow(id) else { return nil }
+        let available: CGFloat = height.percent == 0 ? 0 : containingBox(of: id).height
         return size.boxSizing.contentSize(
-            specified: height * zoom(id),
-            paddingAndBorder: paddingVertical(id) + borderWidths(id).vertical
+            specified: max(0, height.resolved(available: available, zoom: zoom)),
+            paddingAndBorder: edgesInside(id, zoom: zoom).vertical
         )
+    }
+
+    func edgesInside(_ id: LayoutID, zoom: CGFloat) -> EdgeInsets {
+        guard !hasExtraNodes(id), !holdsReplacedElement(id) else { return .zero }
+        return domView(id).style.computed.box.paddingAndBorder.scaled(by: zoom)
     }
 
     private func countWidthChange(from old: GeometryFields, widthWasUsed: Bool, at id: LayoutID) {
@@ -1910,7 +1933,7 @@ extension LayoutTree {
 
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: containingWidth(inside: id), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -1937,7 +1960,7 @@ extension LayoutTree {
     ) {
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: containingWidth(inside: id), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -1968,7 +1991,7 @@ extension LayoutTree {
     ) {
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: containingWidth(inside: id), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -1999,7 +2022,7 @@ extension LayoutTree {
     ) {
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: containingWidth(inside: id), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -2030,7 +2053,7 @@ extension LayoutTree {
     ) {
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: containingWidth(inside: id), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last

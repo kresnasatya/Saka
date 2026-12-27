@@ -29,7 +29,7 @@ struct ViewportLengthTests {
             #x { width: 50vw; height: 25vh; margin-left: 10vw; font-size: 4vh; }
             """))
         #expect(style.box.size.width == .px(400))
-        #expect(style.box.size.height == 150)
+        #expect(style.box.size.height == .px(150))
         #expect(style.box.spacing.margin.left == 80)
         #expect(style.text.font.size == 24)
     }
@@ -38,13 +38,13 @@ struct ViewportLengthTests {
         let page: LayoutTestPage = page("#x { width: 50vw; height: 25vh; }")
         resize(page, width: 400, height: 300)
         #expect(try style(page).box.size.width == .px(200))
-        #expect(try style(page).box.size.height == 75)
+        #expect(try style(page).box.size.height == .px(75))
     }
 
     @Test func vhFollowsAHeightOnlyResize() throws {
         let page: LayoutTestPage = page("#x { height: 50vh; }")
         resize(page, width: page.frame.frameWidth, height: 200)
-        #expect(try style(page).box.size.height == 100)
+        #expect(try style(page).box.size.height == .px(100))
     }
 
     @Test func inheritedFontSizeInVwFollowsAResize() throws {
@@ -57,9 +57,9 @@ struct ViewportLengthTests {
 
     @Test func variableHoldingVhFollowsAResize() throws {
         let page: LayoutTestPage = page(":root { --half: 50vh; } #x { height: var(--half); }")
-        #expect(try style(page).box.size.height == 300)
+        #expect(try style(page).box.size.height == .px(300))
         resize(page, width: page.frame.frameWidth, height: 400)
-        #expect(try style(page).box.size.height == 200)
+        #expect(try style(page).box.size.height == .px(200))
     }
 
     @Test func pageZoomShrinksTheViewportInCSSPixels() throws {

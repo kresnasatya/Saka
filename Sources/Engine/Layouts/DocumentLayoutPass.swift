@@ -22,7 +22,7 @@ extension LayoutTree {
     }
 
     mutating func layoutDocument(
-        availableWidth: CGFloat,
+        viewport: Size,
         zoom: CGFloat,
         pageZoom: CGFloat
     ) {
@@ -30,6 +30,7 @@ extension LayoutTree {
         profiler.measure("layout.dependencies.consumeStyleChanges", {
             consumeStyleChanges()
             refreshContainingBlocks()
+            setViewportHeight(viewport.height)
         })
         defer {
             clearStyleChanges()
@@ -60,7 +61,7 @@ extension LayoutTree {
             setChildrenField([child], of: root)
 
             let rootZoom: CGFloat = zoom
-            setField(.width, availableWidth - 2 * HSTEP * rootZoom, for: root)
+            setField(.width, viewport.width - 2 * HSTEP * rootZoom, for: root)
             setField(.x, HSTEP * rootZoom, for: root)
             setField(.y, VSTEP * rootZoom, for: root)
 

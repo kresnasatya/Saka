@@ -18,7 +18,7 @@ struct LayoutIdempotenceTests {
         profiler.reset()
         markAllFields(document.rootID, in: &document)
         document.layoutDocument(
-            availableWidth: fixture.frame.frameWidth,
+            viewport: Size(width: fixture.frame.frameWidth, height: fixture.frame.frameHeight),
             zoom: zoom,
             pageZoom: pageZoom
         )
@@ -39,7 +39,7 @@ struct LayoutIdempotenceTests {
         profiler.reset()
         markAllFields(document.rootID, in: &document)
         document.layoutDocument(
-            availableWidth: fixture.frame.frameWidth,
+            viewport: Size(width: fixture.frame.frameWidth, height: fixture.frame.frameHeight),
             zoom: zoom,
             pageZoom: pageZoom
         )

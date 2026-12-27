@@ -4,6 +4,7 @@ import Foundation
 
 extension LayoutTree {
     static let containingBlockProperties: Set<StyleProperty> = [.position, .display]
+    static let absoluteHeightProperties: [StyleProperty] = [.top, .bottom, .marginTop, .marginBottom]
 
     func absoluteContainer(of box: LayoutID) -> LayoutID? {
         return self[document: rootID].absolutes.container(of: box)
@@ -22,7 +23,7 @@ extension LayoutTree {
                 if inputs.isPositioned(inner) { return block }
                 node = inputs.parent(inner)
             }
-            if inputs.isPositioned(own) { return block }
+            if inputs.isPositioned(own) || inputs.hasTransform(own) { return block }
             node = inputs.parent(own)
         }
         return rootID
@@ -37,8 +38,29 @@ extension LayoutTree {
         guard old != container else { return }
         self[document: rootID].absolutes.set(container, for: box)
         if old == nil { restartFloats(around: box) }
-        for field: LayoutField in [.x, .y, .width] { markField(field, at: box) }
+        markAgainstContainer(box)
         reindexDependencies(box)
+        for embed: LayoutID in embedsInside(box) { reindexDependencies(embed) }
+    }
+
+    private mutating func markAgainstContainer(_ box: LayoutID) {
+        for field: LayoutField in [.x, .y, .width, .height] { markField(field, at: box) }
+        guard holdsReplacedElement(box) else { return }
+        markField(.inlineContent, at: box)
+        for embed: LayoutID in embedsInside(box) { markField(.width, at: embed) }
+    }
+
+    private func embedsInside(_ box: LayoutID) -> [LayoutID] {
+        guard holdsReplacedElement(box) else { return [] }
+        return childrenIDs(of: box).filter({ isLine($0) }).flatMap({ childrenIDs(of: $0) }).filter({ isEmbed($0) })
+    }
+
+    mutating func setViewportHeight(_ height: CGFloat) {
+        guard self[document: rootID].viewportHeight != height else { return }
+        self[document: rootID].viewportHeight = height
+        for box: LayoutID in self[document: rootID].absolutes.boxes(in: rootID) where contains(box) {
+            markAgainstContainer(box)
+        }
     }
 
     mutating func refreshContainingBlocks() {
@@ -69,7 +91,7 @@ extension LayoutTree {
     func containingBox(of box: LayoutID) -> Rect {
         guard let container: LayoutID = absoluteContainer(of: box), container != rootID else {
             let margin: CGFloat = HSTEP * zoom(rootID)
-            return Rect(left: x(rootID) - margin, top: 0, right: x(rootID) + width(rootID) + margin, bottom: 0)
+            return Rect(left: x(rootID) - margin, top: 0, right: x(rootID) + width(rootID) + margin, bottom: self[document: rootID].viewportHeight)
         }
         return selfRect(container).inset(by: borderWidths(container))
     }
@@ -96,25 +118,59 @@ extension LayoutTree {
                 return min(max(widths.minContent, available), widths.maxContent)
             }
         )
-        let top: CGFloat = verticalInset(insets.top, of: id, height: box.bottom - box.top, zoom: zoom).map({ box.top + $0 }) ?? origin.y
+        let down: AxisSpan = verticalSpan(of: id, staticStart: origin.y, zoom: zoom)
         let indent: CGFloat = domView(id).element?.tag == "li" ? liIndent : 0
         return (
             zoom: zoom,
             x: span.start + margin.left + edges.left + indent,
-            y: top + margin.top + edges.top,
+            y: down.start + margin.top + edges.top,
             width: max(0, span.length - indent)
         )
     }
 
-    private func verticalInset(_ inset: Length?, of id: LayoutID, height: CGFloat, zoom: CGFloat) -> CGFloat? {
-        guard let inset: Length, inset.percent == 0 || absoluteContainer(of: id) != rootID else { return nil }
-        return inset.resolved(available: height, zoom: zoom)
+    // CSS 2.1 §10.6.4 and §10.6.5: as for the width, but a box with an auto height is as tall as its
+    // contents. Saka starts with the last known height.
+    private func verticalSpan(of id: LayoutID, staticStart: CGFloat, zoom: CGFloat) -> AxisSpan {
+        let box: Rect = containingBox(of: id)
+        let insets: Insets = inputs.style(domID(of: id)).layout.position.insets
+        let margin: EdgeInsets = domView(id).style.computed.box.spacing.margin.scaled(by: zoom)
+        let natural: CGFloat = storedCGFloat(.height, at: id)
+        let axis: AbsoluteAxis = AbsoluteAxis(
+            container: AxisSpan(start: box.top, length: box.height),
+            start: insets.top?.resolved(available: box.height, zoom: zoom),
+            end: insets.bottom?.resolved(available: box.height, zoom: zoom),
+            staticStart: staticStart
+        )
+        return axis.placed(
+            size: specifiedHeight(id, zoom: zoom) ?? (holdsReplacedElement(id) ? natural : nil),
+            outside: margin.vertical + edgesInside(id, zoom: zoom).vertical,
+            fitting: { (_: CGFloat) -> CGFloat in natural }
+        )
+    }
+
+    func heightBetweenEdges(_ id: LayoutID) -> CGFloat? {
+        let insets: Insets = inputs.style(domID(of: id)).layout.position.insets
+        guard insets.top != nil, insets.bottom != nil, !holdsReplacedElement(id) else { return nil }
+        return verticalSpan(of: id, staticStart: 0, zoom: zoom(id)).length
+    }
+
+    mutating func movesToBottomEdge(_ box: LayoutID) -> Bool {
+        guard contains(box), isOutOfFlow(box) else { return false }
+        let insets: Insets = inputs.style(domID(of: box)).layout.position.insets
+        guard insets.top == nil, insets.bottom != nil else { return false }
+        let zoom: CGFloat = zoom(box)
+        let margin: CGFloat = domView(box).style.computed.box.spacing.margin.top * zoom
+        let top: CGFloat = verticalSpan(of: box, staticStart: 0, zoom: zoom).start + margin + edgesInside(box, zoom: zoom).top
+        guard abs(top - y(box)) > 0.01 else { return false }
+        markField(.y, at: box)
+        return true
     }
 
     // CSS 2.1 §10.3.8: the width of a replaced element does not follow from its edges.
     private func absoluteWidth(_ id: LayoutID, style: BlockStyle, containing: CGFloat, zoom: CGFloat) -> CGFloat? {
         if holdsReplacedElement(id), let tag: String = inputs.tag(domID(of: id)), LayoutInputs.styleSizedTags.contains(tag) {
-            return intrinsicWidths(of: domView(id), zoom: zoom, available: containing).maxContent
+            let height: CGFloat = containingBox(of: id).height
+            return domView(id).element.map({ embedLineWidth($0, available: ContainingSize(width: containing, height: height), zoom: zoom) })
         }
         guard let width: Length = style.box.size.width else { return nil }
         let edges: EdgeInsets = style.box.padding.scaled(by: zoom) + borderValues(id).scaled(by: zoom)

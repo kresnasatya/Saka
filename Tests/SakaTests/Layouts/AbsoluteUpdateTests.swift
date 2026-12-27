@@ -44,6 +44,7 @@ struct AbsoluteUpdateTests {
         ("intro", "font-size", ["50px", "16px"]), ("before", "height", ["90px", "auto"]), ("b", "margin-top", ["33px", "0"]), ("b", "display", ["none", "block", "grid"]), ("d", "display", ["block", "inline", "none"]), ("a", "zoom", ["2", "1"]),
         ("x", "right", ["auto", "20px"]), ("x", "left", ["10%", "auto"]), ("x", "width", ["80px", "auto"]), ("y", "top", ["auto", "10px"]), ("y", "display", ["none", "block"]), ("g", "position", ["relative", "static"]), ("g", "display", ["block", "grid"]), ("w", "position", ["static", "absolute"]),
         ("a", "overflow", ["scroll", "visible"]), ("a", "float", ["right", "none"]),
+        ("x", "bottom", ["0", "10%", "auto"]), ("y", "bottom", ["5px", "auto"]), ("y", "height", ["50%", "100%", "auto"]), ("w", "height", ["100%", "9px"]), ("b", "transform", ["translate(5px, 5px)", "none"]), ("a", "transform", ["translate(5px, 5px)", "translate(9px, 9px)", "none"]),
     ])
     func aChangeCanBeTakenBack(id: String, property: String, values: [String]) throws {
         let page: LayoutTestPage = makePage()
@@ -95,7 +96,7 @@ struct AbsoluteUpdateTests {
         }
         let ids: [String] = ["a", "b", "c", "d", "e", "x", "y", "z", "g", "w", "intro"]
         let changes: [(String, [String])] = [
-            ("position", ["static", "relative", "absolute", "absolute"]), ("left", ["auto", "10px", "30%"]), ("right", ["auto", "4px"]), ("top", ["auto", "7px", "40%"]), ("width", ["auto", "90px", "50%"]), ("height", ["auto", "35px"]),
+            ("position", ["static", "relative", "absolute", "absolute"]), ("left", ["auto", "10px", "30%"]), ("right", ["auto", "4px"]), ("top", ["auto", "7px", "40%"]), ("bottom", ["auto", "6px", "20%"]), ("width", ["auto", "90px", "50%"]), ("height", ["auto", "35px", "50%"]), ("transform", ["none", "translate(3px, 4px)"]),
             ("display", ["block", "inline", "none", "grid"]), ("padding", ["0", "8px"]), ("margin-top", ["0", "9px"]), ("float", ["none", "left"]), ("font-size", ["12px", "24px"]), ("overflow", ["visible", "hidden"]),
         ]
         for _ in 0..<120 {

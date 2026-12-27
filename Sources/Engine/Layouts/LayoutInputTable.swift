@@ -104,6 +104,7 @@ enum LayoutInputTable {
             ]
             if let parent { keys.insert(.layout(parent, .y), at: 0) }
             keys += tree.containingBoxKeys(of: id, along: [.y, .height])
+            if tree.isOutOfFlow(id) { keys += [.style(dom, .bottom), .style(dom, .marginBottom), .style(dom, .paddingBottom)] }
             let isGridItem: Bool = parent.map({ tree.isGridContainer($0) }) ?? false
             var sibling: LayoutID? = isGridItem ? nil : tree.previousID(of: id)
             while let skipped: LayoutID = sibling, tree.isOutOfFlow(skipped) {
@@ -277,7 +278,8 @@ enum LayoutInputTable {
         guard let line: LayoutID = tree.parentID(of: id) else { return [] }
         let block: LayoutID = tree.parentID(of: line) ?? line
         let container: LayoutID = tree.embedContainer(in: block)
-        return container == block ? [.layout(block, .width)] : [.layout(block, .width), .layout(container, .width)]
+        let keys: [FieldKey] = container == block ? [.layout(block, .width)] : [.layout(block, .width), .layout(container, .width)]
+        return keys + (tree.isBlock(block) ? tree.containingBoxKeys(of: block, along: [.width, .height]) : [])
     }
 
     private static func embedWidthInputs(

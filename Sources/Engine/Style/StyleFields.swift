@@ -94,7 +94,7 @@ final class StyleFields {
         if !changed.isEmpty || parsed.unknown != oldUnknown {
             changes.bump()
         }
-        invalidation.layoutChanges.formUnion(changed)
+        noteLayoutChanges(changed, from: old.value)
         recordInheritedChanges(changed)
         profiler.count("style.fields.set", by: StyleProperty.allCases.count)
         profiler.count("style.fields.changed", by: changed.count)
@@ -127,6 +127,15 @@ final class StyleFields {
         return true
     }
 
+    // CSS Transforms 1 §2: a transform makes a box a containing block, as a position does. Saka
+    // reports a transform that comes or goes as a change of the position.
+    private func noteLayoutChanges(_ changed: Set<StyleProperty>, from old: ComputedStyle) {
+        invalidation.layoutChanges.formUnion(changed)
+        if (old.visual.effects.translation == nil) != (computed.visual.effects.translation == nil) {
+            invalidation.layoutChanges.insert(.position)
+        }
+    }
+
     private func recordInheritedChanges(_ changed: Set<StyleProperty>) {
         for property in changed where StyleProperty.inherited.contains(property) {
             profiler.count(named: "style.changed.\(property.cssName)")
@@ -134,13 +143,14 @@ final class StyleFields {
     }
 
     func set(_ value: AnimatedValue, for property: StyleProperty) {
-        var style: ComputedStyle = computed
+        let old: ComputedStyle = computed
+        var style: ComputedStyle = old
         guard style.set(value, for: property) else { return }
         storage.shared = SharedStyle(style)
         invalidation.dirtyKeys.remove(property)
         inherited.canReapply = false
         changes.bump()
-        invalidation.layoutChanges.insert(property)
+        noteLayoutChanges([property], from: old)
     }
 
     func noteRepaint() {
@@ -148,15 +158,16 @@ final class StyleFields {
     }
 
     func mutate(_ body: (inout ComputedStyle) -> Void) {
-        var style: ComputedStyle = computed
+        let old: ComputedStyle = computed
+        var style: ComputedStyle = old
         body(&style)
-        let changed: Set<StyleProperty> = style.changed(from: computed)
+        let changed: Set<StyleProperty> = style.changed(from: old)
         guard !changed.isEmpty else { return }
         storage.shared = StyleTable.shared.share(style)
         inherited.canReapply = false
         invalidation.dirtyKeys.subtract(changed)
         changes.bump()
-        invalidation.layoutChanges.formUnion(changed)
+        noteLayoutChanges(changed, from: old)
     }
 
     var isDirty: Bool {

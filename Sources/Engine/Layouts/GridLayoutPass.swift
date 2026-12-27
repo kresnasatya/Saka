@@ -255,6 +255,7 @@ extension LayoutTree {
     }
 
     func stretchedHeight(_ id: LayoutID) -> CGFloat? {
+        if isOutOfFlow(id) { return heightBetweenEdges(id) }
         return gridCell(id)?.stretchedHeight.map({ max(0, $0 - outsideHeight(id)) })
     }
 

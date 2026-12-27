@@ -42,7 +42,7 @@ struct CustomPropertyTests {
     @Test func variableNamesAreCaseSensitive() throws {
         let style: ComputedStyle = try style(page("#x { --W: 1px; --w: 2px; width: var(--W); height: var(--w); }"))
         #expect(style.box.size.width == .px(1))
-        #expect(style.box.size.height == 2)
+        #expect(style.box.size.height == .px(2))
     }
 
     @Test func fallbackFillsAMissingVariable() throws {
@@ -50,7 +50,7 @@ struct CustomPropertyTests {
             #x { width: var(--missing, 40px); height: var(--a, var(--b, 30px)); }
             """))
         #expect(style.box.size.width == .px(40))
-        #expect(style.box.size.height == 30)
+        #expect(style.box.size.height == .px(30))
     }
 
     @Test func missingVariableBehavesAsUnset() throws {
@@ -73,7 +73,7 @@ struct CustomPropertyTests {
             }
             """))
         #expect(style.box.size.width == .px(11))
-        #expect(style.box.size.height == 7)
+        #expect(style.box.size.height == .px(7))
         #expect(style.box.spacing.margin.left == 3)
     }
 

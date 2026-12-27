@@ -100,7 +100,7 @@ enum StyleText {
     private static func value(_ property: StyleProperty, in box: BoxStyle) -> String? {
         switch property {
         case .width: return box.size.width.map(length) ?? "auto"
-        case .height: return box.size.height.map(px) ?? "auto"
+        case .height: return box.size.height.map(length) ?? "auto"
         case .boxSizing: return box.size.boxSizing == .borderBox ? "border-box" : "content-box"
         case .maxWidth: return box.size.constraints.maxWidth.map(length) ?? "none"
         case .aspectRatio: return box.size.constraints.aspectRatio.map({ "\(number($0.ratio)) / 1" }) ?? "auto"

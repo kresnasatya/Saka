@@ -89,11 +89,11 @@ extension LayoutTree {
 
     // CSS Sizing 3 §5.2.1: a percentage makes the smallest width of a replaced element 0.
     private func embedWidths(_ element: LayoutElementView, available: CGFloat, zoom: CGFloat) -> IntrinsicWidths? {
-        let width: CGFloat = embedLineWidth(element, available: available, zoom: zoom)
+        let width: CGFloat = embedLineWidth(element, available: ContainingSize(width: available, height: nil), zoom: zoom)
         guard width > 0 else { return nil }
         let size: BoxStyle.Size = element.style.computed.box.size
         let shrinks: Bool = size.width.map({ $0.percent != 0 }) == true || size.constraints.maxWidth.map({ $0.percent != 0 }) == true
-        return IntrinsicWidths(minContent: shrinks ? embedLineWidth(element, available: 0, zoom: zoom) : width, maxContent: width)
+        return IntrinsicWidths(minContent: shrinks ? embedLineWidth(element, available: ContainingSize(width: 0, height: nil), zoom: zoom) : width, maxContent: width)
     }
 
     func blockWidths(_ node: LayoutDOMView, zoom: CGFloat, available: CGFloat) -> IntrinsicWidths {
