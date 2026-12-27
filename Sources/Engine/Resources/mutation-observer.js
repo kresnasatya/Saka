@@ -18,7 +18,7 @@ var __mutationObservers = (function () {
     pending.add(state);
     if (isQueued) return;
     isQueued = true;
-    __streams.then(__streams.resolved(), notify);
+    __afterScript(notify);
   }
 
   function dropTransients(state, source) {

@@ -2,7 +2,6 @@
 
 var __streams = (function () {
   var NativePromise = Promise;
-  var nativeThen = Promise.prototype.then;
   var apply = Reflect.apply;
   var states = new WeakMap();
 
@@ -14,8 +13,16 @@ var __streams = (function () {
     return state;
   }
 
-  function then(promise, onValue, onError) {
-    return apply(nativeThen, promise, [onValue, onError]);
+  // ECMAScript §27.7.5.3 "Await": the result is one of the engine's own promises, also when a page
+  // has replaced Promise.
+  async function then(promise, onValue, onError) {
+    try {
+      var value = await promise;
+    } catch (error) {
+      if (!onError) throw error;
+      return onError(error);
+    }
+    return onValue ? onValue(value) : value;
   }
 
   function resolved(value) {
