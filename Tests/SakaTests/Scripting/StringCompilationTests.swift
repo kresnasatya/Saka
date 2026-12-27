@@ -50,6 +50,12 @@ struct StringCompilationTests {
         }
     }
 
+    @Test func aRefusedEvalStillLooksBuiltIn() async throws {
+        try await open(policy: "script-src 'self'") { tab in
+            #expect(tab.rootFrame.js.evaluate("[eval.toString() === parseInt.toString().replace('parseInt', 'eval'), eval.name, eval.length, 'prototype' in eval].join()") == "true,eval,1,false")
+        }
+    }
+
     @Test func thePageCannotUseItBeforeItIsRefused() async throws {
         let page: String = """
             <html><body><script nonce="good">

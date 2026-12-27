@@ -44,6 +44,7 @@ let package = Package(
                 .process("Resources/navigator.js"),
                 .process("Resources/timers.js"),
                 .process("Resources/string-compilation.js"),
+                .process("Resources/trusted-types.js"),
                 .process("Resources/requests.js"),
                 .process("Resources/headers.js"),
                 .process("Resources/body.js"),

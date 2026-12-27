@@ -220,7 +220,7 @@ var __startCallLog = (function () {
       ["worker", Worker], ["stream", ReadableStream], ["reader", ReadableStreamDefaultReader],
       ["writable", WritableStream], ["writer", WritableStreamDefaultWriter], ["controller", AbortController], ["signal", AbortSignal],
       ["performanceObserver", PerformanceObserver], ["observedEntries", PerformanceObserverEntryList], ["rect", DOMRectReadOnly], ["style", CSSStyleDeclaration], ["attributes", NamedNodeMap], ["iterator", NodeIterator], ["walker", TreeWalker], ["sheet", CSSStyleSheet],
-      ["list", NodeList], ["collection", HTMLCollection]].forEach(function (pair) {
+      ["list", NodeList], ["collection", HTMLCollection], ["trustedTypes", TrustedTypePolicyFactory], ["policy", TrustedTypePolicy]].forEach(function (pair) {
       watch(pair[1].prototype, named(pair[0]));
     });
     watch(URL, named("URL"));

@@ -122,6 +122,17 @@ struct ContentSecurityPolicyTests {
         #expect(Self.policy(header).allowsStringCompilation == expected)
     }
 
+    @Test(arguments: [
+        ("", "a", true, true), ("img-src 'none'", "a", true, true), ("trusted-types a", "a", false, true), ("trusted-types a", "A", false, false), ("trusted-types a", "b", false, false),
+        ("trusted-types a", "a", true, false), ("trusted-types a 'ALLOW-DUPLICATES'", "a", true, true), ("trusted-types *", "b", false, true), ("trusted-types *", "b", true, false),
+        ("trusted-types", "a", false, false), ("trusted-types 'none'", "a", false, false), ("trusted-types 'none'", "'none'", false, false), ("trusted-types 'none' a", "a", false, true),
+        ("trusted-types a&b", "a&b", false, false), ("TRUSTED-TYPES a; trusted-types b", "b", false, false), ("trusted-types a, trusted-types b", "a", false, false),
+        ("trusted-types a b, trusted-types b", "b", false, true),
+    ])
+    func makingATrustedTypePolicy(header: String, name: String, isTaken: Bool, expected: Bool) {
+        #expect(Self.policy(header).allowsTrustedTypePolicy(name, isTaken: isTaken) == expected)
+    }
+
     private static func policy(_ header: String) -> ContentSecurityPolicyList {
         return ContentSecurityPolicyList(header: header, page: WebURL(page))
     }

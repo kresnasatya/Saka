@@ -74,6 +74,9 @@ final class WorkerRuntime: @unchecked Sendable {
         engine.define("_postToPage", { [output] (data: String) -> Void in output(.message(data)) })
         engine.define("_closeWorker", { [thread] () -> Void in thread.stop() })
         engine.define("__allowsStringCompilation", { [settings] () -> Bool in settings.policy.allowsStringCompilation })
+        engine.define("_allowsTrustedTypePolicy", { [settings] (name: String, isTaken: Bool) -> Bool in
+            settings.policy.allowsTrustedTypePolicy(name, isTaken: isTaken)
+        })
         engine.define("__runTimerCode", {
             [weak self, settings] (code: String) -> Void in self?.run(code, source: settings.address.toString())
         })

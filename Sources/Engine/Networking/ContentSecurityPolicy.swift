@@ -2,6 +2,7 @@
 
 struct ContentSecurityPolicy {
     private let directives: [String: [CSPSourceExpression]]
+    private let trustedTypes: TrustedTypesDirective?
 
     var isEmpty: Bool { directives.isEmpty }
 
@@ -9,12 +10,15 @@ struct ContentSecurityPolicy {
     // with a given name counts.
     init(_ serialized: String) {
         var directives: [String: [CSPSourceExpression]] = [:]
+        var trustedTypes: TrustedTypesDirective?
         for token: Substring in serialized.split(separator: ";") {
             let words: [Substring] = token.split(whereSeparator: { (c: Character) -> Bool in c.isASCII && c.isWhitespace })
             guard let name: String = words.first?.lowercased(), directives[name] == nil else { continue }
             directives[name] = words.dropFirst().compactMap({ CSPSourceExpression(String($0)) })
+            if name == "trusted-types" { trustedTypes = TrustedTypesDirective(words.dropFirst()) }
         }
         self.directives = directives
+        self.trustedTypes = trustedTypes
     }
 
     // CSP Level 3 §6.8.4: only the most specific directive present decides.
@@ -44,6 +48,11 @@ struct ContentSecurityPolicy {
     var allowsStringCompilation: Bool {
         guard let sources: [CSPSourceExpression] = directives["script-src"] ?? directives["default-src"] else { return true }
         return sources.contains(.unsafeEval)
+    }
+
+    // Trusted Types §4.2.5
+    func allowsTrustedTypePolicy(_ name: String, isTaken: Bool) -> Bool {
+        return trustedTypes?.allows(name, isTaken: isTaken) ?? true
     }
 
     private func sources(for names: [String]) -> [CSPSourceExpression]? {

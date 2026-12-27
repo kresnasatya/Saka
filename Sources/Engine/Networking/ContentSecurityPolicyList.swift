@@ -36,4 +36,9 @@ struct ContentSecurityPolicyList {
     var allowsStringCompilation: Bool {
         return policies.allSatisfy({ $0.allowsStringCompilation })
     }
+
+    // Trusted Types §4.2.5
+    func allowsTrustedTypePolicy(_ name: String, isTaken: Bool) -> Bool {
+        return policies.allSatisfy({ $0.allowsTrustedTypePolicy(name, isTaken: isTaken) })
+    }
 }

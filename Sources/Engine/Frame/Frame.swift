@@ -963,6 +963,10 @@ class Frame {
         return state.document.resources.network.contentSecurityPolicy.list(for: script).allowsStringCompilation
     }
 
+    func allowsTrustedTypePolicy(_ name: String, isTaken: Bool, by script: NodeID?) -> Bool {
+        return state.document.resources.network.contentSecurityPolicy.list(for: script).allowsTrustedTypePolicy(name, isTaken: isTaken)
+    }
+
     private func frameBlockMessage(headers: [String: String]) -> String? {
         guard let parentFrame else { return nil }
         let options: XFrameOptions = XFrameOptions(header: headers["x-frame-options"])

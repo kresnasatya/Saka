@@ -116,6 +116,27 @@ struct WorkerRuntimeTests {
         worker.stop()
     }
 
+    @Test func aTrustedScriptRunsInAWorker() async {
+        let (log, worker): (Log, WorkerRuntime) = start("""
+            var policy = null;
+            if (self.trustedTypes) try { policy = self.trustedTypes.createPolicy('w', { createScript: function (s) { return s; } }); } catch (error) { postMessage(error.message); }
+            onmessage = function (event) { postMessage([policy !== null, eval(policy ? policy.createScript(event.data) : event.data)].join()); };
+        """)
+        worker.post("[\"6 * 7\",[]]")
+        #expect(await log.wait(for: 1))
+        #expect(log.messages == ["\"true,42\""])
+        worker.stop()
+    }
+
+    @Test func thePolicyDecidesAboutTrustedTypesInAWorker() async {
+        let (log, worker): (Log, WorkerRuntime) = start("""
+            postMessage(['a', 'b'].map(function (name) { try { trustedTypes.createPolicy(name); return 'ok'; } catch (error) { return error.name; } }).join());
+        """, policy: "trusted-types a")
+        #expect(await log.wait(for: 1))
+        #expect(log.messages == ["\"ok,TypeError\""])
+        worker.stop()
+    }
+
     // MARK: - Missing features
 
     @Test func whatAWorkerLooksForInVainIsNamed() async {

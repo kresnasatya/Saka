@@ -633,6 +633,12 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({ frame.allowsStringCompilation(by: self.currentScript) })
         })
 
+        engine.define("_allowsTrustedTypePolicy", {
+            [weak self] (name: String, isTaken: Bool) -> Bool in
+            guard let self, let frame = self.frame else { return false }
+            return MainActor.assumeIsolated({ frame.allowsTrustedTypePolicy(name, isTaken: isTaken, by: self.currentScript) })
+        })
+
         engine.define("__runTimerCode", {
             [weak self] (code: String) -> Void in
             guard let self else { return }
