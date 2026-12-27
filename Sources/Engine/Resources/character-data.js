@@ -1,5 +1,13 @@
 // MARK: - CharacterData
 
+// DOM §4.10 "replace data"
+function __replaceData(node, offset, count, text) {
+  var data = _getData(node.handle);
+  count = Math.min(count, data.length - offset);
+  _setData(node.handle, data.slice(0, offset) + text + data.slice(offset + count));
+  __ranges.replacing(node, offset, count, text.length);
+}
+
 // DOM §4.10
 (function () {
   function dataOf(node) {
@@ -12,11 +20,9 @@
     if (offset > data.length) throw __domException("IndexSizeError", "There is no such place in the text.");
   }
 
-  // DOM §4.10 "replace data"
   function replace(node, offset, count, text) {
-    var data = dataOf(node);
-    checkOffset(data, offset);
-    _setData(node.handle, data.slice(0, offset) + text + data.slice(offset + count));
+    checkOffset(dataOf(node), offset);
+    __replaceData(node, offset, count, text);
   }
 
   function define(constructor, methods) {
@@ -73,7 +79,10 @@
       checkOffset(data, offset);
       var made = __ownedBy(this.ownerDocument, new Text(data.slice(offset)));
       var parent = this.parentNode;
-      if (parent) parent.insertBefore(made, this.nextSibling);
+      if (parent) {
+        parent.insertBefore(made, this.nextSibling);
+        __ranges.splitting(this, offset, made);
+      }
       replace(this, offset, data.length - offset, "");
       return made;
     },

@@ -45,10 +45,14 @@ var __rectLists = (function () {
 
 // CSSOM View §6
 Element.prototype.getClientRects = function getClientRects() {
-  var values = _clientRects(this.handle), rects = [];
-  for (var i = 0; i < values.length; i += 4) rects.push(new __DOMRect(values[i], values[i + 1], values[i + 2], values[i + 3]));
-  return __rectLists.make(rects);
+  return __rectLists.make(__rectsFrom(_clientRects(this.handle)));
 };
+
+function __rectsFrom(values) {
+  var rects = [];
+  for (var i = 0; i < values.length; i += 4) rects.push(new __DOMRect(values[i], values[i + 1], values[i + 2], values[i + 3]));
+  return rects;
+}
 
 // MARK: - Window geometry
 

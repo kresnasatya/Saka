@@ -563,12 +563,12 @@ class JSRuntime: @unchecked Sendable {
         })
 
         engine.define("_parseMarkup", {
-            [weak self] (handle: Int, markup: String) -> Int in
+            [weak self] (handle: Int, markup: String, mayRunScripts: Bool) -> Int in
             guard let self, let frame = self.frame, let context: NodeID = self.nodeID(handle) else { return -1 }
             return MainActor.assumeIsolated({
                 let fragment: NodeID = frame.dom.createFragment(DOMFragmentData())
                 self.setMarkup(markup, of: fragment, in: frame.dom, context: context)
-                frame.skipScripts(in: frame.dom.ref(fragment))
+                if !mayRunScripts { frame.skipScripts(in: frame.dom.ref(fragment)) }
                 return self.getHandle(frame.dom.ref(fragment))
             })
         })
@@ -927,6 +927,14 @@ class JSRuntime: @unchecked Sendable {
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [] }
             return MainActor.assumeIsolated({
                 frame.clientRects(of: id).flatMap({ [Double($0.left), Double($0.top), Double($0.right - $0.left), Double($0.bottom - $0.top)] })
+            })
+        })
+
+        engine.define("_textRects", {
+            [weak self] (handle: Int, start: Int, end: Int) -> [Double] in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle), start <= end else { return [] }
+            return MainActor.assumeIsolated({
+                frame.textRects(of: id, in: start..<end).flatMap({ [Double($0.left), Double($0.top), Double($0.right - $0.left), Double($0.bottom - $0.top)] })
             })
         })
 

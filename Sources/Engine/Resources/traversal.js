@@ -101,8 +101,10 @@ var __traversers = (function () {
 })();
 
 function __noteLeaving(parent, moving) {
-  if (!__traversers.hasIterators()) return;
-  __traversers.leaving((parent ? __childNodesOf(parent) : []).concat(moving || []).filter(function (node) { return node.parentNode; }));
+  if (!__traversers.hasIterators() && !__ranges.hasLive()) return;
+  var nodes = (parent ? __childNodesOf(parent) : []).concat(moving || []).filter(function (node) { return node.parentNode; });
+  __traversers.leaving(nodes);
+  __ranges.leaving(nodes);
 }
 
 function __defineTraverser(constructor, getters) {

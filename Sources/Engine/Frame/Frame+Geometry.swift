@@ -107,7 +107,10 @@ private extension LayoutTree {
     private func withoutTrailingSpace(_ rect: Rect, font: BrowserFont) -> Rect {
         return Rect(left: rect.left, top: rect.top, right: max(rect.left, rect.right - font.spaceWidth), bottom: rect.bottom)
     }
+}
 
+@MainActor
+extension LayoutTree {
     func shownOffset(of node: DOMRef) -> Point {
         var offset: Point = Point(x: 0, y: 0)
         var current: DOMRef? = node

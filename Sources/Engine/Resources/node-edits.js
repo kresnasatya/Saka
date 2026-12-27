@@ -43,7 +43,9 @@ function __insertNodes(parent, nodes, reference) {
   nodes.forEach(__adoption.adopt);
   __nodes.pin(parent);
   nodes.forEach(function (node) { __nodes.pin(node); });
+  if (__ranges.hasLive()) __checkInsertion(parent, nodes, reference);
   __noteLeaving(null, nodes);
+  __ranges.inserting(parent, nodes, reference);
   __checkEdit(_insertNodes(parent.handle, __handles(nodes), reference ? reference.handle : -1));
 }
 
@@ -150,7 +152,7 @@ Element.prototype.insertAdjacentHTML = function insertAdjacentHTML(position, mar
   var parent = isOutside ? this.parentNode : this;
   if (parent === null || parent === __document) throw __domException("NoModificationAllowedError", "There is no element around this one.");
   var context = parent instanceof Element ? parent : this;
-  var fragment = __nodes.get(_parseMarkup(context.handle, String(markup)));
+  var fragment = __nodes.get(_parseMarkup(context.handle, String(markup), false));
   parent.insertBefore(fragment, position === "beforebegin" ? this : position === "afterbegin" ? this.firstChild : position === "afterend" ? this.nextSibling : null);
   __defineIDs();
 };

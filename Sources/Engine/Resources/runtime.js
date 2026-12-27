@@ -307,7 +307,7 @@ __defineOn([Node], "textContent", {
   },
   set: function (value) {
     var text = value === null || value === undefined ? "" : String(value);
-    if (this instanceof CharacterData) return void _setData(this.handle, text);
+    if (this instanceof CharacterData) return void __replaceData(this, 0, Infinity, text);
     __noteLeaving(this);
     _setTextContent(this.handle, text);
   }
@@ -417,7 +417,7 @@ __defineOn([Node], "nodeValue", {
     return this instanceof CharacterData ? _getData(handle) : null;
   },
   set: function (value) {
-    if (this instanceof CharacterData) _setData(this.handle, value === null || value === undefined ? "" : String(value));
+    if (this instanceof CharacterData) __replaceData(this, 0, Infinity, value === null || value === undefined ? "" : String(value));
   },
 });
 
@@ -426,7 +426,7 @@ __defineOn([CharacterData], "data", {
     return _getData(this.handle);
   },
   set: function (value) {
-    _setData(this.handle, value === null ? "" : String(value));
+    __replaceData(this, 0, Infinity, value === null ? "" : String(value));
   },
 });
 
