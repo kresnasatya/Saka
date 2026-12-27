@@ -80,6 +80,15 @@ struct NodeInterfaceTests {
         """) == "true|true|a|b|<i>|5|true|xa<i>|6|true|null")
     }
 
+    @Test func theKindsOfNodesHaveNames() {
+        #expect(evaluate("""
+            var names = ['ELEMENT', 'ATTRIBUTE', 'TEXT', 'CDATA_SECTION', 'ENTITY_REFERENCE', 'ENTITY', 'PROCESSING_INSTRUCTION', 'COMMENT', 'DOCUMENT', 'DOCUMENT_TYPE', 'DOCUMENT_FRAGMENT', 'NOTATION'];
+            var p = document.getElementById('p'); Node.TEXT_NODE = 9;
+            [names.map(function (n) { return Node[n + '_NODE']; }).join(''), names.map(function (n) { return p[n + '_NODE']; }).join(''), p.nodeType === Node.ELEMENT_NODE, p.firstChild.nodeType === Node.TEXT_NODE,
+              document.nodeType === document.DOCUMENT_NODE].join()
+        """) == "123456789101112,123456789101112,true,true,true")
+    }
+
     // MARK: - Document
 
     @Test func theDocumentIsTheTopOfTheTree() {

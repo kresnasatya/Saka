@@ -11,6 +11,11 @@ Object.defineProperty(Node.prototype, "handle", {
 
 var __nodeInterfaces = [Node];
 
+// DOM §4.4
+["ELEMENT", "ATTRIBUTE", "TEXT", "CDATA_SECTION", "ENTITY_REFERENCE", "ENTITY", "PROCESSING_INSTRUCTION", "COMMENT", "DOCUMENT", "DOCUMENT_TYPE", "DOCUMENT_FRAGMENT", "NOTATION"].forEach(function (name, index) {
+  [Node, Node.prototype].forEach(function (object) { Object.defineProperty(object, name + "_NODE", { enumerable: true, value: index + 1 }); });
+});
+
 function __exposeNodeInterface(constructor) {
   var name = constructor.name;
   Object.defineProperty(constructor.prototype, Symbol.toStringTag, { configurable: true, get: function () { return name; } });
