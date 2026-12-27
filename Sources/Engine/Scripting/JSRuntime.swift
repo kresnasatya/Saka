@@ -752,7 +752,7 @@ class JSRuntime: @unchecked Sendable {
                 return frame.dom.ref(id).element
             },
             requestPaint: { [weak self] in self?.frame?.setNeedsPaint() },
-            displayScale: { [weak self] in self?.frame?.tab?.browser?.displayScale ?? 1 }
+            displayScale: { [weak self] in self?.frame?.tab?.browser?.display.scale ?? 1 }
         ).register()
     }
 
@@ -854,6 +854,10 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_devicePixelRatio", {
             [weak self] () -> Double in
             return MainActor.assumeIsolated({ self?.frame?.devicePixelRatio ?? 1 })
+        })
+        engine.define("_screenSizes", {
+            [weak self] () -> [Double] in
+            return MainActor.assumeIsolated({ (self?.frame?.screenSizes ?? [0, 0, 0, 0]).map({ Double($0).rounded() }) })
         })
     }
 

@@ -12,7 +12,13 @@ extension Frame {
     // CSSOM View §4
     var devicePixelRatio: Double {
         guard let browser: Browser = tab?.browser else { return 1 }
-        return Double(ContentScale(display: browser.displayScale, page: pageZoom).effective)
+        return Double(ContentScale(display: browser.display.scale, page: pageZoom).effective)
+    }
+
+    // CSSOM View §2.3: the screen area, then the available screen area.
+    var screenSizes: [CGFloat] {
+        let display: DisplayInfo = tab?.browser?.display ?? DisplayInfo()
+        return [display.size.width, display.size.height, display.availableSize.width, display.availableSize.height]
     }
 
     // CSSOM View §6 and §7: the border box, the padding box, and the borders before it. An inline box has no padding box.

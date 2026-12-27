@@ -26,7 +26,7 @@ struct RasterColorSpaceTests {
         let browser: Browser = Browser(tracePath: tracePath)
         defer { browser.stopAnimationTimer() }
         browser.usesAsyncLayout = false
-        browser.displayColorSpace = .display(CGDisplayProfile(displayP3))
+        browser.display.colorSpace = .display(CGDisplayProfile(displayP3))
         browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL("file://" + pagePath))
         browser.pauseAnimationTimer()

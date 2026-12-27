@@ -76,7 +76,7 @@ struct MouseEventTests {
             tab.browser?.advanceFrame()
             tab.click(x: 60, y: 40)
             #expect(Self.text("[seen.click.clientX, seen.click.clientY, seen.click.target.id].join()", tab) == "30,20,a")
-            #expect(Self.text("String(devicePixelRatio)", tab) == String(Int((tab.browser?.displayScale ?? 0) * 2)))
+            #expect(Self.text("String(devicePixelRatio)", tab) == String(Int((tab.browser?.display.scale ?? 0) * 2)))
         }
     }
 

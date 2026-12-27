@@ -286,9 +286,8 @@ public struct BrowserView: View {
         )
         .task {
             app.usesAsyncLayout = true
-            app.displayScale = NSScreen.main?.backingScaleFactor ?? 2.0
-            if let space: CGColorSpace = NSScreen.main?.colorSpace?.cgColorSpace {
-                app.displayColorSpace = .display(CGDisplayProfile(space))
+            if let screen: NSScreen = NSScreen.main {
+                app.display = DisplayInfo(screen)
             }
             BrowserTab.pageSource = { scheme, path in
                 guard scheme == "about", path == "bookmarks" else { return nil }

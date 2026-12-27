@@ -5,8 +5,9 @@ import Foundation
 func runScene(_ options: HeadlessOptions) -> Never {
     let browser: Browser = Browser(tracePath: options.output.tracePath)
     browser.forceFullLayout = options.session.forceFullLayout
-    browser.resize(to: Size(width: options.viewport.width, height: options.viewport.height))
-    browser.displayScale = options.viewport.scale
+    let size: Size = Size(width: options.viewport.width, height: options.viewport.height)
+    browser.resize(to: size)
+    browser.display = DisplayInfo(scale: options.viewport.scale, size: size)
     browser.newTab(options.url)
     browser.setZoom(options.viewport.zoom)
     browser.pauseAnimationTimer()

@@ -25,8 +25,7 @@ public class Browser {
         willSet { onWillChange?() }
     }
     public var windowSize: Size = Size(width: WIDTH, height: HEIGHT)
-    public var displayScale: CGFloat = 2.0
-    public var displayColorSpace: BrowserColorSpace = .sRGB
+    public var display: DisplayInfo = DisplayInfo()
     public var usesAsyncLayout: Bool = false
     private var animationTimer: Timer?
     private var nextFrameTime: Date = .distantPast
@@ -77,7 +76,7 @@ public class Browser {
             content: activePresentation.render.content,
             viewport: PresentedViewport(
                 contentOffset: ContentOffset(scroll: activePresentation.scroll.scroll * pageZoom),
-                scale: ContentScale(display: displayScale, page: pageZoom),
+                scale: ContentScale(display: display.scale, page: pageZoom),
                 canvasColor: canvasColor,
                 scrollbar: activeSidebar
             )
@@ -435,8 +434,8 @@ public class Browser {
             settings: RasterSettings(
                 viewport: Viewport(
                     windowSize: windowSize,
-                    scale: ContentScale(display: displayScale, page: pageZoom),
-                    colorSpace: displayColorSpace
+                    scale: ContentScale(display: display.scale, page: pageZoom),
+                    colorSpace: display.colorSpace
                 ),
                 colors: activePresentation.colors,
                 flags: RasterInvalidation(needsComposite: wantsComposite, needsDraw: needsDraw),
@@ -449,7 +448,7 @@ public class Browser {
             viewport: FrameViewport(
                 scroll: activePresentation.scroll.scroll,
                 size: windowSize,
-                scale: ContentScale(display: displayScale, page: pageZoom)
+                scale: ContentScale(display: display.scale, page: pageZoom)
             ),
             revisions: FrameRevisions(
                 paint: activePresentation.display.paintRevision,
@@ -910,7 +909,7 @@ public class Browser {
         if activePresentation.render.content.image == nil && !activePresentation.render.content.usesSublayers {
             setNeedsComposite()
         } else if let sig = activePresentation.render.signature,
-            sig.viewport.size != windowSize || sig.viewport.scale.display != displayScale || sig.viewport.scale.page != pageZoom {
+            sig.viewport.size != windowSize || sig.viewport.scale.display != display.scale || sig.viewport.scale.page != pageZoom {
             setNeedsComposite()
         }
         needsAnimationFrame = true
