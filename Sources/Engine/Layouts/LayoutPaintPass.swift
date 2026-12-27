@@ -171,16 +171,15 @@ extension LayoutTree {
         else { return children }
         return children.enumerated()
             .sorted { a, b in
-                let za: Int = zIndex(a.element)
-                let zb: Int = zIndex(b.element)
-                return za == zb ? a.offset < b.offset : za < zb
+                let levelA: PaintLevel = paintLevel(a.element)
+                let levelB: PaintLevel = paintLevel(b.element)
+                return levelA == levelB ? a.offset < b.offset : levelA < levelB
             }
             .map { $0.element }
     }
 
-    private func zIndex(_ id: LayoutID) -> Int {
-        let layout: LayoutStyle = inputs.style(domID(of: id)).layout
-        guard layout.position.kind != .staticFlow else { return 0 }
-        return layout.zIndex ?? 0
+    private func paintLevel(_ id: LayoutID) -> PaintLevel {
+        let layout: LayoutStyle = isAnonymousRun(id) ? .initial : inputs.style(domID(of: id)).layout
+        return layout.paintLevel
     }
 }

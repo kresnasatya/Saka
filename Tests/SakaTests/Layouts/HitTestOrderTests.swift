@@ -76,6 +76,22 @@ struct HitTestOrderTests {
         #expect(try hit(page, 50, 125) == "b")
     }
 
+    // CSS 2.1 Appendix E.2: a positioned box is above its siblings in the flow, before or after it.
+    @Test(arguments: [("", "a"), ("#a { z-index: 0; }", "a"), ("#a { z-index: -1; }", "b"), ("#a { position: static; }", "b"), ("#b { position: relative; }", "b"), ("#b { position: relative; } #a { z-index: 1; }", "a")])
+    func aPositionedBoxIsAboveTheFlow(extra: String, expected: String) throws {
+        let page: LayoutTestPage = page(
+            #"<div id="a"></div><div id="b"></div>"#,
+            "#a, #b { height: 100px; width: 100px; } #a { position: relative; background-color: red; } #b { transform: translate(0px, -50px); background-color: blue; } " + extra
+        )
+        #expect(try hit(page, 50, 75) == expected)
+        page.frame.paint()
+        let colors: [BrowserColor] = page.frame.displayList.compactMap({ (op: DisplayOp) -> BrowserColor? in
+            guard case .rect(_, let color) = op else { return nil }
+            return color
+        })
+        #expect(colors.last == BrowserColor(cssName: expected == "a" ? "red" : "blue"))
+    }
+
     @Test func scrollingMovesTheContentsButNotTheBox() throws {
         let page: LayoutTestPage = page(
             #"<div id="box"><div id="one"></div><div id="two"></div><div id="three"></div></div>"#,

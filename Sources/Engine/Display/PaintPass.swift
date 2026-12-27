@@ -252,17 +252,11 @@ struct PaintPass {
         else { return children }
         return children.enumerated()
             .sorted { a, b in
-                let za: Int = zIndex(nodes[a.element])
-                let zb: Int = zIndex(nodes[b.element])
-                return za == zb ? a.offset < b.offset : za < zb
+                let levelA: PaintLevel = nodes[a.element].surface.style.layout.paintLevel
+                let levelB: PaintLevel = nodes[b.element].surface.style.layout.paintLevel
+                return levelA == levelB ? a.offset < b.offset : levelA < levelB
             }
             .map { $0.element }
-    }
-
-    private func zIndex(_ node: PaintNode) -> Int {
-        let layout: LayoutStyle = node.surface.style.layout
-        guard layout.position.kind != .staticFlow else { return 0 }
-        return layout.zIndex ?? 0
     }
 
     private func shouldPaint(_ node: PaintNode) -> Bool {
