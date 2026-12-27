@@ -33,12 +33,13 @@ struct StyleSnapshot {
     }
 
     func preorder(from index: Int, into order: inout [Int]) {
-        order.append(index)
-        if let root: Int = node(index).identity.border, host(of: index) == nil {
-            preorder(from: root, into: &order)
-        }
-        for child in children(of: index) {
-            preorder(from: child, into: &order)
+        var pending: [Int] = [index]
+        while let index: Int = pending.popLast() {
+            order.append(index)
+            pending.append(contentsOf: children(of: index).reversed())
+            if let root: Int = node(index).identity.border, host(of: index) == nil {
+                pending.append(root)
+            }
         }
     }
 }

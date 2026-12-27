@@ -26,23 +26,15 @@ enum TextDirectionResolver {
     }
 
     private static func autoDirection(_ snapshot: StyleSnapshot, _ index: Int) -> TextDirection? {
-        for child in snapshot.children(of: index) {
-            if let direction = autoDirection(descendant: snapshot, child) { return direction }
-        }
-        return nil
-    }
-
-    private static func autoDirection(descendant snapshot: StyleSnapshot, _ index: Int) -> TextDirection? {
-        let content: StyleContent = snapshot.node(index).content
-        if let text = content.text {
-            return firstStrongDirection(in: text)
-        }
-        if content.tag != nil {
-            if content.attributes["dir"] != nil { return nil }
-            if let tag = content.tag, skippedTags.contains(tag) { return nil }
-        }
-        for child in snapshot.children(of: index) {
-            if let direction = autoDirection(descendant: snapshot, child) { return direction }
+        var pending: [Int] = snapshot.children(of: index).reversed()
+        while let descendant: Int = pending.popLast() {
+            let content: StyleContent = snapshot.node(descendant).content
+            if let text: String = content.text {
+                if let direction: TextDirection = firstStrongDirection(in: text) { return direction }
+                continue
+            }
+            if let tag: String = content.tag, content.attributes["dir"] != nil || skippedTags.contains(tag) { continue }
+            pending.append(contentsOf: snapshot.children(of: descendant).reversed())
         }
         return nil
     }

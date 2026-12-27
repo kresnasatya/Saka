@@ -2,29 +2,30 @@
 
 @MainActor
 func treeToList(_ node: DOMRef) -> [DOMRef] {
-    var result: [DOMRef] = [node]
-    for child in node.children {
-        result.append(contentsOf: treeToList(child))
-    }
-    return result
+    return preorder(from: node, { $0.children })
 }
 
 @MainActor
 func flatTreeToList(_ node: DOMRef) -> [DOMRef] {
-    return [node] + node.flatChildren.flatMap({ flatTreeToList($0) })
+    return preorder(from: node, { $0.flatChildren })
 }
 
 // DOM §4.8 "shadow-including tree order"
 @MainActor
 func shadowIncludingTree(_ node: DOMRef) -> [DOMRef] {
-    var result: [DOMRef] = []
-    appendShadowIncludingTree(node, to: &result)
-    return result
+    return preorder(from: node, { (node: DOMRef) -> [DOMRef] in
+        guard let root: DOMRef = node.shadowRoot else { return node.children }
+        return [root] + node.children
+    })
 }
 
 @MainActor
-private func appendShadowIncludingTree(_ node: DOMRef, to result: inout [DOMRef]) {
-    result.append(node)
-    if let root: DOMRef = node.shadowRoot { appendShadowIncludingTree(root, to: &result) }
-    for child: DOMRef in node.children { appendShadowIncludingTree(child, to: &result) }
+private func preorder(from root: DOMRef, _ children: (DOMRef) -> [DOMRef]) -> [DOMRef] {
+    var result: [DOMRef] = []
+    var pending: [DOMRef] = [root]
+    while let node: DOMRef = pending.popLast() {
+        result.append(node)
+        pending.append(contentsOf: children(node).reversed())
+    }
+    return result
 }

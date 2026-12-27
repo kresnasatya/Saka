@@ -11,27 +11,84 @@ func applyStyle(
         StyleSnapshotBuilder.build(root: node)
     })
     profiler.measure("style.traverse", {
-        applyStyle(node: node, cascade: cascade, snapshot: snapshot, force: false)
+        applyStyles(from: node, cascade: cascade, snapshot: snapshot)
     })
 }
 
+// MARK: - Walk
+
 @MainActor
-private func applyStyle(
-    node: DOMRef,
+private func applyStyles(from root: DOMRef, cascade: StyleCascade, snapshot: StyleSnapshot) {
+    var open: [OpenStyleNode] = []
+    if let node: OpenStyleNode = enter(root, cascade: cascade, snapshot: snapshot, force: false) {
+        open.append(node)
+    }
+    while let last: Int = open.indices.last {
+        guard let child: DOMRef = open[last].children.popNext() else {
+            leave(open.removeLast(), cascade: cascade)
+            continue
+        }
+        if let node: OpenStyleNode = enter(child, cascade: cascade, snapshot: snapshot, force: open[last].children.force) {
+            open.append(node)
+        }
+    }
+}
+
+@MainActor
+private func enter(
+    _ node: DOMRef,
     cascade: StyleCascade,
     snapshot: StyleSnapshot,
     force: Bool
-) {
+) -> OpenStyleNode? {
     guard force || node.style.isDirty || node.style.hasDirtyDescendant else {
         profiler.count("style.skipped")
-        return
+        return nil
     }
     profiler.count("style.visited")
     if node.style.hasDirtyDescendant {
         profiler.count("style.dirtyDescendants")
     }
-    defer { node.style.clearDirtyDescendants() }
 
+    let inheritsChange: Bool = restyle(node, cascade: cascade, snapshot: snapshot, force: force)
+    let children: [DOMRef] = node.flatChildren
+    guard !children.isEmpty else {
+        node.style.clearDirtyDescendants()
+        return nil
+    }
+
+    let pushedKeys: [SelectorKey]? = node.element.map({ _ in
+        let index: Int = snapshot.index(of: node.id) ?? 0
+        return profiler.measure("style.apply.push", { cascade.ancestorKeys.push(snapshot, index) })
+    })
+    let outerTree: NodeID? = cascade.tree
+    if let root: NodeID = node.dom.shadowRoot(of: node.id) { cascade.tree = root }
+    return OpenStyleNode(
+        node: node,
+        pushedKeys: pushedKeys,
+        outerTree: outerTree,
+        children: StyleChildren(nodes: children, force: inheritsChange)
+    )
+}
+
+@MainActor
+private func leave(_ open: OpenStyleNode, cascade: StyleCascade) {
+    cascade.tree = open.outerTree
+    if let pushedKeys: [SelectorKey] = open.pushedKeys {
+        profiler.measure("style.apply.pop", { cascade.ancestorKeys.pop(pushedKeys) })
+    }
+    open.node.style.clearDirtyDescendants()
+}
+
+// MARK: - One node
+
+@MainActor
+private func restyle(
+    _ node: DOMRef,
+    cascade: StyleCascade,
+    snapshot: StyleSnapshot,
+    force: Bool
+) -> Bool {
     let direct: Bool = cascade.scope.map({ $0.matches(node) }) ?? true
     let applies: Bool = force || direct || node.style.isDirty
     let wasGrid: Bool = node.style.computed.layout.display == .grid
@@ -91,23 +148,7 @@ private func applyStyle(
             }
         }
     }
-
-    let pushedKeys: [SelectorKey]? = node.element.map({ _ in
-        let index: Int = snapshot.index(of: node.id) ?? 0
-        return profiler.measure("style.apply.push", { cascade.ancestorKeys.push(snapshot, index) })
-    })
-    defer {
-        if let pushedKeys {
-            profiler.measure("style.apply.pop", { cascade.ancestorKeys.pop(pushedKeys) })
-        }
-    }
-
-    let outerTree: NodeID? = cascade.tree
-    if let root: NodeID = node.dom.shadowRoot(of: node.id) { cascade.tree = root }
-    defer { cascade.tree = outerTree }
-    for child in node.flatChildren {
-        applyStyle(node: child, cascade: cascade, snapshot: snapshot, force: inheritsChange)
-    }
+    return inheritsChange
 }
 
 @MainActor

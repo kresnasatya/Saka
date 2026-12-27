@@ -82,7 +82,7 @@ struct DeepNestingPaintTests {
         let tree: LayoutTree = page.tree
         var builder: PaintSceneBuilder = PaintSceneBuilder()
         var index: Int = 0
-        withStackUsed(stackToUse, { index = builder.build(root: tree.rootID, tree: tree, frame: page.frame) })
+        withStackUsed(mostOfTheStack, { index = builder.build(root: tree.rootID, tree: tree, frame: page.frame) })
 
         let nodes: [PaintNode] = builder.sink.scenes[index].nodes
         #expect(nodes.count > depth)
@@ -95,7 +95,7 @@ struct DeepNestingPaintTests {
     private static func paint(_ nesting: Nesting, depth: Int) throws {
         let page: LayoutTestPage = nestedPage(nesting, depth: depth)
         page.frame.setNeedsPaint()
-        withStackUsed(stackToUse, { page.frame.paint(window: .full) })
+        withStackUsed(mostOfTheStack, { page.frame.paint(window: .full) })
 
         var open: Int = 0
         var depthOfText: [String: Int] = [:]
@@ -110,17 +110,5 @@ struct DeepNestingPaintTests {
         }
         #expect(open == 0)
         #expect(depthOfText == ["innermost": depth * nesting.scopesPerLevel, "after": 0])
-    }
-
-    private static let stackToUse: UInt = 7 * 1024 * 1024
-
-    @MainActor
-    private static func withStackUsed(_ bytes: UInt, from start: UInt? = nil, _ body: () -> Void) {
-        var marker: UInt8 = 0
-        let here: UInt = withUnsafePointer(to: &marker, { UInt(bitPattern: $0) })
-        let start: UInt = start ?? here
-        guard start - here < bytes else { return body() }
-        withStackUsed(bytes, from: start, body)
-        marker = 1
     }
 }
