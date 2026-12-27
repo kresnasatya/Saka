@@ -71,6 +71,7 @@ let package = Package(
                 .process("Resources/canvas.js"),
                 .process("Resources/image-element.js"),
                 .process("Resources/page-geometry.js"),
+                .process("Resources/media-queries.js"),
                 .process("Resources/screen.js"),
                 .process("Resources/css-style.js"),
                 .process("Resources/node-tree.js"),

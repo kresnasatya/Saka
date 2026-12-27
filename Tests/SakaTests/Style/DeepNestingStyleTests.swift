@@ -71,7 +71,8 @@ struct DeepNestingStyleTests {
             rules: TreeRules(document: RuleIndex(rules: CascadeOrder.sorted(rules)), userAgent: RuleIndex(rules: []), shadows: [:]),
             media: MediaFeatures(
                 preferences: ColorPreferences(prefersDark: false, usesForcedColors: false),
-                viewport: Size(width: 800, height: 600)
+                viewport: Size(width: 800, height: 600),
+                resolution: 1
             ),
             scope: nil
         )

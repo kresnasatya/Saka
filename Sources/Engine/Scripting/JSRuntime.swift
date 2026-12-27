@@ -128,6 +128,10 @@ class JSRuntime: @unchecked Sendable {
         return !runsDefault
     }
 
+    func updateMediaQueries() {
+        report("media queries", { try engine.run("__mediaLists.update()") })
+    }
+
     func updateResizeObservers() {
         report("ResizeObserver", { try engine.run("__resizeObservers.update()") })
     }
@@ -631,6 +635,7 @@ class JSRuntime: @unchecked Sendable {
         registerNodeEdits()
         registerGeometry()
         registerImages()
+        MediaQueryBridge(frame: { [weak self] in self?.frame }).register(on: engine)
 
         engine.define("_requestAnimationFrame", {
             [weak self] () -> Void in

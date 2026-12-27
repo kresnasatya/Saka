@@ -155,12 +155,14 @@ function __checkCallback(callback) {
 function __addListener(target, listener) {
   var listeners = __ensureTargetState(target).listeners;
   (listeners[listener.type] || (listeners[listener.type] = [])).push(listener);
+  if (typeof __mediaLists !== "undefined") __mediaLists.listenersChanged(target);
 }
 
 function __removeListener(target, listener) {
   var listeners = __ensureTargetState(target).listeners;
   listener.isRemoved = true;
   listeners[listener.type] = listeners[listener.type].filter(function (item) { return item !== listener; });
+  if (typeof __mediaLists !== "undefined") __mediaLists.listenersChanged(target);
 }
 
 function __findListener(target, type, callback, capture) {

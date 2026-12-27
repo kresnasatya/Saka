@@ -6,6 +6,7 @@ indirect enum MediaCondition: Hashable, Sendable {
     enum Axis: Hashable, Sendable {
         case width
         case height
+        case resolution
     }
 
     enum Comparison: Hashable, Sendable {
@@ -68,7 +69,7 @@ extension MediaCondition {
         case .constant(let value): return value
         case .unknown: return nil
         case .size(let axis, let comparison, let limit):
-            return comparison.holds(axis == .width ? features.viewport.width : features.viewport.height, limit)
+            return comparison.holds(features.value(of: axis), limit)
         case .landscape: return features.viewport.width > features.viewport.height
         case .prefersDark: return features.preferences.prefersDark
         case .forcedColors: return features.preferences.usesForcedColors
@@ -80,7 +81,7 @@ extension MediaCondition {
 
     fileprivate var fixedResult: Bool? {
         guard isFixed else { return nil }
-        return evaluate(MediaFeatures(preferences: ColorPreferences(prefersDark: false, usesForcedColors: false), viewport: .zero)) ?? false
+        return evaluate(MediaFeatures(preferences: ColorPreferences(prefersDark: false, usesForcedColors: false), viewport: .zero, resolution: 1)) ?? false
     }
 
     private var isFixed: Bool {

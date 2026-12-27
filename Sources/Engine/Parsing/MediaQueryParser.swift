@@ -9,7 +9,25 @@ enum MediaQueryParser {
     // grammar becomes "not all" and leaves the rest of its list alone.
     static func conditions(_ text: String) -> [MediaCondition] {
         guard !text.allSatisfy({ $0.isWhitespace }) else { return [] }
-        return ConditionScanner(Array(text)).splitAtCommas().map({ query($0) ?? .constant(false) })
+        return queries(text).map({ query($0) ?? .constant(false) })
+    }
+
+    // CSSOM §4.2 "serialize a media query"
+    static func text(of list: String) -> String {
+        guard !list.allSatisfy({ $0.isWhitespace }) else { return "" }
+        return queries(list).map({ query($0) == nil ? "not all" : tidy(String($0.chars)) }).joined(separator: ", ")
+    }
+
+    private static func queries(_ list: String) -> [ConditionScanner] {
+        let text: String = list.contains("/*") ? list.replacingOccurrences(of: "/\\*[\\s\\S]*?\\*/", with: " ", options: .regularExpression) : list
+        return ConditionScanner(Array(text)).splitAtCommas()
+    }
+
+    private static func tidy(_ query: String) -> String {
+        let steps: [(pattern: String, replacement: String)] = [
+            ("\\s*:\\s*", ": "), ("\\s*([<>]=?|(?<![<>])=)\\s*", " $1 "), ("\\s+", " "), ("\\( ", "("), (" \\)", ")"), ("^ | $", ""), ("^all and ", ""),
+        ]
+        return steps.reduce(query.lowercased(), { $0.replacingOccurrences(of: $1.pattern, with: $1.replacement, options: .regularExpression) })
     }
 
     // MARK: - Queries
@@ -68,10 +86,13 @@ enum MediaQueryParser {
 
     // Media Queries 4 §2.4.4: "min-" and "max-" stand for ">=" and "<=".
     private static func plain(_ name: String, _ value: String) -> MediaCondition? {
+        if name.hasPrefix("-webkit-"), name.hasSuffix("device-pixel-ratio") {
+            return plain(name.dropFirst("-webkit-".count).replacingOccurrences(of: "device-pixel-ratio", with: "resolution"), value + "dppx")
+        }
         let prefixes: [(text: String, comparison: MediaCondition.Comparison)] = [("min-", .atLeast), ("max-", .atMost), ("", .equal)]
         for prefix in prefixes where name.hasPrefix(prefix.text) {
             if let axis: MediaCondition.Axis = axis(String(name.dropFirst(prefix.text.count))) {
-                return length(value).map({ .size(axis, prefix.comparison, $0) })
+                return Self.value(value, of: axis).map({ .size(axis, prefix.comparison, $0) })
             }
         }
         switch (name, value) {
@@ -105,15 +126,15 @@ enum MediaQueryParser {
         guard let (parts, signs): ([String], [MediaCondition.Comparison]) = split(text) else { return nil }
         if parts.count == 2 {
             if let axis: MediaCondition.Axis = axis(parts[0]) {
-                return length(parts[1]).map({ .size(axis, signs[0], $0) })
+                return value(parts[1], of: axis).map({ .size(axis, signs[0], $0) })
             }
             guard let axis: MediaCondition.Axis = axis(parts[1]) else { return nil }
-            return length(parts[0]).map({ .size(axis, signs[0].mirrored, $0) })
+            return value(parts[0], of: axis).map({ .size(axis, signs[0].mirrored, $0) })
         }
         let isRising: Bool = signs.allSatisfy({ $0 == .less || $0 == .atMost })
         let isFalling: Bool = signs.allSatisfy({ $0 == .greater || $0 == .atLeast })
         guard parts.count == 3, isRising || isFalling, let axis: MediaCondition.Axis = axis(parts[1]),
-            let first: CGFloat = length(parts[0]), let last: CGFloat = length(parts[2])
+            let first: CGFloat = value(parts[0], of: axis), let last: CGFloat = value(parts[2], of: axis)
         else { return nil }
         return .all([.size(axis, signs[0].mirrored, first), .size(axis, signs[1], last)])
     }
@@ -160,8 +181,22 @@ enum MediaQueryParser {
         switch name {
         case "width": return .width
         case "height": return .height
+        case "resolution": return .resolution
         default: return nil
         }
+    }
+
+    private static func value(_ text: String, of axis: MediaCondition.Axis) -> CGFloat? {
+        return axis == .resolution ? resolution(text) : length(text)
+    }
+
+    // CSS Values 4 §7.4: one dppx is 96 dots for each inch.
+    private static func resolution(_ text: String) -> CGFloat? {
+        let units: [(name: String, dots: Double)] = [("dppx", 1), ("dpi", 96), ("dpcm", 96 / 2.54), ("x", 1)]
+        for unit in units where text.hasSuffix(unit.name) {
+            return Double(text.dropLast(unit.name.count)).map({ CGFloat($0 / unit.dots) })
+        }
+        return nil
     }
 
     // Media Queries 4 §1.3: relative units use the initial font size, never the page's.

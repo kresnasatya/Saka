@@ -75,6 +75,8 @@ struct MediaQueryTests {
         ("(forced-colors: active)", false), ("(forced-colors: none)", true), ("(forced-colors)", false), ("(prefers-color-scheme: light)", true),
         ("(prefers-color-scheme: dark)", false), ("(prefers-color-scheme)", true), ("not all and (prefers-color-scheme: dark)", true),
         ("not all and (hover: hover)", false),
+        ("(resolution: 1dppx)", true), ("(min-resolution: 96dpi)", true), ("(min-resolution: 1.5x)", false), ("(max-resolution: 1.5dppx)", true), ("(resolution >= 2dppx)", false), ("(resolution)", true),
+        ("(min-resolution: 1px)", false), ("(max-resolution: 40dpcm)", true), ("(-webkit-min-device-pixel-ratio: 1)", true), ("(-webkit-max-device-pixel-ratio: 0.5)", false), ("(-webkit-device-pixel-ratio: 1)", true),
     ])
     func features(query: String, expected: Bool) throws {
         #expect(try applies(query) == expected)

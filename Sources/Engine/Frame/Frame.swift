@@ -1466,6 +1466,7 @@ class Frame {
         guard js != nil else { return }
         browser?.measure.start("BrowserTab.animFrame")
         defer { browser?.measure.stop("BrowserTab.animFrame") }
+        reportMediaChanges()
         browser?.measure.start("BrowserTab.raf")
         js.run(script: "raf", code: "__runRAFHandlers()")
         browser?.measure.stop("BrowserTab.raf")
@@ -2599,8 +2600,26 @@ class Frame {
                 prefersDark: tab?.prefersDark ?? false,
                 usesForcedColors: tab?.forcedColors ?? false
             ),
-            viewport: Size(width: frameWidth, height: frameHeight)
+            viewport: Size(width: frameWidth, height: frameHeight),
+            resolution: CGFloat(devicePixelRatio)
         )
+    }
+
+    func matchesMedia(_ query: MediaQuery) -> Bool {
+        parentFrame?.settleLayout()
+        return currentMedia().matches(query)
+    }
+
+    func watchMedia() {
+        if state.document.sheets.index.media.reported == nil { state.document.sheets.index.media.reported = currentMedia() }
+    }
+
+    // HTML §8.1.7.3 "update the rendering": pages hear about new media before their animation callbacks.
+    private func reportMediaChanges() {
+        let media: MediaFeatures = currentMedia()
+        guard let reported: MediaFeatures = state.document.sheets.index.media.reported, reported != media else { return }
+        state.document.sheets.index.media.reported = media
+        js.updateMediaQueries()
     }
 
     private func flippedMediaQueries(_ media: MediaFeatures) -> Set<MediaQuery> {
