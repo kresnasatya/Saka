@@ -127,6 +127,23 @@ Object.keys(__parentMembers).forEach(function (name) {
   });
 });
 
+// MARK: - Markup
+
+// HTML §8.5.7
+Element.prototype.insertAdjacentHTML = function insertAdjacentHTML(position, markup) {
+  __needArguments(arguments, 2);
+  position = String(position).toLowerCase();
+  var isOutside = position === "beforebegin" || position === "afterend";
+  if (!isOutside && position !== "afterbegin" && position !== "beforeend") throw __domException("SyntaxError", "'" + position + "' is not a place beside or inside an element.");
+  __handleOf(this);
+  var parent = isOutside ? this.parentNode : this;
+  if (parent === null || parent === __document) throw __domException("NoModificationAllowedError", "There is no element around this one.");
+  var context = parent instanceof Element ? parent : this;
+  var fragment = __nodes.get(_parseMarkup(context.handle, String(markup)));
+  parent.insertBefore(fragment, position === "beforebegin" ? this : position === "afterbegin" ? this.firstChild : position === "afterend" ? this.nextSibling : null);
+  __defineIDs();
+};
+
 // MARK: - ChildNode
 
 // DOM §4.2.8

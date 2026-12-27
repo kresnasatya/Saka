@@ -281,8 +281,8 @@ class JSRuntime: @unchecked Sendable {
     // HTML §13.4 "parsing HTML fragments": inside a raw text element, such as a script, markup is
     // plain text.
     @MainActor
-    private func setMarkup(_ markup: String, of id: NodeID, in dom: DOMTree) {
-        if HTMLParser.rawTextTags.contains(dom.tag(of: id) ?? "") {
+    private func setMarkup(_ markup: String, of id: NodeID, in dom: DOMTree, context: NodeID? = nil) {
+        if HTMLParser.rawTextTags.contains(dom.tag(of: context ?? id) ?? "") {
             dom.setChildren(markup.isEmpty ? [] : [dom.createText(markup)], of: id)
             return
         }
@@ -533,6 +533,17 @@ class JSRuntime: @unchecked Sendable {
                 }
                 frame.syncIframes()
                 frame.setNeedsStyle(ref)
+            })
+        })
+
+        engine.define("_parseMarkup", {
+            [weak self] (handle: Int, markup: String) -> Int in
+            guard let self, let frame = self.frame, let context: NodeID = self.nodeID(handle) else { return -1 }
+            return MainActor.assumeIsolated({
+                let fragment: NodeID = frame.dom.createFragment(DOMFragmentData())
+                self.setMarkup(markup, of: fragment, in: frame.dom, context: context)
+                frame.skipScripts(in: frame.dom.ref(fragment))
+                return self.getHandle(frame.dom.ref(fragment))
             })
         })
 
