@@ -126,7 +126,7 @@ struct LayoutInputs {
 
     func isAbsolute(_ id: NodeID) -> Bool {
         let layout: LayoutStyle = style(id).layout
-        return layout.display != .none && layout.position.kind == .absolute
+        return layout.display.isBlockLevel && layout.position.kind == .absolute
     }
 
     // CSS 2.1 §9.3.2: a box is positioned when its position is not "static".

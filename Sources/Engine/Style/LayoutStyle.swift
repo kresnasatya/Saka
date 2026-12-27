@@ -81,11 +81,11 @@ extension LayoutStyle {
         // layout. A value without a box of its own stays.
         static func blockified(_ css: String?) -> String {
             switch css {
-            case nil, "inline", "inline-block": return "block"
             case "inline-flex": return "flex"
             case "inline-grid": return "grid"
             case "inline-table": return "table"
-            case let value?: return value
+            case let value? where ["block", "flex", "grid", "flow-root", "list-item", "table", "none", "contents"].contains(value): return value
+            default: return "block"
             }
         }
 
