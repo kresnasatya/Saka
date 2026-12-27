@@ -128,6 +128,27 @@ struct GridLayoutTests {
         #expect(page.rects("a inner b c") == ["0 0 215 50", "215 0 85 50", "215 0 40 10", "260 0 40 50"])
     }
 
+    @Test func rowsContinueAfterAGridInAGrid() {
+        let page: GridPage = GridPage(
+            "<div id=\"first\"><p id=\"a\"></p><p id=\"b\"></p></div><p id=\"middle\"></p><div id=\"last\"><p id=\"c\"></p></div>",
+            css: "#first, #last { display: grid; } #a { height: 10px; } #b { height: 20px; } #middle { height: 5px; } #c { height: 7px; }",
+            box: "row-gap: 4px;"
+        )
+        #expect(page.rects("first a b middle last c") == ["0 0 300 30", "0 0 300 10", "0 10 300 20", "0 34 300 5", "0 43 300 7", "0 43 300 7"])
+        #expect(page.tree.height(page.box("grid")) == 50)
+    }
+
+    @Test func gridsAndBlocksTakeTurns() {
+        let page: GridPage = GridPage(
+            "<div id=\"wrap\"><div id=\"inner\"><div id=\"out\"><p id=\"o\"></p></div><p id=\"a\"></p><div id=\"deep\"><p id=\"b\"></p><p id=\"c\"></p></div></div><p id=\"d\"></p></div><p id=\"after\"></p>",
+            css: "#inner, #deep, #out { display: grid; } #out { position: absolute; } #o { height: 50px; } #a { height: 10px; } #b { height: 20px; } #c { height: 5px; } #d { height: 8px; } #after { height: 6px; }"
+        )
+        #expect(page.rects("wrap inner a deep b c d after") == ["0 0 300 43", "0 0 300 35", "0 0 300 10", "0 10 300 25", "0 10 300 20", "0 30 300 5", "0 35 300 8", "0 43 300 6"])
+        #expect(page.rect("o").hasPrefix("0 0 "))
+        #expect(page.tree.height(page.box("out")) == 50)
+        #expect(page.tree.height(page.box("grid")) == 49)
+    }
+
     // CSS Sizing 3 §5.2.1
     @Test func aPercentageImageDoesNotPushItsColumn() throws {
         let page: GridPage = GridPage("<img id=\"a\"><img id=\"b\">", css: "img { max-width: 100%; }", box: "grid-template-columns: 1fr 1fr;")

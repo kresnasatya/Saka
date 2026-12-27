@@ -333,29 +333,49 @@ extension LayoutTree {
 
     mutating func layoutBlock(_ id: LayoutID) {
         var open: [OpenBlock] = []
-        if let block: OpenBlock = enterBlock(id) {
-            open.append(block)
-        }
-        while let last: Int = open.indices.last {
-            guard let child: LayoutID = open[last].popNext() else {
-                let done: OpenBlock = open.removeLast()
-                leaveBlock(done, gridHeight: isGridContainer(done.id) ? layoutGrid(done.id) : nil)
+        var openGrids: [OpenGrid] = []
+        enterBlock(id, in: &open, grids: &openGrids)
+        while !open.isEmpty {
+            guard let child: LayoutID = nextChild(in: &open, grids: &openGrids) else {
+                leaveLastBlock(in: &open, grids: &openGrids)
                 continue
             }
-            guard isBlock(child) else {
+            if isBlock(child) {
+                enterBlock(child, in: &open, grids: &openGrids)
+            } else {
                 layout(child)
-                continue
-            }
-            if let block: OpenBlock = enterBlock(child) {
-                open.append(block)
             }
         }
     }
 
-    mutating private func enterBlock(_ id: LayoutID) -> OpenBlock? {
+    private func lastBlockIsGrid(_ open: [OpenBlock], grids: [OpenGrid]) -> Bool {
+        return !grids.isEmpty && grids[grids.count - 1].id == open[open.count - 1].id
+    }
+
+    mutating private func nextChild(in open: inout [OpenBlock], grids: inout [OpenGrid]) -> LayoutID? {
+        guard lastBlockIsGrid(open, grids: grids) else { return open[open.count - 1].popNext() }
+        return nextGridItem(&grids[grids.count - 1])
+    }
+
+    mutating private func leaveLastBlock(in open: inout [OpenBlock], grids: inout [OpenGrid]) {
+        let gridHeight: CGFloat? = lastBlockIsGrid(open, grids: grids) ? grids.removeLast().contentHeight : nil
+        leaveBlock(open.removeLast(), gridHeight: gridHeight)
+    }
+
+    private func pushBlock(_ id: LayoutID, in open: inout [OpenBlock], grids: inout [OpenGrid]) {
+        let isGrid: Bool = isGridContainer(id)
+        open.append(OpenBlock(
+            id: id,
+            children: isGrid ? [] : childrenIDs(of: id),
+            childrenSpan: profiler.begin("layout.visit.children")
+        ))
+        if isGrid { grids.append(openGrid(id)) }
+    }
+
+    mutating private func enterBlock(_ id: LayoutID, in open: inout [OpenBlock], grids: inout [OpenGrid]) {
         guard blockLayoutNeeded(id) else {
             profiler.count("layout.skipped")
-            return nil
+            return
         }
         profiler.count("layout.visited")
         let style: BlockStyle = profiler.measure("layout.blockStyle", { blockStyle(id) })
@@ -371,13 +391,9 @@ extension LayoutTree {
             profiler.count("layout.inline.children.skipped")
             finishBlock(id, contentHeight: nil)
             setDirtyDescendants(false, at: id)
-            return nil
+            return
         }
-        return OpenBlock(
-            id: id,
-            children: isGridContainer(id) ? [] : childrenIDs(of: id),
-            childrenSpan: profiler.begin("layout.visit.children")
-        )
+        pushBlock(id, in: &open, grids: &grids)
     }
 
     mutating private func leaveBlock(_ block: OpenBlock, gridHeight: CGFloat?) {

@@ -45,6 +45,12 @@ struct DeepNestingLayoutTests {
         }
     }
 
+    @Test func backgroundLayoutFinishesThreeHundredNestedGrids() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.layOutInBackground(.grids, depth: 300)
+        }
+    }
+
     @Test func backgroundLayoutFinishesThirtyNestedFloats() async {
         await #expect(processExitsWith: .success) {
             try await Self.layOutInBackground(.floats, depth: 30)

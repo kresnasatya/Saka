@@ -14,24 +14,36 @@ extension LayoutTree {
         return self[block: id].sizing.cell
     }
 
-    // CSS Grid 1 §11.1: the columns first, then the rows from the heights the items get in them.
-    mutating func layoutGrid(_ id: LayoutID) -> CGFloat {
-        let pass: GridPass = placeColumns(of: id)
-        layoutRowByRow(pass)
-        let rows: GridTracks = gridRows(pass)
-        settleRowCells(pass, rows: pass.height.map({ rows.stretched(to: $0) }) ?? rows, in: id)
-        return rows.total
+    func openGrid(_ id: LayoutID) -> OpenGrid {
+        return OpenGrid(id: id, outOfFlow: childrenIDs(of: id).filter({ !isGridItem($0) }))
     }
 
-    private struct GridPass {
-        let items: [LayoutID]
-        let placement: GridPlacement
-        let height: CGFloat?
-        let rowGap: CGFloat
+    // CSS Grid 1 §11.1: the columns first, then the rows from the heights the items get in them.
+    mutating func nextGridItem(_ grid: inout OpenGrid) -> LayoutID? {
+        if case .outOfFlow(let boxes) = grid.step {
+            if let box: LayoutID = nextOutOfFlowBox(&grid, boxes) { return box }
+            startMeasuring(&grid)
+        }
+        if case .measuring(let pass, let order, let cursor) = grid.step {
+            if let item: LayoutID = nextMeasuredItem(&grid, pass, order: order, cursor: cursor) { return item }
+            startSettling(&grid, pass)
+        }
+        guard case .settling(let pass, let rows, _) = grid.step else { return nil }
+        return nextSettledItem(&grid, pass, rows: rows)
+    }
+
+    private mutating func startMeasuring(_ grid: inout OpenGrid) {
+        let pass: GridPass = placeColumns(of: grid.id)
+        grid.start(.measuring(pass, order: rowOrder(pass.placement.areas), cursor: GridRowCursor()))
+    }
+
+    private func startSettling(_ grid: inout OpenGrid, _ pass: GridPass) {
+        let rows: GridTracks = gridRows(pass)
+        grid.start(.settling(pass, rows: pass.height.map({ rows.stretched(to: $0) }) ?? rows, contentHeight: rows.total))
     }
 
     private mutating func placeColumns(of id: LayoutID) -> GridPass {
-        let items: [LayoutID] = gridItems(of: id)
+        let items: [LayoutID] = childrenIDs(of: id).filter({ isGridItem($0) })
         let style: GridStyle = domView(id).style.computed.layout.grid
         let template: GridTemplate = GridTemplate(style, space: .definite(width(id)), zoom: zoom(id))
         let placement: GridPlacement = GridPlacement(items.map({ gridPlace(of: $0) }), explicitColumns: template.columns.count)
@@ -64,17 +76,14 @@ extension LayoutTree {
     // MARK: - Items
 
     // CSS Grid 1 §9.2: a box out of the flow is not an item and starts at the content edge of the grid.
-    private mutating func gridItems(of id: LayoutID) -> [LayoutID] {
-        var items: [LayoutID] = []
-        for child: LayoutID in childrenIDs(of: id) {
-            if hasExtraNodes(child) || Self.isGridItem(domView(child).style.computed.layout) {
-                items.append(child)
-            } else {
-                setGridCell(nil, for: child)
-                layout(child)
-            }
-        }
-        return items
+    private mutating func nextOutOfFlowBox(_ grid: inout OpenGrid, _ boxes: [LayoutID]) -> LayoutID? {
+        guard let index: Int = grid.popIndex(below: boxes.count) else { return nil }
+        setGridCell(nil, for: boxes[index])
+        return boxes[index]
+    }
+
+    private func isGridItem(_ id: LayoutID) -> Bool {
+        return hasExtraNodes(id) || Self.isGridItem(domView(id).style.computed.layout)
     }
 
     private static func isGridItem(_ layout: LayoutStyle) -> Bool {
@@ -185,14 +194,30 @@ extension LayoutTree {
         return min(max(widths.minContent, areaWidth), widths.maxContent)
     }
 
-    private mutating func layoutRowByRow(_ pass: GridPass) {
-        var cursor: GridRowCursor = GridRowCursor()
-        for index: Int in rowOrder(pass.placement.areas) {
+    private mutating func nextMeasuredItem(
+        _ grid: inout OpenGrid,
+        _ pass: GridPass,
+        order: [Int],
+        cursor start: GridRowCursor
+    ) -> LayoutID? {
+        var cursor: GridRowCursor = start
+        if grid.next > 0 { growRow(&cursor, by: order[grid.next - 1], in: pass) }
+        while let position: Int = grid.popIndex(below: order.count) {
+            let index: Int = order[position]
             let item: LayoutID = pass.items[index]
             cursor.enter(pass.placement.areas[index].rows.lowerBound, gap: pass.rowGap)
-            if moveRowCell(item, to: cursor.top) { layout(item) }
-            if pass.placement.areas[index].rows.count == 1 { cursor.grow(to: itemHeight(item)) }
+            if moveRowCell(item, to: cursor.top) {
+                grid.step = .measuring(pass, order: order, cursor: cursor)
+                return item
+            }
+            growRow(&cursor, by: index, in: pass)
         }
+        return nil
+    }
+
+    private func growRow(_ cursor: inout GridRowCursor, by index: Int, in pass: GridPass) {
+        guard pass.placement.areas[index].rows.count == 1 else { return }
+        cursor.grow(to: itemHeight(pass.items[index]))
     }
 
     private func rowOrder(_ areas: [GridArea]) -> [Int] {
@@ -204,23 +229,6 @@ extension LayoutTree {
         cell.origin.y = top
         setGridCell(cell, for: item)
         return true
-    }
-
-    private struct GridRowCursor {
-        private(set) var top: CGFloat = 0
-        private var row: Int = 0
-        private var height: CGFloat = 0
-
-        mutating func enter(_ next: Int, gap: CGFloat) {
-            guard next > row else { return }
-            top += height + gap * CGFloat(next - row)
-            row = next
-            height = 0
-        }
-
-        mutating func grow(to itemHeight: CGFloat) {
-            height = max(height, itemHeight)
-        }
     }
 
     // MARK: - Rows
@@ -248,11 +256,12 @@ extension LayoutTree {
     }
 
     // CSS Grid 1 §6.2: an item without a height fills its rows, unless it is aligned or replaced.
-    private mutating func settleRowCells(_ pass: GridPass, rows: GridTracks, in id: LayoutID) {
-        for index: Int in pass.items.indices {
+    private mutating func nextSettledItem(_ grid: inout OpenGrid, _ pass: GridPass, rows: GridTracks) -> LayoutID? {
+        while let index: Int = grid.popIndex(below: pass.items.count) {
             let item: LayoutID = pass.items[index]
-            if settleRowCell(item, pass.placement.areas[index], rows: rows, in: id) { layout(item) }
+            if settleRowCell(item, pass.placement.areas[index], rows: rows, in: grid.id) { return item }
         }
+        return nil
     }
 
     private mutating func settleRowCell(_ item: LayoutID, _ area: GridArea, rows: GridTracks, in id: LayoutID) -> Bool {
