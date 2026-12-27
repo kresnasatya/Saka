@@ -5,6 +5,7 @@ struct StyleDependencies: OptionSet {
 
     static let viewport: StyleDependencies = StyleDependencies(rawValue: 1 << 0)
     static let rootFont: StyleDependencies = StyleDependencies(rawValue: 1 << 1)
+    static let parent: StyleDependencies = StyleDependencies(rawValue: 1 << 2)
 
     init(rawValue: UInt8) {
         self.rawValue = rawValue

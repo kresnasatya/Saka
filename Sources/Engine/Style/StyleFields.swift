@@ -153,6 +153,10 @@ final class StyleFields {
         noteLayoutChanges([property], from: old)
     }
 
+    func noteParentDependency() {
+        storage.dependencies.insert(.parent)
+    }
+
     func noteRepaint() {
         changes.bump()
     }

@@ -178,6 +178,10 @@ class CSSParser {
     private static let boxSides: [String] = ["top", "right", "bottom", "left"]
 
     private static func expand(shorthand: String, tokens: [String]) -> [String: String]? {
+        // CSS Cascading 4 §3: a keyword for all properties goes to every longhand of a shorthand.
+        if tokens.count == 1, WideKeyword(tokens[0]) != nil, isShortHand(shorthand) {
+            return Dictionary(uniqueKeysWithValues: longhandNames(of: shorthand).map({ ($0, tokens[0]) }))
+        }
         switch shorthand {
         case "font": return expandFont(tokens)
         case "background": return expandBackground(tokens)

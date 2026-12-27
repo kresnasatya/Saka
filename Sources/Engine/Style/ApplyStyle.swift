@@ -91,6 +91,7 @@ private func restyle(
 ) -> Bool {
     let direct: Bool = cascade.scope.map({ $0.matches(node) }) ?? true
     let applies: Bool = force || direct || node.style.isDirty
+    let oldRevision: UInt64 = node.style.revision
     let wasGrid: Bool = node.style.computed.layout.display == .grid
     var inheritsChange: Bool = false
     let oldCustom: CustomProperties = node.style.customProperties
@@ -138,6 +139,10 @@ private func restyle(
     }
     if wasGrid != (node.style.computed.layout.display == .grid) {
         for child in node.flatChildren { child.style.markAll() }
+    }
+    // CSS Cascading 4 §7.3.2: an explicit inherit follows every change of the parent.
+    if oldRevision != node.style.revision {
+        for child in node.flatChildren where child.style.dependencies.contains(.parent) { child.style.markAll() }
     }
     if let oldRootFontSize {
         let rootFontSize: CGFloat = node.style.computed.text.font.size
@@ -203,6 +208,8 @@ private func applyNodeStyle(
         return true
     })
 
+    let takesFromParent: Bool = WideKeyword.resolve(in: &newStyle, parent: node.flatParent?.style.computed)
+
     profiler.measure("style.apply.post", {
         if cascade.media.preferences.usesForcedColors {
             applyForcedColors(to: &newStyle, tag: node.element?.tag)
@@ -238,6 +245,7 @@ private func applyNodeStyle(
             textDeclarations: textDeclarations,
             document: cascade.document
         )
+        if takesFromParent { node.style.noteParentDependency() }
     })
 }
 

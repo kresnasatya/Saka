@@ -8,7 +8,6 @@ enum GridDeclaration {
     private static let alignmentNames: [String] = ["align-items", "justify-items", "align-self", "justify-self"]
     static let shorthands: Set<String> = ["gap", "grid-row", "grid-column", "grid-area", "place-items", "place-self"]
     static let names: Set<String> = shorthands.union(placeNames + gapNames + alignmentNames + ["grid-template-columns"])
-    private static let wideKeywords: Set<String> = ["initial", "unset", "revert", "revert-layer"]
 
     static func isGridName(_ name: String) -> Bool {
         guard let first: UInt8 = name.utf8.first else { return false }
@@ -32,7 +31,7 @@ enum GridDeclaration {
     static func longhands(of name: String, value raw: String) -> [String: String]? {
         let value: String = GridValueScanner.normalized(raw)
         let targets: [String] = shorthands.contains(name) ? longhandNames(of: name) : [name]
-        if wideKeywords.contains(value) {
+        if WideKeyword(value) != nil {
             return Dictionary(uniqueKeysWithValues: targets.map({ ($0, value) }))
         }
         guard let values: [String] = shorthands.contains(name) ? expanded(name, value) : [value],

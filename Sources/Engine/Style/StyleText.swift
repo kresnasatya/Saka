@@ -67,6 +67,10 @@ enum StyleText {
 
     // MARK: - Computed values
 
+    static func isComputed(_ name: String) -> Bool {
+        return name == "overflow-x" || name == "overflow-y" || StyleProperty(cssName: name) != nil
+    }
+
     static func value(_ name: String, in style: ComputedStyle) -> String? {
         if let side: BoxSide = BoxSide.allCases.first(where: { name.hasPrefix("border-\($0)-") && !name.hasSuffix("radius") }) {
             return border(name, style.box.decoration.border.sides[side])
