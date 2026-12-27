@@ -366,10 +366,33 @@ __defineOn([Node], "nodeType", {
 });
 
 // DOM §4.9 "HTML-uppercased qualified name"
+function __tagNameOf(element) {
+  var tag = _tagName(element.handle);
+  return element instanceof HTMLElement ? tag.toUpperCase() : tag;
+}
+
 __defineOn([Element], "tagName", {
+  get: function () { return __tagNameOf(this); },
+});
+
+// DOM §4.4 "nodeName"
+__defineOn([Node], "nodeName", {
   get: function () {
-    var tag = _tagName(this.handle);
-    return this instanceof HTMLElement ? tag.toUpperCase() : tag;
+    if (this === __document) return "#document";
+    if (this instanceof Element) return __tagNameOf(this);
+    return { 3: "#text", 8: "#comment", 11: "#document-fragment" }[_nodeType(this.handle)];
+  },
+});
+
+// DOM §4.4 "nodeValue"
+__defineOn([Node], "nodeValue", {
+  get: function () {
+    if (this === __document) return null;
+    var handle = this.handle;
+    return this instanceof CharacterData ? _getData(handle) : null;
+  },
+  set: function (value) {
+    if (this instanceof CharacterData) _setData(this.handle, value === null || value === undefined ? "" : String(value));
   },
 });
 
