@@ -61,6 +61,59 @@ struct InlineFloatLayoutTests {
         #expect(page.tree.width(below) == page.tree.width(p))
     }
 
+    @Test func textContinuesAfterAFloatInAFloat() throws {
+        let page: LayoutTestPage = page(
+            #"<p id="p">before <span id="outer">out <span id="inner">in</span> side</span> after \#(Self.words)</p>"#,
+            "#outer { float: right; width: 200px; height: 100px; } #inner { float: left; width: 50px; height: 40px; }"
+        )
+        let p: LayoutID = try block(page, "p")
+        let all: [LayoutID] = try lines(page, "p")
+        let outer: Rect = try rect(page, "outer")
+        let inner: Rect = try rect(page, "inner")
+        #expect(outer.right == page.tree.x(p) + page.tree.width(p))
+        #expect(outer.top == page.tree.y(all[0]))
+        #expect(inner.left == outer.left)
+        #expect(inner.top == outer.top)
+        let inside: [LayoutID] = page.lineIDs(in: try #require(page.firstElement(id: "outer")))
+        #expect(page.tree.x(try #require(inside.first)) == inner.right)
+        #expect(page.tree.width(all[1]) == page.tree.width(p) - 200)
+        let below: LayoutID = try #require(all.first(where: { page.tree.y($0) >= outer.bottom }))
+        #expect(page.tree.width(below) == page.tree.width(p))
+    }
+
+    @Test func aFloatSitsBesideAnEarlierOneThatHoldsAFloat() throws {
+        let page: LayoutTestPage = page(
+            #"<p id="p">one <span id="a">x <span id="in">y</span> z</span> two <span id="b">note</span> three \#(Self.words)</p>"#,
+            "#a { float: left; width: 80px; height: 40px; } #in { float: right; width: 20px; } #b { float: left; width: 60px; height: 40px; }"
+        )
+        let p: LayoutID = try block(page, "p")
+        let a: Rect = try rect(page, "a")
+        let b: Rect = try rect(page, "b")
+        #expect(a.left == page.tree.x(p))
+        #expect(b.left == a.right)
+        #expect(b.top == a.top)
+        #expect(try rect(page, "in").right == a.right)
+        #expect(page.tree.x(try lines(page, "p")[0]) == page.tree.x(p) + 140)
+    }
+
+    @Test func changingAFloatInAFloatGivesTheSameAsANewLayout() throws {
+        let page: LayoutTestPage = page(
+            #"<div class="grid"><div>one <div id="outer">two <div class="grid"><p>three <span id="inner">four</span> \#(Self.words)</p></div> five</div> \#(Self.words)</div></div><p>\#(Self.words)</p>"#,
+            ".grid { display: grid; } #outer { float: left; width: 300px; } #inner { float: right; width: 60px; }"
+        )
+        for (id, property, value): (String, String, String) in [
+            ("inner", "height", "150px"), ("inner", "width", "120px"), ("outer", "width", "200px"),
+            ("inner", "float", "none"), ("inner", "float", "left"), ("outer", "float", "none"), ("outer", "float", "right"),
+        ] {
+            let element: ElementRef = try #require(page.firstElement(id: id))
+            setInlineStyle(element, property: property, value: value)
+            page.frame.setNeedsStyle(element.ref)
+            page.frame.render()
+            expectAllLayoutFieldsClean(page.tree)
+            expectIncrementalMatchesFull(page)
+        }
+    }
+
     @Test func floatNestedInAnInlineElementIsFloatedToo() throws {
         let page: LayoutTestPage = page(
             #"<p id="p">before <span class="nc">x<span id="n">note</span></span> after \#(Self.words)</p>"#,

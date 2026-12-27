@@ -332,47 +332,46 @@ extension LayoutTree {
     }
 
     mutating func layoutBlock(_ id: LayoutID) {
-        var open: [OpenBlock] = []
-        var openGrids: [OpenGrid] = []
-        enterBlock(id, in: &open, grids: &openGrids)
+        var open: OpenBlocks = OpenBlocks()
+        enterBlock(id, in: &open)
         while !open.isEmpty {
-            guard let child: LayoutID = nextChild(in: &open, grids: &openGrids) else {
-                leaveLastBlock(in: &open, grids: &openGrids)
+            guard let child: LayoutID = nextChild(in: &open) else {
+                leaveLastBlock(in: &open)
                 continue
             }
             if isBlock(child) {
-                enterBlock(child, in: &open, grids: &openGrids)
+                enterBlock(child, in: &open)
             } else {
                 layout(child)
             }
         }
     }
 
-    private func lastBlockIsGrid(_ open: [OpenBlock], grids: [OpenGrid]) -> Bool {
-        return !grids.isEmpty && grids[grids.count - 1].id == open[open.count - 1].id
+    mutating private func nextChild(in open: inout OpenBlocks) -> LayoutID? {
+        if open.lastIsPlacingLines {
+            if let float: LayoutID = nextInlineFloat(&open.lines[open.lines.count - 1]) { return float }
+            leaveLines(in: &open)
+        }
+        guard open.lastIsGrid else { return open.blocks[open.blocks.count - 1].popNext() }
+        return nextGridItem(&open.grids[open.grids.count - 1])
     }
 
-    mutating private func nextChild(in open: inout [OpenBlock], grids: inout [OpenGrid]) -> LayoutID? {
-        guard lastBlockIsGrid(open, grids: grids) else { return open[open.count - 1].popNext() }
-        return nextGridItem(&grids[grids.count - 1])
+    mutating private func leaveLastBlock(in open: inout OpenBlocks) {
+        let gridHeight: CGFloat? = open.lastIsGrid ? open.grids.removeLast().contentHeight : nil
+        leaveBlock(open.blocks.removeLast(), gridHeight: gridHeight)
     }
 
-    mutating private func leaveLastBlock(in open: inout [OpenBlock], grids: inout [OpenGrid]) {
-        let gridHeight: CGFloat? = lastBlockIsGrid(open, grids: grids) ? grids.removeLast().contentHeight : nil
-        leaveBlock(open.removeLast(), gridHeight: gridHeight)
-    }
-
-    private func pushBlock(_ id: LayoutID, in open: inout [OpenBlock], grids: inout [OpenGrid]) {
+    private func pushBlock(_ id: LayoutID, in open: inout OpenBlocks) {
         let isGrid: Bool = isGridContainer(id)
-        open.append(OpenBlock(
+        open.blocks.append(OpenBlock(
             id: id,
             children: isGrid ? [] : childrenIDs(of: id),
             childrenSpan: profiler.begin("layout.visit.children")
         ))
-        if isGrid { grids.append(openGrid(id)) }
+        if isGrid { open.grids.append(openGrid(id)) }
     }
 
-    mutating private func enterBlock(_ id: LayoutID, in open: inout [OpenBlock], grids: inout [OpenGrid]) {
+    mutating private func enterBlock(_ id: LayoutID, in open: inout OpenBlocks) {
         guard blockLayoutNeeded(id) else {
             profiler.count("layout.skipped")
             return
@@ -382,9 +381,8 @@ extension LayoutTree {
         let visitSpan: ProfileSpan = profiler.begin("layout.visit")
         let work: BlockWork = prepareBlock(id, style: style)
         if case .lines(let floats) = work {
-            let placeSpan: ProfileSpan = profiler.begin("layout.inline.place")
-            placeInlineItems(id, floats: floats)
-            profiler.end(placeSpan)
+            enterLines(id, floats: floats, visitSpan: visitSpan, in: &open)
+            return
         }
         profiler.end(visitSpan)
         if case .none = work {
@@ -393,7 +391,7 @@ extension LayoutTree {
             setDirtyDescendants(false, at: id)
             return
         }
-        pushBlock(id, in: &open, grids: &grids)
+        pushBlock(id, in: &open)
     }
 
     mutating private func leaveBlock(_ block: OpenBlock, gridHeight: CGFloat?) {
@@ -1125,19 +1123,48 @@ extension LayoutTree {
 
     // MARK: - Inline items
 
-    mutating private func placeInlineItems(_ id: LayoutID, floats: FloatExclusions) {
-        var placement: InlinePlacement = startInlinePlacement(id, floats: floats)
+    mutating private func enterLines(
+        _ id: LayoutID,
+        floats: FloatExclusions,
+        visitSpan: ProfileSpan,
+        in open: inout OpenBlocks
+    ) {
+        let placeSpan: ProfileSpan = profiler.begin("layout.inline.place")
+        let placement: InlinePlacement = startInlinePlacement(id, floats: floats)
+        let spans: LineSpans = LineSpans(
+            visit: visitSpan,
+            place: placeSpan,
+            items: profiler.begin("layout.inline.place.items")
+        )
+        open.lines.append(OpenLines(depth: open.blocks.count, spans: spans, placement: placement))
+    }
+
+    /// CSS 2.1 §9.5.1 rule 6: a float in inline content goes no higher than the
+    /// top of the line it appears on. It stays on that line when it fits
+    /// beside what the line already holds, and goes below the line otherwise.
+    mutating private func nextInlineFloat(_ lines: inout OpenLines) -> LayoutID? {
+        let id: LayoutID = lines.placement.parent
         let items: [InlineItem] = self[block: id].content.inlineItems
-        let itemsSpan: ProfileSpan = profiler.begin("layout.inline.place.items")
-        for index in items.indices {
-            if case .float(let element) = items[index] {
-                placeInlineFloat(id, element, index: index, into: &placement)
-            } else {
-                placeInlineItem(id, items[index], index: index, into: &placement)
-            }
+        if let float: LayoutID = lines.lastFloat {
+            wrapLines(of: id, around: float, in: &lines.placement)
         }
-        profiler.end(itemsSpan)
-        finishInlinePlacement(id, items, &placement)
+        while let index: Int = lines.popIndex(below: items.count) {
+            if case .float(let element) = items[index] {
+                return positionInlineFloat(id, element, index: index, in: &lines.placement)
+            }
+            placeInlineItem(id, items[index], index: index, into: &lines.placement)
+        }
+        return nil
+    }
+
+    mutating private func leaveLines(in open: inout OpenBlocks) {
+        var lines: OpenLines = open.lines.removeLast()
+        let id: LayoutID = lines.placement.parent
+        profiler.end(lines.spans.items)
+        finishInlinePlacement(id, self[block: id].content.inlineItems, &lines.placement)
+        profiler.end(lines.spans.place)
+        profiler.end(lines.spans.visit)
+        pushBlock(id, in: &open)
     }
 
     mutating private func startInlinePlacement(_ id: LayoutID, floats: FloatExclusions) -> InlinePlacement {
@@ -1199,20 +1226,6 @@ extension LayoutTree {
             setInlineChildrenField(placement.lines + floatChildren, of: id)
         })
         profiler.count("layout.lines.total", by: placement.lines.count)
-    }
-
-    /// CSS 2.1 §9.5.1 rule 6: a float in inline content goes no higher than the
-    /// top of the line it appears on. It stays on that line when it fits
-    /// beside what the line already holds, and goes below the line otherwise.
-    mutating private func placeInlineFloat(
-        _ id: LayoutID,
-        _ element: LayoutElementView,
-        index: Int,
-        into placement: inout InlinePlacement
-    ) {
-        let float: LayoutID = positionInlineFloat(id, element, index: index, in: &placement)
-        layout(float)
-        wrapLines(of: id, around: float, in: &placement)
     }
 
     mutating private func positionInlineFloat(
@@ -2365,6 +2378,7 @@ struct InlinePlacement {
         self.collectsBoxes = collectsBoxes
     }
 
+    var parent: LayoutID { context.parent }
     var lines: [LayoutID] { state.lines }
     var currentLine: LayoutID? { state.currentLine }
     var children: [LayoutID] { state.content.children }

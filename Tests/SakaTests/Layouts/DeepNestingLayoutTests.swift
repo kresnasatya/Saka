@@ -57,6 +57,12 @@ struct DeepNestingLayoutTests {
         }
     }
 
+    @Test func backgroundLayoutFinishesThreeHundredNestedFloats() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.layOutInBackground(.floats, depth: 300)
+        }
+    }
+
     @Test func intrinsicWidthsFinishAHundredNestedDivs() async {
         await #expect(processExitsWith: .success) {
             try await Self.measureInBackground(.blocks, depth: 100)
