@@ -64,6 +64,26 @@ struct StyleSnapshotCacheTests {
         }
     }
 
+    @Test func aSnapshotBuiltAfterNodesWereFreedStaysCompleteWhenNodesAreAdded() throws {
+        let dom: DOMTree = HTMLParser(body: #"<i></i><i></i><i></i><p id="last">one</p>"#).parse()
+        let last: NodeID = try #require(treeToList(dom.ref(dom.root)).compactMap(\.element).first(where: { $0.attributes["id"] == "last" })?.ref.id)
+        let parent: NodeID = try #require(dom.parent(of: last))
+        for gone: NodeID in dom.children(of: parent).dropLast() { dom.remove(gone, from: parent) }
+        #expect(dom.release(keeping: []).count == 3)
+
+        var snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: dom)
+        let added: NodeID = dom.createElement(tag: "b", attributes: [:])
+        dom.append(added, to: parent)
+        StyleSnapshotBuilder.update(&snapshot, dom: dom)
+
+        dom.forEachNode({ (id: NodeID) -> Void in
+            let node: StyleNode? = snapshot.index(of: id).flatMap({ snapshot.nodes[$0] })
+            #expect(node?.identity.id == id)
+            #expect(node?.identity.parent == dom.parent(of: id).flatMap({ snapshot.index(of: $0) }))
+            #expect(node?.identity.children == dom.children(of: id).compactMap({ snapshot.index(of: $0) }))
+        })
+    }
+
     @Test func textEditUpdatesOneSnapshotNode() throws {
         let html: String = (0..<20).map({ "<p id=\"p\($0)\">paragraph \($0)</p>" }).joined()
         let page: LayoutTestPage = LayoutTestPage(

@@ -9,12 +9,9 @@ enum StyleSnapshotBuilder {
     }
 
     static func build(dom: DOMTree) -> StyleSnapshot {
-        var nodes: [StyleNode?] = []
+        var nodes: [StyleNode?] = Array(repeating: nil, count: dom.nodeCount)
         var indexByID: [NodeID: Int] = [:]
-        dom.forEachNode { id in
-            indexByID[id] = nodes.count
-            nodes.append(nil)
-        }
+        dom.forEachNode { id in indexByID[id] = Int(id.raw) }
         dom.forEachNode { id in
             guard let index: Int = indexByID[id] else { return }
             nodes[index] = makeNode(id, dom: dom, indexByID: indexByID)
