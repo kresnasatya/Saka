@@ -42,14 +42,25 @@ extension Frame {
 
     // CSSOM View §6 "getBoundingClientRect()": all rectangles without an area are left out, if there are others.
     func boundingRect(of node: NodeID) -> Rect? {
-        guard dom.isConnected(node) else { return nil }
-        settleLayout()
-        guard let tree: LayoutTree = document else { return nil }
-        let rects: [Rect] = tree.boxRects(of: dom.ref(node))
+        let rects: [Rect] = shownRects(of: node).flatMap({ $0 })
         let sized: [Rect] = rects.filter({ $0.right > $0.left && $0.bottom > $0.top })
         guard let first: Rect = sized.first ?? rects.first else { return nil }
+        return sized.dropFirst().reduce(first, { $0.union($1) })
+    }
+
+    // CSSOM View §6 "getClientRects()"
+    func clientRects(of node: NodeID) -> [Rect] {
+        return shownRects(of: node).compactMap({ (rects: [Rect]) -> Rect? in
+            rects.first.map({ (first: Rect) -> Rect in rects.dropFirst().reduce(first, { $0.union($1) }) })
+        })
+    }
+
+    private func shownRects(of node: NodeID) -> [[Rect]] {
+        guard dom.isConnected(node) else { return [] }
+        settleLayout()
+        guard let tree: LayoutTree = document else { return [] }
         let offset: Point = tree.shownOffset(of: dom.ref(node))
-        return sized.dropFirst().reduce(first, { $0.union($1) }).translated(dx: offset.x, dy: offset.y - scroll)
+        return tree.boxRects(of: dom.ref(node)).map({ (rects: [Rect]) -> [Rect] in rects.map({ $0.translated(dx: offset.x, dy: offset.y - scroll) }) })
     }
 }
 
@@ -57,16 +68,16 @@ extension Frame {
 
 @MainActor
 private extension LayoutTree {
-    func boxRects(of node: DOMRef) -> [Rect] {
+    func boxRects(of node: DOMRef) -> [[Rect]] {
         guard let id: LayoutID = primaryLayout(for: node.id), !isText(id) else { return inlineRects(of: node) }
-        guard case .document = kind(id) else { return [selfRect(id)] }
-        return childrenIDs(of: id).first.map({ [selfRect($0)] }) ?? []
+        guard case .document = kind(id) else { return [[selfRect(id)]] }
+        return childrenIDs(of: id).first.map({ [[selfRect($0)]] }) ?? []
     }
 
-    func inlineRects(of node: DOMRef) -> [Rect] {
+    func inlineRects(of node: DOMRef) -> [[Rect]] {
         guard let block: LayoutID = LayoutInvalidation.nearestBlock(node)?.id else { return [] }
         let inside: Set<NodeID> = Set(flatTreeToList(node).map({ $0.id }))
-        return treeToList(self, block).flatMap({ (id: LayoutID) -> [Rect] in
+        return treeToList(self, block).map({ (id: LayoutID) -> [Rect] in
             guard isLine(id) else { return inside.contains(domID(of: id)) && !isText(id) ? [selfRect(id)] : [] }
             return textRects(in: id, of: inside)
                 + self[line: id].inlineBoxes.fragments

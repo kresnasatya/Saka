@@ -8,6 +8,48 @@ Element.prototype.getBoundingClientRect = function getBoundingClientRect() {
 
 var __DOMRect = DOMRect;
 
+// Geometry Interfaces 1 §4
+__exposeClass(class DOMRectList {
+  constructor() {
+    throw new TypeError("Illegal constructor");
+  }
+
+  get length() { return __rectLists.of(this).length; }
+
+  item(index) {
+    var rects = __rectLists.of(this);
+    __needArguments(arguments, 1);
+    return rects[index >>> 0] || null;
+  }
+
+  get [Symbol.toStringTag]() { return "DOMRectList"; }
+});
+
+DOMRectList.prototype[Symbol.iterator] = Array.prototype.values;
+
+var __rectLists = (function () {
+  var lists = new WeakMap();
+  return {
+    of: function (list) {
+      if (!lists.has(list)) throw new TypeError("Not a DOMRectList");
+      return lists.get(list);
+    },
+    make: function (rects) {
+      var list = Object.create(DOMRectList.prototype);
+      lists.set(list, rects);
+      rects.forEach(function (rect, index) { Object.defineProperty(list, index, { configurable: true, enumerable: true, value: rect }); });
+      return list;
+    },
+  };
+})();
+
+// CSSOM View §6
+Element.prototype.getClientRects = function getClientRects() {
+  var values = _clientRects(this.handle), rects = [];
+  for (var i = 0; i < values.length; i += 4) rects.push(new __DOMRect(values[i], values[i + 1], values[i + 2], values[i + 3]));
+  return __rectLists.make(rects);
+};
+
 // MARK: - Window geometry
 
 // CSSOM View §4

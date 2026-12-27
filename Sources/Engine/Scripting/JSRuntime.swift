@@ -881,6 +881,14 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
+        engine.define("_clientRects", {
+            [weak self] (handle: Int) -> [Double] in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [] }
+            return MainActor.assumeIsolated({
+                frame.clientRects(of: id).flatMap({ [Double($0.left), Double($0.top), Double($0.right - $0.left), Double($0.bottom - $0.top)] })
+            })
+        })
+
         engine.define("_windowGeometry", {
             [weak self] () -> [Double] in
             guard let self, let frame = self.frame else { return [0, 0, 0, 0] }

@@ -41,6 +41,24 @@ struct BoundingRectTests {
         """, in: page) == [70, 9, 0])
     }
 
+    // MARK: - Every rectangle
+
+    @Test func eachLineOfTextHasItsRect() throws {
+        let page: LayoutTestPage = Self.page("<p id=p>before <span id=s>one two<br>three four<br>five</span></p>")
+        let result: [Double] = try Self.numbers("""
+            var l = $('s').getClientRects(), r = rect('s'); [l.length, l[1].top >= l[0].bottom - 1, l[0].left > l[1].left, Math.min(l[0].left, l[1].left) === r.left, l[0].top === r.top, l[2].bottom === r.bottom, l[1].width > l[2].width].map(Number)
+        """, in: page)
+        #expect(result == [3, 1, 1, 1, 1, 1, 1])
+    }
+
+    @Test func aBoxHasOneRectAndWhatIsHiddenHasNone() throws {
+        let page: LayoutTestPage = Self.page("<div id=a>a</div><div id=none style='display: none'>x</div>")
+        #expect(try Self.numbers("""
+            var l = $('a').getClientRects(), r = rect('a'), n = $('none').getClientRects();
+            [l.length, l[0].width - r.width, l.item(0).top - r.top, l.item(1) === null, l[1] === undefined, l instanceof DOMRectList, l[0] instanceof DOMRect, n.length, document.createElement('p').getClientRects().length, [...l].length].map(Number)
+        """, in: page) == [1, 0, 0, 1, 1, 1, 1, 0, 0, 1])
+    }
+
     // MARK: - Up to date
 
     @Test func aChangeJustMadeCounts() throws {
