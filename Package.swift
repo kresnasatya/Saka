@@ -76,6 +76,7 @@ let package = Package(
                 .process("Resources/text-encoding.js"),
                 .process("Resources/abort.js"),
                 .process("Resources/streams.js"),
+                .process("Resources/microtasks.js"),
                 .process("Resources/writable-streams.js"),
                 .process("Resources/stream-pipes.js"),
                 .process("Resources/blob.js"),
