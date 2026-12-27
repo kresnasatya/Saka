@@ -278,6 +278,10 @@ class JSRuntime: @unchecked Sendable {
         if attr == "src", frame.dom.tag(of: id) == "iframe" {
             frame.iframeSourceChanged(id)
         }
+        if frame.dom.tag(of: id) == "img" {
+            if attr.lowercased() == "src" { frame.imageSourceChanged(id) }
+            if attr.lowercased() == "loading" { frame.imageLoadingChanged(id) }
+        }
         if attr.lowercased() == "media", frame.touchesStylesheets(ref) {
             frame.reloadStylesheets()
         }
@@ -556,6 +560,7 @@ class JSRuntime: @unchecked Sendable {
                 let replacedSheets: Bool = frame.touchesStylesheets(ref)
                 self.setMarkup(s, of: id, in: frame.dom)
                 frame.skipScripts(in: ref)
+                frame.loadNewImages(in: id)
                 LayoutInvalidation.childrenChanged(ref)
                 frame.markStructureChanged()
                 frame.runNewScripts(in: ref)
@@ -574,6 +579,7 @@ class JSRuntime: @unchecked Sendable {
                 let fragment: NodeID = frame.dom.createFragment(DOMFragmentData())
                 self.setMarkup(markup, of: fragment, in: frame.dom, context: context)
                 if !mayRunScripts { frame.skipScripts(in: frame.dom.ref(fragment)) }
+                if frame.dom.ownerDocument(of: context) == nil { frame.loadNewImages(in: fragment) }
                 return self.getHandle(frame.dom.ref(fragment))
             })
         })
@@ -624,6 +630,7 @@ class JSRuntime: @unchecked Sendable {
 
         registerNodeEdits()
         registerGeometry()
+        registerImages()
 
         engine.define("_requestAnimationFrame", {
             [weak self] () -> Void in
@@ -917,6 +924,29 @@ class JSRuntime: @unchecked Sendable {
         })
     }
 
+    private func registerImages() {
+        // HTML §4.8.3: whether the image is complete, and its natural size.
+        engine.define("_imageState", {
+            [weak self] (handle: Int) -> [Double] in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [0, 0, 0] }
+            return MainActor.assumeIsolated({ frame.imageState(of: id) })
+        })
+        engine.define("_imageAddress", {
+            [weak self] (handle: Int) -> String in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
+            return MainActor.assumeIsolated({ frame.state.document.resources.images.requests.pairs[id]?.current.url?.toString() ?? "" })
+        })
+        engine.define("_imageBox", {
+            [weak self] (handle: Int) -> [Double] in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [] }
+            return MainActor.assumeIsolated({ frame.contentSize(of: id).map({ [Double($0.width).rounded(), Double($0.height).rounded()] }) ?? [] })
+        })
+        engine.define("_loadingImages", {
+            [weak self] () -> [Int] in
+            return MainActor.assumeIsolated({ self?.frame?.state.document.resources.images.requests.loading.map({ Int($0.raw) }) ?? [] })
+        })
+    }
+
     private func registerGeometry() {
         engine.define("_boundingRect", {
             [weak self] (handle: Int) -> [Double] in
@@ -1048,7 +1078,11 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_cloneNode", {
             [weak self] (handle: Int, isDeep: Bool) -> Int in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return -1 }
-            return MainActor.assumeIsolated({ frame.dom.clone(id, isDeep: isDeep).map({ self.getHandle(frame.dom.ref($0)) }) ?? -1 })
+            return MainActor.assumeIsolated({
+                guard let copy: NodeID = frame.dom.clone(id, isDeep: isDeep) else { return -1 }
+                frame.loadNewImages(in: copy)
+                return self.getHandle(frame.dom.ref(copy))
+            })
         })
         engine.define("_elementFromPoint", {
             [weak self] (x: Double, y: Double) -> Int in

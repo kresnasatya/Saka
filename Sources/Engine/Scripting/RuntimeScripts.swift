@@ -9,7 +9,7 @@ enum RuntimeScripts {
         "performance-entries", "performance-observer", "browser-facts", "requests", "headers", "body", "request", "response", "fetch",
     ]
     static let page: [String] = [
-        "nodes", "node-interfaces", "node-lists", "page-events", "resource-timing", "navigator", "runtime", "dom-token-list", "history", "node-edits", "adoption", "mutations", "mutation-observer", "resize-observer", "intersection-observer", "shadow-root", "page-geometry", "screen", "css-style", "node-tree", "canvas", "character-data", "documents", "attributes", "forms", "traversal", "ranges", "range-contents", "css-sheets", "mouse-events", "inner-text", "windows", "workers",
+        "nodes", "node-interfaces", "node-lists", "page-events", "resource-timing", "navigator", "runtime", "dom-token-list", "history", "node-edits", "adoption", "mutations", "mutation-observer", "resize-observer", "intersection-observer", "shadow-root", "page-geometry", "screen", "css-style", "node-tree", "canvas", "character-data", "documents", "attributes", "image-element", "forms", "traversal", "ranges", "range-contents", "css-sheets", "mouse-events", "inner-text", "windows", "workers",
     ]
     static let worker: [String] = ["worker-scope"]
 

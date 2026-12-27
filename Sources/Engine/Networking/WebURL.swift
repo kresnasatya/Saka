@@ -292,11 +292,8 @@ public class WebURL: @unchecked Sendable {
             return (status: 200, headers: entry.headers, data: entry.data, addresses: [self])
         }
         if scheme == "data" {
-            if mimeType.hasSuffix(";base64") {
-                let type: String = String(mimeType.dropLast(";base64".count))
-                return (status: 200, headers: ["content-type": type], data: Data(base64Encoded: path) ?? Data(), addresses: [self])
-            }
-            return (status: 200, headers: ["content-type": mimeType], data: Data(path.utf8), addresses: [self])
+            guard let content: DataURL = DataURL(self) else { throw URLError(.cannotDecodeContentData) }
+            return (status: 200, headers: ["content-type": content.type], data: content.body, addresses: [self])
         }
 
         let secureURL: WebURL = await HSTSStore.shared.upgrade(self)

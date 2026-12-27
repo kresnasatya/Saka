@@ -84,6 +84,7 @@ var __nodes = (function () {
       var nodes = living();
       var roots = _treeRoots(nodes.map(function (node) { return node.handle; }));
       var page = _documentElement();
+      var loading = new Set(_loadingImages());
       var removed = new Map();
       nodes.forEach(function (node, index) {
         if (roots[index] === page) {
@@ -93,7 +94,9 @@ var __nodes = (function () {
         }
         if (!removed.has(roots[index])) removed.set(roots[index], new Set());
         trees.set(node, removed.get(roots[index]).add(node));
-        pinned.delete(node.handle);
+        // HTML §4.8.4.3.5: the document holds an image that is loading.
+        if (loading.has(node.handle)) pinned.set(node.handle, node);
+        else pinned.delete(node.handle);
       });
       limit = Math.max(smallestLimit, nodes.length * 2);
       return Array.from(removed.keys());

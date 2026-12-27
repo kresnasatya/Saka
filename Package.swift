@@ -69,6 +69,7 @@ let package = Package(
                 .process("Resources/matrix.js"),
                 .process("Resources/image-data.js"),
                 .process("Resources/canvas.js"),
+                .process("Resources/image-element.js"),
                 .process("Resources/page-geometry.js"),
                 .process("Resources/screen.js"),
                 .process("Resources/css-style.js"),

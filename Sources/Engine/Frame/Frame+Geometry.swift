@@ -31,6 +31,12 @@ extension Frame {
         return [size.width, size.height, size.width - border.left - border.right, size.height - border.top - border.bottom, border.left, border.top]
     }
 
+    func contentSize(of node: NodeID) -> Size? {
+        guard let outer: Rect = boundingRect(of: node), document?.primaryLayout(for: node) != nil else { return nil }
+        let edges: EdgeInsets = dom.ref(node).style.computed.box.paddingAndBorder
+        return Size(width: outer.right - outer.left - edges.horizontal, height: outer.bottom - outer.top - edges.vertical)
+    }
+
     // CSSOM View §5 "elementFromPoint()": nothing outside the viewport, and the root element where no other is hit.
     func element(at point: Point) -> NodeID? {
         let size: Size = windowSize

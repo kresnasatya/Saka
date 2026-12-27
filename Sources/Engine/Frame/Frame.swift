@@ -5,7 +5,7 @@ typealias ResourceLoad = (index: Int, url: WebURL, ref: WebURL?)
 struct ResourceLoads {
     let styleURLs: [ResourceLoad]
     let scriptURLs: [ResourceLoad]
-    let imageURLs: [ResourceLoad]
+    let images: [ImageLoad]
 }
 
 @MainActor
@@ -268,7 +268,7 @@ class Frame {
         tab.registerFrame(self)
     }
 
-    private func requestAnimationFrame() {
+    func requestAnimationFrame() {
         if let tab { tab.browser?.setNeedsAnimationFrame(tab) }
     }
 
@@ -353,10 +353,10 @@ class Frame {
             guard isShowing(runtime) else { return }
 
             self.browser?.measure.start("BrowserTab.load.images")
-            let images: [(index: Int, image: FetchedImage?)] = await networkTaskRunner.schedule(name: "fetch-images") {
-                await self.fetchImages(urls: resources.imageURLs)
+            let images: [(load: ImageLoad, image: FetchedImage?)] = await networkTaskRunner.schedule(name: "fetch-images") {
+                await self.fetchImages(resources.images)
             }
-            if isShowing(runtime) { self.applyImages(images) }
+            if isShowing(runtime) { self.showImages(images) }
             self.browser?.measure.stop("BrowserTab.load.images")
             guard isShowing(runtime) else { return }
 
@@ -371,6 +371,7 @@ class Frame {
             self.announceBlankFrames(blankFrames)
             self.js.finishParsing()
             self.announceStylesheets()
+            for (load, _) in images { self.announceImage(load) }
             self.js.finishLoading()
 
             state.document.meta.loaded = true
@@ -475,7 +476,7 @@ class Frame {
             setStyleRules(profiler.measure("load.defaultCss") { defaultStyleSheet })
 
             let base: WebURL = baseURL
-            let (styleURLs, scriptURLs, imageURLs): ([ResourceLoad], [ResourceLoad], [ResourceLoad]) =
+            let (styleURLs, scriptURLs, images): ([ResourceLoad], [ResourceLoad], [ImageLoad]) =
             profiler.measure("load.resources", {
                 let elements: [ElementRef] = treeToList(nodes).compactMap({ $0.element })
                 let styles: [ResourceLoad] = elements
@@ -495,20 +496,11 @@ class Frame {
                         guard self.allowedLoad(scriptURL, for: destination, by: node.id) else { return nil }
                         return (i, scriptURL, self.effectiveReferrer(for: scriptURL))
                     })
-                let imgs: [ElementRef] = elements.filter({ $0.tag == "img" })
-                self.state.document.resources.images.lazy = imgs.filter({ ImageLoading(attributes: $0.attributes) == .lazy }).map(\.id)
-                let images: [ResourceLoad] = imgs.enumerated()
-                    .filter({ ImageLoading(attributes: $0.element.attributes) == .eager })
-                    .compactMap({ (i, img) -> ResourceLoad? in
-                        let src: String = img.attributes["src"] ?? ""
-                        let imageURL: WebURL = src.isEmpty ? url : Self.imageAddress(src, on: base)
-                        guard self.allowedLoad(imageURL, for: .image, by: img.id) else { return nil }
-                        return (i, imageURL, self.effectiveReferrer(for: imageURL))
-                    })
+                let images: [ImageLoad] = self.imagesOfNewPage(elements.filter({ $0.tag == "img" }))
                 return (styles, scripts, images)
             })
 
-            return ResourceLoads(styleURLs: styleURLs, scriptURLs: scriptURLs, imageURLs: imageURLs)
+            return ResourceLoads(styleURLs: styleURLs, scriptURLs: scriptURLs, images: images)
         }
     }
 
@@ -620,106 +612,15 @@ class Frame {
         return elements.filter({ $0.tag == "script" && $0.attributes["src"] != nil && ScriptType.isClassic($0.attributes) })
     }
 
-    // URL Standard §4.4 "scheme state": a data URL stands for itself.
-    private static func imageAddress(_ source: String, on base: WebURL) -> WebURL {
-        let source: String = source.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard source.prefix(5).lowercased() == "data:" else { return base.resolve(source) }
-        return WebURL("data:\(source.dropFirst(5))")
-    }
-
-    private func fetchImages(urls: [ResourceLoad]) async -> [(index: Int, image: FetchedImage?)] {
-        let runtime: JSRuntime? = js
-        var result: [(index: Int, image: FetchedImage?)] = []
-        await withTaskGroup(of: (Int, ResourceTimer?, FetchedImage?).self) { group in
-            for (i, imageURL, ref) in urls {
-                let timer: ResourceTimer? = ResourceTimer.make(for: imageURL, initiator: "img")
-                group.addTask(operation: {
-                    return await (i, timer, self.decodeImage(url: imageURL, referrer: ref, timer: timer))
-                })
-            }
-            for await (i, timer, image) in group {
-                report(timer, to: runtime)
-                result.append((index: i, image: image))
-            }
-        }
-        return result
-    }
-
-    private nonisolated func decodeImage(url: WebURL, referrer: WebURL?, timer: ResourceTimer?) async -> FetchedImage? {
-        guard let (_, headers, data, addresses) = try? await url.requestRawBytes(referrer: referrer, timer: timer) else { return nil }
-        return ImageFile.decode(data, contentType: headers["content-type"], path: url.path).map({ FetchedImage(image: $0, addresses: addresses) })
-    }
-
     // MARK: - Timing
 
     func report(_ timer: ResourceTimer?) {
         report(timer, to: js)
     }
 
-    private func report(_ timer: ResourceTimer?, to runtime: JSRuntime?) {
+    func report(_ timer: ResourceTimer?, to runtime: JSRuntime?) {
         guard let timer: ResourceTimer, let runtime: JSRuntime else { return }
         runtime.addResource(timer.finish(for: origin))
-    }
-
-    private func show(_ fetched: FetchedImage?, in element: ElementRef) {
-        element.pageImage = fetched.map({ PageImage(image: $0.image, isReadable: canRead(imageFrom: $0.addresses)) })
-            ?? BrokenImage.replacement(for: element.attributes).map({ PageImage(image: $0, isReadable: false) })
-    }
-
-    // HTML §4.12.5.6 and Fetch §2.2.6: one address of another origin on the way is enough.
-    func canRead(imageFrom addresses: [WebURL]) -> Bool {
-        return !addresses.isEmpty && addresses.allSatisfy({ (address: WebURL) -> Bool in
-            address.scheme == "data" || origin.isOrigin(of: address) || address.blobEntry.map({ $0.origin.isSameOrigin(as: origin) }) == true
-        })
-    }
-
-    private func applyImages(_ images: [(index: Int, image: FetchedImage?)]) {
-        let elements: [ElementRef] = treeToList(nodes).compactMap({ $0.element })
-        let imgs: [ElementRef] = elements.filter({ $0.tag == "img" })
-        for (i, image) in images where i < imgs.count {
-            show(image, in: imgs[i])
-            LayoutInvalidation.imageChanged(imgs[i].ref)
-        }
-    }
-
-    private func loadLazyImages() {
-        guard let tab, let runner = tab.networkTaskRunner, let base = baseURL else { return }
-        let region: ImageLoadingRegion = ImageLoadingRegion(
-            scroll: scroll,
-            viewportHeight: frameHeight,
-            margin: frameHeight
-        )
-        var remaining: [NodeID] = []
-        for id in state.document.resources.images.lazy {
-            let ref: DOMRef = DOMRef(id: id, dom: dom)
-            guard let el = ref.element, el.image == nil,
-                let tree: LayoutTree = ref.dom.layoutBox?.tree,
-                let layoutID: LayoutID = ref.layoutID,
-                region.contains(CommittedGeometry.read({ tree.absoluteBounds(layoutID) }))
-            else {
-                remaining.append(id)
-                continue
-            }
-            let src: String = el.attributes["src"] ?? ""
-            let imageURL: WebURL = src.isEmpty ? base : Self.imageAddress(src, on: base)
-            guard allowedRequest(imageURL, for: .image) else { continue }
-            let referrer: WebURL? = effectiveReferrer(for: imageURL)
-            let timer: ResourceTimer? = ResourceTimer.make(for: imageURL, initiator: "img")
-            let runtime: JSRuntime? = js
-            tab.loadStarted()
-            Task { @MainActor [weak tab] in
-                defer { tab?.loadEnded() }
-                let image: FetchedImage? = await runner.schedule(name: "lazy-image", {
-                    await self.decodeImage(url: imageURL, referrer: referrer, timer: timer)
-                })
-                self.report(timer, to: runtime)
-                guard let el = ref.element else { return }
-                self.show(image, in: el)
-                LayoutInvalidation.imageChanged(ref)
-                self.setNeedsLayout()
-            }
-        }
-        state.document.resources.images.lazy = remaining
     }
 
     private func loadBackgroundImages(_ nodes: [DOMRef]) {
@@ -894,6 +795,7 @@ class Frame {
 
     private func close() {
         cancelPageLoad()
+        state.document.resources.images.requests.abortAll()
         js?.detach()
     }
 
@@ -948,7 +850,7 @@ class Frame {
         return isOwnBlob && state.document.resources.network.contentSecurityPolicy.list(for: element).allows(url, for: destination)
     }
 
-    private func allowedLoad(_ url: WebURL, for destination: FetchDestination, by element: NodeID) -> Bool {
+    func allowedLoad(_ url: WebURL, for destination: FetchDestination, by element: NodeID) -> Bool {
         guard allowedRequest(url, for: destination, by: element) else {
             print("Blocked", url.toString(), "due to CSP")
             return false
@@ -1006,7 +908,7 @@ class Frame {
         setJSRuntime(JSRuntime(frame: self))
         state.document.meta.title = "Blocked"
         setStyleRules(defaultStyleSheet)
-        return ResourceLoads(styleURLs: [], scriptURLs: [], imageURLs: [])
+        return ResourceLoads(styleURLs: [], scriptURLs: [], images: [])
     }
 
     // HTML §13.2.6.4.4: a script in markup that a page sets with innerHTML never runs.
@@ -1858,6 +1760,7 @@ class Frame {
         guard isLayoutSettled, let box: LayoutBox = state.layout.tree.box else { return }
         let dom: DOMTree = self.dom
         var held: [NodeID] = reachable + state.runtime.interaction.pointed.hovered + state.runtime.interaction.pointed.active + dom.side.embeds.frames.keys
+        held += state.document.resources.images.requests.loading
         held += [focus, state.runtime.interaction.scrollFocus].compactMap({ $0 }) + (tab?.pointer.nodes(in: self) ?? [])
         if let selection: TextSelection = textSelection {
             held += [selection.anchor, selection.focus].flatMap({ [$0.start.node, $0.end.node] })
@@ -1872,6 +1775,7 @@ class Frame {
         if !state.document.sheets.index.relations.isEmpty { _ = cachedStyleSnapshot() }
         transformedNodes = transformedNodes.filter({ dom.contains($0) })
         state.document.resources.images.lazy.removeAll(where: { !dom.contains($0) })
+        for id: NodeID in freed { state.document.resources.images.requests.forget(id) }
     }
 
     // CSSOM View §6: a script that asks for a size gets the one its latest changes lead to.

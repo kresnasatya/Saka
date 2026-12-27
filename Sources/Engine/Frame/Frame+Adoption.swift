@@ -8,6 +8,7 @@ extension Frame {
         for (old, new): (NodeID, NodeID) in moved where source.state.document.resources.scripts.started.contains(old) {
             state.document.resources.scripts.started.insert(new)
         }
+        for (old, new): (NodeID, NodeID) in moved where dom.tag(of: new) == "img" { adoptImage(new, from: old, of: source) }
         if moved.contains(where: { dom.shadowRoot(of: $0.new) != nil }) { noteShadowTree() }
         if let parent: NodeID = source.dom.parent(of: node) { _ = source.removeNode(node, from: parent) }
         return moved

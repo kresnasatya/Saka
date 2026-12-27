@@ -9,7 +9,7 @@ struct DataImageTests {
     nonisolated private static let png: String = "image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC"
 
     // Fetch §4.3 "scheme fetch"
-    @Test(arguments: ["src=\"data:\(png)\"", "src=\" DATA:\(png)\"", "loading=lazy src=\"data:\(png)\""])
+    @Test(arguments: ["src=\"data:\(png)\"", "src=\" DATA:\(png)\"", "loading=lazy src=\"data:\(png)\"", "src=\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'/%3E\"", "src=\"data:image/svg+xml;charset=utf-8;BASE64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPSc0JyBoZWlnaHQ9JzQnLz4%3D\""])
     func anImageInItsOwnAddressIsShown(attributes: String) async throws {
         try await ScriptedSite(files: ["/": "<html><body><img id=i \(attributes)></body></html>"]).open({ (tab: BrowserTab) -> Void in
             #expect(await ScriptedSite.wait({

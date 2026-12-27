@@ -29,12 +29,19 @@ extension Frame {
         }
         markStructureChanged()
         for node: NodeID in nodes { runNewScripts(in: dom.ref(node)) }
+        loadImagesOfOtherDocuments(in: nodes)
         if movesStylesheets || nodes.contains(where: { touchesStylesheets(dom.ref($0)) }) {
             reloadStylesheets()
         }
         syncIframes()
         for node: NodeID in nodes { setNeedsStyleSubtree(dom.ref(node)) }
         return .done
+    }
+
+    // HTML §4.8.4.3.2: moving to the document of the page starts the images that had to wait.
+    private func loadImagesOfOtherDocuments(in nodes: [NodeID]) {
+        guard dom.links.documents.hasOthers else { return }
+        for node: NodeID in nodes { loadNewImages(in: node) }
     }
 
     private func place(_ node: NodeID, in parent: NodeID, before reference: NodeID?) {
@@ -81,6 +88,7 @@ extension Frame {
         }
         markStructureChanged()
         for child: NodeID in children { runNewScripts(in: dom.ref(child)) }
+        loadImagesOfOtherDocuments(in: children)
         if replacesStylesheets || touchesStylesheets(dom.ref(parent)) || oldParents.contains(where: { touchesStylesheets(dom.ref($0)) }) {
             reloadStylesheets()
         }
