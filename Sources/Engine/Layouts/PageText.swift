@@ -10,7 +10,7 @@ struct PageText {
     @MainActor
     init(tree: LayoutTree) {
         var collector: TextPieceCollector = TextPieceCollector(tree: tree)
-        collector.visit(tree.rootID, shift: Point(x: 0, y: 0))
+        collector.collect(from: tree.rootID)
         self.tree = tree
         self.pieces = collector.pieces
         self.piecesByNode = collector.piecesByNode
@@ -261,6 +261,13 @@ private struct TextPieceBounds {
     let shown: Rect
 }
 
+// MARK: - ShiftedBox
+
+private struct ShiftedBox {
+    let id: LayoutID
+    let shift: Point
+}
+
 // MARK: - TextPieceCollector
 
 @MainActor
@@ -270,8 +277,18 @@ private struct TextPieceCollector {
     var piecesByNode: [NodeID: [Int]] = [:]
     var nextStart: [NodeID: Int] = [:]
 
-    mutating func visit(_ id: LayoutID, shift: Point) {
-        if tree.isEmbed(id) { return }
+    mutating func collect(from root: LayoutID) {
+        var pending: [ShiftedBox] = [ShiftedBox(id: root, shift: Point(x: 0, y: 0))]
+        while let box: ShiftedBox = pending.popLast() {
+            guard let shift: Point = visit(box.id, shift: box.shift) else { continue }
+            for child in tree.childrenIDs(of: box.id).reversed() {
+                pending.append(ShiftedBox(id: child, shift: shift))
+            }
+        }
+    }
+
+    private mutating func visit(_ id: LayoutID, shift: Point) -> Point? {
+        if tree.isEmbed(id) { return nil }
         var shift: Point = shift
         if !tree.isLine(id), let t: Point = tree.inputs.style(tree.domID(of: id)).visual.effects.translation {
             shift = Point(x: shift.x + t.x, y: shift.y + t.y)
@@ -285,19 +302,16 @@ private struct TextPieceCollector {
                 text: TextPieceText(string: tree.textString(id), font: tree.font(id), start: nextStart[node, default: 0]),
                 bounds: TextPieceBounds(layout: rect, shown: rect.translated(dx: shift.x, dy: shift.y))
             ))
-            return
+            return nil
         }
         if tree.isLine(id), let boxes: [InlineBox] = tree.currentInlineBoxes(id) {
             for box in boxes {
                 addBox(box, on: id, shift: shift)
             }
-            return
+            return nil
         }
         let scroll: CGFloat = tree.isBlock(id) ? tree.blockScrollOffset(id) : 0
-        let childShift: Point = Point(x: shift.x, y: shift.y - scroll)
-        for child in tree.childrenIDs(of: id) {
-            visit(child, shift: childShift)
-        }
+        return Point(x: shift.x, y: shift.y - scroll)
     }
 
     private mutating func addBox(_ box: InlineBox, on line: LayoutID, shift: Point) {

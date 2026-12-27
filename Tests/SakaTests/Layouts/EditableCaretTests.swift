@@ -62,14 +62,7 @@ struct EditableCaretTests {
         let expected: Point = try suite.textEnd(page, "last")
         let edit: LayoutID = try suite.editBlock(page)
         var tree: LayoutTree = page.tree
-        let content: [LayoutID] = tree.childrenIDs(of: edit)
-        var parent: LayoutID = edit
-        for _ in 0..<depth {
-            let id: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.dom.root, parent: parent, previous: nil)
-            tree.setChildren([id], of: parent)
-            parent = id
-        }
-        tree.setChildren(content, of: parent)
+        tree.nestContents(of: edit, depth: depth)
         var items: [DisplayOp] = []
         withStackUsed(mostOfTheStack, {
             CommittedGeometry.read({ tree.blockPaintCaret(edit, into: &items) })

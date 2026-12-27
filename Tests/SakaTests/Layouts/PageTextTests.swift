@@ -164,6 +164,60 @@ struct PageTextTests {
         #expect(PageText(tree: page.tree).span(covering: [TextRange(start: gone, end: gone)]) == nil)
     }
 
+    @Test func textIsFoundWhereScrollingAndTransformsShowIt() throws {
+        let page: LayoutTestPage = LayoutTestPage(
+            html: """
+            <div id="box"><div id="moved"><p id="a">inside</p></div><p id="b">beside</p><div id="tall"></div></div>\
+            <p id="c">after</p>
+            """,
+            rules: Self.rules + """
+                div { display: block; }
+                #box { overflow: scroll; height: 100px; }
+                #moved { transform: translate(40px, 10px); }
+                #tall { height: 500px; }
+                """
+        )
+        let box: ElementRef = try #require(page.firstElement(id: "box"))
+        page.tree.dom.side.scrollOffsets[box.id] = 30
+
+        for (id, word, shift): (String, String, Point) in [
+            ("a", "inside", Point(x: 40, y: -20)), ("b", "beside", Point(x: 0, y: -30)), ("c", "after", Point(x: 0, y: 0)),
+        ] {
+            let element: ElementRef = try #require(page.firstElement(id: id))
+            let laidOut: Point = page.textPoint(word, offset: 2)
+            let gap: TextRange = try range(page, .character, at: Point(x: laidOut.x + shift.x, y: laidOut.y + shift.y))
+            #expect(gap.start == TextPosition(node: try textNode(of: element), offset: 2))
+        }
+    }
+
+    @Test func textOfNestedBoxesKeepsThePageOrder() throws {
+        let page: LayoutTestPage = LayoutTestPage(
+            html: "<p>first</p><div><p>b</p><div><p>c</p><p>d</p></div><p>e</p></div><p>last</p>",
+            rules: Self.rules + "div { display: block; }"
+        )
+        let first: TextRange = try range(page, .paragraph, at: page.textPoint("first", offset: 1))
+        let last: TextRange = try range(page, .paragraph, at: page.textPoint("last", offset: 1))
+
+        #expect(try string(page, covering: [last, first]) == "first\nb\nc\nd\ne\nlast")
+    }
+
+    @Test func textFiveThousandLevelsDownIsFound() async {
+        await #expect(processExitsWith: .success) { try await Self.findDeepText(depth: 5000) }
+    }
+
+    private static func findDeepText(depth: Int) throws {
+        let page: LayoutTestPage = LayoutTestPage(html: "<div id=\"box\"><p>deep</p></div>", rules: rules + "div { display: block; }")
+        let box: ElementRef = try #require(page.firstElement(id: "box"))
+        let point: Point = page.textPoint("deep", offset: 2)
+        var tree: LayoutTree = page.tree
+        tree.nestContents(of: try #require(box.ref.layoutID), depth: depth)
+        var found: TextRange? = nil
+        withStackUsed(mostOfTheStack, {
+            CommittedGeometry.read({ found = PageText(tree: tree).range(of: .character, atX: point.x, y: point.y) })
+        })
+        #expect(found?.start.offset == 2)
+    }
+
     @Test func pageWithoutTextHasNoPositions() throws {
         let page: LayoutTestPage = LayoutTestPage(html: "<p></p>", rules: Self.rules)
 
