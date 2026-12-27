@@ -94,7 +94,7 @@ struct LayoutInputs {
         var next: NodeID? = id
         while let node: NodeID = next {
             for child: NodeID in allChildren(node) {
-                if isInFlowBlock(child), style(child).layout.position.kind != .absolute { return true }
+                if isInFlowBlock(child) { return true }
                 if isInlineContainer(child) { pending.append(child) }
             }
             next = pending.popLast()
@@ -109,7 +109,7 @@ struct LayoutInputs {
 
     func isInFlowBlock(_ id: NodeID) -> Bool {
         let layout: LayoutStyle = style(id).layout
-        return layout.display.isBlockLevel && layout.position.floating.side == .none
+        return layout.display.isBlockLevel && layout.position.floating.side == .none && layout.position.kind != .absolute
     }
 
     // CSS Grid 1 §6.1: a replaced element does not generate a grid container box.
@@ -121,6 +121,20 @@ struct LayoutInputs {
     func isFloat(_ id: NodeID) -> Bool {
         let layout: LayoutStyle = style(id).layout
         return layout.display != .none && layout.position.floating.side != .none
+    }
+
+    func isAbsolute(_ id: NodeID) -> Bool {
+        let layout: LayoutStyle = style(id).layout
+        return layout.display != .none && layout.position.kind == .absolute
+    }
+
+    // CSS 2.1 §9.3: floats and absolutely positioned boxes are out of the flow.
+    func isOutOfFlow(_ id: NodeID) -> Bool {
+        return isFloat(id) || isAbsolute(id)
+    }
+
+    func canJoinRun(_ id: NodeID) -> Bool {
+        return !style(id).layout.display.isBlockLevel || isOutOfFlow(id)
     }
 
     func parent(_ id: NodeID) -> NodeID? {

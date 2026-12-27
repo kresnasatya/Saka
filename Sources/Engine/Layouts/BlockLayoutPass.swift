@@ -87,6 +87,7 @@ extension LayoutTree {
                 inputs.append(.style(el.ref.id, .boxSizing))
                 inputs.append(.style(el.ref.id, .display))
                 inputs.append(.style(el.ref.id, .float))
+                inputs.append(.style(el.ref.id, .position))
                 inputs.append(contentsOf: LayoutInputTable.boxEdgeKeys(el.ref.id))
             }
             var ancestor: LayoutDOMView? = leaf.parent
@@ -180,7 +181,7 @@ extension LayoutTree {
                 plan.append(current)
                 current = []
                 cursorX = 0
-            case .embed, .boxEdge, .float:
+            case .embed, .boxEdge, .float, .absolute:
                 return nil
             case .text(var text):
                 if text.hasSoftHypen { return nil }
@@ -462,10 +463,7 @@ extension LayoutTree {
                     profiler.end(refreshSpan)
                 }
                 let floats: FloatExclusions = floatExclusions(for: id)
-                let hasOwnFloats: Bool = self[block: id].content.inlineItems.contains(where: { item in
-                    if case .float = item { return true }
-                    return false
-                })
+                let hasOwnFloats: Bool = self[block: id].content.inlineItems.contains(where: { $0.isOutOfFlow })
                 let floatsChanged: Bool = noteWrapped(id, hasOwnFloats ? floatContext(for: id) : floats.boxes)
                 let oldPlan: InlineLinePlan? = self[block: id].content.inlineLinePlan
                 let planSpan: ProfileSpan = profiler.begin("layout.inline.plan")
@@ -580,8 +578,9 @@ extension LayoutTree {
     }
 
     private func shrinksToFit(_ id: LayoutID, style: BlockStyle) -> Bool {
-        return style.box.size.width?.fixed == nil && style.position != .absolute
-            && blockFloating(id).side != .none
+        guard style.box.size.width?.fixed == nil else { return false }
+        guard style.position == .absolute else { return blockFloating(id).side != .none }
+        return !hasExtraNodes(id) && inputs.style(domID(of: id)).layout.position.wasInline
     }
 
     func blockOutsideWidth(_ id: LayoutID, style: BlockStyle, zoom zoomValue: CGFloat) -> CGFloat {
@@ -602,7 +601,9 @@ extension LayoutTree {
         let isAbsolute: Bool = style.position == .absolute
         let parent: LayoutID = parentID(of: id)!
 
-        let parentX: CGFloat = x(parent)
+        let floating: LayoutStyle.Floating = isAbsolute ? .none : blockFloating(id)
+        let anchor: Point? = floating.side != .none || isAbsolute ? self[document: rootID].floats.anchors[id] : nil
+        let parentX: CGFloat = isAbsolute ? anchor?.x ?? x(parent) : x(parent)
         let ownBorder: EdgeInsets = borderValues(id).scaled(by: zoomValue)
         let padLeft: CGFloat = !hasExtraNodes(id)
             ? style.box.padding.left * zoomValue
@@ -619,7 +620,6 @@ extension LayoutTree {
         let padHorizontal: CGFloat = !hasExtraNodes(id)
             ? (style.box.padding.left + style.box.padding.right) * zoomValue
             : 0
-        let floating: LayoutStyle.Floating = isAbsolute ? .none : blockFloating(id)
         var frameWidth: CGFloat = usedBlockWidth(id, style: style, zoom: zoomValue)
 
         let element = domView(id).element
@@ -630,7 +630,6 @@ extension LayoutTree {
 
         var frameY: CGFloat
         var besideFloats: Bool = false
-        let anchor: Point? = floating.side != .none ? self[document: rootID].floats.anchors[id] : nil
         if isAbsolute, let t = style.flags.top {
             let padTop: CGFloat = !hasExtraNodes(id)
                 ? style.box.padding.left * zoomValue
@@ -639,7 +638,9 @@ extension LayoutTree {
         } else {
             let ownTop: CGFloat = style.box.margin.top * zoomValue
             let padTop: CGFloat = style.box.padding.top * zoomValue
-            if let previous: LayoutID = blockPrevious(id) {
+            if isAbsolute, let anchor {
+                frameY = anchor.y + ownTop + ownBorder.top + padTop
+            } else if let previous: LayoutID = blockPrevious(id) {
                 let prevY: CGFloat = y(previous)
                 let prevHeight: CGFloat = height(previous)
                 let prevPadBottom: CGFloat = isBlock(previous)
@@ -824,12 +825,9 @@ extension LayoutTree {
             built: current,
             previous: lastFlowChild(id, in: current)
         )
-        let startsInline: Bool = !first.style.computed.layout.display.isBlockLevel
-        if startsInline, let lastID: LayoutID = state.built.last {
+        if inputs.canJoinRun(first.id), let lastID: LayoutID = state.built.last {
             let extras: [LayoutDOMView] = blockExtraNodes(lastID)
-            if !extras.isEmpty,
-                extras.allSatisfy({ !$0.style.computed.layout.display.isBlockLevel })
-            {
+            if !extras.isEmpty, extras.allSatisfy({ inputs.canJoinRun($0.id) }) {
                 state.built.removeLast()
                 state.inlineRun = extras
                 state.previous = previousID(of: lastID)
@@ -909,12 +907,11 @@ extension LayoutTree {
             return current
         }
 
-        let startsInline: Bool = !first.style.computed.layout.display.isBlockLevel
-        if startsInline, index > 0 {
-            let previous: LayoutID = current[index - 1]
-            if hasExtraNodes(previous) {
-                return nil
-            }
+        if inputs.canJoinRun(first.id), index > 0, hasExtraNodes(current[index - 1]) {
+            return nil
+        }
+        if inputs.isOutOfFlow(reference.id), nodes.contains(where: { !$0.style.computed.layout.display.isBlockLevel }) {
+            return nil
         }
 
         let prefix: [LayoutID] = Array(current[..<index])
@@ -985,7 +982,7 @@ extension LayoutTree {
             if child.style.computed.layout.display == .none {
                 continue
             }
-            let joinsRun: Bool = inputs.isFloat(child.id) && !state.inlineRun.isEmpty
+            let joinsRun: Bool = inputs.isOutOfFlow(child.id) && !state.inlineRun.isEmpty && !isGridContainer(id)
             let isBlock: Bool = child.style.computed.layout.display.isBlockLevel && !joinsRun
             if isBlock {
                 if let el = child.element, el.tag == "h6", !isGridContainer(id) {
@@ -1003,6 +1000,7 @@ extension LayoutTree {
                     } else {
                         let next: LayoutID = takeBlock(child.id, extraNodes: [], from: &pool, previous: state.previous)
                             ?? makeBlock(dom: child.id, parent: id, previous: state.previous)
+                        self[document: rootID].floats.anchors[next] = nil
                         state.built.append(next)
                         if !isOutOfFlow(child) {
                             state.previous = next
@@ -1138,8 +1136,10 @@ extension LayoutTree {
             wrapLines(of: id, around: float, in: &lines.placement)
         }
         while let index: Int = lines.popIndex(below: items.count) {
-            if case .float(let element) = items[index] {
-                return positionInlineFloat(id, element, index: index, in: &lines.placement)
+            switch items[index] {
+            case .float(let element): return positionInlineFloat(id, element, index: index, in: &lines.placement)
+            case .absolute(let element): return anchorAbsoluteBox(id, element, index: index, in: &lines.placement)
+            default: break
             }
             placeInlineItem(id, items[index], index: index, into: &lines.placement)
         }
@@ -1189,7 +1189,7 @@ extension LayoutTree {
             placeEmbed(id, element, index: index, into: &placement)
         case .boxEdge(let edge):
             placeBoxEdge(id, edge, into: &placement)
-        case .float:
+        case .float, .absolute:
             break
         }
     }
@@ -1205,16 +1205,51 @@ extension LayoutTree {
         if placement.objectsChanged {
             self[block: id].content.inlineObjects = placement.objects
         }
-        var floatChildren: [LayoutID] = []
-        for (index, item) in items.enumerated() {
-            if case .float = item, let float: LayoutID = placement.object(at: index) {
-                floatChildren.append(float)
-            }
+        var boxes: [LayoutID] = []
+        for (index, item) in items.enumerated() where item.isOutOfFlow {
+            if let box: LayoutID = placement.object(at: index) { boxes.append(box) }
         }
         profiler.measure("layout.inline.place.parentChildren", {
-            setInlineChildrenField(placement.lines + floatChildren, of: id)
+            setInlineChildrenField(placement.lines + boxes, of: id)
         })
         profiler.count("layout.lines.total", by: placement.lines.count)
+    }
+
+    mutating private func outOfFlowBlock(
+        _ id: LayoutID,
+        _ element: LayoutElementView,
+        index: Int,
+        in placement: inout InlinePlacement
+    ) -> LayoutID {
+        if let cached: LayoutID = placement.object(at: index), contains(cached), isBlock(cached),
+            !hasExtraNodes(cached), domID(of: cached) == element.id, parentID(of: cached) == id
+        {
+            return cached
+        }
+        let block: LayoutID = makeBlock(dom: element.id, parent: id, previous: nil)
+        placement.setObject(block, at: index)
+        return block
+    }
+
+    // CSS 2.1 §10.3.7 and §10.6.4: the static position is where the box would have been with
+    // "position: static". Saka ends the line before a box that was block-level.
+    mutating private func anchorAbsoluteBox(
+        _ id: LayoutID,
+        _ element: LayoutElementView,
+        index: Int,
+        in placement: inout InlinePlacement
+    ) -> LayoutID {
+        let box: LayoutID = outOfFlowBlock(id, element, index: index, in: &placement)
+        let origin: Point
+        if inputs.style(element.id).layout.position.wasInline {
+            origin = Point(x: x(id) + placement.lineLeft + placement.cursorX, y: placement.lineTop)
+        } else {
+            origin = Point(x: x(id), y: placement.lineIsEmpty ? placement.lineTop : placement.lineBottom)
+        }
+        self[document: rootID].floats.anchors[box] = origin
+        markField(.x, at: box)
+        markField(.y, at: box)
+        return box
     }
 
     mutating private func positionInlineFloat(
@@ -1223,15 +1258,7 @@ extension LayoutTree {
         index: Int,
         in placement: inout InlinePlacement
     ) -> LayoutID {
-        let float: LayoutID
-        if let cached: LayoutID = placement.object(at: index), contains(cached), isBlock(cached),
-            !hasExtraNodes(cached), domID(of: cached) == element.id, parentID(of: cached) == id
-        {
-            float = cached
-        } else {
-            float = makeBlock(dom: element.id, parent: id, previous: nil)
-            placement.setObject(float, at: index)
-        }
+        let float: LayoutID = outOfFlowBlock(id, element, index: index, in: &placement)
         let style: BlockStyle = blockStyle(float)
         let floatZoom: CGFloat = resolvedZoom(float)
         let marginBoxWidth: CGFloat = usedBlockWidth(float, style: style, zoom: floatZoom)
@@ -1504,8 +1531,8 @@ extension LayoutTree {
                 hidden.append(node.id)
                 continue
             }
-            let isFloat: Bool = (isBox || node.id != root.id) && inputs.isFloat(node.id)
-            if isFloat || node.text != nil {
+            let isOutOfFlow: Bool = (isBox || node.id != root.id) && inputs.isOutOfFlow(node.id)
+            if isOutOfFlow || node.text != nil {
                 leaves.append(node)
                 continue
             }
@@ -1591,6 +1618,10 @@ extension LayoutTree {
                 let isBoxed: Bool = boxed || node.id != root.id
                 if isBoxed, let el = node.element, inputs.isFloat(el.id) {
                     items.append(.float(el))
+                    continue
+                }
+                if isBoxed, let el = node.element, inputs.isAbsolute(el.id) {
+                    items.append(.absolute(el))
                     continue
                 }
                 guard let el = node.element, el.tag != "br", !isEmbed(el) else {
@@ -2009,7 +2040,7 @@ extension LayoutTree {
             case .embed(let element):
                 if element.tag == "input", element.attributes["type"] == "hidden" { continue }
                 return surroundingTextFont(of: element.id, zoom: zoom(id)).spaceWidth
-            case .boxEdge, .float:
+            case .boxEdge, .float, .absolute:
                 continue
             case .lineBreak:
                 return 0
@@ -2415,6 +2446,8 @@ struct InlinePlacement {
     }
 
     var floats: FloatExclusions { state.cursor.floats }
+
+    var lineLeft: CGFloat { state.cursor.band.insets.left }
 
     var lineTop: CGFloat { state.cursor.band.top + state.cursor.band.insets.gap }
 

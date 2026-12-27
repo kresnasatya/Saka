@@ -120,7 +120,7 @@ extension LayoutTree {
 
     mutating func pruneFloatRegistry() {
         var registry: FloatRegistry = self[document: rootID].floats
-        guard !registry.boxes.isEmpty || !registry.positioned.isEmpty || !registry.wrapped.isEmpty else {
+        guard !registry.boxes.isEmpty || !registry.positioned.isEmpty || !registry.wrapped.isEmpty || !registry.anchors.isEmpty else {
             return
         }
         let floatCount: Int = registry.boxes.count

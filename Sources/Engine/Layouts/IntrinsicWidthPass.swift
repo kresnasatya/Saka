@@ -134,7 +134,7 @@ extension LayoutTree {
                     addText(text, zoom: zoom, to: &line)
                     continue
                 }
-                guard let element: LayoutElementView = node.element else { continue }
+                guard let element: LayoutElementView = node.element, !inputs.isAbsolute(element.id) else { continue }
                 if element.tag == "br" {
                     line.breakLine()
                     continue

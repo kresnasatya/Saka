@@ -155,7 +155,7 @@ struct BlockInInlineTests {
         )
         let steps: [(name: String, expected: [[String]])] = [
             ("block", [["a", "b"], ["c"], ["d"]]), ("none", [["a", "b", "d"]]), ("block", [["a", "b"], ["c"], ["d"]]),
-            ("", [["a", "b", "c", "d"]]), ("out", [["a", "b", "c", "d"]]), ("block", [["a", "b"], ["c"], ["d"]]),
+            ("", [["a", "b", "c", "d"]]), ("out", [["a", "b", "d"], ["c"]]), ("block", [["a", "b"], ["c"], ["d"]]),
         ]
         for step in steps {
             try run("document.getElementById('e').setAttribute('class', '\(step.name)');", in: page)

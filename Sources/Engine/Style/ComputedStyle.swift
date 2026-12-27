@@ -31,7 +31,7 @@ struct ComputedStyle: Hashable {
 extension ComputedStyle {
     func matches(_ other: ComputedStyle, for property: StyleProperty) -> Bool {
         switch property {
-        case .display: return layout.display == other.layout.display
+        case .display: return layout.display == other.layout.display && layout.position.wasInline == other.layout.position.wasInline
         case .position: return layout.position.kind == other.layout.position.kind
         case .float: return layout.position.floating.side == other.layout.position.floating.side
         case .clear: return layout.position.floating.clear == other.layout.position.floating.clear

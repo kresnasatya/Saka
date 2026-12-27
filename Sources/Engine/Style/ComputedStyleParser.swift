@@ -62,8 +62,11 @@ enum ComputedStyleParser {
         let units: RelativeLengths = RelativeLengths(font: style.text.font, document: lengthDocument)
 
         // MARK: - Layout
-        style.layout.display = LayoutStyle.Display(css: take("display"))
+        let display: String? = take("display")
         let positionKind: LayoutStyle.Position = LayoutStyle.Position(css: take("position"))
+        // CSS 2.1 §9.7: an absolutely positioned box is block-level whatever its display said.
+        let usedDisplay: String? = positionKind == .absolute ? LayoutStyle.Display.blockified(display) : display
+        style.layout.display = LayoutStyle.Display(css: usedDisplay)
         style.layout.position = LayoutStyle.Positioning(
             kind: positionKind,
             insets: Insets(
@@ -72,6 +75,7 @@ enum ComputedStyleParser {
                 bottom: take("bottom").flatMap(units.signedLength),
                 left: take("left").flatMap(units.signedLength)
             ),
+            wasInline: usedDisplay != display,
             floating: LayoutStyle.Floating(
                 side: LayoutStyle.FloatSide(css: take("float")),
                 clear: LayoutStyle.ClearSide(css: take("clear"))

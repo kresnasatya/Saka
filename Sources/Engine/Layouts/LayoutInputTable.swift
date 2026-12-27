@@ -131,6 +131,8 @@ enum LayoutInputTable {
                 .style(dom, .borderStyle),
                 .style(dom, .width),
                 .style(dom, .boxSizing),
+                .style(dom, .display),
+                .style(dom, .position),
             ]
             if let parent { keys.insert(.layout(parent, .width), at: 0) }
             return keys
