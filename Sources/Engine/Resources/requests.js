@@ -63,6 +63,7 @@ function __failRequest(request, type) {
 function __finishRequest(id, response) {
   var request = __requests[id];
   if (!request) return;
+  if (typeof request === "function") return request(response);
   if (response.status === undefined) return __failRequest(request, "error");
 
   var state = __requestState(request);

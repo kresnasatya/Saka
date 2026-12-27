@@ -7,6 +7,7 @@ struct ResourceTiming: Sendable {
         let url: WebURL
         let initiator: String
         let start: Date
+        var isCORS: Bool = false
     }
 
     // Fetch §2.2.6 "response"
@@ -43,7 +44,7 @@ struct ResourceTiming: Sendable {
     // Fetch §4.1 "main fetch": an answer from another origin is opaque, unless the request asked for it
     // with CORS.
     private var isOpaque: Bool {
-        return !isNavigation && request.initiator != "xmlhttprequest" && !visits.allSatisfy({ $0.isOwn })
+        return !isNavigation && !request.isCORS && !visits.allSatisfy({ $0.isOwn })
     }
 
     private var visits: [(isOwn: Bool, headers: [String: String])] {

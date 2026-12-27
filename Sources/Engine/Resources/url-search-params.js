@@ -51,7 +51,6 @@ var __forms = (function () {
 
 var __searchParams = (function () {
   var states = new WeakMap();
-  var walks = new WeakMap();
 
   function isObject(value) {
     return Object(value) === value;
@@ -80,20 +79,6 @@ var __searchParams = (function () {
     return typeof init[Symbol.iterator] === "function" ? Array.from(init, pairOf) : pairsOfRecord(init);
   }
 
-  // Web IDL §3.7.10.2: what is added on the way is visited too.
-  var iteratorPrototype = Object.create(Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]())), {
-    next: {
-      configurable: true, enumerable: true, writable: true,
-      value: function next() {
-        var walk = walks.get(this);
-        if (!walk) throw new TypeError("Not a URLSearchParams Iterator");
-        var pair = walk.state.list[walk.index++];
-        return { value: pair && walk.pick(pair), done: !pair };
-      },
-    },
-  });
-  Object.defineProperty(iteratorPrototype, Symbol.toStringTag, { configurable: true, value: "URLSearchParams Iterator" });
-
   function stateOf(params) {
     var state = states.get(params);
     if (!state) throw new TypeError("Not a URLSearchParams");
@@ -111,11 +96,7 @@ var __searchParams = (function () {
       if (state.onChange) state.onChange(__forms.serialize(list));
     },
 
-    walk: function (params, pick) {
-      var iterator = Object.create(iteratorPrototype);
-      walks.set(iterator, { state: stateOf(params), index: 0, pick: pick });
-      return iterator;
-    },
+    walk: __makePairIterators("URLSearchParams", function (params) { return stateOf(params).list; }),
   };
 })();
 

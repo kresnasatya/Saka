@@ -51,6 +51,24 @@ var __blobs = (function () {
       return joined;
     },
 
+    // File API §3 "get stream"
+    stream: function (bytes) {
+      var offset = 0;
+      var controller;
+      return __streams.create({
+        start: function (made) {
+          controller = made;
+          if (bytes.length === 0) controller.close();
+        },
+        pull: function () {
+          controller.enqueue(bytes.slice(offset, offset += 65536));
+          if (offset >= bytes.length) controller.close();
+          return __streams.resolved(undefined);
+        },
+        cancel: function () { return __streams.resolved(undefined); },
+      }, 0);
+    },
+
     text: function (bytes) { return decode.call(new Decoder(), bytes); },
 
     promise: function (blob, read) {
@@ -97,24 +115,7 @@ __exposeClass(class Blob {
     return __blobs.make(bytes.subarray(from, Math.max(from, to)), type === undefined ? "" : __blobs.normalizedType(String(type)));
   }
 
-  // File API §3 "get stream"
-  stream() {
-    var bytes = __blobs.check(this).bytes;
-    var offset = 0;
-    var controller;
-    return __streams.create({
-      start: function (made) {
-        controller = made;
-        if (bytes.length === 0) controller.close();
-      },
-      pull: function () {
-        controller.enqueue(bytes.slice(offset, offset += 65536));
-        if (offset >= bytes.length) controller.close();
-        return __streams.resolved(undefined);
-      },
-      cancel: function () { return __streams.resolved(undefined); },
-    }, 0);
-  }
+  stream() { return __blobs.stream(__blobs.check(this).bytes); }
 
   text() {
     return __blobs.promise(this, __blobs.text);

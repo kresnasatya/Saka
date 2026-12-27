@@ -248,7 +248,7 @@ var __structured = (function () {
     return serialize(value, transfer).data;
   }
 
-  return { serialize: serialize, serializeForWorker: serializeForWorker, deserialize: deserialize, isBuffer: isBuffer, bytesText: bytesText };
+  return { serialize: serialize, serializeForWorker: serializeForWorker, deserialize: deserialize, isBuffer: isBuffer, bytesText: bytesText, textBytes: function (text) { return new Uint8Array(buffer(text)); } };
 })();
 
 // HTML §2.7.11

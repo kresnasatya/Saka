@@ -52,7 +52,7 @@ var __windows = (function () {
 })();
 
 function __isPageObject(value) {
-  return __windows.idOf(value) !== undefined || value instanceof Storage;
+  return __windows.idOf(value) !== undefined || value instanceof Storage || value instanceof Headers || value instanceof Request || value instanceof Response;
 }
 
 // MARK: - Windows of another origin

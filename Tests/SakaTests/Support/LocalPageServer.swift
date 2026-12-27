@@ -8,6 +8,7 @@ final class LocalPageServer: @unchecked Sendable {
         case canonicalHost(String, page: String, cookies: [String] = [])
         case signIn(cookie: String, page: String)
         case answer(status: Int, headers: [String: String], body: String)
+        case bytes(Data, type: String)
         case hangUp
         case silence
     }
@@ -99,6 +100,7 @@ final class LocalPageServer: @unchecked Sendable {
             traffic.incoming.append(incoming)
             return reply
         })
+        if incoming.head.hasPrefix("GET /hop/") { return sendRedirect(to: "/landed", cookies: [], on: connection) }
         switch current {
         case .hangUp:
             connection.cancel()
@@ -108,6 +110,8 @@ final class LocalPageServer: @unchecked Sendable {
             sendPage(html, cookies: [], on: connection)
         case .answer(let status, let headers, let body):
             sendAnswer(status, headers: headers, body: Data(body.utf8), on: connection)
+        case .bytes(let body, let type):
+            sendAnswer(200, headers: ["Content-Type": type], body: body, on: connection)
         case .redirect(let location):
             sendRedirect(to: location, cookies: [], on: connection)
         case .canonicalHost(let canonical, let html, let cookies):

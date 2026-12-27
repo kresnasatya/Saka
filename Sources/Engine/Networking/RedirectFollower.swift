@@ -7,7 +7,8 @@ enum RedirectFollower {
     // a new origin, and Saka refuses that redirect instead of asking again.
     static func follow(_ redirect: HTTPRedirect, for content: RequestContent = .get) async -> HTTPRequest? {
         await RememberedHeaders.record(redirect.headers, from: redirect.source, credentials: content.credentials)
-        if content.isPreflight { return nil }
+        if content.isPreflight || content.modes.redirect != .follow { return nil }
+        if content.modes.access == .sameOrigin, !isSameOrigin(redirect.source, redirect.next.url) { return nil }
         if content.needsPreflight, !isSameOrigin(redirect.source, redirect.next.url) { return nil }
 
         var next: HTTPRequest = redirect.next

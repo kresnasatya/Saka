@@ -49,7 +49,8 @@
   watch(CharacterData.prototype, function (name) {
     if (typeof name === "string" && known.node.has(name)) _noteMissingAPI("text." + name);
   });
-  [["document", Document.prototype], ["event", Event.prototype], ["request", XMLHttpRequest.prototype], ["performance", Performance.prototype],
+  [["document", Document.prototype], ["event", Event.prototype], ["request", XMLHttpRequest.prototype], ["headers", Headers.prototype], ["fetchRequest", Request.prototype],
+    ["response", Response.prototype], ["Response", Response], ["performance", Performance.prototype],
     ["crypto", Crypto.prototype], ["navigator", Navigator.prototype], ["location", location], ["history", history], ["canvas", CanvasRenderingContext2D.prototype],
     ["stream", ReadableStream.prototype], ["ReadableStream", ReadableStream], ["reader", ReadableStreamDefaultReader.prototype], ["blob", Blob.prototype],
     ["URL", URL], ["url", URL.prototype], ["params", URLSearchParams.prototype], ["worker", Worker.prototype], ["port", MessagePort.prototype], ["encoder", TextEncoder.prototype],

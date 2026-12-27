@@ -894,11 +894,13 @@ class Frame {
     }
 
     // HTML §7.4.2.2: the page around a new iframe is the one that asks for its content.
-    func effectiveReferrer(for targetURL: WebURL) -> WebURL? {
+    func effectiveReferrer(for targetURL: WebURL, policy: ReferrerPolicy? = nil) -> WebURL? {
         guard let url else { return nil }
-        if url.scheme == "about" { return parentFrame?.effectiveReferrer(for: targetURL) }
-        return ReferrerPolicy(header: state.document.resources.network.referrerPolicy).referrer(from: url, to: targetURL)
+        if url.scheme == "about" { return parentFrame?.effectiveReferrer(for: targetURL, policy: policy) }
+        return (policy ?? referrerPolicy).referrer(from: url, to: targetURL)
     }
+
+    var referrerPolicy: ReferrerPolicy { ReferrerPolicy(header: state.document.resources.network.referrerPolicy) }
 
     var documentReferrer: String { state.document.resources.network.referrer }
 

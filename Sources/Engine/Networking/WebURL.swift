@@ -126,31 +126,42 @@ public class WebURL: @unchecked Sendable {
         mimeType = ""
     }
 
+    typealias Loaded = (url: WebURL, status: Int, headers: [String: String], body: Data)
+
     func request(
         referrer: WebURL? = nil, content outgoing: RequestContent = .get, bypassingCache: Bool = false, timer: ResourceTimer? = nil
     ) async throws -> (
         url: WebURL, status: Int, headers: [String: String], content: String
     ) {
+        let loaded: Loaded = try await load(referrer: referrer, content: outgoing, bypassingCache: bypassingCache, timer: timer)
+        guard scheme != "blob" else { return (loaded.url, loaded.status, loaded.headers, String(decoding: loaded.body, as: UTF8.self)) }
+        let content: String? = String(data: loaded.body, encoding: .utf8)
+        if content == nil, scheme == "file" { throw URLError(.cannotDecodeContentData) }
+        return (loaded.url, loaded.status, loaded.headers, content ?? "")
+    }
+
+    func load(
+        referrer: WebURL? = nil, content outgoing: RequestContent = .get, bypassingCache: Bool = false, timer: ResourceTimer? = nil
+    ) async throws -> Loaded {
         if let source = BrowserTab.pageSource, let page = await source(scheme, path) {
             timer?.arrived(from: self, (page.status, page.headers, page.content.utf8.count), isCached: false)
-            return (url: self, status: page.status, headers: page.headers, content: page.content)
+            return (url: self, status: page.status, headers: page.headers, body: Data(page.content.utf8))
         }
         if scheme == "about" {
-            return (url: self, status: 200, headers: [:], content: "")
+            return (url: self, status: 200, headers: [:], body: Data())
         }
 
         if scheme == "file" {
-            let content: String = try String(contentsOfFile: path, encoding: .utf8)
-            return (url: self, status: 200, headers: [:], content: content)
+            return (url: self, status: 200, headers: [:], body: try Data(contentsOf: URL(fileURLWithPath: path)))
         }
 
         if scheme == "data" {
-            return (url: self, status: 200, headers: [:], content: path)
+            return (url: self, status: 200, headers: [:], body: Data(path.utf8))
         }
 
         if scheme == "blob" {
             let entry: BlobURLEntry = try blob(for: outgoing.method)
-            return (url: self, status: 200, headers: entry.headers, content: String(decoding: entry.data, as: UTF8.self))
+            return (url: self, status: 200, headers: entry.headers, body: entry.data)
         }
 
         if scheme == "view-source" {
@@ -159,19 +170,19 @@ public class WebURL: @unchecked Sendable {
             let highlighted: String = await MainActor.run {
                 HTMLSyntaxHighlighter(body: content).highlight()
             }
-            return (url: self, status: 200, headers: [:], content: highlighted)
+            return (url: self, status: 200, headers: [:], body: Data(highlighted.utf8))
         }
 
         let secureURL: WebURL = await HSTSStore.shared.upgrade(self)
         if secureURL !== self {
-            return try await secureURL.request(referrer: referrer, content: outgoing, bypassingCache: bypassingCache, timer: timer)
+            return try await secureURL.load(referrer: referrer, content: outgoing, bypassingCache: bypassingCache, timer: timer)
         }
 
         let cacheKey: String = toString()
         if outgoing.isCacheable && !bypassingCache {
             if let cached = await ResponseCache.shared.get(cacheKey) {
-                timer?.arrived(from: arrival(at: cached.redirectedTo), (cached.status, cached.headers, cached.content.utf8.count), isCached: true)
-                return (arrival(at: cached.redirectedTo), cached.status, cached.headers, cached.content)
+                timer?.arrived(from: arrival(at: cached.redirectedTo), (cached.status, cached.headers, cached.body.count), isCached: true)
+                return (arrival(at: cached.redirectedTo), cached.status, cached.headers, cached.body)
             }
         }
 
@@ -180,7 +191,6 @@ public class WebURL: @unchecked Sendable {
         timer?.arrived(response)
         let redirectedTo: String? = response.url == request.url ? nil : response.url.absoluteString
         let headers: [String: String] = response.headers.lowercased
-        let content: String = String(data: response.body, encoding: .utf8) ?? ""
 
         if outgoing.isCacheable && response.status == 200 {
             let cacheControl: String = headers["cache-control"] ?? ""
@@ -197,7 +207,7 @@ public class WebURL: @unchecked Sendable {
                     response: CacheResponse(
                         status: response.status,
                         headers: headers,
-                        content: content,
+                        body: response.body,
                         redirectedTo: redirectedTo
                     ),
                     maxAge: maxAge
@@ -208,7 +218,7 @@ public class WebURL: @unchecked Sendable {
                     response: CacheResponse(
                         status: response.status,
                         headers: headers,
-                        content: content,
+                        body: response.body,
                         redirectedTo: redirectedTo
                     ),
                     maxAge: -1
@@ -216,7 +226,7 @@ public class WebURL: @unchecked Sendable {
             }
         }
 
-        return (arrival(at: redirectedTo), response.status, headers, content)
+        return (arrival(at: redirectedTo), response.status, headers, response.body)
     }
 
     /// Fetch §2.2.6 (location URL) step 4: a redirect target without a fragment

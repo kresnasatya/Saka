@@ -3,7 +3,7 @@ import Foundation
 struct CacheResponse {
     let status: Int
     let headers: [String: String]
-    let content: String
+    let body: Data
     let redirectedTo: String?
 }
 

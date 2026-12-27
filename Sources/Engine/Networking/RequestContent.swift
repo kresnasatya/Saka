@@ -6,15 +6,21 @@ struct RequestContent: Sendable {
     let method: String
     var headers: HTTPHeaders
     let body: Data?
-    let credentials: CredentialsMode
+    let modes: RequestModes
+
+    var credentials: CredentialsMode { modes.credentials }
 
     static let get: RequestContent = RequestContent(payload: nil)
 
     init(method: String, headers: HTTPHeaders, body: Data?, credentials: CredentialsMode) {
+        self.init(method: method, headers: headers, body: body, modes: RequestModes(credentials: credentials))
+    }
+
+    init(method: String, headers: HTTPHeaders, body: Data?, modes: RequestModes) {
         self.method = method
         self.headers = headers
         self.body = body
-        self.credentials = credentials
+        self.modes = modes
     }
 
     init(payload: String?) {

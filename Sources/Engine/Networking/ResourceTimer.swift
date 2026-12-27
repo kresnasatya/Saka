@@ -8,13 +8,13 @@ final class ResourceTimer: @unchecked Sendable {
     private let lock: NSLock = NSLock()
     private var answer: ResourceTiming.Answer?
 
-    init(_ url: WebURL, initiator: String) {
-        self.request = ResourceTiming.Request(url: url, initiator: initiator, start: Date())
+    init(_ url: WebURL, initiator: String, isCORS: Bool = false) {
+        self.request = ResourceTiming.Request(url: url, initiator: initiator, start: Date(), isCORS: isCORS)
     }
 
     // Fetch §4.1 "fetch response handover": only HTTP and HTTPS requests are reported.
-    static func make(for url: WebURL, initiator: String) -> ResourceTimer? {
-        return url.scheme == "http" || url.scheme == "https" ? ResourceTimer(url, initiator: initiator) : nil
+    static func make(for url: WebURL, initiator: String, isCORS: Bool = false) -> ResourceTimer? {
+        return url.scheme == "http" || url.scheme == "https" ? ResourceTimer(url, initiator: initiator, isCORS: isCORS) : nil
     }
 
     func arrived(_ response: HTTPResponse) {
