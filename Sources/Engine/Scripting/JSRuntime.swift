@@ -127,6 +127,20 @@ class JSRuntime: @unchecked Sendable {
         return !runsDefault
     }
 
+    @MainActor
+    func dispatchPopState() {
+        report("popstate event", { try engine.run("__historyMoved()") })
+    }
+
+    @MainActor
+    func dispatchHashChange(from old: WebURL, to new: WebURL) {
+        schedule("hashchange", { [weak self] in
+            guard let self, isAttached else { return }
+            engine.setGlobal("__addresses", .object(["oldURL": .string(old.toString()), "newURL": .string(new.toString())]))
+            report("hashchange event", { try self.engine.run("__fire(window, new HashChangeEvent('hashchange', __addresses))") })
+        })
+    }
+
     func submittedEntries(of form: DOMRef, submitter: DOMRef?) -> String {
         var entries: String = ""
         report("formdata event", { entries = try engine.evaluate("__submittedEntries(\(getHandle(form)), \(submitter.map({ getHandle($0) }) ?? -1))") })
@@ -717,10 +731,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_replaceAddress", {
-            [weak self] (raw: String) -> Bool in
-            MainActor.assumeIsolated({ self?.frame?.replaceAddress(with: raw) ?? false })
-        })
+        HistoryBridge(frame: { [weak self] in self?.frame }).register(on: engine)
 
         WindowBridge(
             frame: { [weak self] in self?.frame },

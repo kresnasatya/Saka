@@ -1,24 +1,5 @@
 import Foundation
 
-private struct NavigationLocation {
-    let url: WebURL
-    let payload: String?
-
-    func replacing(_ requested: WebURL, with loaded: WebURL) -> NavigationLocation {
-        url === requested ? NavigationLocation(url: loaded, payload: payload) : self
-    }
-
-    func replacing(_ old: WebURL, withPage new: WebURL) -> NavigationLocation {
-        url === old ? NavigationLocation(url: new, payload: nil) : self
-    }
-}
-
-private struct HistoryEntry {
-    let state: NavigationLocation
-    let frame: FrameID
-    let from: NavigationLocation?
-}
-
 @MainActor
 public class BrowserTab: Identifiable {
     public nonisolated(unsafe) static var showAlert: (String, String) -> Void = { title, message in
@@ -39,8 +20,7 @@ public class BrowserTab: Identifiable {
 
     private nonisolated(unsafe) var visitedURL: Set<String> = []
     var hasVisitedURLs: Bool { !visitedURL.isEmpty }
-    private var history: [HistoryEntry] = []
-    private var historyIndex: Int = -1
+    var history: SessionHistory = SessionHistory()
 
     private var nextFrameID: Int = 0
     private var framesByID: [FrameID: Frame] = [:]
@@ -55,9 +35,6 @@ public class BrowserTab: Identifiable {
     public private(set) var tabWidth: CGFloat
 
     var pageZoom: CGFloat { rootFrame.pageZoom }
-
-    public var canGoBack: Bool { nearestLiveIndex(from: historyIndex - 1, direction: -1) != nil }
-    public var canGoForward: Bool { nearestLiveIndex(from: historyIndex + 1, direction: 1) != nil }
 
     let sessionStorage: SessionStorage = SessionStorage()
     private(set) var taskRunner: TaskRunner = TaskRunner()
@@ -144,12 +121,12 @@ public class BrowserTab: Identifiable {
     }
 
     func load(_ url: WebURL, payload: String? = nil, in frame: Frame) {
-        recordNavigation(url: url, payload: payload, frame: frame)
+        beginNavigation(to: url, payload: payload, in: frame)
         frame.load(url, payload: payload)
     }
 
     public func open(_ address: TypedAddress) {
-        recordNavigation(url: address.url, payload: nil, frame: rootFrame)
+        beginNavigation(to: address.url, payload: nil, in: rootFrame)
         rootFrame.load(address.url, fallback: address.fallback)
         if let alternate: WebURL = address.alternate {
             offerIfItExists(alternate)
@@ -171,54 +148,25 @@ public class BrowserTab: Identifiable {
         }
     }
 
-    private func startTopLevelNavigation() {
+    func startTopLevelNavigation() {
         navigationSequence &+= 1
         didYouMean = nil
     }
 
-    func replaceURL(_ requested: WebURL, with loaded: WebURL) {
-        history = history.map({ (entry: HistoryEntry) -> HistoryEntry in
-            HistoryEntry(
-                state: entry.state.replacing(requested, with: loaded),
-                frame: entry.frame,
-                from: entry.from?.replacing(requested, with: loaded)
-            )
-        })
-    }
-
     // HTML §7.4.2.2 "navigate" with history handling "replace"
     func replacePage(with url: WebURL, in frame: Frame) {
-        if let old: WebURL = frame.url {
-            history = history.map({ (entry: HistoryEntry) -> HistoryEntry in
-                guard entry.frame == frame.links.id else { return entry }
-                return HistoryEntry(
-                    state: entry.state.replacing(old, withPage: url), frame: entry.frame, from: entry.from?.replacing(old, withPage: url)
-                )
-            })
-            if isSameDocument(old, url), url.fragment != nil {
-                frame.setURL(url)
-                frame.jumpTo(url.fragment)
-                return
-            }
+        if let old: WebURL = frame.url, isSameDocument(old, url), url.fragment != nil {
+            return navigateToFragment(url, in: frame, replacing: true)
         }
+        history.beginReplacing(frame.links.id, with: url)
         if frame === rootFrame { startTopLevelNavigation() }
         frame.load(url)
         browser?.navigationStateChanged()
     }
 
-    private func recordNavigation(url: WebURL, payload: String?, frame: Frame) {
-        let prior: HistoryEntry? = history.prefix(historyIndex + 1).last(where: { $0.frame == frame.links.id })
-        let currentURL: WebURL? = frame.url
-        let from: NavigationLocation? = prior?.state ?? currentURL.map({ NavigationLocation(url: $0, payload: nil) })
-        history = Array(history.prefix(historyIndex + 1))
-        history.append(
-            HistoryEntry(
-                state: NavigationLocation(url: url, payload: payload),
-                frame: frame.links.id,
-                from: from
-            )
-        )
-        historyIndex = history.count - 1
+    private func beginNavigation(to url: WebURL, payload: String?, in frame: Frame) {
+        history.change(frame.links.id, { $0.scroll = frame.scroll })
+        history.begin(frame.links.id, at: url, payload: payload)
         if frame === rootFrame {
             startTopLevelNavigation()
         }
@@ -230,12 +178,6 @@ public class BrowserTab: Identifiable {
             && a.host == b.host
             && a.port == b.port
             && a.path == b.path
-    }
-
-    func navigateToFragment(_ resolved: WebURL, in frame: Frame) {
-        recordNavigation(url: resolved, payload: nil, frame: frame)
-        frame.setURL(resolved)
-        frame.jumpTo(resolved.fragment)
     }
 
     nonisolated static func isExecutableScript(
@@ -390,85 +332,20 @@ public class BrowserTab: Identifiable {
         focusedFrame.scrollElementUp()
     }
 
-    public func goBack() {
-        guard let target: Int = nearestLiveIndex(from: historyIndex - 1, direction: -1) else { return }
-        rewindFrames(after: target)
-        historyIndex = target
-        startTopLevelNavigation()
-        browser?.navigationStateChanged()
-    }
-
-    public func goForward() {
-        guard let target: Int = nearestLiveIndex(from: historyIndex + 1, direction: 1) else { return }
-        replayFrames(from: historyIndex + 1, through: target)
-        historyIndex = target
-        startTopLevelNavigation()
-        browser?.navigationStateChanged()
-    }
-
     public func reload() {
         reload(rootFrame)
     }
 
     func reload(_ frame: Frame) {
-        guard let location: NavigationLocation = currentLocation(of: frame) else { return }
-        guard location.payload == nil || BrowserTab.confirmsResubmit() else { return }
-        frame.load(location.url, payload: location.payload, kind: .reload)
+        if history.entry(of: frame.links.id) == nil, frame.url != nil { pageShown(in: frame) }
+        guard let entry: SessionHistoryEntry = history.entry(of: frame.links.id) else { return }
+        guard entry.payload == nil || BrowserTab.confirmsResubmit() else { return }
+        history.beginAgain(frame.links.id, entry)
+        frame.load(entry.url, payload: entry.payload, kind: .reload)
     }
 
-    private func currentLocation(of frame: Frame) -> NavigationLocation? {
-        if let entry: HistoryEntry = history.prefix(historyIndex + 1).last(where: { $0.frame == frame.links.id }) {
-            return entry.state
-        }
-        return frame.url.map({ NavigationLocation(url: $0, payload: nil) })
-    }
-
-    private func rewindFrames(after index: Int) {
-        var handled: Set<FrameID> = []
-        for i in (index + 1)..<history.count {
-            let frameID: FrameID = history[i].frame
-            guard handled.insert(frameID).inserted else { continue }
-            guard let frame = framesByID[frameID], let from = history[i].from else { continue }
-            if from.payload != nil, !BrowserTab.confirmsResubmit() {
-                continue
-            }
-            enter(frame, state: from)
-        }
-    }
-
-    private static func confirmsResubmit() -> Bool {
+    static func confirmsResubmit() -> Bool {
         showConfirm("Resubmit form?", "This page was loaded by submitting a form. Do you want to resubmit it?")
-    }
-
-    private func replayFrames(from start: Int, through end: Int) {
-        var handled: Set<FrameID> = []
-        for i in stride(from: end, through: start, by: -1) {
-            let frameID: FrameID = history[i].frame
-            guard handled.insert(frameID).inserted else { continue }
-            guard let frame = framesByID[frameID] else { continue }
-            enter(frame, state: history[i].state)
-        }
-    }
-
-    private func nearestLiveIndex(from index: Int, direction: Int) -> Int? {
-        var i: Int = index
-        while i >= 0 && i < history.count {
-            if framesByID[history[i].frame] != nil { return i }
-            i += direction
-        }
-        return nil
-    }
-
-    private func enter(_ frame: Frame, state: NavigationLocation) {
-        if let payload = state.payload {
-            frame.load(state.url, payload: payload, kind: .backForward)
-        } else if let currentURL = frame.url, isSameDocument(currentURL, state.url) {
-            frame.cancelPageLoad()
-            frame.setURL(state.url)
-            frame.jumpTo(state.url.fragment)
-        } else {
-            frame.load(state.url, kind: .backForward)
-        }
     }
 
     public func keypress(_ char: String) {

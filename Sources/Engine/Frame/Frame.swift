@@ -302,10 +302,6 @@ class Frame {
             self.browser?.measure.stop("BrowserTab.load.page")
             guard !Task.isCancelled else { return }
             state.runtime.schedule.pageLoad = nil
-            if target !== url, case .success = result {
-                self.tab?.replaceURL(url, with: target)
-            }
-
             self.browser?.measure.start("BrowserTab.load.parseHTML")
             profiler.reset()
             let parsedPage: ResourceLoads? = self.parseHTML(url: target, result: result, (kind, timer))
@@ -422,6 +418,7 @@ class Frame {
             state.runtime.animation.tween = nil
             state.layout.scroll.interestTop = 0
             setURL(url)
+            tab?.pageShown(in: self)
             state.document.resources.network.sandbox = sandboxFromContainer
             tab?.markVisited(url.toString())
             discardChildFrames()
@@ -2022,6 +2019,17 @@ class Frame {
         } else {
             state.layout.scroll.offset = 0
         }
+        showScroll()
+    }
+
+    func restoreScroll(_ offset: CGFloat?, or fragment: String?) {
+        guard let offset: CGFloat else { return jumpTo(fragment) }
+        state.layout.scroll.offset = max(0, min(offset, maxScroll))
+        state.runtime.animation.tween = nil
+        showScroll()
+    }
+
+    private func showScroll() {
         state.layout.scroll.interestTop = max(0, scroll - frameHeight)
         browser?.applyScrollAndUpdateInterest(
             scroll: scroll,
@@ -2044,7 +2052,7 @@ class Frame {
         guard let tab, let current = url else { return }
         if replacing || (current.scheme == "about" && parentFrame != nil) {
             tab.replacePage(with: target, in: self)
-        } else if tab.isSameDocument(current, target) {
+        } else if target.fragment != nil, tab.isSameDocument(current, target) {
             tab.navigateToFragment(target, in: self)
         } else {
             tab.load(target, in: self)
@@ -2052,15 +2060,21 @@ class Frame {
     }
 
     // HTML §7.2.5 "shared history push/replace state steps": an empty address keeps the
-    // current one, and false stands for the SecurityError.
-    func replaceAddress(with raw: String) -> Bool {
+    // current one, and false stands for the SecurityError. HTML §7.4.4: the first about:blank page of
+    // a frame cannot be a step of its own.
+    func updateHistory(to raw: String, state: String, isPush: Bool) -> Bool {
         guard let current: WebURL = url else { return false }
-        if raw.isEmpty { return true }
-        guard let target: WebURL = URLParts.resolve(raw, base: current.toString()), current.canBeRewritten(to: target) else { return false }
-        setURL(target)
-        tab?.replaceURL(current, with: target)
-        browser?.navigationStateChanged()
+        let target: WebURL? = raw.isEmpty ? WebURL(current.toString()) : URLParts.resolve(raw, base: current.toString())
+        guard let target: WebURL, current.canBeRewritten(to: target) else { return false }
+        tab?.updateHistory(of: self, to: target, state: state, isPush: isPush && current.scheme != "about")
         return true
+    }
+
+    func historyChanged(from old: WebURL) {
+        guard js != nil, let url else { return }
+        js.dispatchPopState()
+        guard js != nil, old.fragment != url.fragment else { return }
+        js.dispatchHashChange(from: old, to: url)
     }
 
     func linkURL(at x: CGFloat, y: CGFloat) -> WebURL? {

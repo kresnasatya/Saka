@@ -753,7 +753,7 @@ Object.defineProperty(__location, "hash", {
   set: function (value) {
     var hash = value.toString();
     if (hash.charAt(0) !== "#") hash = "#" + hash;
-    _setLocationHref(hash);
+    if (hash !== this.hash) _setLocationHref(hash);
   }
 });
 
@@ -795,24 +795,6 @@ __location.replace = function (address) {
   });
 });
 
-var history = {};
-var __historyState = null;
-
-Object.defineProperty(history, "state", {
-  get: function () {
-    return __historyState;
-  },
-});
-
-// HTML §7.2.5: a missing or empty address keeps the current one.
-history.replaceState = function (data, unused, url) {
-  var address = url === undefined || url === null ? "" : String(url);
-  if (!_replaceAddress(address)) {
-    throw __domException("SecurityError", "The address '" + address + "' is not on this page's origin.");
-  }
-  __historyState = data === undefined ? null : data;
-};
-
 var window = __globalThis;
 var self = __globalThis;
 
@@ -825,7 +807,7 @@ Object.defineProperty(window, "origin", {
 ["addEventListener", "removeEventListener", "dispatchEvent"].forEach(function (name) {
   window[name] = EventTarget.prototype[name];
 });
-__defineHandlers(window, __pageHandlers.concat("message", "messageerror", "storage"));
+__defineHandlers(window, __pageHandlers.concat("message", "messageerror", "storage", "popstate", "hashchange"));
 
 var __storageEscape = escape;
 var __storageDecode = unescape;

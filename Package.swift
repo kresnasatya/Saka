@@ -55,6 +55,7 @@ let package = Package(
                 .process("Resources/node-interfaces.js"),
                 .process("Resources/node-lists.js"),
                 .process("Resources/runtime.js"),
+                .process("Resources/history.js"),
                 .process("Resources/node-edits.js"),
                 .process("Resources/adoption.js"),
                 .process("Resources/mutations.js"),
