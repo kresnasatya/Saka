@@ -81,6 +81,12 @@ struct DeepNestingLayoutTests {
         }
     }
 
+    @Test func aGrowingFloatReachesABlockAThousandLevelsDown() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.growFloatInBackground(depth: 1000)
+        }
+    }
+
     @Test func intrinsicWidthsFinishAThousandNestedSpans() async {
         await #expect(processExitsWith: .success) {
             try await Self.measureInBackground(Self.spanPage("", "text", "", depth: 1000))
@@ -206,6 +212,33 @@ struct DeepNestingLayoutTests {
 
         let actual: Rect = page.tree.selfRect(try innermostBox(page))
         #expect(actual == expected)
+    }
+
+    @MainActor
+    private static func growFloatInBackground(depth: Int) async throws {
+        let opening: String = String(repeating: "<div>", count: depth)
+        let closing: String = String(repeating: "</div>", count: depth)
+        let page: LayoutTestPage = LayoutTestPage(
+            html: "<html><body><div id=\"float\"></div>\(opening)<p id=\"tall\"></p><p id=\"innermost\">text</p>\(closing)</body></html>",
+            rules: "html, body, div, p { display: block; } #float { float: left; width: 50px; height: 10px; } #tall { height: 40px; }"
+        )
+        let innermost: ElementRef = try #require(page.firstElement(id: "innermost"))
+        let line: LayoutID = try #require(page.lineIDs(in: innermost).first)
+        let start: CGFloat = page.tree.x(line)
+        let browser: Browser = Browser(tracePath: NSTemporaryDirectory() + "nesting-\(UUID().uuidString).trace")
+        browser.usesAsyncLayout = true
+        defer { browser.stopAnimationTimer() }
+        page.tab.browser = browser
+
+        let float: ElementRef = try #require(page.firstElement(id: "float"))
+        setInlineStyle(float, property: "height", value: "100px")
+        page.frame.setNeedsStyle(float.ref)
+        page.frame.render()
+        try #require(page.frame.isLayoutInFlight)
+        try #require(await ScriptedSite.wait({ !page.frame.isLayoutInFlight }))
+
+        let moved: LayoutID = try #require(page.lineIDs(in: innermost).first)
+        #expect(page.tree.x(moved) == start + 50)
     }
 
     @MainActor

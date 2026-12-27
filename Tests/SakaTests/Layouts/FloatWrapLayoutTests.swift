@@ -107,6 +107,35 @@ struct FloatWrapLayoutTests {
         expectIncrementalMatchesFull(page)
     }
 
+    @Test func aGrowingFloatReachesNestedBlocksButNotTheOnesBelowIt() throws {
+        let page: LayoutTestPage = page(
+            """
+            <div id="f"></div>\
+            <div><p class="tall"></p><div><p id="a">text</p><div class="out"><p id="o">text</p></div><div class="own"><p id="b">text</p></div></div>\
+            <p class="tall"></p><div><p id="c">text</p></div></div><p id="d">text</p>
+            """,
+            """
+            #f { float: left; width: 100px; height: 10px; } .tall { height: 60px; }
+            .out { position: absolute; } .own { overflow: hidden; }
+            """
+        )
+        func left(_ id: String) throws -> CGFloat {
+            let element: ElementRef = try #require(page.firstElement(id: id))
+            return page.tree.x(try #require(page.lineIDs(in: element).first))
+        }
+        let ids: [String] = ["a", "b", "c", "d"]
+        let before: [CGFloat] = try ids.map({ try left($0) })
+        let f: ElementRef = try #require(page.firstElement(id: "f"))
+        setInlineStyle(f, property: "height", value: "110px")
+        page.frame.setNeedsStyle(f.ref)
+        page.frame.render()
+
+        let after: [CGFloat] = try ids.map({ try left($0) })
+        #expect(zip(after, before).map({ $0 - $1 }) == [100, 100, 0, 0])
+        expectAllLayoutFieldsClean(page.tree)
+        expectIncrementalMatchesFull(page)
+    }
+
     @Test func hidingTheFloatGivesLinesTheirFullWidthBack() throws {
         let page: LayoutTestPage = page(
             #"<div id="ad"><div id="f"></div></div><p id="p">\#(Self.words)</p>"#,

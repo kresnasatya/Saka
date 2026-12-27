@@ -194,24 +194,21 @@ extension LayoutTree {
         }
     }
 
-    private mutating func markBeside(_ id: LayoutID, _ box: FloatBox) -> Bool {
-        guard isBlock(id) else { return true }
-        if !hasExtraNodes(id), isOutOfFlow(domView(id)) { return true }
-        guard isUsed(.y, at: id), isUsed(.height, at: id) else { return true }
-        let top: CGFloat = storedCGFloat(.y, at: id)
-        if top >= box.rect.bottom { return false }
-        if top + storedCGFloat(.height, at: id) < box.rect.top { return true }
-        if !hasExtraNodes(id), establishesFormattingContext(id) {
-            markField(.y, at: id)
-            return true
-        }
-        let children: [LayoutID] = childrenIDs(of: id)
-        guard children.contains(where: { isBlock($0) }) else {
-            markField(.y, at: id)
-            return true
-        }
-        for child in children where !markBeside(child, box) {
-            return false
+    private mutating func markBeside(_ root: LayoutID, _ box: FloatBox) -> Bool {
+        var pending: [LayoutID] = [root]
+        while let id: LayoutID = pending.popLast() {
+            guard isBlock(id), hasExtraNodes(id) || !isOutOfFlow(domView(id)) else { continue }
+            guard isUsed(.y, at: id), isUsed(.height, at: id) else { continue }
+            let top: CGFloat = storedCGFloat(.y, at: id)
+            if top >= box.rect.bottom { return false }
+            if top + storedCGFloat(.height, at: id) < box.rect.top { continue }
+            let children: [LayoutID] = childrenIDs(of: id)
+            let isContext: Bool = !hasExtraNodes(id) && establishesFormattingContext(id)
+            if isContext || !children.contains(where: { isBlock($0) }) {
+                markField(.y, at: id)
+            } else {
+                pending.append(contentsOf: children.reversed())
+            }
         }
         return true
     }
