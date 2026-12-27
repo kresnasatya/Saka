@@ -2159,9 +2159,10 @@ extension LayoutTree {
     // MARK: - Cursor
 
     private func lastTextLayout(_ id: LayoutID) -> LayoutID? {
-        for child in childrenIDs(of: id).reversed() {
-            if isText(child) { return child }
-            if let nested: LayoutID = lastTextLayout(child) { return nested }
+        var pending: [LayoutID] = childrenIDs(of: id)
+        while let last: LayoutID = pending.popLast() {
+            if isText(last) { return last }
+            pending.append(contentsOf: childrenIDs(of: last))
         }
         return nil
     }
