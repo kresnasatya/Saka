@@ -19,7 +19,7 @@ struct MissingAPILogTests {
         ("navigator.serviceWorker", "navigator.serviceWorker"), ("'gpu' in navigator", "navigator.gpu"),
         ("new URL('https://a.example/').username", "url.username"),
         ("screen.orientation", "screen.orientation"), ("'isExtended' in screen", "screen.isExtended"), ("document.createDocumentFragment().moveBefore", "fragment.moveBefore"),
-        ("(document.body.shadowRoot || document.body.attachShadow({ mode: 'open' })).adoptedStyleSheets", "shadow.adoptedStyleSheets"), ("document.body.classList.supports", "classList.supports"),
+        ("(document.body.shadowRoot || document.body.attachShadow({ mode: 'open' })).adoptedStyleSheets", "shadow.adoptedStyleSheets"), ("document.createElement('video').buffered", "<video>.buffered"),
         ("CSS.registerProperty", "CSS.registerProperty"),
         ("new TypeError().toSource", "JavaScript Error.toSource"), ("Error.prepareIt", "JavaScript Function.prepareIt"), ("'a'.anchorize", "JavaScript String.anchorize"),
         ("[1].contains", "JavaScript Array.contains"), ("Promise.resolve().done", "JavaScript Promise.done"), ("new Uint8Array(1).toText", "JavaScript TypedArray.toText"),
