@@ -6,10 +6,10 @@ enum RuntimeScripts {
     static let shared: [String] = [
         "globals", "events", "geometry", "console", "base64", "pair-iterator", "url-search-params", "url", "crypto", "performance", "timers", "string-compilation", "message-ports",
         "structured-data", "text-encoding", "abort", "streams", "writable-streams", "stream-pipes", "blob",
-        "performance-entries", "performance-observer", "browser-facts",
+        "performance-entries", "performance-observer", "browser-facts", "requests", "headers", "body", "request", "response", "fetch",
     ]
     static let page: [String] = [
-        "requests", "headers", "body", "request", "response", "fetch", "nodes", "node-interfaces", "node-lists", "page-events", "resource-timing", "navigator", "runtime", "node-edits", "shadow-root", "page-geometry", "screen", "css-style", "node-tree", "attributes", "forms", "traversal", "css-sheets", "mouse-events", "inner-text", "windows", "workers",
+        "nodes", "node-interfaces", "node-lists", "page-events", "resource-timing", "navigator", "runtime", "node-edits", "shadow-root", "page-geometry", "screen", "css-style", "node-tree", "attributes", "forms", "traversal", "css-sheets", "mouse-events", "inner-text", "windows", "workers",
     ]
     static let worker: [String] = ["worker-scope"]
 

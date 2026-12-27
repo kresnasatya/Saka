@@ -198,17 +198,6 @@ class JSRuntime: @unchecked Sendable {
         report("load event", { try engine.run("__finishLoading()") })
     }
 
-    @MainActor
-    private func finishRequest(_ id: Int, _ response: [String: String]) {
-        guard let frame, let tab = frame.tab else { return }
-        let task: BrowserTask = BrowserTask(name: "finishRequest", priority: .low, measure: tab.browser?.measure) { [weak self] in
-            guard let self, frame.js === self else { return }
-            self.engine.setGlobal("__response", response.scriptValue)
-            self.report("XMLHttpRequest", { try self.engine.run("__finishRequest(\(id), __response)") })
-        }
-        tab.taskRunner.scheduleTask(task)
-    }
-
     private func getHandle(_ node: DOMRef) -> Int {
         return Int(node.id.raw)
     }
@@ -756,13 +745,7 @@ class JSRuntime: @unchecked Sendable {
             }
         ).register()
 
-        ScriptRequestBridge(
-            page: { [weak self] in
-                guard let self, let frame = self.frame else { return nil }
-                return (frame, self.currentScript)
-            },
-            deliver: { [weak self] id, response in self?.finishRequest(id, response) }
-        ).register(on: engine)
+        ScriptRequestBridge(host: self).register(on: engine)
 
         CanvasBridge(
             engine: engine,
@@ -1191,5 +1174,31 @@ class JSRuntime: @unchecked Sendable {
         } catch {
             fatalError("\(name).js failed to evaluate: \(error)")
         }
+    }
+}
+
+// MARK: - Requests
+
+extension JSRuntime: ScriptRequestHost {
+    var requestSettings: ScriptRequestSettings? {
+        return MainActor.assumeIsolated({ frame?.requestSettings(for: currentScript) })
+    }
+
+    var resourceTimeline: JSRuntime? { self }
+
+    func performRequestWork(_ work: @escaping @Sendable () -> Void) {
+        Task { @MainActor in work() }
+    }
+
+    func finishRequest(_ id: Int, _ response: [String: String]) {
+        MainActor.assumeIsolated({
+            guard let frame, let tab = frame.tab else { return }
+            let task: BrowserTask = BrowserTask(name: "finishRequest", priority: .low, measure: tab.browser?.measure) { [weak self] in
+                guard let self, frame.js === self else { return }
+                self.engine.setGlobal("__response", response.scriptValue)
+                self.report("request", { try self.engine.run("__finishRequest(\(id), __response)") })
+            }
+            tab.taskRunner.scheduleTask(task)
+        })
     }
 }

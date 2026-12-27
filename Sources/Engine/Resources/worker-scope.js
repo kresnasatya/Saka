@@ -1,7 +1,7 @@
 // MARK: - Worker events
 
-function __isPageObject() {
-  return false;
+function __isPageObject(value) {
+  return value instanceof Headers || value instanceof Request || value instanceof Response;
 }
 
 function __eventPath(target) {
@@ -75,13 +75,14 @@ __exposeClass(class WorkerLocation {
   toString() { return this.href; }
 });
 
-(function () {
+var __location = (function () {
   var parts = _parseURL(_baseURL(), "");
   var location = Object.create(WorkerLocation.prototype);
   ["href", "origin", "protocol", "host", "hostname", "port", "pathname", "search", "hash"].forEach(function (name) {
     Object.defineProperty(location, name, { value: parts[name] || "", enumerable: true });
   });
   Object.defineProperty(__globalThis, "location", { enumerable: true, configurable: true, get: function () { return location; } });
+  return location;
 })();
 
 // MARK: - WorkerNavigator

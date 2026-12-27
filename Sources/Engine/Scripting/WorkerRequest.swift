@@ -17,6 +17,7 @@ struct WorkerRequest: Sendable {
             MIMEType.isJavaScript(response.headers["content-type"])
         else { throw URLError(.cannotParseResponse) }
         let policy: ContentSecurityPolicyList = ContentSecurityPolicyList(header: response.headers["content-security-policy"], page: response.url)
-        return (WorkerSettings(address: response.url, name: settings.name, origin: settings.origin, policy: policy), response.content)
+        let referrerPolicy: ReferrerPolicy = ReferrerPolicy(header: response.headers["referrer-policy"] ?? "")
+        return (WorkerSettings(address: response.url, name: settings.name, origin: settings.origin, policy: policy, referrerPolicy: referrerPolicy), response.content)
     }
 }

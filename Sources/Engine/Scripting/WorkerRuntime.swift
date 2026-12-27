@@ -53,6 +53,7 @@ final class WorkerRuntime: @unchecked Sendable {
             run(code)
         }).register(on: engine)
         BlobURLBridge(page: { [weak self] in self.map({ ($0, $0.settings.origin) }) }).register(on: engine)
+        ScriptRequestBridge(host: self).register(on: engine)
         registerScope(on: engine)
         for name: String in RuntimeScripts.shared + RuntimeScripts.worker {
             do {
@@ -99,6 +100,25 @@ final class WorkerRuntime: @unchecked Sendable {
         guard !isHandled else { return }
         print(ScriptErrorReport(script: settings.address.toString(), error: error).text)
         output(.error(error))
+    }
+}
+
+// MARK: - Requests
+
+extension WorkerRuntime: ScriptRequestHost {
+    var requestSettings: ScriptRequestSettings? {
+        return ScriptRequestSettings(address: settings.address, origin: settings.origin, policy: settings.policy, referrerPolicy: settings.referrerPolicy)
+    }
+
+    var resourceTimeline: JSRuntime? { nil }
+
+    func performRequestWork(_ work: @escaping @Sendable () -> Void) {
+        thread.perform(work)
+    }
+
+    func finishRequest(_ id: Int, _ response: [String: String]) {
+        engine?.setGlobal("__response", response.scriptValue)
+        run("__finishRequest(\(id), __response)")
     }
 }
 

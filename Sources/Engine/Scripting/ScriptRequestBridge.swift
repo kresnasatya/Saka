@@ -2,17 +2,13 @@ import Foundation
 
 // MARK: - ScriptRequestBridge
 
-final class ScriptRequestBridge {
-    typealias Page = (frame: Frame, script: NodeID?)
-
-    private let page: @MainActor () -> Page?
-    private let deliver: @MainActor (Int, [String: String]) -> Void
+final class ScriptRequestBridge: @unchecked Sendable {
+    private weak var host: (any ScriptRequestHost)?
     private var drafts: [Int: RequestDraft] = [:]
     private var running: [Int: Task<Void, Never>] = [:]
 
-    init(page: @escaping @MainActor () -> Page?, deliver: @escaping @MainActor (Int, [String: String]) -> Void) {
-        self.page = page
-        self.deliver = deliver
+    init(host: any ScriptRequestHost) {
+        self.host = host
     }
 
     deinit {
@@ -26,25 +22,23 @@ final class ScriptRequestBridge {
 
         engine.define("_requestSend", {
             [self] (id: Int, withCredentials: Bool) -> Void in
-            MainActor.assumeIsolated({
-                if withCredentials { drafts[id]?.credentials = "include" }
-                start(id, for: .xmlHttpRequest)
-            })
+            if withCredentials { drafts[id]?.credentials = "include" }
+            start(id, for: .xmlHttpRequest)
         })
 
         engine.define("_fetchSend", {
             [self] (id: Int) -> Void in
-            MainActor.assumeIsolated({ start(id, for: .fetch) })
+            start(id, for: .fetch)
         })
 
         engine.define("_requestSendSync", {
             [self] (id: Int, withCredentials: Bool) -> [String: String] in
             if withCredentials { drafts[id]?.credentials = "include" }
-            guard let request: ScriptRequest = MainActor.assumeIsolated({ prepare(id) }) else { return [:] }
+            guard let (request, origin): Prepared = prepare(id) else { return [:] }
             let client: ScriptRequestClient = .xmlHttpRequest
-            let timer: ResourceTimer? = client.timer(for: request)
+            let timer: ResourceTimer? = timer(for: request, by: client)
             let response: ScriptResponse? = BlockingCall.run({ try await request.send(timer: timer) })
-            MainActor.assumeIsolated({ page()?.frame.report(timer) })
+            report(timer, to: origin)
             return response.map({ client.fields(of: $0, to: request) }) ?? [:]
         })
 
@@ -127,11 +121,12 @@ final class ScriptRequestBridge {
         })
     }
 
-    @MainActor
-    private func prepare(_ id: Int) -> ScriptRequest? {
-        guard let draft: RequestDraft = drafts.removeValue(forKey: id), let (frame, script): Page = page() else { return nil }
-        let pageURL: WebURL = frame.origin.address ?? WebURL("about:blank")
-        guard frame.allowedRequest(draft.url, for: .connect, by: script) else {
+    private typealias Prepared = (request: ScriptRequest, origin: DocumentOrigin)
+
+    private func prepare(_ id: Int) -> Prepared? {
+        guard let draft: RequestDraft = drafts.removeValue(forKey: id), let settings: ScriptRequestSettings = host?.requestSettings else { return nil }
+        let page: WebURL = settings.origin.address ?? WebURL("about:blank")
+        guard settings.allows(draft.url) else {
             print("Blocked request to", draft.url.toString(), "due to CSP")
             return nil
         }
@@ -139,24 +134,41 @@ final class ScriptRequestBridge {
             method: draft.method,
             headers: draft.headers,
             body: draft.method == "GET" || draft.method == "HEAD" ? nil : draft.body,
-            modes: draft.modes(on: pageURL)
+            modes: draft.modes(on: page)
         )
-        return ScriptRequest(url: draft.url, page: pageURL, referrer: draft.referrer(from: frame), content: content, integrity: draft.integrity)
+        return (ScriptRequest(url: draft.url, page: page, referrer: draft.referrer(from: settings), content: content, integrity: draft.integrity), settings.origin)
     }
 
-    @MainActor
     private func start(_ id: Int, for client: ScriptRequestClient) {
-        let request: ScriptRequest? = prepare(id)
-        running[id]?.cancel()
-        running[id] = Task { @MainActor [weak self] in
-            let timer: ResourceTimer? = request.flatMap({ client.timer(for: $0) })
-            let response: ScriptResponse? = try? await request?.send(timer: timer)
-            guard !Task.isCancelled, let self else { return }
-            page()?.frame.report(timer)
-            running.removeValue(forKey: id)
-            guard let request, let response else { return deliver(id, [:]) }
-            deliver(id, client.fields(of: response, to: request))
+        guard let (request, origin): Prepared = prepare(id) else {
+            running[id] = Task { [weak self] in self?.finish(id, [:]) }
+            return
         }
+        let timer: ResourceTimer? = timer(for: request, by: client)
+        running[id] = Task { [weak self] in
+            let response: ScriptResponse? = try? await request.send(timer: timer)
+            self?.finish(id, response.map({ client.fields(of: $0, to: request) }) ?? [:], (timer, origin))
+        }
+    }
+
+    private func finish(_ id: Int, _ fields: [String: String], _ timing: (timer: ResourceTimer?, origin: DocumentOrigin)? = nil) {
+        host?.performRequestWork({ [weak self] in
+            guard let self, running.removeValue(forKey: id) != nil else { return }
+            if let timing { report(timing.timer, to: timing.origin) }
+            host?.finishRequest(id, fields)
+        })
+    }
+
+    // MARK: - Timing
+
+    private func timer(for request: ScriptRequest, by client: ScriptRequestClient) -> ResourceTimer? {
+        guard host?.resourceTimeline != nil else { return nil }
+        return ResourceTimer.make(for: request.url, initiator: client.rawValue, isCORS: request.content.modes.access == .cors)
+    }
+
+    private func report(_ timer: ResourceTimer?, to origin: DocumentOrigin) {
+        guard let timer: ResourceTimer else { return }
+        host?.resourceTimeline?.addResource(timer.finish(for: origin))
     }
 }
 
@@ -165,10 +177,6 @@ final class ScriptRequestBridge {
 private enum ScriptRequestClient: String {
     case xmlHttpRequest = "xmlhttprequest"
     case fetch
-
-    func timer(for request: ScriptRequest) -> ResourceTimer? {
-        return ResourceTimer.make(for: request.url, initiator: rawValue, isCORS: request.content.modes.access == .cors)
-    }
 
     func fields(of response: ScriptResponse, to request: ScriptRequest) -> [String: String] {
         let shared: [String: String] = ["url": response.address, "status": String(response.status), "headers": response.headerLines]
@@ -205,11 +213,10 @@ private struct RequestDraft {
     }
 
     // Referrer Policy §8.3 "determine request's referrer"
-    @MainActor
-    func referrer(from frame: Frame) -> WebURL? {
-        if referrer.isEmpty { return nil }
+    func referrer(from settings: ScriptRequestSettings) -> WebURL? {
+        guard !referrer.isEmpty else { return nil }
         let chosen: WebURL = WebURL(referrer)
-        guard referrer != "about:client", frame.origin.isOrigin(of: chosen) else { return frame.effectiveReferrer(for: url, policy: referrerPolicy) }
-        return (referrerPolicy ?? frame.referrerPolicy).referrer(from: chosen, to: url)
+        let source: WebURL? = referrer != "about:client" && settings.origin.isOrigin(of: chosen) ? chosen : settings.address
+        return source.flatMap({ (referrerPolicy ?? settings.referrerPolicy).referrer(from: $0, to: url) })
     }
 }

@@ -6,4 +6,5 @@ struct WorkerSettings: Sendable {
     let name: String
     let origin: DocumentOrigin
     let policy: ContentSecurityPolicyList
+    let referrerPolicy: ReferrerPolicy
 }
