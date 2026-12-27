@@ -113,7 +113,7 @@ extension LayoutTree {
     ) -> (zoom: CGFloat, x: CGFloat, y: CGFloat, width: CGFloat) {
         let parent: LayoutID = parentID(of: id)!
         let isAnonymous: Bool = hasExtraNodes(id)
-        let border: EdgeInsets = isAnonymous ? .zero : domView(id).style.computed.box.decoration.border.usedWidths
+        let border: EdgeInsets = borderValues(id)
         let left: CGFloat = isAnonymous ? 0 : (style.box.margin.left + border.left + style.box.padding.left) * zoom
         let top: CGFloat = isAnonymous ? 0 : (style.box.margin.top + border.top + style.box.padding.top) * zoom
         let indent: CGFloat = !isAnonymous && domView(id).element?.tag == "li" ? liIndent : 0

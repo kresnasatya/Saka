@@ -8,16 +8,16 @@ struct BlockStyle {
     let box: BlockBoxStyle
     let flags: BlockStyleFlags
 
-    init(style: ComputedStyle) {
+    init(style: ComputedStyle, size: BoxStyle.Size, padding: EdgeInsets) {
         self.display = style.layout.display
         self.position = style.layout.position.kind
         self.box = BlockBoxStyle(
-            size: style.box.size,
+            size: size,
             padding: EdgeInsets(
-                top: max(0, style.box.spacing.padding.top),
-                right: max(0, style.box.spacing.padding.right),
-                bottom: max(0, style.box.spacing.padding.bottom),
-                left: max(0, style.box.spacing.padding.left)
+                top: max(0, padding.top),
+                right: max(0, padding.right),
+                bottom: max(0, padding.bottom),
+                left: max(0, padding.left)
             ),
             margin: style.box.spacing.margin
         )

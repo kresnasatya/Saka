@@ -245,8 +245,7 @@ enum LayoutInputTable {
         case .children, .x, .y, .previous, .inlineContent:
             return []
         case .width:
-            let container: LayoutID? = parent.map({ tree.parentID(of: $0) ?? $0 })
-            return embedWidthInputs(id, container: container, dom: dom, data: data)
+            return embedWidthInputs(id, dom: dom, data: data) + containerWidths(of: id, data: data, in: tree)
         case .height:
             var keys: [FieldKey] = embedHeightInputs(id, dom: dom, data: data)
             if case .button = data {
@@ -266,29 +265,32 @@ enum LayoutInputTable {
         }
     }
 
+    private static func containerWidths(of id: LayoutID, data: EmbedData, in tree: LayoutTree) -> [FieldKey] {
+        if case .canvas = data { return [] }
+        guard let line: LayoutID = tree.parentID(of: id) else { return [] }
+        let block: LayoutID = tree.parentID(of: line) ?? line
+        let container: LayoutID = tree.embedContainer(in: block)
+        return container == block ? [.layout(block, .width)] : [.layout(block, .width), .layout(container, .width)]
+    }
+
     private static func embedWidthInputs(
         _ id: LayoutID,
-        container: LayoutID?,
         dom: NodeID,
         data: EmbedData
     ) -> [FieldKey] {
         switch data {
         case .image:
-            var keys: [FieldKey] = [
+            return [
                 .layout(id, .zoom),
                 .style(dom, .aspectRatio),
                 .style(dom, .maxWidth),
                 .style(dom, .width),
                 .style(dom, .height),
-            ]
-            if let container { keys.insert(.layout(container, .width), at: 0) }
-            return keys + sizedByAttributeKeys(dom)
+            ] + sizedByAttributeKeys(dom)
         case .input:
             return [.layout(id, .font), .layout(id, .zoom)]
         case .button:
-            var keys: [FieldKey] = [.layout(id, .font), .layout(id, .zoom)] + boxEdgeKeys(dom)
-            if let container { keys.insert(.layout(container, .width), at: 0) }
-            return keys
+            return [.layout(id, .font), .layout(id, .zoom)] + boxEdgeKeys(dom)
         case .iframe:
             return [.layout(id, .zoom), .style(dom, .aspectRatio)] + sizedByAttributeKeys(dom)
         case .canvas:

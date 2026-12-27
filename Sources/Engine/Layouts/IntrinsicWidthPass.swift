@@ -104,6 +104,11 @@ extension LayoutTree {
 
     private func widthsWithoutContents(_ node: LayoutDOMView, zoom: CGFloat, available: CGFloat) -> IntrinsicWidths? {
         let style: ComputedStyle = node.style.computed
+        if let element: LayoutElementView = node.element, LayoutInputs.styleSizedTags.contains(element.tag) || style.box.size.width?.fixed == nil,
+            let widths: IntrinsicWidths = embedWidths(element, available: available, zoom: zoom)
+        {
+            return widths.widened(by: style.box.spacing.margin.scaled(by: zoom).horizontal)
+        }
         let ownZoom: CGFloat = ownZoom(node, in: zoom)
         let outside: CGFloat = outsideWidth(node, zoom: zoom)
         if let width: CGFloat = style.box.size.width?.fixed {
@@ -114,8 +119,7 @@ extension LayoutTree {
             )
             return IntrinsicWidths(minContent: content, maxContent: content).widened(by: outside)
         }
-        guard let element: LayoutElementView = node.element else { return nil }
-        return embedWidths(element, available: available, zoom: ownZoom)?.widened(by: outside)
+        return nil
     }
 
     private func addInline(

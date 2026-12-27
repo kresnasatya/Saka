@@ -40,7 +40,11 @@ extension LayoutTree {
 
     func translation(of id: LayoutID) -> Point? {
         guard !isLine(id), let shift: Point = inputs.style(domID(of: id)).visual.effects.translation else { return nil }
-        return isAnonymousRun(id) ? nil : shift
+        return isAnonymousBox(id) ? nil : shift
+    }
+
+    func isAnonymousBox(_ id: LayoutID) -> Bool {
+        return isAnonymousRun(id) || holdsReplacedElement(id)
     }
 
     private func pointInside(_ id: LayoutID, _ point: Point) -> Point {
@@ -103,17 +107,23 @@ extension LayoutTree {
     // reports that block when the mouse hits the anonymous one, or a line in it, beside its contents.
     private func boxOwner(of id: LayoutID) -> NodeID {
         var box: LayoutID = id
-        while isLine(box) || isAnonymousRun(box) || holdsReplacedElement(box), let parent: LayoutID = parentID(of: box) {
+        while isLine(box) || isAnonymousBox(box), let parent: LayoutID = parentID(of: box) {
             box = parent
         }
         return domID(of: box)
     }
 
     // CSS 2.1 §10.3.4: a block-level replaced element is as wide as an inline one. Saka puts it in a
-    // block of the full width, and the space beside the element is not part of it.
-    private func holdsReplacedElement(_ id: LayoutID) -> Bool {
-        guard isBlock(id), let tag: String = inputs.tag(domID(of: id)), LayoutInputs.replacedTags.contains(tag) else { return false }
+    // block of the full width, which has margins, but no size, padding, or border of its own.
+    func holdsReplacedElement(_ id: LayoutID) -> Bool {
+        guard isBlock(id), !hasExtraNodes(id), let tag: String = inputs.tag(domID(of: id)), LayoutInputs.replacedTags.contains(tag) else { return false }
         return tag != "button" || !inputs.children(domID(of: id)).isEmpty
+    }
+
+    func sizeAround(_ node: NodeID) -> BoxStyle.Size {
+        let box: BoxStyle = inputs.style(node).box
+        guard let tag: String = inputs.tag(node), !LayoutInputs.styleSizedTags.contains(tag) else { return BoxStyle.initial.size }
+        return box.outerSize
     }
 
     @MainActor

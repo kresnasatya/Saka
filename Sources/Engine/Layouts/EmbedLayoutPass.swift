@@ -380,32 +380,37 @@ extension LayoutTree {
     /// the block that owns the line, not the line, which floats may shorten.
     private func embedContainingWidth(_ id: LayoutID) -> CGFloat {
         guard let line: LayoutID = parentID(of: id) else { return 0 }
-        return width(parentID(of: line) ?? line)
+        return width(embedContainer(in: parentID(of: line) ?? line))
+    }
+
+    func embedContainer(in block: LayoutID) -> LayoutID {
+        guard holdsReplacedElement(block), gridCell(block) == nil, let parent: LayoutID = parentID(of: block) else { return block }
+        return parent
     }
 
     func embedLineWidth(_ node: LayoutElementView, available: CGFloat, zoom: CGFloat) -> CGFloat {
         let metrics: EmbedMetrics = EmbedMetrics(node)
         let edges: EdgeInsets = metrics.style.box.paddingAndBorder.scaled(by: zoom)
+        let ownZoom: CGFloat = zoom * (metrics.style.box.zoom ?? 1)
         let content: CGFloat
         switch node.tag {
         case "img":
-            let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containingWidth: available, zoom: zoom, edges: edges)
+            let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containingWidth: available, zoom: ownZoom, edges: edges)
             return sizing.usedSize.width + edges.horizontal
         case "input":
             content = node.attributes["type"] == "checkbox"
-                ? fontFor(node.ref.id, zoom: zoom).linespace
-                : inputWidthPx * zoom
+                ? fontFor(node.ref.id, zoom: ownZoom).linespace
+                : inputWidthPx * ownZoom
         case "button":
-            let labelZoom: CGFloat = zoom * (metrics.style.box.zoom ?? 1)
             content = ButtonLabelPiece.shrinkToFit(
-                buttonLabelPieces(node.ref, zoom: labelZoom),
+                buttonLabelPieces(node.ref, zoom: ownZoom),
                 available: available - edges.horizontal
             )
         case "iframe":
-            let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containingWidth: available, zoom: zoom, edges: edges)
+            let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containingWidth: available, zoom: ownZoom, edges: edges)
             return iframeUsedSize(sizing).width + edges.horizontal
         case "canvas":
-            content = canvasContentSize(attributes: node.attributes).width * zoom
+            content = canvasContentSize(attributes: node.attributes).width * ownZoom
         default:
             return 0
         }
@@ -420,11 +425,12 @@ extension LayoutTree {
         let edges: EdgeInsets = style.box.paddingAndBorder.scaled(by: lineZoom)
         let font: BrowserFont = fontFor(node.ref.id, zoom: embedZoom)
         let metrics: EmbedMetrics = EmbedMetrics(node)
+        let containingWidth: CGFloat = width(embedContainer(in: block))
         switch node.tag {
         case "img":
             let size: Size = ReplacedSizing(
                 metrics: metrics,
-                containingWidth: width(block),
+                containingWidth: containingWidth,
                 zoom: embedZoom,
                 edges: edges
             ).usedSize
@@ -436,7 +442,7 @@ extension LayoutTree {
         case "iframe":
             let size: Size = iframeUsedSize(ReplacedSizing(
                 metrics: metrics,
-                containingWidth: width(block),
+                containingWidth: containingWidth,
                 zoom: embedZoom,
                 edges: edges
             ))

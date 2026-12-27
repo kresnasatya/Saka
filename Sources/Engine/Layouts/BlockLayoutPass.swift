@@ -538,7 +538,8 @@ extension LayoutTree {
     }
 
     func specifiedHeight(_ id: LayoutID) -> CGFloat? {
-        let size: BoxStyle.Size = domView(id).style.computed.box.size
+        guard !isAnonymousRun(id) else { return nil }
+        let size: BoxStyle.Size = holdsReplacedElement(id) ? sizeAround(domID(of: id)) : domView(id).style.computed.box.size
         guard let height: CGFloat = size.height else { return nil }
         return size.boxSizing.contentSize(
             specified: height * zoom(id),
@@ -573,7 +574,8 @@ extension LayoutTree {
         let available: CGFloat = max(0, width(parentID(of: id)!) - blockOutsideWidth(id, style: style, zoom: zoomValue))
         guard shrinksToFit(id, style: style) else { return available }
         // CSS 2.1 §10.3.5: an auto-width float shrinks to fit its content.
-        let preferred: IntrinsicWidths = intrinsicWidths(of: domView(id), zoom: zoomValue, available: available)
+        let container: CGFloat = holdsReplacedElement(id) ? width(parentID(of: id)!) : available
+        let preferred: IntrinsicWidths = intrinsicWidths(of: domView(id), zoom: zoomValue, available: container)
         return min(max(preferred.minContent, available), preferred.maxContent)
     }
 
@@ -1085,7 +1087,7 @@ extension LayoutTree {
     }
 
     func padding(_ id: LayoutID, _ side: StyleProperty) -> CGFloat {
-        guard !hasExtraNodes(id) else { return 0 }
+        guard !hasExtraNodes(id), !holdsReplacedElement(id) else { return 0 }
         return max(0, paddingValue(id, side) * zoom(id))
     }
 
@@ -1099,8 +1101,8 @@ extension LayoutTree {
 
     // MARK: - Border
 
-    private func borderValues(_ id: LayoutID) -> EdgeInsets {
-        guard !hasExtraNodes(id) else { return .zero }
+    func borderValues(_ id: LayoutID) -> EdgeInsets {
+        guard !hasExtraNodes(id), !holdsReplacedElement(id) else { return .zero }
         return domView(id).style.computed.box.decoration.border.usedWidths
     }
 
@@ -1888,7 +1890,7 @@ extension LayoutTree {
 
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: available, zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: width(embedContainer(in: id)), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -1915,7 +1917,7 @@ extension LayoutTree {
     ) {
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: available, zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: width(embedContainer(in: id)), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -1946,7 +1948,7 @@ extension LayoutTree {
     ) {
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: available, zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: width(embedContainer(in: id)), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -1977,7 +1979,7 @@ extension LayoutTree {
     ) {
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: available, zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: width(embedContainer(in: id)), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -2008,7 +2010,7 @@ extension LayoutTree {
     ) {
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: available, zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: width(embedContainer(in: id)), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -2122,7 +2124,7 @@ extension LayoutTree {
     // MARK: - Paint
 
     func blockSelfRect(_ id: LayoutID) -> Rect {
-        guard !hasExtraNodes(id) else { return contentRect(id) }
+        guard !hasExtraNodes(id), !holdsReplacedElement(id) else { return contentRect(id) }
         let zoom: CGFloat = zoom(id)
         let box: BoxStyle = domView(id).style.computed.box
         let padding: EdgeInsets = box.spacing.padding.scaled(by: zoom)
@@ -2174,6 +2176,10 @@ extension LayoutTree {
     }
 
     mutating func blockStyle(_ id: LayoutID) -> BlockStyle {
+        if isAnonymousBox(id) {
+            let size: BoxStyle.Size = holdsReplacedElement(id) ? sizeAround(domID(of: id)) : BoxStyle.initial.size
+            return BlockStyle(style: domView(id).style.computed, size: size, padding: .zero)
+        }
         let revision: UInt64 = domView(id).style.revision
         let paint: BlockPaint = self[block: id].paint
         if let cachedStyle = paint.style, paint.styleRevision == revision {
@@ -2181,7 +2187,8 @@ extension LayoutTree {
             return cachedStyle
         }
         profiler.count("layout.block.style.cache.miss")
-        let style: BlockStyle = BlockStyle(style: domView(id).style.computed)
+        let computed: ComputedStyle = domView(id).style.computed
+        let style: BlockStyle = BlockStyle(style: computed, size: computed.box.size, padding: computed.box.spacing.padding)
         self[block: id].paint.style = style
         self[block: id].paint.styleRevision = revision
         return style

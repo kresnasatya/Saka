@@ -153,8 +153,9 @@ struct PaintSceneBuilder {
         boxes: [InlineBox]?
     ) -> PaintNode {
         let node: DOMRef = tree.domRef(id)
-        let isAnonymous: Bool = tree.isAnonymousRun(id)
-        let style: ComputedStyle = isAnonymous ? .inheriting(from: node.style.computed) : node.style.computed
+        let isAnonymous: Bool = tree.isAnonymousBox(id)
+        var style: ComputedStyle = isAnonymous ? .inheriting(from: node.style.computed) : node.style.computed
+        if tree.holdsReplacedElement(id) { style.layout = node.style.computed.layout }
         let animatedTransform: Bool = !isAnonymous && node.animations[.property(.transform)] != nil
         let animatedOpacity: Bool = !isAnonymous && node.animations[.property(.opacity)] != nil
         return PaintNode(
