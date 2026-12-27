@@ -22,6 +22,17 @@ struct ClassListTests {
         #expect(result == "a c|2|true|false")
     }
 
+    @Test(arguments: [
+        ("a b c", "'b', 'd'", "true|a d c"), ("a b c", "'a', 'c'", "true|c b"), ("a b c", "'c', 'a'", "true|a b"), ("a b", "'x', 'y'", "false|a b"), (" a  b ", "'x', 'y'", "false| a  b "),
+        ("a b a", "'a', 'a'", "true|a b"), ("a", "'', ' '", "SyntaxError|a"), ("a", "' ', ''", "SyntaxError|a"), ("a", "'a', 'b c'", "InvalidCharacterError|a"), ("a", "'a'", "TypeError|a"),
+    ])
+    func replaceKeepsThePlace(before: String, arguments: String, expected: String) {
+        let page: LayoutTestPage = makePage("<p id=\"p\" class=\"\(before)\">x</p>")
+        #expect(page.frame.js.evaluate("""
+            var p = document.getElementById('p'), result; try { result = p.classList.replace(\(arguments)); } catch (error) { result = error.name; } result + '|' + p.getAttribute('class')
+        """) == expected)
+    }
+
     @Test func toggleFollowsForce() {
         let page: LayoutTestPage = makePage(#"<p id="p" class="on">x</p>"#)
         let result: String? = page.frame.js.evaluate("""

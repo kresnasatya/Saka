@@ -437,6 +437,23 @@ DOMTokenList.prototype.remove = function () {
   this._update(tokens);
 };
 
+// DOM §7.1 and Infra §5.1.3 "replace"
+DOMTokenList.prototype.replace = function (token, newToken) {
+  __needArguments(arguments, 2);
+  token = String(token);
+  newToken = String(newToken);
+  if (token === "" || newToken === "") throw __domException("SyntaxError", "The token must not be empty.");
+  __validToken(token);
+  __validToken(newToken);
+  var tokens = this._tokens();
+  if (tokens.indexOf(token) === -1) return false;
+  var place = tokens.findIndex(function (item) { return item === token || item === newToken; });
+  this._update(tokens.map(function (item, index) { return index === place ? newToken : item; }).filter(function (item, index) {
+    return index === place || item !== token && item !== newToken;
+  }));
+  return true;
+};
+
 DOMTokenList.prototype.toggle = function (token, force) {
   token = __validToken(token);
   var tokens = this._tokens();
