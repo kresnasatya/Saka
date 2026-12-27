@@ -20,7 +20,7 @@ struct LayoutStyle: Hashable {
 
     static let initial: LayoutStyle = LayoutStyle(
         arrangement: Arrangement(display: .inline, grid: .initial),
-        position: Positioning(kind: .staticFlow, left: nil, top: nil, floating: .none),
+        position: Positioning(kind: .staticFlow, insets: .auto, floating: .none),
         overflow: .visible,
         zIndex: nil
     )
@@ -117,8 +117,7 @@ extension LayoutStyle {
 
     struct Positioning: Hashable {
         var kind: Position
-        var left: CGFloat?
-        var top: CGFloat?
+        var insets: Insets
         var floating: Floating
     }
 }

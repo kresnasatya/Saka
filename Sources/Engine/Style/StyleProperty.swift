@@ -10,7 +10,7 @@ enum StyleProperty: CaseIterable, Hashable {
     case width, height, boxSizing, maxWidth, aspectRatio
     case marginTop, marginRight, marginBottom, marginLeft
     case paddingTop, paddingRight, paddingBottom, paddingLeft
-    case left, top, zoom
+    case top, right, bottom, left, zoom
     case borderWidth, borderStyle, borderColor, borderRadius
     case outlineWidth, outlineStyle, outlineColor
     case color, visibility, fontFamily, fontSize, fontStyle, fontWeight, whiteSpace, direction
@@ -49,8 +49,10 @@ enum StyleProperty: CaseIterable, Hashable {
         case "padding-right": self = .paddingRight
         case "padding-bottom": self = .paddingBottom
         case "padding-left": self = .paddingLeft
-        case "left": self = .left
         case "top": self = .top
+        case "right": self = .right
+        case "bottom": self = .bottom
+        case "left": self = .left
         case "zoom": self = .zoom
         case "border-width", "border-top-width", "border-right-width",
             "border-bottom-width", "border-left-width":
@@ -120,8 +122,10 @@ enum StyleProperty: CaseIterable, Hashable {
         case .paddingRight: return "padding-right"
         case .paddingBottom: return "padding-bottom"
         case .paddingLeft: return "padding-left"
-        case .left: return "left"
         case .top: return "top"
+        case .right: return "right"
+        case .bottom: return "bottom"
+        case .left: return "left"
         case .zoom: return "zoom"
         case .borderWidth: return "border-width"
         case .borderStyle: return "border-style"

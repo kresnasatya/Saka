@@ -53,8 +53,10 @@ extension ComputedStyle {
         case .paddingRight: return box.spacing.padding.right == other.box.spacing.padding.right
         case .paddingBottom: return box.spacing.padding.bottom == other.box.spacing.padding.bottom
         case .paddingLeft: return box.spacing.padding.left == other.box.spacing.padding.left
-        case .left: return layout.position.left == other.layout.position.left
-        case .top: return layout.position.top == other.layout.position.top
+        case .top: return layout.position.insets.top == other.layout.position.insets.top
+        case .right: return layout.position.insets.right == other.layout.position.insets.right
+        case .bottom: return layout.position.insets.bottom == other.layout.position.insets.bottom
+        case .left: return layout.position.insets.left == other.layout.position.insets.left
         case .zoom: return box.zoom == other.box.zoom
         case .borderWidth: return box.decoration.border.sides.same(\.width, as: other.box.decoration.border.sides)
         case .borderStyle: return box.decoration.border.sides.same(\.style, as: other.box.decoration.border.sides)

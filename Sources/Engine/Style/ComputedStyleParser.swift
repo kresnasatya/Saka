@@ -63,10 +63,15 @@ enum ComputedStyleParser {
 
         // MARK: - Layout
         style.layout.display = LayoutStyle.Display(css: take("display"))
+        let positionKind: LayoutStyle.Position = LayoutStyle.Position(css: take("position"))
         style.layout.position = LayoutStyle.Positioning(
-            kind: LayoutStyle.Position(css: take("position")),
-            left: units.px(take("left")),
-            top: units.px(take("top")),
+            kind: positionKind,
+            insets: Insets(
+                top: take("top").flatMap(units.signedLength),
+                right: take("right").flatMap(units.signedLength),
+                bottom: take("bottom").flatMap(units.signedLength),
+                left: take("left").flatMap(units.signedLength)
+            ),
             floating: LayoutStyle.Floating(
                 side: LayoutStyle.FloatSide(css: take("float")),
                 clear: LayoutStyle.ClearSide(css: take("clear"))
@@ -74,7 +79,6 @@ enum ComputedStyleParser {
         )
         // CSS 2.1 §9.7: an absolutely positioned box does not float, and a
         // floated box is block-level whatever its display said.
-        let positionKind: LayoutStyle.Position = style.layout.position.kind
         if positionKind == .absolute || positionKind == .fixed {
             style.layout.position.floating.side = .none
         } else if style.layout.position.floating.side != .none, style.layout.display != .none, style.layout.display != .grid {

@@ -41,6 +41,12 @@ struct RelativeLengths {
         return length
     }
 
+    func signedLength(_ raw: String) -> Length? {
+        let length: Length? = CalcExpression.isCalc(raw) ? CalcExpression.evaluate(raw, units: self) : length(raw)
+        guard let length, length.px.isFinite, length.percent.isFinite else { return nil }
+        return length
+    }
+
     func positiveLength(_ raw: String) -> Length? {
         guard let length: Length = length(raw), length.px.isFinite, length.percent.isFinite,
             CalcExpression.isCalc(raw) || length.px >= 0 && length.percent >= 0

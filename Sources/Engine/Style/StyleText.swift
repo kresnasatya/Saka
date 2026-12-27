@@ -14,7 +14,7 @@ enum StyleText {
     ).sorted()
 
     static let shorthands: Set<String> = Set(
-        ["margin", "padding", "border", "border-width", "border-style", "border-color", "border-radius", "outline"] + sides.map({ "border-\($0)" })
+        [InsetDeclaration.shorthand, "margin", "padding", "border", "border-width", "border-style", "border-color", "border-radius", "outline"] + sides.map({ "border-\($0)" })
     ).union(GridDeclaration.shorthands)
 
     static let writeOnly: Set<String> = ["animation", "background", "font", "transition"]
@@ -23,6 +23,7 @@ enum StyleText {
 
     static func shorthand(_ name: String, _ read: (String) -> String?) -> String? {
         switch name {
+        case InsetDeclaration.shorthand: return fourValues(InsetDeclaration.edges.map(read))
         case "margin", "padding": return fourValues(sides.map({ read("\(name)-\($0)") }))
         case "border-width", "border-style", "border-color":
             let edge: Substring = name.dropFirst("border-".count)
@@ -83,8 +84,10 @@ enum StyleText {
         case .clear: return String(describing: style.layout.position.floating.clear)
         case .overflow: return text(style.layout.overflow)
         case .zIndex: return style.layout.zIndex.map({ String($0) }) ?? "auto"
-        case .left: return style.layout.position.left.map(px) ?? "auto"
-        case .top: return style.layout.position.top.map(px) ?? "auto"
+        case .top: return style.layout.position.insets.top.map(length) ?? "auto"
+        case .right: return style.layout.position.insets.right.map(length) ?? "auto"
+        case .bottom: return style.layout.position.insets.bottom.map(length) ?? "auto"
+        case .left: return style.layout.position.insets.left.map(length) ?? "auto"
         case .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction: return value(property, in: style.text)
         case .backgroundColor, .backgroundImage, .backgroundSize, .imageRendering, .objectFit, .opacity, .mixBlendMode, .transform, .filter:
             return value(property, in: style.visual)

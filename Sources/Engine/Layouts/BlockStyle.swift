@@ -21,9 +21,10 @@ struct BlockStyle {
             ),
             margin: style.box.spacing.margin
         )
+        let insets: Insets = style.layout.position.insets
         self.flags = BlockStyleFlags(
-            left: style.layout.position.left,
-            top: style.layout.position.top,
+            left: insets.left?.fixed,
+            top: insets.top?.fixed,
             overflowScroll: style.layout.overflow == .scroll,
             directionRTL: style.text.direction == .rtl
         )

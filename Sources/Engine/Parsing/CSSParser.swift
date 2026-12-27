@@ -96,7 +96,7 @@ class CSSParser {
             return (prop, rawValue())
         }
         let name: String = prop.lowercased()
-        if name == "font-family" || GridDeclaration.names.contains(name) {
+        if name == "font-family" || GridDeclaration.names.contains(name) || InsetDeclaration.names.contains(name) {
             let list: String = rawValue()
             guard !list.isEmpty else { throw CSSParseError.parseError }
             return (name, list)
@@ -285,12 +285,14 @@ class CSSParser {
             return boxSides.map({ "border-\($0)-\(edge)" })
         case "outline": return edges.map({ "outline-\($0)" })
         case "margin", "padding": return boxSides.map({ "\(shorthand)-\($0)" })
+        case InsetDeclaration.shorthand: return InsetDeclaration.edges
         default: return GridDeclaration.longhandNames(of: shorthand)
         }
     }
 
     static func longhands(of shorthand: String, value: String) -> [String: String]? {
         if GridDeclaration.shorthands.contains(shorthand) { return GridDeclaration.longhands(of: shorthand, value: value) }
+        if shorthand == InsetDeclaration.shorthand { return InsetDeclaration.longhands(of: shorthand, value: value) }
         let parser: CSSParser = CSSParser(value)
         let tokens: [String] = parser.shorthandTokens()
         parser.skipWhitespace()
@@ -349,6 +351,10 @@ class CSSParser {
                     }
                 } else if GridDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
                     for (k, v) in GridDeclaration.longhands(of: prop, value: val) ?? [:] {
+                        isImportant ? (important[k] = v) : (normal[k] = v)
+                    }
+                } else if InsetDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
+                    for (k, v) in InsetDeclaration.longhands(of: prop, value: val) ?? [:] {
                         isImportant ? (important[k] = v) : (normal[k] = v)
                     }
                 } else if let expanded = CSSParser.expand(shorthand: prop, tokens: tokens) {

@@ -16,6 +16,7 @@ import Testing
         "(object-fit: cover)", "(position: absolute)", "(font-weight: normal)", "(font-weight: 700)", "(aspect-ratio: 1 / 1)", "(float: left)",
         "(background: url(a.png))", "(overflow: hidden)", "(mix-blend-mode: multiply)", "(filter: blur(2px))",
         "(display: grid)", "(grid-area: auto)", "(gap: 1px)", "(gap: normal)", "(grid-gap: 1px) or (row-gap: 1px)", "(grid-template-columns: repeat(auto-fill, minmax(10px, 1fr)))", "(grid-template-columns: none)", "(grid-column: 1 / span 2)",
+        "(inset: 0)", "(inset: 1px auto 5% -2px)", "(left: 50%)", "(right: auto)", "(bottom: calc(100% - 1px))",
         "(align-items: center)", "(place-items: normal)", "(justify-self: auto)", "(display: grid) and (not (display: inline-grid))",
     ])
     func supportedDeclarationsApply(condition: String) {
@@ -26,6 +27,7 @@ import Testing
         "(display: flex)", "(display: inline-grid)", "(display: inline-block)", "(display: nonsense)", "(gap: -1px)", "(flex: 1px)", "(grid-template-areas: none)", "(grid-column: 0)", "(grid-area: main)", "(grid-template-columns: subgrid)", "(align-items: baseline)", "(justify-content: center)",
         "(color: oklch(50% 0.1 20))", "(color: color-mix(in lab, red, red))", "(color: nonsense)", "(width: 1zz)", "(width: min(1px, 2px))",
         "(-webkit-backdrop-filter: none)", "(backdrop-filter: blur(1px))", "(transform: rotate(4deg))", "(nonsense: 1)", "(color:)", "(color)", "()",
+        "(inset: 1px red)", "(inset: 1px 2px 3px 4px 5px)", "(right: 5)",
         "(position: nonsense)", "(margin: 1px nonsense)", "(border-style: wavy)", "(mix-blend-mode: hue)",
     ])
     func unsupportedDeclarationsDoNot(condition: String) {
