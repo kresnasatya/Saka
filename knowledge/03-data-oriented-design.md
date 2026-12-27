@@ -149,7 +149,7 @@ finish 1 → height of 1
 
 | Where | Now | Cost |
 |---|---|---|
-| `LayoutTree.layoutBlock` | keeps nested blocks and grids in arrays, but a float in text or a button label still starts a nested call | floats inside each other still overflow the 512 KB background thread, see [Case 3](#case-3-recursive-layout-overflows-the-stack) |
+| `LayoutTree.collectButtonPieces` | calls itself for every element inside a button | grows the call stack with the depth of the label, see [Case 3](#case-3-recursive-layout-overflows-the-stack) |
 | `LayoutNode` | geometry, links, and rare data in one struct with a stride of 592 bytes | a loop that needs only `x` and `y` loads far more |
 | `LayoutKind` | an enum of 400 bytes, sized by its largest case | a text box pays for the largest case |
 | `LayoutID` | `Int`, 8 bytes | twice the size of `NodeID` in every list of children |
@@ -384,7 +384,7 @@ Lesson: **rare data belongs in a side table**, so code that needs it never walks
 
 ### Case 3: recursive layout overflows the stack
 
-Status: **partly fixed**. `intrinsicWidths` keeps its progress in an array now, and so does `layoutBlock` for plain blocks and grids. Floats in text and button labels still nest calls. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
+Status: **partly fixed**. `intrinsicWidths` keeps its progress in an array now, and so does `layoutBlock` for blocks, grids and floats. Collecting the label of a button (`collectButtonPieces`) still calls itself. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
 
 | For 30 nested `<div>`s, before the fix | Memory |
 |---|---|
@@ -410,6 +410,8 @@ Styling was next, at about 18 KB per level in a debug build and about 445 levels
 Last came `layoutBlock` itself. `enterBlock` does the work before the children, `leaveBlock` the work after them, and the open blocks are in an array (`OpenBlock`). On the 512 KB thread, 2,500 nested `<div>`s now lay out, where a release build stopped at 160.
 
 A grid needs the heights of its items row by row, so it has work between its children too. It names the next item (`nextGridItem`) and the same loop lays that item out. Its progress is in a second array (`OpenGrid`), so plain blocks carry nothing extra. 300 nested grids now lay out on the 512 KB thread.
+
+A float in text interrupts the line being filled: the words after it need its finished size. So placing lines can pause. `nextInlineFloat` places items until it meets a float and returns that float to the loop. The half-filled line waits in a third array (`OpenLines`). 300 nested floats now lay out on the same thread, where they ended the process before.
 
 `DeepNestingLayoutTests` covers all four rows of the table. A smaller frame moves the limit; keeping the progress in an array removes it.
 
