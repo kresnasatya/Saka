@@ -47,6 +47,7 @@ let package = Package(
                 .process("Resources/page-events.js"),
                 .process("Resources/nodes.js"),
                 .process("Resources/node-interfaces.js"),
+                .process("Resources/node-lists.js"),
                 .process("Resources/runtime.js"),
                 .process("Resources/node-edits.js"),
                 .process("Resources/shadow-root.js"),

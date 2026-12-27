@@ -80,7 +80,7 @@ __exposeNodeInterface(class Attr extends Node {
   __defineOn([Attr], pair[0], { get: function () { return pair[1]; } });
 });
 __defineOn([Attr], "nodeName", { get: function () { return this.name; } });
-__defineOn([Attr], "childNodes", { get: function () { return []; } });
+__defineOn([Attr], "childNodes", { get: function () { return __nodeLists.ownedBy(this, "childNodes", function () { return __nodeLists.fixed([]); }); } });
 
 Document.prototype.createAttribute = function createAttribute(name) {
   __needDocument(this);

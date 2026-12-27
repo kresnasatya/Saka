@@ -41,7 +41,13 @@ function __isSubmitButton(value) {
 // HTML §4.10.2: an image button is not listed, for historical reasons.
 __defineOn([HTMLFormElement], "elements", {
   get: function () {
-    return this.querySelectorAll("button, fieldset, input, object, output, select, textarea").filter(function (field) { return field.type !== "image"; });
+    var form = this;
+    __handleOf(form);
+    return __nodeLists.ownedBy(form, "elements", function () {
+      return __nodeLists.controls(function () {
+        return __handles(__selectIn(form, "button, fieldset, input, object, output, select, textarea").filter(function (field) { return field.type !== "image"; }));
+      });
+    });
   },
 });
 
@@ -81,9 +87,17 @@ __defineOn([HTMLButtonElement], "type", {
 });
 
 // HTML §3.1.6
-[["forms", "form"], ["images", "img"], ["links", "a, area"]].forEach(function (pair) {
+[["forms", "form"], ["images", "img"]].forEach(function (pair) {
   __defineOnDocument(pair[0], function () {
-    return __document.querySelectorAll(pair[1]).filter(function (element) { return pair[0] !== "links" || element.hasAttribute("href"); });
+    return __nodeLists.ownedBy(__document, pair[0], function () {
+      return __nodeLists.elements(function () { return _documentElementsByTagName(pair[1]); });
+    });
+  });
+});
+
+__defineOnDocument("links", function () {
+  return __nodeLists.ownedBy(__document, "links", function () {
+    return __nodeLists.elementsByAttribute(function () { return __handles(__selectIn(__document, "a[href], area[href]")); });
   });
 });
 

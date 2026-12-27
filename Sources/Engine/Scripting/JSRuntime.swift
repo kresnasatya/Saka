@@ -536,6 +536,16 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
+        engine.define("_treeRevision", {
+            [weak self] () -> Int in
+            return MainActor.assumeIsolated({ self?.frame.map({ Int($0.dom.treeRevision) }) ?? -1 })
+        })
+
+        engine.define("_domRevision", {
+            [weak self] () -> Int in
+            return MainActor.assumeIsolated({ self?.frame.map({ Int($0.dom.revision) }) ?? -1 })
+        })
+
         engine.define("_children", {
             [weak self] (handle: Int) -> [Int] in
             guard let self, let frame = self.frame,

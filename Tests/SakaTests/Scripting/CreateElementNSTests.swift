@@ -17,7 +17,7 @@ struct CreateElementNSTests {
             var node = document.createElementNS(\(arguments));
             node.setAttribute('id', 'made');
             document.body.appendChild(node);
-            document.getElementsByTagName('\(tag)').pop().getAttribute('id')
+            Array.from(document.getElementsByTagName('\(tag)')).pop().getAttribute('id')
         """) == "made")
     }
 

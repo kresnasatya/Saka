@@ -84,7 +84,7 @@ struct DocumentFragmentTests {
         let js: JSRuntime = JSRuntime(frame: page.frame)
         js.run(script: "helpers", code: """
             function $(id) { return document.getElementById(id); }
-            function shape(node) { return node.childNodes.map(function (n) { return n.nodeType === 3 ? JSON.stringify(n.data) : n.tagName.toLowerCase() + (n.id ? '#' + n.id : ''); }).join(' '); }
+            function shape(node) { return Array.from(node.childNodes).map(function (n) { return n.nodeType === 3 ? JSON.stringify(n.data) : n.tagName.toLowerCase() + (n.id ? '#' + n.id : ''); }).join(' '); }
             function fragment() { var f = document.createDocumentFragment(); Array.from(arguments).forEach(function (tag) { f.appendChild(document.createElement(tag)); }); return f; }
         """)
         return js.evaluate(code)

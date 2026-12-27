@@ -102,7 +102,7 @@ var __traversers = (function () {
 
 function __noteLeaving(parent, moving) {
   if (!__traversers.hasIterators()) return;
-  __traversers.leaving((parent ? parent.childNodes : []).concat(moving || []).filter(function (node) { return node.parentNode; }));
+  __traversers.leaving((parent ? __childNodesOf(parent) : []).concat(moving || []).filter(function (node) { return node.parentNode; }));
 }
 
 function __defineTraverser(constructor, getters) {

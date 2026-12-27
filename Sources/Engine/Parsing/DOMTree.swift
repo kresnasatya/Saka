@@ -25,6 +25,8 @@ final class DOMTree {
 
     var revision: UInt64 { store.revision }
 
+    var treeRevision: UInt64 { links.treeRevision }
+
     func node(_ id: NodeID) -> DOMNode? {
         return store[id]
     }
@@ -392,6 +394,7 @@ final class DOMTree {
 
     private func changeChildren(of parent: NodeID, _ change: (inout DOMNode) -> Void) {
         mutate(parent, change)
+        links.treeRevision &+= 1
         if let host: NodeID = fragment(parent)?.host { mutate(host) { _ in } }
     }
 

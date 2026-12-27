@@ -390,7 +390,7 @@ var __sheets = (function () {
       return own;
     },
     listOf: function (tree) {
-      return __liveList(StyleSheetList, function () { return tree.querySelectorAll("style, link").map(of).filter(Boolean); });
+      return __liveList(StyleSheetList, function () { return __selectIn(tree, "style, link").map(of).filter(Boolean); });
     },
     textOf: function (handle) {
       var sheet = of(__nodes.get(handle));

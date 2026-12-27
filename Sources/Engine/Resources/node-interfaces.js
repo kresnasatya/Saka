@@ -187,8 +187,10 @@ __defineOnDocument("nodeType", function () { return 9; });
 ["firstChild", "firstElementChild"].forEach(function (name) {
   __defineOnDocument(name, function () { return __nodeOrNull(_documentElement()); });
 });
-["childNodes", "children"].forEach(function (name) {
-  __defineOnDocument(name, function () { return [__nodes.get(_documentElement())]; });
+[["childNodes", "nodes"], ["children", "elements"]].forEach(function (pair) {
+  __defineOnDocument(pair[0], function () {
+    return __nodeLists.ownedBy(__document, pair[0], function () { return __nodeLists[pair[1]](function () { return [_documentElement()]; }); });
+  });
 });
 
 // DOM §4.4 "textContent": a document has none, and setting it does nothing.

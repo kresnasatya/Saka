@@ -5,7 +5,7 @@ __defineOn([HTMLElement], "innerText", {
   get: function () {
     if (!this.isConnected || getComputedStyle(this).display === "none") return this.textContent;
     var pieces = [];
-    this.childNodes.forEach(function (child) { __renderedText(child, this, pieces); }, this);
+    __childNodesOf(this).forEach(function (child) { __renderedText(child, this, pieces); }, this);
     return __joinRendered(pieces);
   },
   set: function (value) {
@@ -31,7 +31,7 @@ function __renderedText(node, parent, pieces) {
   if (display === "none") return;
   var breaks = node instanceof HTMLParagraphElement ? 2 : /^(block|flex|grid|table|list-item|flow-root)$/.test(display) ? 1 : 0;
   if (breaks) pieces.push(breaks);
-  node.childNodes.forEach(function (child) { __renderedText(child, node, pieces); });
+  __childNodesOf(node).forEach(function (child) { __renderedText(child, node, pieces); });
   if (breaks) pieces.push(breaks);
 }
 

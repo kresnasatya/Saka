@@ -61,7 +61,7 @@ struct GetElementsByTagNameTests {
         page.frame.setJSRuntime(JSRuntime(frame: page.frame))
         page.frame.js.run(
             script: "helper",
-            code: "function ids(list) { return list.map(function (n) { return n.id; }).join(','); }"
+            code: "function ids(list) { return Array.from(list).map(function (n) { return n.id; }).join(','); }"
         )
         return page.frame.js.evaluate(code)
     }

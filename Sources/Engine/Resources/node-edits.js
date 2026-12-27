@@ -14,7 +14,7 @@ function __insertedNodes(node) {
   __handleOf(node);
   if (!(node instanceof DocumentFragment)) return [node];
   if (node instanceof ShadowRoot) throw __domException("HierarchyRequestError", "A shadow root cannot be moved.");
-  return node.childNodes;
+  return __childNodesOf(node);
 }
 
 function __handles(nodes) {
@@ -85,11 +85,13 @@ Node.prototype.replaceChild = function (child, old) {
 // DOM §4.2.6
 var __parentMembers = {
   querySelectorAll: function querySelectorAll(selectors) {
-    return _querySelectorAllInside(this.handle, String(selectors)).map(function (h) { return __nodes.get(h); });
+    __handleOf(this);
+    return __nodeLists.fixed(__selectIn(this, selectors));
   },
 
   querySelector: function querySelector(selectors) {
-    return this.querySelectorAll(selectors)[0] || null;
+    __handleOf(this);
+    return __selectIn(this, selectors)[0] || null;
   },
 
   append: function append() {

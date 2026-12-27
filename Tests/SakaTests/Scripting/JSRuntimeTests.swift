@@ -44,7 +44,7 @@ struct JSRuntimeTests {
     @Test func documentScriptsListsScriptsInTreeOrder() {
         let page: LayoutTestPage = LayoutTestPage(html: #"<script id="a"></script><p>x</p><script id="b"></script>"#, rules: "")
         let js: JSRuntime = JSRuntime(frame: page.frame)
-        let result: String? = js.evaluate("document.scripts.map(function (s) { return s.id; }).join(',') + '|' + document.scripts.length")
+        let result: String? = js.evaluate("Array.from(document.scripts).map(function (s) { return s.id; }).join(',') + '|' + document.scripts.length")
         #expect(result == "a,b|2")
     }
 

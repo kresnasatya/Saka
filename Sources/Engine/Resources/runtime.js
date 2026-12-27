@@ -2,13 +2,12 @@
 
 Document.prototype.querySelectorAll = function (s) {
   __needDocument(this);
-  return _querySelectorAll(s).map(function (h) {
-    return __nodes.get(h);
-  });
+  return __nodeLists.fixed(__selectIn(this, s));
 };
 
 Document.prototype.querySelector = function (selectors) {
-  return this.querySelectorAll(selectors)[0] || null;
+  __needDocument(this);
+  return __selectIn(this, selectors)[0] || null;
 };
 
 Document.prototype.getElementById = function (id) {
@@ -18,9 +17,8 @@ Document.prototype.getElementById = function (id) {
 
 Document.prototype.getElementsByTagName = function (name) {
   __needDocument(this);
-  return _documentElementsByTagName(String(name)).map(function (h) {
-    return __nodes.get(h);
-  });
+  name = String(name);
+  return __nodeLists.elements(function () { return _documentElementsByTagName(name); });
 };
 
 // DOM §4.5 "createElement": in an HTML document the element is always an HTML element.
@@ -91,7 +89,11 @@ __defineOnDocument("referrer", function () { return _documentReferrer(); });
 
 __defineOnDocument("currentScript", function () { return __nodeOrNull(_currentScript()); });
 
-__defineOnDocument("scripts", function () { return document.querySelectorAll("script"); });
+__defineOnDocument("scripts", function () {
+  return __nodeLists.ownedBy(__document, "scripts", function () {
+    return __nodeLists.elements(function () { return _documentElementsByTagName("script"); });
+  });
+});
 
 __defineOnDocument("documentElement", function () { return __nodeOrNull(_documentElement()); });
 
@@ -158,9 +160,10 @@ function __handleOf(node) {
 }
 
 Element.prototype.getElementsByTagName = function (name) {
-  return _getElementsByTagName(this.handle, String(name)).map(function (h) {
-    return __nodes.get(h);
-  });
+  var element = this;
+  name = String(name);
+  __handleOf(element);
+  return __nodeLists.elements(function () { return _getElementsByTagName(element.handle, name); });
 };
 
 Element.prototype.setAttribute = function (attr, value) {
@@ -299,9 +302,10 @@ __defineOn([HTMLScriptElement], "text", {
 
 __defineOn([Element, DocumentFragment], "children", {
   get: function () {
-    var handles = _children(this.handle);
-    return handles.map(function (h) {
-      return __nodes.get(h);
+    var node = this;
+    __handleOf(node);
+    return __nodeLists.ownedBy(node, "children", function () {
+      return __nodeLists.elements(function () { return _children(node.handle); });
     });
   },
 });
@@ -314,8 +318,10 @@ __defineOn([Element, DocumentFragment], "firstElementChild", {
 
 __defineOn([Node], "childNodes", {
   get: function () {
-    return _childNodes(this.handle).map(function (h) {
-      return __nodes.get(h);
+    var node = this;
+    __handleOf(node);
+    return __nodeLists.ownedBy(node, "childNodes", function () {
+      return __nodeLists.nodes(function () { return _childNodes(node.handle); });
     });
   },
 });

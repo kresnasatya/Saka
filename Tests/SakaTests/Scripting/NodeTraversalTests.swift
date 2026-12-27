@@ -89,7 +89,7 @@ struct NodeTraversalTests {
         let page: LayoutTestPage = makePage(#"<div id="box">a<!--m--><p>b</p></div>"#)
         let result: String? = page.frame.js.evaluate("""
             var box = document.getElementById('box');
-            [box.childNodes.map(function (n) { return n.nodeType; }).join(''), box.children.length].join('|')
+            [Array.from(box.childNodes).map(function (n) { return n.nodeType; }).join(''), box.children.length].join('|')
         """)
         #expect(result == "381|1")
     }
