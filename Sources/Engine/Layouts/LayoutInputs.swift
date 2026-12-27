@@ -72,7 +72,16 @@ struct LayoutInputs {
     func boxChildren(_ id: NodeID) -> [NodeID] {
         let children: [NodeID] = children(id)
         guard children.contains(where: { isSplitByBlock($0) }) else { return children }
-        return children.flatMap({ expanded($0) })
+        var boxes: [NodeID] = []
+        var pending: [NodeID] = children.reversed()
+        while let child: NodeID = pending.popLast() {
+            if isSplitByBlock(child) {
+                pending.append(contentsOf: self.children(child).reversed())
+            } else {
+                boxes.append(child)
+            }
+        }
+        return boxes
     }
 
     func expanded(_ id: NodeID) -> [NodeID] {
@@ -81,9 +90,16 @@ struct LayoutInputs {
 
     func isSplitByBlock(_ id: NodeID) -> Bool {
         guard isInlineContainer(id) else { return false }
-        return allChildren(id).contains(where: { (child: NodeID) -> Bool in
-            isInFlowBlock(child) && style(child).layout.position.kind != .absolute || isSplitByBlock(child)
-        })
+        var pending: [NodeID] = []
+        var next: NodeID? = id
+        while let node: NodeID = next {
+            for child: NodeID in allChildren(node) {
+                if isInFlowBlock(child), style(child).layout.position.kind != .absolute { return true }
+                if isInlineContainer(child) { pending.append(child) }
+            }
+            next = pending.popLast()
+        }
+        return false
     }
 
     func isInlineContainer(_ id: NodeID) -> Bool {

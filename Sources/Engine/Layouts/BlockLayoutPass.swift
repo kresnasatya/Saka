@@ -120,27 +120,15 @@ extension LayoutTree {
     ) {
         let extraNodes: [LayoutDOMView] = blockExtraNodes(id)
         if !extraNodes.isEmpty {
-            for node in extraNodes { collectInlineNode(node, leaves: &leaves, hidden: &hidden) }
+            for node in extraNodes { collectLeaves(node, isBox: true, leaves: &leaves, hidden: &hidden) }
             return
         }
         if !inputs.hasBlockChild(domID(of: id)) {
-            collectLeaves(domView(id), leaves: &leaves, hidden: &hidden)
+            collectLeaves(domView(id), isBox: false, leaves: &leaves, hidden: &hidden)
             return
         }
         for child in boxChildren(id) where !inputs.isInFlowBlock(child.id) {
-            collectInlineNode(child, leaves: &leaves, hidden: &hidden)
-        }
-    }
-
-    private func collectInlineNode(
-        _ n: LayoutDOMView,
-        leaves: inout [LayoutDOMView],
-        hidden: inout [NodeID]
-    ) {
-        if inputs.isFloat(n.id) {
-            leaves.append(n)
-        } else {
-            collectLeaves(n, leaves: &leaves, hidden: &hidden)
+            collectLeaves(child, isBox: true, leaves: &leaves, hidden: &hidden)
         }
     }
 
@@ -152,12 +140,13 @@ extension LayoutTree {
     }
 
     private func addStructureInputs(_ node: NodeID, into keys: inout [FieldKey]) {
-        for child in inputs.allChildren(node) {
+        var pending: [NodeID] = inputs.allChildren(node).reversed()
+        while let child: NodeID = pending.popLast() {
             keys.append(.style(child, .display))
             keys.append(.style(child, .position))
             keys.append(.style(child, .float))
             if inputs.isInlineContainer(child) {
-                addStructureInputs(child, into: &keys)
+                pending.append(contentsOf: inputs.allChildren(child).reversed())
             }
         }
     }
@@ -1504,25 +1493,28 @@ extension LayoutTree {
     }
 
     private func collectLeaves(
-        _ n: LayoutDOMView,
+        _ root: LayoutDOMView,
+        isBox: Bool,
         leaves: inout [LayoutDOMView],
         hidden: inout [NodeID]
     ) {
-        if n.text != nil {
-            leaves.append(n)
-            return
-        }
-        guard let el = n.element else { return }
-        if el.tag == "br" || isEmbed(el) {
-            leaves.append(n)
-            return
-        }
-        for child in inputs.allChildren(n.id) {
-            if inputs.isDisplayNone(child) {
-                hidden.append(child)
-            } else {
-                collectInlineNode(domView(child), leaves: &leaves, hidden: &hidden)
+        var pending: [LayoutDOMView] = [root]
+        while let node: LayoutDOMView = pending.popLast() {
+            if node.id != root.id, inputs.isDisplayNone(node.id) {
+                hidden.append(node.id)
+                continue
             }
+            let isFloat: Bool = (isBox || node.id != root.id) && inputs.isFloat(node.id)
+            if isFloat || node.text != nil {
+                leaves.append(node)
+                continue
+            }
+            guard let el = node.element else { continue }
+            if el.tag == "br" || isEmbed(el) {
+                leaves.append(node)
+                continue
+            }
+            for child in inputs.allChildren(node.id).reversed() { pending.append(domView(child)) }
         }
     }
 
@@ -1586,25 +1578,31 @@ extension LayoutTree {
 
     private func appendItems(
         _ id: LayoutID,
-        _ n: LayoutDOMView,
+        _ root: LayoutDOMView,
         boxed: Bool,
         into items: inout [InlineItem]
     ) {
-        if boxed, let el = n.element, inputs.isFloat(el.id) {
-            items.append(.float(el))
-            return
-        }
-        guard let el = n.element, el.tag != "br", !isEmbed(el) else {
-            items.append(contentsOf: makeItems(id, for: n))
-            return
-        }
-        let edges: Bool = boxed && hasInlineBoxEdges(el.id)
-        if edges {
-            items.append(.boxEdge(InlineBoxEdge(dom: el.ref.id, side: .start, isCut: false)))
-        }
-        for child in n.children { appendItems(id, child, boxed: true, into: &items) }
-        if edges {
-            items.append(.boxEdge(InlineBoxEdge(dom: el.ref.id, side: .end, isCut: false)))
+        var pending: [InlineStep] = [.enter(root)]
+        while let step: InlineStep = pending.popLast() {
+            switch step {
+            case .leave(let dom):
+                items.append(.boxEdge(InlineBoxEdge(dom: dom, side: .end, isCut: false)))
+            case .enter(let node):
+                let isBoxed: Bool = boxed || node.id != root.id
+                if isBoxed, let el = node.element, inputs.isFloat(el.id) {
+                    items.append(.float(el))
+                    continue
+                }
+                guard let el = node.element, el.tag != "br", !isEmbed(el) else {
+                    items.append(contentsOf: makeItems(id, for: node))
+                    continue
+                }
+                if isBoxed, hasInlineBoxEdges(el.id) {
+                    items.append(.boxEdge(InlineBoxEdge(dom: el.id, side: .start, isCut: false)))
+                    pending.append(.leave(el.id))
+                }
+                for child in node.children.reversed() { pending.append(.enter(child)) }
+            }
         }
     }
 
@@ -2229,6 +2227,13 @@ private struct BlockPool {
     mutating func take(_ node: NodeID) -> LayoutID? {
         return blocks.removeValue(forKey: node)
     }
+}
+
+// MARK: - InlineStep
+
+private enum InlineStep {
+    case enter(LayoutDOMView)
+    case leave(NodeID)
 }
 
 // MARK: - Inline placement

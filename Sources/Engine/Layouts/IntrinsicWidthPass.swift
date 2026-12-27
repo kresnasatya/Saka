@@ -119,30 +119,36 @@ extension LayoutTree {
     }
 
     private func addInline(
-        _ node: LayoutDOMView,
+        _ root: LayoutDOMView,
         zoom: CGFloat,
         available: CGFloat,
         to line: inout IntrinsicLine
     ) {
-        if let text: LayoutTextView = node.text {
-            addText(text, zoom: zoom, to: &line)
-            return
+        var pending: [WidthStep] = [.enter(root)]
+        while let step: WidthStep = pending.popLast() {
+            switch step {
+            case .leave(let edge):
+                line.addEdge(edge)
+            case .enter(let node):
+                if let text: LayoutTextView = node.text {
+                    addText(text, zoom: zoom, to: &line)
+                    continue
+                }
+                guard let element: LayoutElementView = node.element else { continue }
+                if element.tag == "br" {
+                    line.breakLine()
+                    continue
+                }
+                if let widths: IntrinsicWidths = embedWidths(element, available: available, zoom: zoom) {
+                    line.addEmbed(widths, textFont: surroundingTextFont(of: element.id, zoom: zoom))
+                    continue
+                }
+                let edges: EdgeInsets = element.style.computed.box.paddingAndBorder.scaled(by: zoom)
+                line.addEdge(edges.left)
+                pending.append(.leave(edge: edges.right))
+                for child in node.children.reversed() { pending.append(.enter(child)) }
+            }
         }
-        guard let element: LayoutElementView = node.element else { return }
-        if element.tag == "br" {
-            line.breakLine()
-            return
-        }
-        if let widths: IntrinsicWidths = embedWidths(element, available: available, zoom: zoom) {
-            line.addEmbed(widths, textFont: surroundingTextFont(of: element.id, zoom: zoom))
-            return
-        }
-        let edges: EdgeInsets = element.style.computed.box.paddingAndBorder.scaled(by: zoom)
-        line.addEdge(edges.left)
-        for child in node.children {
-            addInline(child, zoom: zoom, available: available, to: &line)
-        }
-        line.addEdge(edges.right)
     }
 
     private func addText(_ text: LayoutTextView, zoom: CGFloat, to line: inout IntrinsicLine) {
@@ -164,6 +170,13 @@ extension LayoutTree {
             }
         }
     }
+}
+
+// MARK: - WidthStep
+
+private enum WidthStep {
+    case enter(LayoutDOMView)
+    case leave(edge: CGFloat)
 }
 
 // MARK: - OpenWidthBox

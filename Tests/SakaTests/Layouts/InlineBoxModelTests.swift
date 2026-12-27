@@ -84,6 +84,24 @@ struct InlineBoxModelTests {
         ))
     }
 
+    @Test func nestedSpansOpenAndCloseAroundTheirOwnText() throws {
+        let page: LayoutTestPage = LayoutTestPage(
+            html: #"<p>a <span id="s">b <span id="t">c</span> d</span> e</p>"#,
+            rules: Self.baseRules + "span { padding: 0 6px; }"
+        )
+        let s: NodeID = try #require(page.firstElement(id: "s")).ref.id
+        let t: NodeID = try #require(page.firstElement(id: "t")).ref.id
+        let line: LayoutID = try #require(try lines(page).first)
+        let children: [LayoutID] = page.tree.childrenIDs(of: line)
+        let widths: [CGFloat] = page.tree[line: line].content.inlineWidths
+        let gaps: [CGFloat] = (1..<children.count).map({ (index: Int) -> CGFloat in
+            page.tree.x(children[index]) - page.tree.x(children[index - 1]) - widths[index - 1]
+        })
+
+        #expect(gaps == [6, 6, 6, 6])
+        #expect(page.tree[line: line].inlineBoxes.fragments.map({ $0.dom }) == [t, s])
+    }
+
     @Test func verticalPaddingDoesNotMakeTheLineTaller() throws {
         let plain: LayoutTestPage = LayoutTestPage(
             html: #"<p>a <span id="s">b</span> c</p>"#,

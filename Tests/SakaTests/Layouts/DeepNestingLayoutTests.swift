@@ -69,6 +69,24 @@ struct DeepNestingLayoutTests {
         }
     }
 
+    @Test func backgroundLayoutFinishesAThousandNestedSpans() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.layOutInBackground(Self.spanPage("<p id=\"innermost\">", "text", "</p>", depth: 1000))
+        }
+    }
+
+    @Test func backgroundLayoutFinishesAThousandSpansAroundABlock() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.layOutInBackground(Self.spanPage("", "<div id=\"innermost\">text</div>", "", depth: 1000))
+        }
+    }
+
+    @Test func intrinsicWidthsFinishAThousandNestedSpans() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.measureInBackground(Self.spanPage("", "text", "", depth: 1000))
+        }
+    }
+
     @Test func intrinsicWidthsFinishAHundredNestedDivs() async {
         await #expect(processExitsWith: .success) {
             try await Self.measureInBackground(.blocks, depth: 100)
@@ -148,11 +166,16 @@ struct DeepNestingLayoutTests {
 
     @MainActor
     private static func buttonPage(depth: Int) -> LayoutTestPage {
+        return spanPage("<button id=\"innermost\">", "text", "</button>", depth: depth)
+    }
+
+    @MainActor
+    private static func spanPage(_ before: String, _ content: String, _ after: String, depth: Int) -> LayoutTestPage {
         let opening: String = String(repeating: "<span>", count: depth)
         let closing: String = String(repeating: "</span>", count: depth)
         return LayoutTestPage(
-            html: "<html><body><button id=\"innermost\">\(opening)text\(closing)</button></body></html>",
-            rules: "html, body { display: block; }"
+            html: "<html><body>\(before)\(opening)\(content)\(closing)\(after)</body></html>",
+            rules: "html, body, div, p { display: block; }"
         )
     }
 
@@ -187,7 +210,11 @@ struct DeepNestingLayoutTests {
 
     @MainActor
     private static func measureInBackground(_ nesting: Nesting, depth: Int) async throws {
-        let page: LayoutTestPage = try nestedPage(nesting, depth: depth)
+        try await measureInBackground(try nestedPage(nesting, depth: depth))
+    }
+
+    @MainActor
+    private static func measureInBackground(_ page: LayoutTestPage) async throws {
         let tree: LayoutTree = page.tree
         let body: NodeID = try #require(page.firstElement(tag: "body")).ref.id
         let expected: IntrinsicWidths = tree.intrinsicWidths(of: tree.domView(body), zoom: 1, available: 500)

@@ -28,6 +28,16 @@ struct ShrinkToFitFloatTests {
         #expect(abs(try floatWidth(page) - expected) < 0.001)
     }
 
+    @Test func nestedElementsAddTheirEdgesToTheLineTheyAreOn() throws {
+        let page: LayoutTestPage = page(
+            #"<div id="f">one <span>two <span>three<br>four</span> five</span></div>"#,
+            "#f { float: left; } span { padding: 0 20px 0 7px; }"
+        )
+        let first: CGFloat = font.measure("one") + font.measure("two") + font.measure("three") + 3 * font.spaceWidth + 14
+        let second: CGFloat = font.measure("four") + font.measure("five") + 2 * font.spaceWidth + 40
+        #expect(abs(try floatWidth(page) - max(first, second)) < 0.001)
+    }
+
     @Test func longTextFillsTheAvailableWidth() throws {
         let words: String = Array(repeating: "word", count: 200).joined(separator: " ")
         let page: LayoutTestPage = page(#"<div id="f">\#(words)</div>"#, "#f { float: left; padding: 0 10px; }")
