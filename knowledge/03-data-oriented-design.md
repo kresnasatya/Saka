@@ -149,7 +149,7 @@ finish 1 → height of 1
 
 | Where | Now | Cost |
 |---|---|---|
-| `appendItems` and a few smaller walks in `Layouts/` | call themselves for every nested element | 200 `<span>`s inside each other still overflow the 512 KB background thread, see [Case 3](#case-3-recursive-layout-overflows-the-stack) |
+| `markBeside`, `lastTextLayout`, `hitTestBox` and the walk in `PageText.swift` | call themselves for every nested box | the call stack grows with the depth of the page; their limits are not measured |
 | `LayoutNode` | geometry, links, and rare data in one struct with a stride of 592 bytes | a loop that needs only `x` and `y` loads far more |
 | `LayoutKind` | an enum of 400 bytes, sized by its largest case | a text box pays for the largest case |
 | `LayoutID` | `Int`, 8 bytes | twice the size of `NodeID` in every list of children |
@@ -384,7 +384,7 @@ Lesson: **rare data belongs in a side table**, so code that needs it never walks
 
 ### Case 3: recursive layout overflows the stack
 
-Status: **partly fixed**. `intrinsicWidths` keeps its progress in an array now, and so does `layoutBlock` for blocks, grids and floats. Collecting the label of a button is a work list too. Collecting the inline content of a block (`appendItems`) still calls itself. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
+Status: **partly fixed**. `intrinsicWidths` keeps its progress in an array now, and so does `layoutBlock` for blocks, grids and floats. Collecting the label of a button and the inline content of a block are work lists too. A few smaller walks still call themselves. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
 
 | For 30 nested `<div>`s, before the fix | Memory |
 |---|---|
