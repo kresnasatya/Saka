@@ -5,6 +5,18 @@ function Window() {
 }
 
 Object.setPrototypeOf(Window.prototype, EventTarget.prototype);
+Object.defineProperty(__globalThis, Symbol.toStringTag, { configurable: true, value: "Window" });
+
+// ECMAScript §20.2.3.6: the engine does not let the global object have another prototype.
+Object.defineProperty(Window, Symbol.hasInstance, {
+  value: function (value) {
+    try {
+      return Object(value) === value && value.__windows === __windows;
+    } catch (error) {
+      return false;
+    }
+  },
+});
 
 // MARK: - Window objects
 

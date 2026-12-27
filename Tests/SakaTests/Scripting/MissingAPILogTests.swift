@@ -62,7 +62,7 @@ struct MissingAPILogTests {
             [name, 'WebTransport' in window, typeof WebTransport, window === globalThis, p instanceof Node, p instanceof EventTarget,
                 document instanceof EventTarget, Object.keys(p).join('+'), heard, p.fonts, new Event('x') instanceof Event,
                 Object.prototype.toString.call(window), String(location) === location.href].join()
-        """) == "ReferenceError,false,undefined,true,true,true,true,mine,1,,true,[object Object],true")
+        """) == "ReferenceError,false,undefined,true,true,true,true,mine,1,,true,[object Window],true")
     }
 
     @Test func aFrameOfTheSameOriginIsWatchedToo() {
