@@ -281,9 +281,11 @@ __defineOn([Node], "textContent", {
   get: function () {
     return _getTextContent(this.handle);
   },
-  set: function (s) {
+  set: function (value) {
+    var text = value === null || value === undefined ? "" : String(value);
+    if (this instanceof CharacterData) return void _setData(this.handle, text);
     __noteLeaving(this);
-    _setTextContent(this.handle, s.toString());
+    _setTextContent(this.handle, text);
   }
 });
 
@@ -376,7 +378,7 @@ __defineOn([CharacterData], "data", {
     return _getData(this.handle);
   },
   set: function (value) {
-    _setData(this.handle, value.toString());
+    _setData(this.handle, value === null ? "" : String(value));
   },
 });
 
