@@ -149,7 +149,7 @@ finish 1 → height of 1
 
 | Where | Now | Cost |
 |---|---|---|
-| `LayoutTree.layoutBlock` | keeps nested blocks in an array, but a grid, a float or a button label still starts a nested call | grids and floats inside each other still overflow the 512 KB background thread, at about 60 to 120 levels, see [Case 3](#case-3-recursive-layout-overflows-the-stack) |
+| `LayoutTree.layoutBlock` | keeps nested blocks and grids in arrays, but a float in text or a button label still starts a nested call | floats inside each other still overflow the 512 KB background thread, see [Case 3](#case-3-recursive-layout-overflows-the-stack) |
 | `LayoutNode` | geometry, links, and rare data in one struct with a stride of 592 bytes | a loop that needs only `x` and `y` loads far more |
 | `LayoutKind` | an enum of 400 bytes, sized by its largest case | a text box pays for the largest case |
 | `LayoutID` | `Int`, 8 bytes | twice the size of `NodeID` in every list of children |
@@ -384,7 +384,7 @@ Lesson: **rare data belongs in a side table**, so code that needs it never walks
 
 ### Case 3: recursive layout overflows the stack
 
-Status: **partly fixed**. `intrinsicWidths` keeps its progress in an array now, and so does `layoutBlock` for plain blocks. Grids, floats and button labels still nest calls. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
+Status: **partly fixed**. `intrinsicWidths` keeps its progress in an array now, and so does `layoutBlock` for plain blocks and grids. Floats in text and button labels still nest calls. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
 
 | For 30 nested `<div>`s, before the fix | Memory |
 |---|---|
@@ -394,7 +394,7 @@ Status: **partly fixed**. `intrinsicWidths` keeps its progress in an array now, 
 
 `layoutBlock` did everything in one function, so the temporaries of its first half stayed alive while the children ran. It is now split into `prepareBlock`, the children, and `finishBlock`; the grid and float passes are split the same way. One level went from 21,072 to about 2,300 bytes. After that, `intrinsicWidths` was rewritten without recursion.
 
-Deepest nesting that still works on a 512 KB stack, debug build:
+Deepest nesting that still worked on a 512 KB stack after those two steps, debug build:
 
 | Nested content | Before | After |
 |---|---|---|
@@ -407,7 +407,9 @@ Painting had the same problem on the main thread: about 75 KB per level in a deb
 
 Styling was next, at about 18 KB per level in a debug build and about 445 levels. `applyStyle` now has the same two steps (`OpenStyleNode`): `leave` restores the tree whose rules apply and the ancestor keys used to match selectors. `DeepNestingStyleTests` and `DeepNestingTraversalTests` cover it and the smaller walks that styling uses.
 
-Last came `layoutBlock` itself. `enterBlock` does the work before the children, `leaveBlock` the work after them, and the open blocks are in an array (`OpenBlock`). On the 512 KB thread, 2,500 nested `<div>`s now lay out, where a release build stopped at 160. A grid lays out its items when its block is left, because it needs their heights row by row.
+Last came `layoutBlock` itself. `enterBlock` does the work before the children, `leaveBlock` the work after them, and the open blocks are in an array (`OpenBlock`). On the 512 KB thread, 2,500 nested `<div>`s now lay out, where a release build stopped at 160.
+
+A grid needs the heights of its items row by row, so it has work between its children too. It names the next item (`nextGridItem`) and the same loop lays that item out. Its progress is in a second array (`OpenGrid`), so plain blocks carry nothing extra. 300 nested grids now lay out on the 512 KB thread.
 
 `DeepNestingLayoutTests` covers all four rows of the table. A smaller frame moves the limit; keeping the progress in an array removes it.
 
