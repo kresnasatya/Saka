@@ -184,43 +184,48 @@ extension LayoutTree {
 
     func buttonLabelPieces(_ node: LayoutDOMView, zoom: CGFloat) -> [ButtonLabelPiece] {
         var pieces: [ButtonLabelPiece] = []
-        collectButtonPieces(node.children, zoom: zoom, into: &pieces)
-        return pieces
-    }
-
-    private func collectButtonPieces(_ nodes: [LayoutDOMView], zoom: CGFloat, into pieces: inout [ButtonLabelPiece]) {
-        for node in nodes {
-            if let textNode = node.text {
-                let font: BrowserFont = fontFor(node.id, zoom: zoom)
-                for word in textNode.text.split(whereSeparator: { $0.separatesWords }) {
-                    let text: String = String(word)
-                    let piece: ButtonLabelPiece = ButtonLabelPiece(
-                        kind: .word(text, font),
-                        dom: node.id,
-                        width: font.measure(text),
-                        spaceAfter: font.spaceWidth
-                    )
-                    ButtonLabelPiece.append(piece, textFont: font, to: &pieces)
-                }
-            } else if let el = node.element {
+        var pending: [LayoutDOMView] = node.children.reversed()
+        while let next: LayoutDOMView = pending.popLast() {
+            if let textNode = next.text {
+                appendButtonWords(textNode.text, of: next.id, zoom: zoom, to: &pieces)
+            } else if let el = next.element {
                 if el.tag == "br" {
-                    pieces.append(ButtonLabelPiece(kind: .lineBreak, dom: node.id, width: 0, spaceAfter: 0))
+                    pieces.append(ButtonLabelPiece(kind: .lineBreak, dom: next.id, width: 0, spaceAfter: 0))
                 } else if el.tag == "input" {
-                    let isCheckbox: Bool = el.attributes["type"] == "checkbox"
-                    let content: CGFloat = isCheckbox ? fontFor(node.id, zoom: zoom).linespace : inputWidthPx * zoom
-                    let edges: EdgeInsets = el.style.computed.box.paddingAndBorder.scaled(by: zoom)
-                    let piece: ButtonLabelPiece = ButtonLabelPiece(
-                        kind: .input,
-                        dom: node.id,
-                        width: content + edges.horizontal,
-                        spaceAfter: 0
-                    )
-                    ButtonLabelPiece.append(piece, textFont: surroundingTextFont(of: node.id, zoom: zoom), to: &pieces)
+                    appendButtonInput(el, zoom: zoom, to: &pieces)
                 } else {
-                    collectButtonPieces(node.children, zoom: zoom, into: &pieces)
+                    pending.append(contentsOf: next.children.reversed())
                 }
             }
         }
+        return pieces
+    }
+
+    private func appendButtonWords(_ words: String, of id: NodeID, zoom: CGFloat, to pieces: inout [ButtonLabelPiece]) {
+        let font: BrowserFont = fontFor(id, zoom: zoom)
+        for word in words.split(whereSeparator: { $0.separatesWords }) {
+            let text: String = String(word)
+            let piece: ButtonLabelPiece = ButtonLabelPiece(
+                kind: .word(text, font),
+                dom: id,
+                width: font.measure(text),
+                spaceAfter: font.spaceWidth
+            )
+            ButtonLabelPiece.append(piece, textFont: font, to: &pieces)
+        }
+    }
+
+    private func appendButtonInput(_ el: LayoutElementView, zoom: CGFloat, to pieces: inout [ButtonLabelPiece]) {
+        let isCheckbox: Bool = el.attributes["type"] == "checkbox"
+        let content: CGFloat = isCheckbox ? fontFor(el.id, zoom: zoom).linespace : inputWidthPx * zoom
+        let edges: EdgeInsets = el.style.computed.box.paddingAndBorder.scaled(by: zoom)
+        let piece: ButtonLabelPiece = ButtonLabelPiece(
+            kind: .input,
+            dom: el.id,
+            width: content + edges.horizontal,
+            spaceAfter: 0
+        )
+        ButtonLabelPiece.append(piece, textFont: surroundingTextFont(of: el.id, zoom: zoom), to: &pieces)
     }
 
     mutating private func addButtonPiece(_ id: LayoutID, _ piece: ButtonLabelPiece) {

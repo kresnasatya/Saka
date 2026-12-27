@@ -58,6 +58,16 @@ struct ButtonLayoutTests {
         #expect(page.tree.width(button) == expected)
     }
 
+    @Test func labelKeepsTheOrderOfNestedElements() throws {
+        let page: LayoutTestPage = page(#"<p><button>a <b>b <i>c<br>d <u>e</u></i> <input> f</b> g <b>h</b> i</button></p>"#)
+        let button: LayoutID = try button(page)
+        let label: [[String]] = page.tree.childrenIDs(of: button).map({ (line: LayoutID) -> [String] in
+            page.tree.childrenIDs(of: line).map({ page.tree.isText($0) ? page.tree.textString($0) : "input" })
+        })
+
+        #expect(label == [["a", "b", "c"], ["d", "e", "input", "f", "g", "h", "i"]])
+    }
+
     @Test func shorterLineIsCenteredInTheButton() throws {
         let page: LayoutTestPage = page(#"<p><button>Delete everything<br>OK</button></p>"#)
         let button: LayoutID = try button(page)

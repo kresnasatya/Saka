@@ -63,6 +63,12 @@ struct DeepNestingLayoutTests {
         }
     }
 
+    @Test func backgroundLayoutFinishesAThousandElementsInAButton() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.layOutInBackground(Self.buttonPage(depth: 1000))
+        }
+    }
+
     @Test func intrinsicWidthsFinishAHundredNestedDivs() async {
         await #expect(processExitsWith: .success) {
             try await Self.measureInBackground(.blocks, depth: 100)
@@ -141,6 +147,16 @@ struct DeepNestingLayoutTests {
     }
 
     @MainActor
+    private static func buttonPage(depth: Int) -> LayoutTestPage {
+        let opening: String = String(repeating: "<span>", count: depth)
+        let closing: String = String(repeating: "</span>", count: depth)
+        return LayoutTestPage(
+            html: "<html><body><button id=\"innermost\">\(opening)text\(closing)</button></body></html>",
+            rules: "html, body { display: block; }"
+        )
+    }
+
+    @MainActor
     private static func innermostBox(_ page: LayoutTestPage) throws -> LayoutID {
         let element: ElementRef = try #require(page.firstElement(id: "innermost"))
         return try #require(element.ref.layoutID)
@@ -148,7 +164,11 @@ struct DeepNestingLayoutTests {
 
     @MainActor
     private static func layOutInBackground(_ nesting: Nesting, depth: Int) async throws {
-        let page: LayoutTestPage = try nestedPage(nesting, depth: depth)
+        try await layOutInBackground(try nestedPage(nesting, depth: depth))
+    }
+
+    @MainActor
+    private static func layOutInBackground(_ page: LayoutTestPage) async throws {
         let expected: Rect = page.tree.selfRect(try innermostBox(page))
         let browser: Browser = Browser(tracePath: NSTemporaryDirectory() + "nesting-\(UUID().uuidString).trace")
         browser.usesAsyncLayout = true
