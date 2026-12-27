@@ -31,6 +31,7 @@ var __adoption = (function () {
     if (state) __eventTargets.set(node, state);
     if (style) __inlineStyles.set(node, style);
     __attrs.adopt(node, source.__attrs);
+    __mutations.receive(node, source);
   }
 
   // DOM §4.5 "adopt"
@@ -39,6 +40,7 @@ var __adoption = (function () {
     if (source === __globalThis) return node;
     source.__nodes.pin(node);
     source.__noteLeaving(null, [node]);
+    source.__mutations.willLeavePage(node.handle);
     var moved = _adoptNode(source.__windows.ownID, node.handle);
     if (moved.length === 0) throw __domException("NotSupportedError", "Saka cannot move the root element, or a frame into itself, yet.");
     for (var i = 0; i < moved.length; i += 2) {

@@ -133,6 +133,10 @@ __defineOn([HTMLInputElement], "type", {
 ["name", "value"].forEach(function (name) {
   __defineOn([HTMLInputElement], name, {
     get: function () { return _getAttribute(this.handle, name) || ""; },
-    set: function (value) { _setAttribute(this.handle, name, value === null && name === "value" ? "" : String(value)); },
+    set: function (value) {
+      var handle = this.handle, text = value === null && name === "value" ? "" : String(value);
+      if (name === "value") __mutations.silently(function () { _setAttribute(handle, name, text); });
+      else _setAttribute(handle, name, text);
+    },
   });
 });

@@ -47,6 +47,11 @@ var __nodes = (function () {
 
     add: make,
 
+    known: function (handle) {
+      var reference = references.get(handle);
+      return reference && reference.deref();
+    },
+
     has: function (node) {
       if (Object(node) !== node || !Object.prototype.hasOwnProperty.call(node, "handle")) return false;
       var reference = references.get(node.handle);

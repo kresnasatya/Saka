@@ -77,7 +77,10 @@ Node.prototype.replaceChild = function (child, old) {
   __handleOf(old);
   __checkInsertion(this, nodes, old);
   var next = __staying(old.nextSibling, nodes);
-  if (nodes.indexOf(old) === -1) this.removeChild(old);
+  if (nodes.indexOf(old) === -1) {
+    __mutations.willReplace(this, old);
+    this.removeChild(old);
+  }
   __insertNodes(this, nodes, next);
   return old;
 };
@@ -171,7 +174,10 @@ var __childMembers = {
     var nodes = __nodesToInsert(arguments);
     __checkInsertion(parent, nodes, null);
     var next = __staying(this.nextSibling, nodes);
-    if (nodes.indexOf(this) === -1) parent.removeChild(this);
+    if (nodes.indexOf(this) === -1) {
+      __mutations.willReplace(parent, this);
+      parent.removeChild(this);
+    }
     __insertNodes(parent, nodes, next);
   },
 
