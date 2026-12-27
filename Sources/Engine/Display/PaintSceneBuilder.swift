@@ -304,7 +304,7 @@ struct PaintSceneBuilder {
         case .input:
             return .input(PaintInput(
                 text: inputText(element),
-                isCheckbox: element?.attributes["type"] == "checkbox",
+                toggle: element?.toggle,
                 isChecked: element?.isChecked ?? false
             ))
         case .button:

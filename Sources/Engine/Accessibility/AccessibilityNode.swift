@@ -73,11 +73,8 @@ class AccessibilityNode {
         guard let el = node.element else { return "none" }
         switch el.tag {
         case "input":
-            let type: String = el.attributes["type"] ?? ""
-            if type == "checkbox" {
-                return el.attributes["checked"] != nil ? "checked" : "unchecked"
-            }
-            return "textbox"
+            guard el.toggle != nil else { return "textbox" }
+            return el.isChecked ? "checked" : "unchecked"
         case "a": return "link"
         case "button": return "button"
         case "html": return "document"
@@ -111,7 +108,7 @@ class AccessibilityNode {
                 let fallback: String = AccessibilityNode.descendantText(node)
                 return fallback.isEmpty ? "Canvas" : fallback
             case "input":
-                if el.attributes["type"] == "checkbox" {
+                if el.toggle != nil {
                     return el.attributes["label"] ?? ""
                 }
                 return el.attributes["value"] ?? ""

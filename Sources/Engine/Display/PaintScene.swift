@@ -106,7 +106,7 @@ struct PaintImage {
 
 struct PaintInput {
     var text: String
-    var isCheckbox: Bool
+    var toggle: ToggleKind?
     var isChecked: Bool
 }
 

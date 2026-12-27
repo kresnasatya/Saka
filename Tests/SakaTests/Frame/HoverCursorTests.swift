@@ -81,8 +81,9 @@ struct HoverCursorTests {
         #expect(page.tab.cursor == .text)
     }
 
-    @Test func checkboxKeepsTheArrow() throws {
-        let page: LayoutTestPage = Self.page(html: #"<div><input id="agree" type="checkbox"></div>"#)
+    @Test(arguments: ["checkbox", "radio", "RADIO"])
+    func aToggleKeepsTheArrow(type: String) throws {
+        let page: LayoutTestPage = Self.page(html: #"<div><input id="agree" type="\#(type)"></div>"#)
         let input: ElementRef = try #require(page.firstElement(id: "agree"))
 
         Self.hover(page, at: try Self.center(of: input, in: page))

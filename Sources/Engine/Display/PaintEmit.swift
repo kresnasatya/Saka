@@ -142,39 +142,16 @@ func emitImage(_ node: PaintNode, image: PaintImage, into items: inout [DisplayO
 
 func emitInput(_ node: PaintNode, input: PaintInput, into items: inout [DisplayOp]) {
     let style: ComputedStyle = node.surface.style
-    let rect: Rect = node.geometry.rect
-    let forced: Bool = node.surface.state.forcedColors
 
-    emitEmbedBackground(node, into: &items)
-
-    if input.isCheckbox {
-        items.append(.rect(
-            rect: rect,
-            color: BrowserColor(cssName: forced ? ForcedColor.buttonFace : "white")
-        ))
-        items.append(.outline(
-            rect: rect,
-            color: BrowserColor(cssName: forced ? ForcedColor.buttonBorder : "black"),
-            width: 1
-        ))
-        if input.isChecked {
-            let font: BrowserFont = node.surface.font
-            let x: CGFloat = (node.geometry.frame.left + node.geometry.frame.right - font.measure("X")) / 2
-            let y: CGFloat = (node.geometry.frame.top + node.geometry.frame.bottom - font.linespace) / 2
-            items.append(.text(
-                text: "X",
-                font: font,
-                color: BrowserColor(cssName: forced ? ForcedColor.buttonText : "black"),
-                rect: Rect(
-                    left: x,
-                    top: y,
-                    right: x + font.measure("X"),
-                    bottom: y + font.linespace
-                )
-            ))
+    if let toggle: ToggleKind = input.toggle {
+        switch toggle {
+        case .checkbox: emitCheckbox(node, isChecked: input.isChecked, into: &items)
+        case .radio: emitRadio(node, isChecked: input.isChecked, into: &items)
         }
         emitFocusOutline(node, coercedWidths: (2, 4), into: &items)
+        return
     }
+    emitEmbedBackground(node, into: &items)
 
     let font: BrowserFont = node.surface.font
     let x: CGFloat = node.geometry.frame.left
@@ -199,6 +176,37 @@ func emitInput(_ node: PaintNode, input: PaintInput, into items: inout [DisplayO
         ))
     }
     emitFocusOutline(node, coercedWidths: (4, 2), into: &items)
+}
+
+private func emitCheckbox(_ node: PaintNode, isChecked: Bool, into items: inout [DisplayOp]) {
+    let rect: Rect = node.geometry.rect
+    let forced: Bool = node.surface.state.forcedColors
+    items.append(.rect(rect: rect, color: BrowserColor(cssName: forced ? ForcedColor.buttonFace : "white")))
+    items.append(.outline(rect: rect, color: BrowserColor(cssName: forced ? ForcedColor.buttonBorder : "black"), width: 1))
+    guard isChecked else { return }
+    let font: BrowserFont = node.surface.font
+    let x: CGFloat = (node.geometry.frame.left + node.geometry.frame.right - font.measure("X")) / 2
+    let y: CGFloat = (node.geometry.frame.top + node.geometry.frame.bottom - font.linespace) / 2
+    items.append(.text(
+        text: "X",
+        font: font,
+        color: BrowserColor(cssName: forced ? ForcedColor.buttonText : "black"),
+        rect: Rect(left: x, top: y, right: x + font.measure("X"), bottom: y + font.linespace)
+    ))
+}
+
+private func emitRadio(_ node: PaintNode, isChecked: Bool, into items: inout [DisplayOp]) {
+    let rect: Rect = node.geometry.rect
+    let forced: Bool = node.surface.state.forcedColors
+    let size: CGFloat = min(rect.right - rect.left, rect.bottom - rect.top)
+    let center: Point = Point(x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2)
+    let circle: (CGFloat, String) -> DisplayOp = { (radius: CGFloat, color: String) -> DisplayOp in
+        let bounds: Rect = Rect(left: center.x - radius, top: center.y - radius, right: center.x + radius, bottom: center.y + radius)
+        return .rrect(rect: bounds, radii: .uniform(.px(radius)), color: BrowserColor(cssName: color))
+    }
+    items.append(circle(size / 2, forced ? ForcedColor.buttonBorder : "black"))
+    items.append(circle(max(0, size / 2 - 1), forced ? ForcedColor.buttonFace : "white"))
+    if isChecked { items.append(circle(size / 4, forced ? ForcedColor.buttonText : "black")) }
 }
 
 func emitButton(_ node: PaintNode, into items: inout [DisplayOp]) {

@@ -153,7 +153,7 @@ extension LayoutTree {
             return true
         }
         if inputs.tag(hit.dom) == "input" {
-            return inputs.attributes(hit.dom)["type"] != "checkbox"
+            return ToggleKind(inputType: inputs.attributes(hit.dom)["type"]) == nil
         }
         var current: NodeID? = hit.dom
         while let node = current {

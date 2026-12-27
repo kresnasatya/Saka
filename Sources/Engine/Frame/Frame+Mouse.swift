@@ -38,39 +38,48 @@ extension Frame {
         sendClick(to: dom.ref(node), MouseInput(position: .zero, clickCount: 0), isTrusted: false)
     }
 
-    // HTML §4.10.5.4 "legacy-pre-activation behavior": a checkbox changes before its click event, and back if that is canceled.
+    // HTML §4.10.5.4 "legacy-pre-activation behavior": a checkbox or radio button changes before its click event, and back if that is canceled.
     private func sendClick(to source: DOMRef, _ input: MouseInput, isTrusted: Bool) {
-        let checkbox: ElementRef? = source.element.flatMap({ $0.isCheckbox ? $0 : nil })
-        if let checkbox { setChecked(!checkbox.isChecked, of: checkbox) }
+        let field: ElementRef? = source.element.flatMap({ $0.toggle == nil ? nil : $0 })
+        let wasChecked: Bool = field?.isChecked ?? false
+        let replaced: ElementRef? = field.flatMap({ radioGroup(of: $0).first(where: { $0.isChecked }) })
+        if let field { setChecked(field.toggle == .radio || !wasChecked, of: field) }
         let isCanceled: Bool = js.dispatchMouse(PageMouseEvent(type: "click", input: input), to: source.id, isTrusted: isTrusted)
         guard source.dom === dom, dom.contains(source.id) else { return }
-        guard let checkbox else {
+        guard let field else {
             if !isCanceled { activate(source, input, isTrusted: isTrusted) }
             return
         }
-        if isCanceled { return setChecked(!checkbox.isChecked, of: checkbox) }
-        // HTML §4.10.5.1.15
-        guard dom.isConnected(source.id) else { return }
+        if isCanceled {
+            setChecked(wasChecked, of: field)
+            if let replaced, radioGroup(of: field).contains(where: { $0.id == replaced.id }) { setChecked(true, of: replaced) }
+            return
+        }
+        // HTML §4.10.5.1.15 and §4.10.5.1.16
+        guard dom.isConnected(source.id), field.toggle == .checkbox || !wasChecked else { return }
         js.dispatchChange(of: source)
     }
 
     func setChecked(_ isChecked: Bool, of element: ElementRef) {
         let wasChecked: Bool = element.isChecked
         element.isChecked = isChecked
-        if isChecked { uncheckRadioGroup(of: element) }
+        if isChecked {
+            for other: ElementRef in radioGroup(of: element) where other.isChecked {
+                other.isChecked = false
+                setNeedsStyle(other.ref)
+            }
+        }
         guard wasChecked != isChecked else { return }
         setNeedsStyle(element.ref)
     }
 
     // HTML §4.10.5.1.16 "radio button group": one tree, one form and one name.
-    private func uncheckRadioGroup(of radio: ElementRef) {
-        guard radio.isRadio, let name: String = radio.attributes["name"], !name.isEmpty else { return }
+    private func radioGroup(of radio: ElementRef) -> [ElementRef] {
+        guard radio.toggle == .radio, let name: String = radio.attributes["name"], !name.isEmpty else { return [] }
         let owner: NodeID? = form(around: radio.ref)?.id
-        for other: ElementRef in treeToList(dom.ref(dom.treeRoot(of: radio.id))).compactMap({ $0.element })
-        where other.id != radio.id && other.isRadio && other.isChecked && other.attributes["name"] == name && form(around: other.ref)?.id == owner {
-            other.isChecked = false
-            setNeedsStyle(other.ref)
-        }
+        return treeToList(dom.ref(dom.treeRoot(of: radio.id))).compactMap({ $0.element }).filter({ (other: ElementRef) -> Bool in
+            other.id != radio.id && other.toggle == .radio && other.attributes["name"] == name && form(around: other.ref)?.id == owner
+        })
     }
 
     private func activate(_ source: DOMRef, _ input: MouseInput, isTrusted: Bool) {
@@ -89,7 +98,7 @@ extension Frame {
         } else if element.tag == "input", ["submit", "image"].contains(type) {
             focusElement(element, showRing: false)
             if let form: ElementRef = form(around: node) { requestSubmit(form, by: element) }
-        } else if element.isCheckbox {
+        } else if element.toggle != nil {
             return true
         } else if element.tag == "input" {
             element.attributes["value"] = ""
@@ -135,11 +144,4 @@ extension Frame {
         guard let field, fields.contains(field.element?.tag ?? "") else { return nil }
         return field
     }
-}
-
-// MARK: - Checkboxes and radio buttons
-
-private extension ElementRef {
-    var isCheckbox: Bool { return tag == "input" && attributes["type"]?.lowercased() == "checkbox" }
-    var isRadio: Bool { return tag == "input" && attributes["type"]?.lowercased() == "radio" }
 }

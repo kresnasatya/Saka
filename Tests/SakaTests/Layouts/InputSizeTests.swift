@@ -34,7 +34,7 @@ struct InputSizeTests {
         ("width: 100px; height: 20px; max-width: 60px", [60, 20]), ("width: 200px; height: 30px; max-width: 10%", [60, 30]), ("zoom: 2; width: 20px; height: 10px", [40, 20]),
     ] as [(String, [CGFloat])])
     func theStyleGivesTheSize(css: String, expected: [CGFloat]) throws {
-        for type: String in ["checkbox", "text"] {
+        for type: String in ["checkbox", "radio", "text"] {
             let page: LayoutTestPage = page(#"<p>a <input id="i" type="\#(type)" style="\#(css)"> b</p>"#)
             #expect(try size(page) == expected, "\(type)")
         }
@@ -53,6 +53,12 @@ struct InputSizeTests {
         let tall: LayoutTestPage = page(#"<p><input id="i"><input id="c" type="checkbox"></p>"#, "input { height: 80px; }")
         #expect(try size(tall) == [inputWidthPx, 80])
         #expect(try size(tall, "c") == [line, 80])
+    }
+
+    @Test(arguments: ["radio", "Radio", "CHECKBOX"])
+    func aRadioIsAsSmallAsACheckbox(type: String) throws {
+        let page: LayoutTestPage = page(#"<p><input id="i" type="\#(type)"><input id="c" type="checkbox"></p>"#)
+        #expect(try size(page) == size(page, "c"))
     }
 
     // HTML §4.8.17: only an image button takes a size from its attributes.

@@ -405,7 +405,7 @@ extension LayoutTree {
     // the content. Saka does this for every input in a button.
     private func inputUsedSize(_ element: LayoutElementView, containing: ContainingSize?, zoom: CGFloat, edges: EdgeInsets) -> Size {
         let line: CGFloat = fontFor(element.ref.id, zoom: zoom).linespace
-        let isCheckbox: Bool = element.attributes["type"] == "checkbox"
+        let isToggle: Bool = ToggleKind(inputType: element.attributes["type"]) != nil
         let metrics: EmbedMetrics = EmbedMetrics(element)
         let sizing: ReplacedSizing = ReplacedSizing(
             metrics: containing == nil ? metrics.withoutPercentages : metrics,
@@ -413,7 +413,7 @@ extension LayoutTree {
             zoom: zoom,
             edges: edges
         )
-        return sizing.usedSize(insteadOf: (width: isCheckbox ? line : inputWidthPx * zoom, height: line))
+        return sizing.usedSize(insteadOf: (width: isToggle ? line : inputWidthPx * zoom, height: line))
     }
 
     func embedLineWidth(_ node: LayoutElementView, available: ContainingSize, zoom: CGFloat) -> CGFloat {
