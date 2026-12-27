@@ -144,7 +144,10 @@ class Frame {
         runtime.openBlankDocument()
         return runtime
     }
-    var document: LayoutTree? { state.layout.tree.box?.tree }
+    var document: LayoutTree? {
+        guard let tree: LayoutTree = state.layout.tree.box?.tree, tree.heightIfUsed(at: tree.rootID) != nil else { return nil }
+        return tree
+    }
 
     func withLayoutTree(_ body: (inout LayoutTree) -> Void) {
         guard let box: LayoutBox = state.layout.tree.box else { return }
