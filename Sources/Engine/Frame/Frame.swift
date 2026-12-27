@@ -501,7 +501,7 @@ class Frame {
                     .filter({ ImageLoading(attributes: $0.element.attributes) == .eager })
                     .compactMap({ (i, img) -> ResourceLoad? in
                         let src: String = img.attributes["src"] ?? ""
-                        let imageURL: WebURL = src.isEmpty ? url : base.resolve(src)
+                        let imageURL: WebURL = src.isEmpty ? url : Self.imageAddress(src, on: base)
                         guard self.allowedLoad(imageURL, for: .image, by: img.id) else { return nil }
                         return (i, imageURL, self.effectiveReferrer(for: imageURL))
                     })
@@ -701,7 +701,7 @@ class Frame {
                 continue
             }
             let src: String = el.attributes["src"] ?? ""
-            let imageURL: WebURL = src.isEmpty ? base : base.resolve(src)
+            let imageURL: WebURL = src.isEmpty ? base : Self.imageAddress(src, on: base)
             guard allowedRequest(imageURL, for: .image) else { continue }
             let referrer: WebURL? = effectiveReferrer(for: imageURL)
             let timer: ResourceTimer? = ResourceTimer.make(for: imageURL, initiator: "img")
@@ -739,7 +739,7 @@ class Frame {
                 el.backgroundImageSource = raw
             }
 
-            let resolved: WebURL = base.resolve(raw)
+            let resolved: WebURL = Self.imageAddress(raw, on: base)
             guard allowedRequest(resolved, for: .image) else { continue }
             let key: String = resolved.toString()
             if urlByKey[key] == nil {
