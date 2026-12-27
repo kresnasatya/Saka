@@ -25,6 +25,7 @@ struct APICallLogTests {
         ("WebAssembly.validate(new Uint8Array(1))", ["WebAssembly.validate(object) → false"]),
         ("Function.prototype.toString.call(function mine() {}).length", [#"mine.toString() → "function mine() {}""#]),
         ("PerformanceObserver.supportedEntryTypes", ["PerformanceObserver.supportedEntryTypes → Array(4)"]),
+        ("console.debug()", ["console.debug() → undefined"]),
         ("performance.now; [1, null, undefined, true, function () {}].forEach(function (x) { document.x = x; })", []),
         ("setTimeout(function () {}, 5, [1, 2], null)", ["setTimeout(function, 5, Array(2), null) → 1"]),
         ("btoa('" + String(repeating: "a", count: 200) + "').length", [

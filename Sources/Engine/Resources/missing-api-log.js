@@ -61,7 +61,7 @@
     ["observedEntries", PerformanceObserverEntryList.prototype], ["screen", Screen.prototype], ["list", NodeList.prototype], ["collection", HTMLCollection.prototype],
     ["storage", Storage.prototype], ["classList", DOMTokenList.prototype], ["rect", DOMRectReadOnly.prototype], ["attributes", NamedNodeMap.prototype], ["attribute", Attr.prototype],
     ["iterator", NodeIterator.prototype], ["walker", TreeWalker.prototype], ["sheet", StyleSheet.prototype], ["sheets", StyleSheetList.prototype], ["rules", CSSRuleList.prototype],
-    ["entry", PerformanceEntry.prototype], ["gradient", CanvasGradient.prototype], ["CSS", CSS], ["Node", Node]].forEach(function (pair) {
+    ["entry", PerformanceEntry.prototype], ["gradient", CanvasGradient.prototype], ["CSS", CSS], ["Node", Node], ["console", console]].forEach(function (pair) {
     watch(pair[1], function (name) { note(pair[0], name); });
   });
 

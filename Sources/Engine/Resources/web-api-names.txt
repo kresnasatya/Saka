@@ -62,6 +62,7 @@ entry duration entryType name navigationId startTime toJSON
 gradient addColorStop
 CSS Hz Q animationWorklet cap ch cm cqb cqh cqi cqmax cqmin cqw deg dpcm dpi dppx dvb dvh dvi dvmax dvmin dvw elementSources em escape ex fr grad highlights ic in kHz layoutWorklet lh lvb lvh lvi lvmax lvmin lvw mm ms number paintWorklet parseCommaValueList parseDeclaration parseDeclarationList parseRule parseRuleList parseStylesheet parseValue parseValueList pc percent pt px rad rcap rch registerProperty rem rex ric rlh s supports svb svh svi svmax svmin svw turn vb vh vi vmax vmin vw
 Node ATTRIBUTE_NODE CDATA_SECTION_NODE COMMENT_NODE DOCUMENT_FRAGMENT_NODE DOCUMENT_NODE DOCUMENT_POSITION_CONTAINED_BY DOCUMENT_POSITION_CONTAINS DOCUMENT_POSITION_DISCONNECTED DOCUMENT_POSITION_FOLLOWING DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC DOCUMENT_POSITION_PRECEDING DOCUMENT_TYPE_NODE ELEMENT_NODE ENTITY_NODE ENTITY_REFERENCE_NODE NOTATION_NODE PROCESSING_INSTRUCTION_NODE TEXT_NODE
+console assert clear count countReset debug dir dirxml error group groupCollapsed groupEnd info log table time timeEnd timeLog trace warn
 <html> version
 <title> text
 <base> href target

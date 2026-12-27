@@ -269,6 +269,7 @@ var __startCallLog = (function () {
     watch(Response, named("Response"));
     watch(PerformanceObserver, named("PerformanceObserver"));
     watch(WebAssembly, named("WebAssembly"));
+    watch(console, named("console"));
     watchProperty(Function.prototype, "toString", function (body) { return typeof body === "function" && body.name || "function"; });
     traceStyles();
     ["Error", "TypeError", "RangeError", "SyntaxError", "ReferenceError", "EvalError", "URIError"].forEach(traceError);
