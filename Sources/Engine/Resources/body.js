@@ -90,6 +90,18 @@ var __bodies = (function () {
     return __streams.attempt(function () { return __streams.then(read(stateOf(object).body), convert); });
   }
 
+  function typeOf(object) {
+    return __headerLists.valueOf(__headerLists.stateOf(stateOf(object).headers), "content-type") || "";
+  }
+
+  // Fetch §5.3 "formData()"
+  function entriesOf(bytes, type) {
+    var essence = type.split(";")[0].trim().toLowerCase();
+    if (essence === "multipart/form-data") return __multipart.decode(bytes, type);
+    if (essence === "application/x-www-form-urlencoded") return __forms.parse(__blobs.text(bytes));
+    throw new TypeError("The body is not a form");
+  }
+
   function split(body) {
     var branches = __streams.tee(__streams.stateOf(body.stream, "ReadableStream"));
     body.stream = branches[0];
@@ -133,11 +145,13 @@ var __bodies = (function () {
         arrayBuffer() { return consume(this, function (bytes) { return bytes.slice().buffer; }); },
         blob() {
           var object = this;
-          return consume(object, function (bytes) {
-            return __blobs.make(bytes, __blobs.normalizedType(__headerLists.valueOf(__headerLists.stateOf(stateOf(object).headers), "content-type") || ""));
-          });
+          return consume(object, function (bytes) { return __blobs.make(bytes, __blobs.normalizedType(typeOf(object))); });
         },
         bytes() { return consume(this, function (bytes) { return bytes.slice(); }); },
+        formData() {
+          var object = this;
+          return consume(object, function (bytes) { return __formData.make(entriesOf(bytes, typeOf(object))); });
+        },
         json() { return consume(this, function (bytes) { return parse(__blobs.text(bytes)); }); },
         text() { return consume(this, __blobs.text); },
       };

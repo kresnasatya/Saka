@@ -214,7 +214,7 @@ var __startCallLog = (function () {
     watch(Document.prototype, named("document"));
     watch(__location, named("location"));
     watch(history, named("history"));
-    [["event", Event], ["request", XMLHttpRequest], ["headers", Headers], ["fetchRequest", Request], ["response", Response], ["mutationObserver", MutationObserver], ["mutation", MutationRecord], ["performance", Performance], ["crypto", Crypto], ["navigator", Navigator], ["screen", Screen], ["storage", Storage], ["port", MessagePort],
+    [["event", Event], ["request", XMLHttpRequest], ["headers", Headers], ["fetchRequest", Request], ["response", Response], ["formData", FormData], ["file", File], ["mutationObserver", MutationObserver], ["mutation", MutationRecord], ["performance", Performance], ["crypto", Crypto], ["navigator", Navigator], ["screen", Screen], ["storage", Storage], ["port", MessagePort],
       ["canvas", CanvasRenderingContext2D], ["encoder", TextEncoder], ["decoder", TextDecoder], ["classList", DOMTokenList], ["blob", Blob], ["url", URL], ["params", URLSearchParams],
       ["worker", Worker], ["stream", ReadableStream], ["reader", ReadableStreamDefaultReader],
       ["writable", WritableStream], ["writer", WritableStreamDefaultWriter], ["controller", AbortController], ["signal", AbortSignal],

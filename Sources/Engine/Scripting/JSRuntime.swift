@@ -127,6 +127,12 @@ class JSRuntime: @unchecked Sendable {
         return !runsDefault
     }
 
+    func submittedEntries(of form: DOMRef, submitter: DOMRef?) -> String {
+        var entries: String = ""
+        report("formdata event", { entries = try engine.evaluate("__submittedEntries(\(getHandle(form)), \(submitter.map({ getHandle($0) }) ?? -1))") })
+        return entries
+    }
+
     func stylesheetText(of element: DOMRef) -> String {
         var text: String = ""
         report("stylesheet", { text = try engine.evaluate("__sheetText(\(getHandle(element)))") })
@@ -765,6 +771,11 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (handle: Int) -> Void in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
             MainActor.assumeIsolated({ frame.dom.ref(id).element.map({ frame.submit($0, by: nil) }) })
+        })
+        engine.define("_formEntries", {
+            [weak self] (handle: Int, submitter: Int) -> FormEntries in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return FormEntries() }
+            return MainActor.assumeIsolated({ frame.dom.ref(id).element.map({ FormEntries(form: $0, submitter: self.nodeID(submitter)) }) ?? FormEntries() })
         })
         engine.define("_requestSubmit", {
             [weak self] (handle: Int, submitter: Int) -> Void in

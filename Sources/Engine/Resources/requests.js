@@ -115,6 +115,7 @@ function __requestBody(body) {
     var state = __blobs.check(body);
     return { type: state.type, bytes: state.bytes };
   }
+  if (__formData.has(body)) return __multipart.encode(__formData.listOf(body));
   if (__searchParams.has(body)) return { type: "application/x-www-form-urlencoded;charset=UTF-8", text: String(body) };
   if (ArrayBuffer.isView(body) || __structured.isBuffer(body)) return { type: "", bytes: __bytesOf(body) };
   return { type: "text/plain;charset=UTF-8", text: String(body) };

@@ -40,10 +40,11 @@ var __structured = (function () {
   }
 
   function isPlatformObject(value) {
-    return value instanceof EventTarget || __eventStates.has(value) || __streams.has(value) || __aborts.has(value) || __isPageObject(value);
+    return value instanceof EventTarget || __eventStates.has(value) || __streams.has(value) || __aborts.has(value) || __formData.has(value) || __isPageObject(value);
   }
 
   function kindOf(value) {
+    if (__files.has(value)) return "File";
     if (__blobs.has(value)) return "Blob";
     if (Array.isArray(value)) return "Array";
     if (ArrayBuffer.isView(value)) return "View";
@@ -103,6 +104,10 @@ var __structured = (function () {
     Blob: function (blob) {
       var state = __blobs.check(blob);
       return ["Blob", bytesText(state.bytes), state.type];
+    },
+    File: function (file) {
+      var state = __blobs.check(file), info = __files.check(file);
+      return ["File", bytesText(state.bytes), state.type, info.name, info.lastModified];
     },
     View: function (view, token) {
       var name = typedArrayName.call(view);
@@ -178,6 +183,9 @@ var __structured = (function () {
     Error: function (record, value) { return new (construct(errorNames, record[1]))(value(record[2])); },
     ArrayBuffer: function (record) { return buffer(record[1]); },
     Blob: function (record) { return __blobs.make(new Uint8Array(buffer(record[1])), __blobs.normalizedType(String(record[2]))); },
+    File: function (record) {
+      return __files.make(new Uint8Array(buffer(record[1])), __blobs.normalizedType(String(record[2])), String(record[3]), Number(record[4]));
+    },
     View: function (record, value) { return new (construct(viewNames, record[1]))(value(record[2]), record[3], record[4]); },
   };
 

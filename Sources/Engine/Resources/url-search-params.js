@@ -31,6 +31,9 @@ var __forms = (function () {
     text: text,
     percentEncode: percentEncode,
 
+    // HTML §4.10.22.6
+    withLineBreaks: function (text) { return text.replace(/\r\n|\r|\n/g, "\r\n"); },
+
     // URL Standard §5.1
     parse: function (input) {
       return input.split("&").filter(function (part) { return part !== ""; }).map(function (part) {

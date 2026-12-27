@@ -35,6 +35,18 @@ struct FormSubmissionTests {
         }
     }
 
+    // HTML §4.10.22.4 and §4.10.22.6
+    @Test func aScriptCanAddEntriesAndLineBreaksAreNormalized() async throws {
+        try await Self.open { tab, server in
+            tab.rootFrame.js.run(script: "test", code: """
+                var f = document.getElementById('f'); f.innerHTML = '<input name=a value=1><input type=file name=doc>';
+                f.addEventListener('formdata', function (event) { event.formData.append('b', 'x\\ny'); event.formData.append('c', new File(['z'], 'n.txt')); f.submit(); }); f.submit();
+            """)
+            try #require(await ScriptedSite.wait({ server.requests.count == 2 && !tab.isLoading }))
+            #expect(server.requests[1].body == "a=1&doc=&b=x%0D%0Ay&c=n.txt")
+        }
+    }
+
     @Test func aRefusedSubmitSendsNothing() async throws {
         try await Self.open { tab, server in
             let js: JSRuntime = tab.rootFrame.js

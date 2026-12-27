@@ -4,6 +4,10 @@ function __isPageObject(value) {
   return value instanceof Headers || value instanceof Request || value instanceof Response;
 }
 
+function __entriesOfForm() {
+  throw new TypeError("Not a form");
+}
+
 function __eventPath(target) {
   return [target];
 }

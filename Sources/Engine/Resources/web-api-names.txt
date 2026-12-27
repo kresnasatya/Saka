@@ -10,6 +10,8 @@ headers append delete entries forEach get getSetCookie has keys set values
 fetchRequest arrayBuffer blob body bodyUsed bytes cache clone credentials destination duplex formData headers integrity isHistoryNavigation isReloadNavigation json keepalive method mode redirect referrer referrerPolicy signal text textStream url
 response arrayBuffer blob body bodyUsed bytes clone formData headers json ok redirected status statusText text textStream type url
 Response error json redirect
+formData append delete entries forEach get getAll has keys set values
+file arrayBuffer bytes lastModified name size slice stream text textStream type webkitRelativePath
 mutationObserver disconnect observe takeRecords
 mutation addedNodes attributeName attributeNamespace nextSibling oldValue previousSibling removedNodes target type
 performance clearMarks clearMeasures clearResourceTimings eventCounts getContainerTiming getEntries getEntriesByName getEntriesByType interactionCount mark measure measureUserAgentSpecificMemory navigation now onresourcetimingbufferfull setResourceTimingBufferSize timeOrigin timing toJSON

@@ -18,6 +18,66 @@ function __dispatchSubmit(form, submitter) {
   return __fire(__nodes.get(form), new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: __nodeOrNull(submitter) }));
 }
 
+// MARK: - FormDataEvent
+
+// HTML §4.10.22.11
+var __eventForms = new WeakMap();
+
+__exposeClass(class FormDataEvent extends Event {
+  constructor(type, init) {
+    __needArguments(arguments, 2);
+    super(type, init);
+    if (!init || !__formData.has(init.formData)) throw new TypeError("The event needs a FormData");
+    __eventForms.set(this, init.formData);
+  }
+
+  get formData() {
+    return __eventForms.get(this);
+  }
+});
+
+// MARK: - Entry lists of forms
+
+// HTML §4.10.22.4 "construct the entry list": null while the list of the same form is being made.
+var __entryListOf = (function () {
+  var building = new WeakSet();
+
+  function valueOf(entry) {
+    return entry.isFile ? __files.make(new Uint8Array(0), "application/octet-stream", "", Date.now()) : entry.value;
+  }
+
+  return function (form, submitter) {
+    if (building.has(form)) return null;
+    building.add(form);
+    try {
+      var found = _formEntries(form.handle, submitter ? submitter.handle : -1);
+      var data = __formData.make(Array.from({ length: found.count }, function (_, index) { return [found[index].name, valueOf(found[index])]; }));
+      __fire(form, new FormDataEvent("formdata", { bubbles: true, formData: data }));
+      return __formData.listOf(data).slice();
+    } finally {
+      building.delete(form);
+    }
+  };
+})();
+
+// XMLHttpRequest §4, the constructor
+function __entriesOfForm(form, submitter) {
+  if (!(form instanceof HTMLFormElement)) throw new TypeError("Not a form");
+  if (submitter !== undefined && submitter !== null) __needSubmitButton(form, submitter);
+  var entries = __entryListOf(form, submitter);
+  if (entries === null) throw __domException("InvalidStateError", "The entries of the form are being collected.");
+  return entries;
+}
+
+// HTML §4.10.22.6 and URL Standard §5.2. Nothing at all stands for a form that is not sent.
+function __submittedEntries(form, submitter) {
+  var entries = __entryListOf(__nodes.get(form), __nodeOrNull(submitter));
+  if (entries === null) return "";
+  return "?" + __forms.serialize(entries.map(function (entry) {
+    return [entry[0], __files.has(entry[1]) ? __files.check(entry[1]).name : entry[1]].map(__forms.withLineBreaks);
+  }));
+}
+
 // MARK: - HTMLFormElement
 
 // HTML §4.10.3
@@ -26,12 +86,14 @@ HTMLFormElement.prototype.submit = function submit() {
 };
 
 HTMLFormElement.prototype.requestSubmit = function requestSubmit(submitter) {
-  if (submitter !== undefined && submitter !== null) {
-    if (!__isSubmitButton(submitter)) throw new TypeError("Not a submit button");
-    if (submitter.form !== this) throw __domException("NotFoundError", "The button belongs to another form.");
-  }
+  if (submitter !== undefined && submitter !== null) __needSubmitButton(this, submitter);
   _requestSubmit(this.handle, submitter ? submitter.handle : -1);
 };
+
+function __needSubmitButton(form, submitter) {
+  if (!__isSubmitButton(submitter)) throw new TypeError("Not a submit button");
+  if (submitter.form !== form) throw __domException("NotFoundError", "The button belongs to another form.");
+}
 
 function __isSubmitButton(value) {
   if (value instanceof HTMLButtonElement) return value.type === "submit";
