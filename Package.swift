@@ -60,6 +60,8 @@ let package = Package(
                 .process("Resources/adoption.js"),
                 .process("Resources/mutations.js"),
                 .process("Resources/mutation-observer.js"),
+                .process("Resources/resize-observer.js"),
+                .process("Resources/intersection-observer.js"),
                 .process("Resources/shadow-root.js"),
                 .process("Resources/geometry.js"),
                 .process("Resources/page-geometry.js"),

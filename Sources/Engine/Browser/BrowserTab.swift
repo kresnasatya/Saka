@@ -250,7 +250,19 @@ public class BrowserTab: Identifiable {
         }
     }
 
+    var watchesLayout: Bool { framesByID.values.contains(where: { $0.js?.watchesLayout == true }) }
+
+    // HTML §8.1.7.3 "update the rendering": observers see the finished layout before it is painted.
+    private func updateLayoutObservers(_ frames: [Frame]) {
+        guard watchesLayout, !frames.contains(where: { $0.isLayoutInFlight }) else { return }
+        let watching: [Frame] = frames.filter({ $0.loaded && $0.js?.watchesLayout == true })
+        for frame: Frame in watching { frame.js.updateResizeObservers() }
+        for frame: Frame in frames where frame.loaded { frame.settleLayout() }
+        for frame: Frame in watching { frame.js?.updateIntersectionObservers() }
+    }
+
     private func paintAndCommit(_ frames: [Frame]) {
+        updateLayoutObservers(frames)
         if frames.contains(where: { $0.isLayoutInFlight }) {
             let installedTreesAreCurrent: Bool = !frames.contains(where: { $0.layoutBlocksPaint })
             guard installedTreesAreCurrent, rootFrame.needsPaint else { return }

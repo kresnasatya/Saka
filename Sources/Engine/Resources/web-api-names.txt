@@ -12,6 +12,10 @@ response arrayBuffer blob body bodyUsed bytes clone formData headers json ok red
 Response error json redirect
 formData append delete entries forEach get getAll has keys set values
 file arrayBuffer bytes lastModified name size slice stream text textStream type webkitRelativePath
+resizeObserver disconnect observe unobserve
+resizeEntry borderBoxSize contentBoxSize contentRect devicePixelContentBoxSize target
+intersectionObserver delay disconnect observe root rootMargin scrollMargin takeRecords thresholds trackVisibility unobserve
+intersectionEntry boundingClientRect intersectionRatio intersectionRect isIntersecting isVisible rootBounds target time
 mutationObserver disconnect observe takeRecords
 mutation addedNodes attributeName attributeNamespace nextSibling oldValue previousSibling removedNodes target type
 performance clearMarks clearMeasures clearResourceTimings eventCounts getContainerTiming getEntries getEntriesByName getEntriesByType interactionCount mark measure measureUserAgentSpecificMemory navigation now onresourcetimingbufferfull setResourceTimingBufferSize timeOrigin timing toJSON

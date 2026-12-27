@@ -5,6 +5,7 @@ class JSRuntime: @unchecked Sendable {
     private var intervalTimes: [Int: DispatchSourceTimer] = [:]
     private weak var frame: Frame?
     private(set) var currentScript: NodeID?
+    var watchesLayout: Bool = false
 
     private static let eventDispatchJS: String = "__dispatchInput(__handle, __type)"
 
@@ -125,6 +126,14 @@ class JSRuntime: @unchecked Sendable {
         var runsDefault: Bool = false
         report("submit event", { runsDefault = try engine.evaluate("__dispatchSubmit(\(handles.form), \(handles.submitter))") })
         return !runsDefault
+    }
+
+    func updateResizeObservers() {
+        report("ResizeObserver", { try engine.run("__resizeObservers.update()") })
+    }
+
+    func updateIntersectionObservers() {
+        report("IntersectionObserver", { try engine.run("__intersectionObservers.update()") })
     }
 
     @MainActor
@@ -732,6 +741,7 @@ class JSRuntime: @unchecked Sendable {
         })
 
         HistoryBridge(frame: { [weak self] in self?.frame }).register(on: engine)
+        LayoutObserverBridge(frame: { [weak self] in self?.frame }, node: { [weak self] in self?.nodeID($0) }).register(on: engine)
 
         WindowBridge(
             frame: { [weak self] in self?.frame },

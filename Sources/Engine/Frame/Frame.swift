@@ -272,6 +272,15 @@ class Frame {
         if let tab { tab.browser?.setNeedsAnimationFrame(tab) }
     }
 
+    func watchLayout() {
+        js.watchesLayout = true
+        requestAnimationFrame()
+    }
+
+    private func scrollMoved() {
+        if !state.document.resources.images.lazy.isEmpty || tab?.watchesLayout == true { requestAnimationFrame() }
+    }
+
     // MARK: - Load
 
     func cancelPageLoad() {
@@ -2049,9 +2058,7 @@ class Frame {
             interestBottom: interestBottom
         )
         browser?.navigationStateChanged()
-        if !state.document.resources.images.lazy.isEmpty {
-            requestAnimationFrame()
-        }
+        scrollMoved()
     }
 
     func navigateToLocation(_ raw: String) {
@@ -2185,9 +2192,7 @@ class Frame {
         if !checkInterestRegion() {
             browser?.applyScroll(scroll)
         }
-        if !state.document.resources.images.lazy.isEmpty {
-            requestAnimationFrame()
-        }
+        scrollMoved()
     }
 
     private func scrollableAncestor(of obj: LayoutID, in doc: LayoutTree) -> NodeID? {
