@@ -242,33 +242,29 @@ struct LayoutTree: @unchecked Sendable {
             self[node: parent].links.children.removeAll(where: { $0 == id })
             self[node: parent].links.versions.children += 1
         }
-        var removed: [LayoutID] = []
-        collectSubtreeIDs(id, into: &removed)
+        let removed: [LayoutID] = subtreeIDs(id)
         removeDependencyEdges(for: Set(removed))
-        removeRecursively(id)
+        for id in removed {
+            let dom: NodeID = self[node: id].dom
+            if let primary: LayoutID = primaryByNode[dom], primary == id {
+                primaryByNode.removeValue(forKey: dom)
+            }
+            nodes[id.raw] = .removed(dom: dom)
+        }
         if let parent {
             reindexDependencies(parent)
         }
     }
 
-    private func collectSubtreeIDs(_ id: LayoutID, into ids: inout [LayoutID]) {
-        guard contains(id) else { return }
-        ids.append(id)
-        for child in self[node: id].links.children {
-            collectSubtreeIDs(child, into: &ids)
+    private func subtreeIDs(_ root: LayoutID) -> [LayoutID] {
+        var ids: [LayoutID] = []
+        var pending: [LayoutID] = [root]
+        while let id: LayoutID = pending.popLast() {
+            guard contains(id) else { continue }
+            ids.append(id)
+            pending.append(contentsOf: self[node: id].links.children)
         }
-    }
-
-    mutating private func removeRecursively(_ id: LayoutID) {
-        guard contains(id) else { return }
-        for child in self[node: id].links.children {
-            removeRecursively(child)
-        }
-        let dom: NodeID = self[node: id].dom
-        if let primary: LayoutID = primaryByNode[dom], primary == id {
-            primaryByNode.removeValue(forKey: dom)
-        }
-        nodes[id.raw] = .removed(dom: dom)
+        return ids
     }
 
     mutating func removeDependencyEdges(for ids: Set<LayoutID>) {
@@ -327,16 +323,19 @@ struct LayoutTree: @unchecked Sendable {
     }
 
     private func collectDetachedSubtree(
-        _ id: LayoutID,
+        _ root: LayoutID,
         into removed: inout Set<LayoutID>,
         examined: inout Int
     ) {
-        examined += 1
-        guard removed.insert(id).inserted else { return }
-        for child in self[node: id].links.children
-            where contains(child) && self[node: child].links.parent == id
-        {
-            collectDetachedSubtree(child, into: &removed, examined: &examined)
+        var pending: [LayoutID] = [root]
+        while let id: LayoutID = pending.popLast() {
+            examined += 1
+            guard removed.insert(id).inserted else { continue }
+            for child in self[node: id].links.children
+                where contains(child) && self[node: child].links.parent == id
+            {
+                pending.append(child)
+            }
         }
     }
 
@@ -351,11 +350,11 @@ struct LayoutTree: @unchecked Sendable {
         )
     }
 
-    private func collectReachable(_ id: LayoutID, into reachable: inout Set<LayoutID>) {
-        guard contains(id), !reachable.contains(id) else { return }
-        reachable.insert(id)
-        for child in self[node: id].links.children {
-            collectReachable(child, into: &reachable)
+    private func collectReachable(_ root: LayoutID, into reachable: inout Set<LayoutID>) {
+        var pending: [LayoutID] = [root]
+        while let id: LayoutID = pending.popLast() {
+            guard contains(id), reachable.insert(id).inserted else { continue }
+            pending.append(contentsOf: self[node: id].links.children)
         }
     }
     #endif
@@ -927,10 +926,9 @@ extension LayoutTree {
     }
 
     func pageZoom(_ id: LayoutID) -> CGFloat {
-        if let parent: LayoutID = parentID(of: id) {
-            return pageZoom(parent)
-        }
-        return kind(id).documentPageZoom
+        var top: LayoutID = id
+        while let parent: LayoutID = parentID(of: top) { top = parent }
+        return kind(top).documentPageZoom
     }
 
     func resolvedZoom(_ id: LayoutID) -> CGFloat {

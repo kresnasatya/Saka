@@ -30,11 +30,9 @@ struct DeepNestingTraversalTests {
 
     @MainActor
     private static func listDeepTree() {
-        let depth: Int = 5000
         let page: DOMBuilder = DOMBuilder()
-        let root: NodeID = page.element("div")
-        var expected: [NodeID] = [root]
-        for _ in 0..<depth { expected.append(page.element("div", in: expected[expected.count - 1])) }
+        let expected: [NodeID] = page.wrap(page.element("b"), in: "div", times: 5000)
+        let root: NodeID = expected[0]
         for traversal: @MainActor (DOMRef) -> [DOMRef] in [treeToList, flatTreeToList, shadowIncludingTree] {
             var listed: [NodeID] = []
             withStackUsed(mostOfTheStack, { listed = traversal(page.dom.ref(root)).map(\.id) })

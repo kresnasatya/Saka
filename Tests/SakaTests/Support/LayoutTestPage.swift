@@ -170,4 +170,14 @@ final class DOMBuilder {
         dom.append(id, to: parent)
         return id
     }
+
+    func wrap(_ innermost: NodeID, in tag: String, times depth: Int) -> [NodeID] {
+        var chain: [NodeID] = [innermost]
+        for _ in 0..<depth {
+            let parent: NodeID = element(tag)
+            dom.append(chain[chain.count - 1], to: parent)
+            chain.append(parent)
+        }
+        return chain.reversed()
+    }
 }

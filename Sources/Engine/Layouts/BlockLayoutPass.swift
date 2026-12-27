@@ -332,11 +332,31 @@ extension LayoutTree {
     }
 
     mutating func layoutBlock(_ id: LayoutID) {
+        var open: [OpenBlock] = []
+        if let block: OpenBlock = enterBlock(id) {
+            open.append(block)
+        }
+        while let last: Int = open.indices.last {
+            guard let child: LayoutID = open[last].popNext() else {
+                let done: OpenBlock = open.removeLast()
+                leaveBlock(done, gridHeight: isGridContainer(done.id) ? layoutGrid(done.id) : nil)
+                continue
+            }
+            guard isBlock(child) else {
+                layout(child)
+                continue
+            }
+            if let block: OpenBlock = enterBlock(child) {
+                open.append(block)
+            }
+        }
+    }
+
+    mutating private func enterBlock(_ id: LayoutID) -> OpenBlock? {
         guard blockLayoutNeeded(id) else {
             profiler.count("layout.skipped")
-            return
+            return nil
         }
-        defer { setDirtyDescendants(false, at: id) }
         profiler.count("layout.visited")
         let style: BlockStyle = profiler.measure("layout.blockStyle", { blockStyle(id) })
         let visitSpan: ProfileSpan = profiler.begin("layout.visit")
@@ -350,19 +370,22 @@ extension LayoutTree {
         if case .none = work {
             profiler.count("layout.inline.children.skipped")
             finishBlock(id, contentHeight: nil)
-            return
+            setDirtyDescendants(false, at: id)
+            return nil
         }
+        return OpenBlock(
+            id: id,
+            children: isGridContainer(id) ? [] : childrenIDs(of: id),
+            childrenSpan: profiler.begin("layout.visit.children")
+        )
+    }
 
-        let childrenSpan: ProfileSpan = profiler.begin("layout.visit.children")
-        var gridHeight: CGFloat? = nil
-        if isGridContainer(id) {
-            gridHeight = layoutGrid(id)
-        } else {
-            for child in childrenIDs(of: id) { layout(child) }
-        }
-        profiler.end(childrenSpan)
+    mutating private func leaveBlock(_ block: OpenBlock, gridHeight: CGFloat?) {
+        let id: LayoutID = block.id
+        profiler.end(block.childrenSpan)
         setHeightInputs(id)
         finishBlock(id, contentHeight: gridHeight ?? measuredFlowHeight(id))
+        setDirtyDescendants(false, at: id)
     }
 
     private enum BlockWork {

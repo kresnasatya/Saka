@@ -21,6 +21,24 @@ struct DeepNestingLayoutTests {
         }
     }
 
+    @Test func backgroundLayoutFinishesAThousandNestedDivs() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.layOutInBackground(.blocks, depth: 1000)
+        }
+    }
+
+    @Test func aDeepBoxFindsThePageZoom() async {
+        await #expect(processExitsWith: .success) { await Self.findPageZoom(depth: 5000) }
+    }
+
+    @Test func aDeepPartCanBeSweptAway() async {
+        await #expect(processExitsWith: .success) { await Self.sweepDeepPart(depth: 5000) }
+    }
+
+    @Test func aDeepPartCanBeRemoved() async {
+        await #expect(processExitsWith: .success) { await Self.removeDeepPart(depth: 5000) }
+    }
+
     @Test func backgroundLayoutFinishesThirtyNestedGrids() async {
         await #expect(processExitsWith: .success) {
             try await Self.layOutInBackground(.grids, depth: 30)
@@ -46,6 +64,45 @@ struct DeepNestingLayoutTests {
     }
 
     // MARK: - Helpers
+
+    @MainActor
+    private static func nestedTree(depth: Int) -> (tree: LayoutTree, outermost: LayoutID, innermost: LayoutID) {
+        var tree: LayoutTree = LayoutTree(dom: DOMTree())
+        var chain: [LayoutID] = [tree.rootID]
+        for _ in 0..<depth {
+            let parent: LayoutID = chain[chain.count - 1]
+            let id: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.dom.root, parent: parent, previous: nil)
+            tree.setChildren([id], of: parent)
+            chain.append(id)
+        }
+        return (tree, chain[1], chain[depth])
+    }
+
+    @MainActor
+    private static func findPageZoom(depth: Int) {
+        var (tree, _, innermost): (LayoutTree, LayoutID, LayoutID) = nestedTree(depth: depth)
+        tree[document: tree.rootID].pageZoom = 1.5
+        var zoom: CGFloat = 0
+        withStackUsed(mostOfTheStack, { zoom = tree.pageZoom(innermost) })
+        #expect(zoom == 1.5)
+    }
+
+    @MainActor
+    private static func sweepDeepPart(depth: Int) {
+        var (tree, _, _): (LayoutTree, LayoutID, LayoutID) = nestedTree(depth: depth)
+        tree.setChildren([], of: tree.rootID)
+        var removed: Set<LayoutID> = []
+        withStackUsed(mostOfTheStack, { removed = tree.sweepUnreachable() })
+        #expect(removed.count == depth)
+        #expect(tree.liveIDs == [tree.rootID])
+    }
+
+    @MainActor
+    private static func removeDeepPart(depth: Int) {
+        var (tree, outermost, _): (LayoutTree, LayoutID, LayoutID) = nestedTree(depth: depth)
+        withStackUsed(mostOfTheStack, { tree.removeSubtree(outermost) })
+        #expect(tree.liveIDs == [tree.rootID])
+    }
 
     private enum Nesting: String {
         case blocks = "<div>"

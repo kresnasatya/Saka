@@ -57,10 +57,9 @@ struct DeepNestingStyleTests {
         let page: DOMBuilder = DOMBuilder()
         let root: NodeID = page.element("html")
         let outer: NodeID = page.element("div", ["class": "outer"], in: root)
-        var innermost: NodeID = outer
-        for _ in 0..<depth { innermost = page.element("div", in: innermost) }
-        let inside: NodeID = page.element("p", in: innermost)
+        let inside: NodeID = page.element("p")
         let text: NodeID = page.text("inside", in: inside)
+        page.dom.append(page.wrap(inside, in: "div", times: depth)[0], to: outer)
         let after: NodeID = page.element("p", in: root)
         StyleInvalidation.markDocument(page.dom.ref(root))
         page.dom.ref(root).style.markDirtyDescendants()
@@ -105,10 +104,7 @@ struct DeepNestingStyleTests {
     @MainActor
     private static func matchHas(depth: Int) throws {
         let page: DOMBuilder = DOMBuilder()
-        let root: NodeID = page.element("html")
-        var innermost: NodeID = root
-        for _ in 0..<depth { innermost = page.element("div", in: innermost) }
-        page.element("b", in: innermost)
+        let root: NodeID = page.wrap(page.element("b"), in: "div", times: depth)[0]
         let snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: page.dom)
         let start: Int = try #require(snapshot.index(of: root))
         var order: [Int] = []
@@ -120,9 +116,9 @@ struct DeepNestingStyleTests {
     private static func resolveDirection(depth: Int) {
         let page: DOMBuilder = DOMBuilder()
         let root: NodeID = page.element("div", ["dir": "auto"])
-        var innermost: NodeID = root
-        for _ in 0..<depth { innermost = page.element("b", in: innermost) }
+        let innermost: NodeID = page.element("b")
         page.text("\u{05D0}", in: innermost)
+        page.dom.append(page.wrap(innermost, in: "b", times: depth)[0], to: root)
         var found: TextDirection? = nil
         withStackUsed(mostOfTheStack, { found = direction(of: root, in: page) })
         #expect(found == .rtl)
