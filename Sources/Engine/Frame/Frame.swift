@@ -162,6 +162,23 @@ class Frame {
         state.layout.tree.isDirty = false
         dom.layoutBox = state.layout.tree.box
     }
+    private func fit(width: CGFloat, height: CGFloat) {
+        if frameWidth != width {
+            setViewport(width: width, height: height)
+            setNeedsRender()
+        } else if frameHeight != height {
+            setViewport(width: width, height: height)
+            setNeedsLayout()
+        }
+    }
+
+    private func fitContainer() {
+        guard let parentFrame, let element: NodeID = links.element, let tree: LayoutTree = parentFrame.document,
+            let id: LayoutID = tree.primaryLayout(for: element)
+        else { return }
+        fit(width: tree.width(id), height: tree.height(id))
+    }
+
     private func applyLayoutEffects(_ effects: [LayoutEffect]) {
         for effect in effects {
             switch effect {
@@ -169,13 +186,7 @@ class Frame {
                 guard let frame: Frame = DOMRef(id: node, dom: dom).element?.frame,
                     frame.loaded
                 else { continue }
-                if frame.frameWidth != width {
-                    frame.setViewport(width: width, height: height)
-                    frame.setNeedsRender()
-                } else if frame.frameHeight != height {
-                    frame.setViewport(width: width, height: height)
-                    frame.setNeedsLayout()
-                }
+                frame.fit(width: width, height: height)
             case .canvasSize(let node, let width, let height, let scale):
                 guard let context: CanvasRenderingContext2D = DOMRef(id: node, dom: dom)
                     .element?.canvasContext
@@ -354,6 +365,7 @@ class Frame {
             self.js.finishLoading()
 
             state.document.meta.loaded = true
+            fitContainer()
             announceToContainer()
         }
     }
