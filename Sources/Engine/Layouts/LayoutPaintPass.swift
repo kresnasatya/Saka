@@ -91,11 +91,29 @@ extension LayoutTree {
             }
         }
 
-        if selfRect(id).containsPoint(x, y), canBeHit(domID(of: id)) {
-            return LayoutHit(layout: id, dom: domID(of: id))
+        let owner: NodeID = boxOwner(of: id)
+        if selfRect(id).containsPoint(x, y), canBeHit(owner) {
+            return LayoutHit(layout: id, dom: owner)
         }
 
         return nil
+    }
+
+    // CSS 2.1 §9.2.1.1: an anonymous block takes its properties from the block around it. Saka also
+    // reports that block when the mouse hits the anonymous one, or a line in it, beside its contents.
+    private func boxOwner(of id: LayoutID) -> NodeID {
+        var box: LayoutID = id
+        while isLine(box) || isAnonymousRun(box) || holdsReplacedElement(box), let parent: LayoutID = parentID(of: box) {
+            box = parent
+        }
+        return domID(of: box)
+    }
+
+    // CSS 2.1 §10.3.4: a block-level replaced element is as wide as an inline one. Saka puts it in a
+    // block of the full width, and the space beside the element is not part of it.
+    private func holdsReplacedElement(_ id: LayoutID) -> Bool {
+        guard isBlock(id), let tag: String = inputs.tag(domID(of: id)), LayoutInputs.replacedTags.contains(tag) else { return false }
+        return tag != "button" || !inputs.children(domID(of: id)).isEmpty
     }
 
     @MainActor

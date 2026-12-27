@@ -37,6 +37,34 @@ struct HitTestOrderTests {
         #expect(try hit(page, 10, 200) == "body")
     }
 
+    // CSS 2.1 §9.2.1.1: an anonymous block takes its properties from the block around it. Saka also hits that block.
+    @Test(arguments: [
+        (#"<div id="outer"><input id="first" type="checkbox"><div id="block"></div></div>"#, "#block { height: 40px; }"),
+        (#"<div id="outer"><b id="first">word</b> more<div id="block"></div></div>"#, "#block { height: 40px; }"),
+        (#"<div id="outer"><input id="first" type="checkbox"></div>"#, "#outer { display: grid; }"),
+        (#"<div id="outer"><input id="first" type="checkbox"></div>"#, "#first { display: block; }"),
+        (#"<div id="outer"><button id="first">word</button></div>"#, "#first { display: block; }"),
+    ])
+    func emptySpaceBesideInlineContentBelongsToTheBlock(html: String, rules: String) throws {
+        let page: LayoutTestPage = page(html, rules)
+        #expect(try hit(page, 5, 8) == "first")
+        #expect(try hit(page, 300, 8) == "outer")
+    }
+
+    @Test func anEmptyBlockButtonIsHit() throws {
+        let page: LayoutTestPage = page(#"<div id="outer"><button id="first"></button></div>"#, "#first { display: block; height: 30px; }")
+        #expect(try hit(page, 5, 8) == "first")
+    }
+
+    @Test func anAnonymousBoxFollowsThePointerEventsOfItsBlock() throws {
+        let page: LayoutTestPage = page(
+            #"<div id="outer"><input id="first" type="checkbox"><div id="block"></div></div>"#,
+            "#block { height: 40px; } #outer { pointer-events: none; } #first { pointer-events: auto; }"
+        )
+        #expect(try hit(page, 5, 8) == "first")
+        #expect(try hit(page, 300, 8) == "body")
+    }
+
     @Test(arguments: [("", "b"), ("#a { position: relative; z-index: 1; }", "a")])
     func theBoxOnTopIsHit(extra: String, expected: String) throws {
         let page: LayoutTestPage = page(
