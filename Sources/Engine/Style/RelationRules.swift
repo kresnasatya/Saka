@@ -1,10 +1,12 @@
-// MARK: - SiblingRules
+// MARK: - RelationRules
 // Selectors 4 §14.3 and §14.4: what an element looks like can depend on the elements before it.
-struct SiblingRules {
+// §4.5: it can also depend on what an element around it holds.
+struct RelationRules {
     private var anchors: [any CSSSelector] = []
     private var reach: Int = 0
+    private var holders: [any CSSSelector] = []
 
-    var isEmpty: Bool { reach == 0 }
+    var isEmpty: Bool { reach == 0 && holders.isEmpty }
 
     init(_ selectors: [any CSSSelector]) {
         for selector: any CSSSelector in selectors {
@@ -16,10 +18,13 @@ struct SiblingRules {
         var moved: Set<Int> = []
         var changed: Set<Int> = []
         var parents: Set<Int> = []
+        var affected: [NodeID] = []
         for index: Int in before.nodes.indices {
-            guard let old: StyleNode = before.nodes[index], let new: StyleNode = after.nodes[index], new.content.tag != nil,
-                let parent: Int = new.identity.parent, parent == old.identity.parent
-            else { continue }
+            guard let old: StyleNode = before.nodes[index], let new: StyleNode = after.nodes[index], new.content.tag != nil else { continue }
+            if old.state.satisfiedHas != new.state.satisfiedHas, holders.contains(where: { $0.matches(before, index) != $0.matches(after, index) }) {
+                affected.append(new.identity.id)
+            }
+            guard let parent: Int = new.identity.parent, parent == old.identity.parent else { continue }
             if old.previousElement != new.previousElement {
                 moved.insert(index)
                 parents.insert(parent)
@@ -31,7 +36,6 @@ struct SiblingRules {
             }
         }
 
-        var affected: [NodeID] = []
         for parent: Int in parents {
             var remaining: Int = 0
             for child: Int in after.children(of: parent) where after.node(child).content.tag != nil {
@@ -53,6 +57,7 @@ struct SiblingRules {
         case let complex as ComplexSelector:
             inner = complex.selectors
             anchors += complex.siblings
+            holders += complex.ancestors.filter({ !$0.hasSelectors.isEmpty })
             distance = complex.combinators.contains(.laterSibling) ? .max : complex.combinators.count(where: { $0 == .nextSibling })
         case let sequence as SelectorSequence: inner = sequence.selectors
         case let list as IsSelector: inner = list.alternatives

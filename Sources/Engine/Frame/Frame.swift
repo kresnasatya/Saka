@@ -1206,7 +1206,7 @@ class Frame {
                 state.document.sheets.index.list.sorted = CascadeOrder.sorted(state.document.sheets.rules)
                 state.document.sheets.index.list.index = RuleIndex(rules: state.document.sheets.index.list.sorted)
                 state.document.sheets.index.shadows.buildIndexes(from: state.document.sheets.index.list.sorted)
-                state.document.sheets.index.siblings = SiblingRules(allStyleRules.map({ $0.1 }))
+                state.document.sheets.index.relations = RelationRules(allStyleRules.map({ $0.1 }))
                 state.document.sheets.index.media.queries = Set(allStyleRules.compactMap({ $0.0 }))
                 state.document.sheets.index.list.indexedRevision = state.document.sheets.index.list.rulesRevision
                 profiler.count("style.rules", by: state.document.sheets.index.list.sorted.count)
@@ -1220,9 +1220,9 @@ class Frame {
             }
             browser?.measure.stop("BrowserTab.style.has")
 
-            browser?.measure.start("BrowserTab.style.siblings")
-            markAffectedSiblings()
-            browser?.measure.stop("BrowserTab.style.siblings")
+            browser?.measure.start("BrowserTab.style.relations")
+            markRelatedNodes()
+            browser?.measure.stop("BrowserTab.style.relations")
 
             browser?.measure.start("BrowserTab.style.apply")
             let media: MediaFeatures = currentMedia()
@@ -1850,7 +1850,7 @@ class Frame {
         profiler.count("dom.nodes.freed", by: freed.count)
         box.tree.forgetInputs(of: freed)
         styleSnapshotCache = nil
-        if !state.document.sheets.index.siblings.isEmpty { _ = cachedStyleSnapshot() }
+        if !state.document.sheets.index.relations.isEmpty { _ = cachedStyleSnapshot() }
         transformedNodes = transformedNodes.filter({ dom.contains($0) })
         state.document.resources.images.lazy.removeAll(where: { !dom.contains($0) })
     }
@@ -2687,12 +2687,12 @@ class Frame {
         return flipped
     }
 
-    private func markAffectedSiblings() {
-        let rules: SiblingRules = state.document.sheets.index.siblings
+    private func markRelatedNodes() {
+        let rules: RelationRules = state.document.sheets.index.relations
         guard !rules.isEmpty, let before: StyleSnapshot = styleSnapshotCache, before.revision != dom.revision else { return }
         let affected: [NodeID] = rules.affected(from: before, to: cachedStyleSnapshot())
         for id: NodeID in affected { StyleInvalidation.markSubtreeAndAncestors(dom.ref(id)) }
-        profiler.count("style.siblings.affected", by: affected.count)
+        profiler.count("style.relations.affected", by: affected.count)
     }
 
     private func cachedStyleSnapshot() -> StyleSnapshot {

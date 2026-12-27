@@ -277,7 +277,7 @@ pay ~1.5 ms. The `jsc.*` values are inside `load.jsInit`, not additional to it.
 | `style.dirtyDescendants` | count | gate entries reached through an ancestor flag |
 | `style.elements` | count | applied nodes that are elements (vs text nodes) |
 | `style.rules` | count | sorted rules |
-| `style.siblings.affected` | count | nodes marked for restyle because an element before them changed (`+` and `~` rules) |
+| `style.relations.affected` | count | nodes marked for restyle because an element before them (`+` and `~` rules) or what an element around them holds (`:has` rules) changed |
 | `style.candidates` | count | rules that passed the selector pre-filter |
 | `style.universalCandidates` | count | universal-rule candidates |
 | `style.descendantCandidates`, `style.descendantTrue` | count | descendant matching work |
