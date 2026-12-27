@@ -29,6 +29,7 @@ extension LayoutTree {
         let root: LayoutID = rootID
         profiler.measure("layout.dependencies.consumeStyleChanges", {
             consumeStyleChanges()
+            refreshContainingBlocks()
         })
         defer {
             clearStyleChanges()
@@ -65,6 +66,7 @@ extension LayoutTree {
 
             profiler.measure("layout.document.child", {
                 layout(child)
+                layoutAbsoluteBoxes(in: root)
             })
 
             markUsed(.height, at: root)

@@ -129,6 +129,14 @@ struct LayoutInputs {
         return layout.display != .none && layout.position.kind == .absolute
     }
 
+    // CSS 2.1 §9.3.2: a box is positioned when its position is not "static".
+    func isPositioned(_ id: NodeID) -> Bool {
+        switch style(id).layout.position.kind {
+        case .relative, .absolute, .fixed, .sticky: return true
+        case .staticFlow, .other: return false
+        }
+    }
+
     // CSS 2.1 §9.3: floats and absolutely positioned boxes are out of the flow.
     func isOutOfFlow(_ id: NodeID) -> Bool {
         return isFloat(id) || isAbsolute(id)

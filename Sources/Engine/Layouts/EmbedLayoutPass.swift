@@ -385,7 +385,13 @@ extension LayoutTree {
     /// the block that owns the line, not the line, which floats may shorten.
     private func embedContainingWidth(_ id: LayoutID) -> CGFloat {
         guard let line: LayoutID = parentID(of: id) else { return 0 }
-        return width(embedContainer(in: parentID(of: line) ?? line))
+        return containingWidth(inside: parentID(of: line) ?? line)
+    }
+
+    func containingWidth(inside block: LayoutID) -> CGFloat {
+        guard holdsReplacedElement(block), isOutOfFlow(block) else { return width(embedContainer(in: block)) }
+        let box: Rect = containingBox(of: block)
+        return box.right - box.left
     }
 
     func embedContainer(in block: LayoutID) -> LayoutID {
@@ -443,7 +449,7 @@ extension LayoutTree {
         let edges: EdgeInsets = style.box.paddingAndBorder.scaled(by: lineZoom)
         let font: BrowserFont = fontFor(node.ref.id, zoom: embedZoom)
         let metrics: EmbedMetrics = EmbedMetrics(node)
-        let containingWidth: CGFloat = width(embedContainer(in: block))
+        let containingWidth: CGFloat = containingWidth(inside: block)
         switch node.tag {
         case "img":
             let size: Size = ReplacedSizing(

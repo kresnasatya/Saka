@@ -77,10 +77,13 @@ struct BlockLevelReplacedTests {
         #expect(page.tree.height(run) == page.tree.height(line))
     }
 
-    @Test(arguments: ["display: block", "float: left", "position: absolute"])
-    func aPercentageIsTakenOnce(css: String) throws {
+    // CSS 2.1 §10.1: the percentage of an absolutely positioned box is of the nearest positioned box, or of the page.
+    @Test(arguments: [
+        ("display: block", 300), ("float: left", 300), ("position: absolute", 400), ("position: absolute; } #d { position: relative;", 300),
+    ] as [(String, CGFloat)])
+    func aPercentageIsTakenOnce(css: String, width: CGFloat) throws {
         for html: String in [#"<img id="x" width="50%" height="40">"#, #"<input id="x" style="width: 50%">"#] {
-            #expect(try size(page(html, css)).width == 300, "\(html)")
+            #expect(try size(page(html, css)).width == width, "\(html)")
         }
     }
 

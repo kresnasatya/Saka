@@ -76,9 +76,11 @@ enum LayoutInputTable {
                 .style(dom, .borderStyle),
                 .style(dom, .position),
                 .style(dom, .left),
+                .style(dom, .right),
                 .style(dom, .float),
             ]
             if let parent { keys.insert(.layout(parent, .x), at: 0) }
+            keys += tree.containingBoxKeys(of: id, along: [.x, .width])
             if tree.blockFloating(id).side == .right {
                 keys += [
                     .style(dom, .paddingRight),
@@ -101,6 +103,7 @@ enum LayoutInputTable {
                 .style(dom, .clear),
             ]
             if let parent { keys.insert(.layout(parent, .y), at: 0) }
+            keys += tree.containingBoxKeys(of: id, along: [.y, .height])
             let isGridItem: Bool = parent.map({ tree.isGridContainer($0) }) ?? false
             var sibling: LayoutID? = isGridItem ? nil : tree.previousID(of: id)
             while let skipped: LayoutID = sibling, tree.isOutOfFlow(skipped) {
@@ -133,8 +136,11 @@ enum LayoutInputTable {
                 .style(dom, .boxSizing),
                 .style(dom, .display),
                 .style(dom, .position),
+                .style(dom, .left),
+                .style(dom, .right),
             ]
             if let parent { keys.insert(.layout(parent, .width), at: 0) }
+            keys += tree.containingBoxKeys(of: id, along: [.x, .width])
             return keys
         case .inlineContent:
             return blockContentInputs(id, in: tree)

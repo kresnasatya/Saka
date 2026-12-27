@@ -77,9 +77,12 @@ extension LayoutTree {
 
     // CSS Grid 1 §9.2: a box out of the flow is not an item and starts at the content edge of the grid.
     private mutating func nextOutOfFlowBox(_ grid: inout OpenGrid, _ boxes: [LayoutID]) -> LayoutID? {
-        guard let index: Int = grid.popIndex(below: boxes.count) else { return nil }
-        setGridCell(nil, for: boxes[index])
-        return boxes[index]
+        while let index: Int = grid.popIndex(below: boxes.count) {
+            setGridCell(nil, for: boxes[index])
+            guard isOutOfFlow(boxes[index]) else { return boxes[index] }
+            noteAbsoluteBox(boxes[index])
+        }
+        return nil
     }
 
     private func isGridItem(_ id: LayoutID) -> Bool {

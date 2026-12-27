@@ -226,6 +226,7 @@ struct LayoutTree: @unchecked Sendable {
         }
         if !dropped.isEmpty {
             markReadersOfDroppedFloats(dropped, parent: id)
+            forgetAbsoluteBoxes(inside: dropped)
         }
     }
 

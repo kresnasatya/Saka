@@ -21,10 +21,7 @@ struct BlockStyle {
             ),
             margin: style.box.spacing.margin
         )
-        let insets: Insets = style.layout.position.wasInline ? .auto : style.layout.position.insets
         self.flags = BlockStyleFlags(
-            left: insets.left?.fixed,
-            top: insets.top?.fixed,
             overflowScroll: style.layout.overflow == .scroll,
             directionRTL: style.text.direction == .rtl
         )
@@ -42,8 +39,6 @@ struct BlockBoxStyle {
 // MARK: - BlockStyleFlags
 
 struct BlockStyleFlags {
-    let left: CGFloat?
-    let top: CGFloat?
     let overflowScroll: Bool
     let directionRTL: Bool
 }

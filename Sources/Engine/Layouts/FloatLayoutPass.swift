@@ -102,7 +102,10 @@ extension LayoutTree {
         let box: FloatBox? = side == .none ? nil : FloatBox(side: side, rect: marginBox(id))
         guard old != box else { return }
         self[document: rootID].floats.boxes[id] = box
-        markMoved(floatReaders(where: { reader in precedes(id, reader) }))
+        let layer: LayoutID? = absoluteLayer(around: id)
+        markMoved(floatReaders(where: { reader in
+            precedes(id, reader) && absoluteLayer(around: reader) == layer
+        }))
         if let box {
             markBlocksBeside(box, after: id)
         }
@@ -113,9 +116,25 @@ extension LayoutTree {
         guard !floats.isEmpty else { return }
         let droppedSet: Set<LayoutID> = Set(dropped)
         guard floats.contains(where: { isInside($0, droppedSet) }) else { return }
+        let layer: LayoutID? = isOutOfFlow(parent) ? parent : absoluteLayer(around: parent)
         markMoved(floatReaders(where: { reader in
-            reader != parent && (precedes(parent, reader) || isInside(reader, [parent]))
+            guard reader != parent else { return false }
+            return isInside(reader, [parent]) || (precedes(parent, reader) && absoluteLayer(around: reader) == layer)
         }))
+    }
+
+    // CSS 2.1 §9.4.1: a box that becomes or stops being absolutely positioned changes which
+    // floats the blocks inside it and after it are beside.
+    mutating func restartFloats(around box: LayoutID) {
+        let floats: Dictionary<LayoutID, FloatBox>.Keys = self[document: rootID].floats.boxes.keys
+        guard !floats.isEmpty else { return }
+        let inner: [LayoutID] = floats.filter({ $0 != box && isInside($0, [box]) })
+        let layer: LayoutID? = absoluteLayer(around: box)
+        let readers: [LayoutID] = floatReaders(where: { reader in
+            isInside(reader, [box]) || (precedes(box, reader) && absoluteLayer(around: reader) == layer)
+        })
+        for float: LayoutID in inner { self[document: rootID].floats.boxes[float] = nil }
+        markMoved(inner + readers)
     }
 
     mutating func pruneFloatRegistry() {
@@ -154,6 +173,16 @@ extension LayoutTree {
 
     // MARK: - Helpers
 
+    private func absoluteLayer(around id: LayoutID) -> LayoutID? {
+        guard !self[document: rootID].absolutes.isEmpty else { return nil }
+        var current: LayoutID? = parentID(of: id)
+        while let node: LayoutID = current {
+            if isOutOfFlow(node) { return node }
+            current = parentID(of: node)
+        }
+        return nil
+    }
+
     private func floatReaders(where include: (LayoutID) -> Bool) -> [LayoutID] {
         let registry: FloatRegistry = self[document: rootID].floats
         var readers: [LayoutID] = registry.positioned.filter({ contains($0) && include($0) })
@@ -169,7 +198,7 @@ extension LayoutTree {
         }
     }
 
-    private func isInside(_ id: LayoutID, _ nodes: Set<LayoutID>) -> Bool {
+    func isInside(_ id: LayoutID, _ nodes: Set<LayoutID>) -> Bool {
         var current: LayoutID? = id
         while let node: LayoutID = current {
             if nodes.contains(node) { return true }

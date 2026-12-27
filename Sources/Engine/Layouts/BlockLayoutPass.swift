@@ -256,8 +256,9 @@ extension LayoutTree {
             if isGrid {
                 inputs += Self.gridItemProperties.map({ .style(domID(of: child), $0) })
             }
-            inputs.append(.layout(child, .height))
             inputs.append(.style(domID(of: child), .position))
+            if isOutOfFlow(child) { continue }
+            inputs.append(.layout(child, .height))
             inputs.append(.style(domID(of: child), .marginTop))
             inputs.append(.style(domID(of: child), .marginBottom))
             if isBlock(child) {
@@ -332,9 +333,25 @@ extension LayoutTree {
     mutating func layoutBlock(_ id: LayoutID) {
         var open: OpenBlocks = OpenBlocks()
         enterBlock(id, in: &open)
+        layoutOpenBlocks(&open)
+    }
+
+    mutating func layoutAbsoluteBoxes(in container: LayoutID) {
+        var open: OpenBlocks = OpenBlocks()
+        openAbsoluteBoxes(in: container, &open)
+        layoutOpenBlocks(&open)
+    }
+
+    private func openAbsoluteBoxes(in container: LayoutID, _ open: inout OpenBlocks) {
+        let boxes: [LayoutID] = self[document: rootID].absolutes.boxes(in: container)
+        guard !boxes.isEmpty else { return }
+        open.absolutes.append(OpenAbsolutes(container: container, depth: open.depth, boxes: boxes))
+    }
+
+    mutating private func layoutOpenBlocks(_ open: inout OpenBlocks) {
         while !open.isEmpty {
             guard let child: LayoutID = nextChild(in: &open) else {
-                leaveLastBlock(in: &open)
+                if !open.blocks.isEmpty { leaveLastBlock(in: &open) }
                 continue
             }
             if isBlock(child) {
@@ -346,17 +363,34 @@ extension LayoutTree {
     }
 
     mutating private func nextChild(in open: inout OpenBlocks) -> LayoutID? {
+        while open.lastIsPlacingAbsolutes {
+            if let box: LayoutID = open.absolutes[open.absolutes.count - 1].popNext() { return box }
+            finishAbsoluteBoxes(open.absolutes.removeLast())
+        }
         if open.lastIsPlacingLines {
             if let float: LayoutID = nextInlineFloat(&open.lines[open.lines.count - 1]) { return float }
             leaveLines(in: &open)
         }
-        guard open.lastIsGrid else { return open.blocks[open.blocks.count - 1].popNext() }
+        guard !open.blocks.isEmpty else { return nil }
+        guard open.lastIsGrid else { return nextFlowChild(&open.blocks[open.blocks.count - 1]) }
         return nextGridItem(&open.grids[open.grids.count - 1])
+    }
+
+    // CSS 2.1 §10.6.4: the height of the containing block comes first, so Saka lays an absolutely
+    // positioned box out once its containing block is finished.
+    mutating private func nextFlowChild(_ block: inout OpenBlock) -> LayoutID? {
+        while let child: LayoutID = block.popNext() {
+            guard isOutOfFlow(child) else { return child }
+            noteAbsoluteBox(child)
+        }
+        return nil
     }
 
     mutating private func leaveLastBlock(in open: inout OpenBlocks) {
         let gridHeight: CGFloat? = open.lastIsGrid ? open.grids.removeLast().contentHeight : nil
-        leaveBlock(open.blocks.removeLast(), gridHeight: gridHeight)
+        let block: OpenBlock = open.blocks.removeLast()
+        leaveBlock(block, gridHeight: gridHeight)
+        openAbsoluteBoxes(in: block.id, &open)
     }
 
     private func pushBlock(_ id: LayoutID, in open: inout OpenBlocks) {
@@ -480,7 +514,7 @@ extension LayoutTree {
                 let shouldPlace: Bool
                 if !floats.isEmpty || hasOwnFloats {
                     let ownFloatsDirty: Bool = hasOwnFloats && childrenIDs(of: id).contains(where: { child in
-                        isBlock(child) && blockLayoutNeeded(child)
+                        isBlock(child) && !isOutOfFlow(child) && blockLayoutNeeded(child)
                     })
                     shouldPlace = inlineContentChanged || floatsChanged || frameMoved || resized
                         || ownFloatsDirty
@@ -589,8 +623,7 @@ extension LayoutTree {
 
     private func shrinksToFit(_ id: LayoutID, style: BlockStyle) -> Bool {
         guard style.box.size.width?.fixed == nil else { return false }
-        guard style.position == .absolute else { return blockFloating(id).side != .none }
-        return !hasExtraNodes(id) && inputs.style(domID(of: id)).layout.position.wasInline
+        return isOutOfFlow(id) || blockFloating(id).side != .none
     }
 
     func blockOutsideWidth(_ id: LayoutID, style: BlockStyle, zoom zoomValue: CGFloat) -> CGFloat {
@@ -608,24 +641,23 @@ extension LayoutTree {
             commitBlockFrame(gridItemFrame(id, style: style, cell: cell, zoom: zoomValue), for: id)
             return
         }
-        let isAbsolute: Bool = style.position == .absolute
+        if isOutOfFlow(id) {
+            notePositioned(id, false)
+            commitBlockFrame(absoluteFrame(id, style: style), for: id)
+            return
+        }
         let parent: LayoutID = parentID(of: id)!
 
-        let floating: LayoutStyle.Floating = isAbsolute ? .none : blockFloating(id)
-        let anchor: Point? = floating.side != .none || isAbsolute ? self[document: rootID].floats.anchors[id] : nil
-        let parentX: CGFloat = isAbsolute ? anchor?.x ?? x(parent) : x(parent)
+        let floating: LayoutStyle.Floating = blockFloating(id)
+        let anchor: Point? = floating.side != .none ? self[document: rootID].floats.anchors[id] : nil
+        let parentX: CGFloat = x(parent)
         let ownBorder: EdgeInsets = borderValues(id).scaled(by: zoomValue)
         let padLeft: CGFloat = !hasExtraNodes(id)
             ? style.box.padding.left * zoomValue
             : 0
         let marginLeft: CGFloat = !hasExtraNodes(id) ? style.box.margin.left * zoomValue : 0
         let marginRight: CGFloat = !hasExtraNodes(id) ? style.box.margin.right * zoomValue : 0
-        var frameX: CGFloat
-        if isAbsolute, let l = style.flags.left {
-            frameX = l * zoomValue + marginLeft + padLeft + ownBorder.left
-        } else {
-            frameX = parentX + marginLeft + padLeft + ownBorder.left
-        }
+        var frameX: CGFloat = parentX + marginLeft + padLeft + ownBorder.left
 
         let padHorizontal: CGFloat = !hasExtraNodes(id)
             ? (style.box.padding.left + style.box.padding.right) * zoomValue
@@ -638,73 +670,47 @@ extension LayoutTree {
             frameWidth -= liIndent
         }
 
-        var frameY: CGFloat
         var besideFloats: Bool = false
-        if isAbsolute, let t = style.flags.top {
-            let padTop: CGFloat = !hasExtraNodes(id)
-                ? style.box.padding.left * zoomValue
-                : 0
-            frameY = t * zoomValue + padTop + ownBorder.top
-        } else {
-            let ownTop: CGFloat = style.box.margin.top * zoomValue
-            let padTop: CGFloat = style.box.padding.top * zoomValue
-            if isAbsolute, let anchor {
-                frameY = anchor.y + ownTop + ownBorder.top + padTop
-            } else if let previous: LayoutID = blockPrevious(id) {
-                let prevY: CGFloat = y(previous)
-                let prevHeight: CGFloat = height(previous)
-                let prevPadBottom: CGFloat = isBlock(previous)
-                    ? padding(previous, .paddingBottom)
-                    : 0
-                let prevBorderBottom: CGFloat = isBlock(previous)
-                    ? borderWidths(previous).bottom
-                    : 0
-                let prevMarginBottom: CGFloat = isBlock(previous)
-                    ? blockStyle(previous).box.margin.bottom
-                    : 0
-                frameY = prevY + prevHeight + prevPadBottom + prevBorderBottom
-                    + prevMarginBottom * zoomValue + ownTop + ownBorder.top + padTop
-            } else {
-                frameY = y(parent) + ownTop + ownBorder.top + padTop
-            }
-            if floating.side != .none {
-                let flowTop: CGFloat = frameY - ownTop - ownBorder.top - padTop
-                let marginBoxWidth: CGFloat = marginLeft + ownBorder.horizontal + padHorizontal
-                    + frameWidth + marginRight
-                let origin: Point = anchor ?? floatPlacer(for: id, top: flowTop).origin(
-                    side: floating.side,
-                    width: marginBoxWidth,
-                    top: flowTop,
-                    clear: floating.clear
-                )
-                frameX = origin.x + marginLeft + ownBorder.left + padLeft
-                frameY = origin.y + ownTop + ownBorder.top + padTop
-            } else if floating.clear != .none,
-                let bottom: CGFloat = floatBottom(before: id, clearing: floating.clear)
-            {
-                // CSS 2.1 §9.5.2: clearance puts the top border edge below the
-                // bottom outer edge of the cleared floats.
-                frameY = max(frameY, bottom + ownBorder.top + padTop)
-            }
-            if floating.side == .none, !isAbsolute, !hasExtraNodes(id), establishesFormattingContext(id) {
-                // CSS 2.1 §9.5: the border box of a block that starts its own formatting context
-                // must not overlap the margin box of earlier floats: it sits beside them when it
-                // fits, below them when it does not.
-                let marginTop: CGFloat = frameY - ownTop - ownBorder.top - padTop
-                let placer: FloatPlacer = floatPlacer(for: id, top: marginTop)
-                if !placer.earlier.isEmpty {
-                    besideFloats = true
-                    let outside: CGFloat = marginLeft + ownBorder.horizontal + padHorizontal + marginRight
-                    let isAutoWidth: Bool = style.box.size.width?.fixed == nil
-                    let needed: CGFloat = isAutoWidth
-                        ? intrinsicWidths(of: domView(id), zoom: zoomValue, available: frameWidth).minContent
-                        : frameWidth
-                    let room: FloatRoom = placer.room(top: marginTop, width: needed + outside)
-                    frameY += room.top - marginTop
-                    frameX = room.left + marginLeft + ownBorder.left + padLeft
-                    if isAutoWidth {
-                        frameWidth = max(0, room.right - room.left - outside)
-                    }
+        let ownTop: CGFloat = style.box.margin.top * zoomValue
+        let padTop: CGFloat = style.box.padding.top * zoomValue
+        let flowTop: CGFloat = blockPrevious(id).map({ flowBottom(of: $0, zoom: zoomValue) }) ?? y(parent)
+        var frameY: CGFloat = flowTop + ownTop + ownBorder.top + padTop
+        if floating.side != .none {
+            let marginBoxWidth: CGFloat = marginLeft + ownBorder.horizontal + padHorizontal
+                + frameWidth + marginRight
+            let origin: Point = anchor ?? floatPlacer(for: id, top: flowTop).origin(
+                side: floating.side,
+                width: marginBoxWidth,
+                top: flowTop,
+                clear: floating.clear
+            )
+            frameX = origin.x + marginLeft + ownBorder.left + padLeft
+            frameY = origin.y + ownTop + ownBorder.top + padTop
+        } else if floating.clear != .none,
+            let bottom: CGFloat = floatBottom(before: id, clearing: floating.clear)
+        {
+            // CSS 2.1 §9.5.2: clearance puts the top border edge below the
+            // bottom outer edge of the cleared floats.
+            frameY = max(frameY, bottom + ownBorder.top + padTop)
+        }
+        if floating.side == .none, !hasExtraNodes(id), establishesFormattingContext(id) {
+            // CSS 2.1 §9.5: the border box of a block that starts its own formatting context
+            // must not overlap the margin box of earlier floats: it sits beside them when it
+            // fits, below them when it does not.
+            let marginTop: CGFloat = frameY - ownTop - ownBorder.top - padTop
+            let placer: FloatPlacer = floatPlacer(for: id, top: marginTop)
+            if !placer.earlier.isEmpty {
+                besideFloats = true
+                let outside: CGFloat = marginLeft + ownBorder.horizontal + padHorizontal + marginRight
+                let isAutoWidth: Bool = style.box.size.width?.fixed == nil
+                let needed: CGFloat = isAutoWidth
+                    ? intrinsicWidths(of: domView(id), zoom: zoomValue, available: frameWidth).minContent
+                    : frameWidth
+                let room: FloatRoom = placer.room(top: marginTop, width: needed + outside)
+                frameY += room.top - marginTop
+                frameX = room.left + marginLeft + ownBorder.left + padLeft
+                if isAutoWidth {
+                    frameWidth = max(0, room.right - room.left - outside)
                 }
             }
         }
@@ -716,6 +722,13 @@ extension LayoutTree {
         }
 
         commitBlockFrame((zoom: zoomValue, x: frameX, y: frameY, width: frameWidth), for: id)
+    }
+
+    func flowBottom(of previous: LayoutID, zoom: CGFloat) -> CGFloat {
+        let bottom: CGFloat = y(previous) + height(previous)
+        guard isBlock(previous) else { return bottom }
+        let margin: CGFloat = domView(previous).style.computed.box.spacing.margin.bottom
+        return bottom + padding(previous, .paddingBottom) + borderWidths(previous).bottom + margin * zoom
     }
 
     private mutating func commitBlockFrame(
@@ -1146,10 +1159,8 @@ extension LayoutTree {
             wrapLines(of: id, around: float, in: &lines.placement)
         }
         while let index: Int = lines.popIndex(below: items.count) {
-            switch items[index] {
-            case .float(let element): return positionInlineFloat(id, element, index: index, in: &lines.placement)
-            case .absolute(let element): return anchorAbsoluteBox(id, element, index: index, in: &lines.placement)
-            default: break
+            if case .float(let element) = items[index] {
+                return positionInlineFloat(id, element, index: index, in: &lines.placement)
             }
             placeInlineItem(id, items[index], index: index, into: &lines.placement)
         }
@@ -1199,7 +1210,9 @@ extension LayoutTree {
             placeEmbed(id, element, index: index, into: &placement)
         case .boxEdge(let edge):
             placeBoxEdge(id, edge, into: &placement)
-        case .float, .absolute:
+        case .absolute(let element):
+            anchorAbsoluteBox(id, element, index: index, in: &placement)
+        case .float:
             break
         }
     }
@@ -1248,7 +1261,7 @@ extension LayoutTree {
         _ element: LayoutElementView,
         index: Int,
         in placement: inout InlinePlacement
-    ) -> LayoutID {
+    ) {
         let box: LayoutID = outOfFlowBlock(id, element, index: index, in: &placement)
         let origin: Point
         if inputs.style(element.id).layout.position.wasInline {
@@ -1259,7 +1272,6 @@ extension LayoutTree {
         self[document: rootID].floats.anchors[box] = origin
         markField(.x, at: box)
         markField(.y, at: box)
-        return box
     }
 
     mutating private func positionInlineFloat(
@@ -1898,7 +1910,7 @@ extension LayoutTree {
 
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: width(embedContainer(in: id)), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingWidth(inside: id), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -1925,7 +1937,7 @@ extension LayoutTree {
     ) {
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: width(embedContainer(in: id)), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingWidth(inside: id), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -1956,7 +1968,7 @@ extension LayoutTree {
     ) {
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: width(embedContainer(in: id)), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingWidth(inside: id), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -1987,7 +1999,7 @@ extension LayoutTree {
     ) {
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: width(embedContainer(in: id)), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingWidth(inside: id), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -2018,7 +2030,7 @@ extension LayoutTree {
     ) {
         let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: width(embedContainer(in: id)), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingWidth(inside: id), zoom: zoom)
         placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
