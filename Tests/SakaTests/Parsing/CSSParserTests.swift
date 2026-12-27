@@ -50,7 +50,7 @@ struct CSSParserTests {
         let rules = CSSParser(css).parse().rules
         #expect(rules.count == 1)
         let (_, selector, declarations) = rules[0]
-        #expect(selector is DescendantSelector)
+        #expect(selector is ComplexSelector)
         #expect(declarations["color"] == "blue")
     }
 
@@ -118,12 +118,12 @@ struct CSSParserTests {
         #expect(!matches(selector, dom.ref(textNode)))
     }
 
-    // MARK: - DescendantSelector
+    // MARK: - ComplexSelector
 
     @Test func descendantSelectorPriority() {
         let ancestor = TagSelector(tag: "div")
         let descendant = TagSelector(tag: "p")
-        let selector = DescendantSelector(selectors: [ancestor, descendant])
+        let selector = ComplexSelector(selectors: [ancestor, descendant], combinators: [.descendant])
         #expect(selector.priority == 2)
     }
 
@@ -133,10 +133,10 @@ struct CSSParserTests {
         let p: NodeID = dom.createElement(tag: "p", attributes: [:])
         dom.append(p, to: div)
 
-        let selector = DescendantSelector(selectors:[
+        let selector = ComplexSelector(selectors:[
             TagSelector(tag: "div"),
             TagSelector(tag: "p")
-        ])
+        ], combinators: [.descendant])
 
         #expect(matches(selector, dom.ref(p)))
     }
@@ -147,10 +147,10 @@ struct CSSParserTests {
         let p: NodeID = dom.createElement(tag: "p", attributes: [:])
         dom.append(p, to: span)
 
-        let selector = DescendantSelector(selectors: [
+        let selector = ComplexSelector(selectors: [
             TagSelector(tag: "div"),
             TagSelector(tag: "p")
-        ])
+        ], combinators: [.descendant])
 
         #expect(!matches(selector, dom.ref(p)))
     }

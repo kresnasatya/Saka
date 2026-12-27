@@ -1,5 +1,5 @@
 func isDescendantRule(_ selector: any CSSSelector) -> Bool {
-    if selector is DescendantSelector { return true }
+    if selector is ComplexSelector { return true }
     if let wrapped = selector as? OriginSelector {
         return isDescendantRule(wrapped.base)
     }
@@ -28,7 +28,7 @@ func fillHas(_ snapshot: inout StyleSnapshot, selectors: [HasSelector]) {
         for selector in selectors {
             for child in snapshot.children(of: index) {
                 let matched: Bool = selector.inner.matches(snapshot, child)
-                    || snapshot.node(child).state.satisfiedHas.contains(selector.id)
+                    || (selector.combinator == .descendant && snapshot.node(child).state.satisfiedHas.contains(selector.id))
                 if matched {
                     snapshot.nodes[index]?.state.satisfiedHas.insert(selector.id)
                     break

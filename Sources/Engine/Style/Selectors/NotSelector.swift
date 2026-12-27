@@ -25,8 +25,8 @@ struct NotSelector: CSSSelector {
             return PseudoclassSelector.supported.contains(pseudoclass.pseudoclass) && isUnderstood(pseudoclass.base)
         case let sequence as SelectorSequence:
             return sequence.selectors.allSatisfy(isUnderstood)
-        case let descendant as DescendantSelector:
-            return descendant.selectors.allSatisfy(isUnderstood)
+        case let complex as ComplexSelector:
+            return complex.selectors.allSatisfy(isUnderstood)
         case let list as IsSelector:
             return list.alternatives.allSatisfy(isUnderstood)
         case let has as HasSelector:

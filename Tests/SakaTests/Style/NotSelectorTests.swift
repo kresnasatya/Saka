@@ -83,7 +83,7 @@ struct NotSelectorTests {
     // MARK: - Unsupported and malformed
 
     @Test(arguments: [
-        ":not(:last-child)", ":not(:nth-child(2))", ":not(::before)", ":not(div > p)", ":not()", ":not(", ":not(.a,)", ":not(,.a)",
+        ":not(:last-child)", ":not(:nth-child(2))", ":not(::before)", ":not(div >)", ":not(> p)", ":not()", ":not(", ":not(.a,)", ":not(,.a)",
         ":not(.a, :nope)", ":not(:is(:nope))", ":not(:not(:nope))", ":not(.a :nope)", ":not(.a:nope)", ":not(:has(:nope))",
         #":not([a="b" i])"#, ":not",
     ])

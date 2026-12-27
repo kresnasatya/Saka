@@ -64,8 +64,8 @@ struct RuleIndex {
 }
 
 private func ancestorRequirements(_ selector: any CSSSelector) -> Set<SelectorKey> {
-    if let descendant = selector as? DescendantSelector {
-        return descendant.selectors.dropLast().reduce(into: []) {
+    if let complex = selector as? ComplexSelector {
+        return complex.selectors.dropLast().reduce(into: []) {
             $0.formUnion(necessaryKeys($1))
         }
     }
@@ -89,8 +89,8 @@ private func necessaryKeys(_ selector: any CSSSelector) -> Set<SelectorKey> {
 }
 
 private func selectorHoversAncestor(_ selector: any CSSSelector) -> Bool {
-    if let descendant = selector as? DescendantSelector {
-        return descendant.selectors.dropLast().contains(where: selectorContainsHover)
+    if let complex = selector as? ComplexSelector {
+        return complex.selectors.dropLast().contains(where: selectorContainsHover)
     }
     if let wrapped = selector as? OriginSelector {
         return selectorHoversAncestor(wrapped.base)
@@ -107,8 +107,8 @@ private func selectorContainsHover(_ selector: any CSSSelector) -> Bool {
         return pseudo.pseudoclass == "hover" || selectorContainsHover(pseudo.base)
     case let sequence as SelectorSequence:
         return sequence.selectors.contains(where: selectorContainsHover)
-    case let descendant as DescendantSelector:
-        return descendant.selectors.contains(where: selectorContainsHover)
+    case let complex as ComplexSelector:
+        return complex.selectors.contains(where: selectorContainsHover)
     case let wrapped as OriginSelector:
         return selectorContainsHover(wrapped.base)
     case let has as HasSelector:

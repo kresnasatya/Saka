@@ -489,10 +489,13 @@ class CSSParser {
             if keyword == "has" {
                 guard (try? literal("(")) != nil else { break }
                 skipWhitespace()
+                let combinator: Combinator = (try? literal(">")) != nil ? .child : .descendant
+                skipWhitespace()
                 let inner: any CSSSelector = selector()
                 skipWhitespace()
                 _ = try? literal(")")
-                parts.append(HasSelector(inner: inner))
+                if combinator == .child && inner is ComplexSelector { return TagSelector(tag: "") }
+                parts.append(HasSelector(inner: inner, combinator: combinator))
             } else if keyword == "is" || keyword == "where" {
                 guard (try? literal("(")) != nil else { return TagSelector(tag: "") }
                 skipWhitespace()
@@ -537,14 +540,23 @@ class CSSParser {
         }
 
         var parts: [any CSSSelector] = [first]
+        var combinators: [Combinator] = []
         skipWhitespace()
         while i < chars.count && chars[i] != "{" && chars[i] != ")" {
-            guard let compound = parseCompoundSelector() else { break }
+            let start: Int = i
+            let combinator: Combinator = (try? literal(">")) != nil ? .child : .descendant
+            skipWhitespace()
+            guard let compound = parseCompoundSelector() else {
+                i = start
+                if combinator == .child { return TagSelector(tag: "") }
+                break
+            }
             parts.append(compound)
+            combinators.append(combinator)
             skipWhitespace()
         }
 
-        return parts.count == 1 ? parts[0] : DescendantSelector(selectors: parts)
+        return parts.count == 1 ? parts[0] : ComplexSelector(selectors: parts, combinators: combinators)
     }
 
     func selectorList() throws -> [any CSSSelector] {
