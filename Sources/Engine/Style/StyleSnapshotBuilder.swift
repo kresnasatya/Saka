@@ -17,7 +17,9 @@ enum StyleSnapshotBuilder {
             nodes[index] = makeNode(id, dom: dom, indexByID: indexByID)
         }
         let root: Int = indexByID[dom.root] ?? 0
-        return StyleSnapshot(nodes: nodes, indexByID: indexByID, root: root, revision: dom.revision)
+        var snapshot: StyleSnapshot = StyleSnapshot(nodes: nodes, indexByID: indexByID, root: root, revision: dom.revision)
+        for index: Int in nodes.indices where nodes[index] != nil { snapshot.linkChildren(of: index) }
+        return snapshot
     }
 
     static func update(_ snapshot: inout StyleSnapshot, dom: DOMTree) {
@@ -27,17 +29,21 @@ enum StyleSnapshotBuilder {
             snapshot.indexByID[NodeID(raw: UInt32(raw))] = snapshot.nodes.count
             snapshot.nodes.append(nil)
         }
-        var updated: Int = 0
+        var updated: [Int] = []
         for raw in 0..<dom.nodeCount {
             let id: NodeID = NodeID(raw: UInt32(raw))
             guard dom.changeRevision(of: id) > baseline,
                 let index: Int = snapshot.indexByID[id]
             else { continue }
-            snapshot.nodes[index] = makeNode(id, dom: dom, indexByID: snapshot.indexByID)
-            updated += 1
+            let old: StyleNode? = snapshot.nodes[index]
+            var new: StyleNode? = makeNode(id, dom: dom, indexByID: snapshot.indexByID)
+            if let parent: Int = new?.identity.parent, parent == old?.identity.parent { new?.previousElement = old?.previousElement }
+            snapshot.nodes[index] = new
+            updated.append(index)
         }
-        if updated > 0 {
-            profiler.count("style.snapshot.nodes.updated", by: updated)
+        for index: Int in updated where snapshot.nodes[index] != nil { snapshot.linkChildren(of: index) }
+        if !updated.isEmpty {
+            profiler.count("style.snapshot.nodes.updated", by: updated.count)
         }
         snapshot.revision = dom.revision
     }

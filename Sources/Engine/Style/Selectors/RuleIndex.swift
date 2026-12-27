@@ -65,7 +65,7 @@ struct RuleIndex {
 
 private func ancestorRequirements(_ selector: any CSSSelector) -> Set<SelectorKey> {
     if let complex = selector as? ComplexSelector {
-        return complex.selectors.dropLast().reduce(into: []) {
+        return complex.ancestors.reduce(into: []) {
             $0.formUnion(necessaryKeys($1))
         }
     }
@@ -90,7 +90,7 @@ private func necessaryKeys(_ selector: any CSSSelector) -> Set<SelectorKey> {
 
 private func selectorHoversAncestor(_ selector: any CSSSelector) -> Bool {
     if let complex = selector as? ComplexSelector {
-        return complex.selectors.dropLast().contains(where: selectorContainsHover)
+        return complex.ancestors.contains(where: selectorContainsHover)
     }
     if let wrapped = selector as? OriginSelector {
         return selectorHoversAncestor(wrapped.base)

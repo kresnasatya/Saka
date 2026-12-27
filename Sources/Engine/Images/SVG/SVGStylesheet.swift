@@ -33,11 +33,14 @@ struct SVGStylesheet {
     }
 
     private static func snapshot(of elements: [SVGDocument.Element]) -> StyleSnapshot {
+        var previous: [Int?: Int] = [:]
         let nodes: [StyleNode?] = elements.enumerated().map({ (index: Int, element: SVGDocument.Element) -> StyleNode? in
-            StyleNode(
+            defer { previous[element.parent] = index }
+            return StyleNode(
                 identity: StyleIdentity(id: NodeID(raw: UInt32(truncatingIfNeeded: index)), parent: element.parent, children: []),
                 content: StyleContent(tag: element.name.lowercased(), attributes: element.attributes, text: nil),
-                state: StyleState(isFocused: false, isFocusVisible: false, isHovered: false, satisfiedHas: [])
+                state: StyleState(isFocused: false, isFocusVisible: false, isHovered: false, satisfiedHas: []),
+                previousElement: previous[element.parent]
             )
         })
         return StyleSnapshot(nodes: nodes, indexByID: [:], root: 0, revision: 0)

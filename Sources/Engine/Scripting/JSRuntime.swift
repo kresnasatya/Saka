@@ -286,10 +286,12 @@ class JSRuntime: @unchecked Sendable {
     }
 
     @MainActor
-    private func handles(matching selectorText: String, in nodes: some Collection<DOMRef>) -> [Int] {
+    private func handles(matching selectorText: String, in nodes: some Collection<DOMRef>, scope: NodeID) -> [Int] {
         guard let dom: DOMTree = nodes.first?.dom else { return [] }
         let list: [any CSSSelector] = (try? CSSParser(selectorText).selectorList()) ?? []
-        let snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: dom)
+        var snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: dom)
+        let start: NodeID? = dom.isDocument(scope) ? dom.children(of: scope).first(where: { dom.isElement($0) }) : scope
+        snapshot.root = start.flatMap({ snapshot.index(of: $0) }) ?? snapshot.root
         return nodes.compactMap({ (node: DOMRef) -> Int? in
             guard let index: Int = snapshot.index(of: node.id), list.contains(where: { $0.matches(snapshot, index) }) else { return nil }
             return getHandle(node)
@@ -323,7 +325,7 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_querySelectorAll", {
             [weak self] (selectorText: String) -> [Int] in
             guard let self, let frame = self.frame else { return [] }
-            return MainActor.assumeIsolated({ self.handles(matching: selectorText, in: treeToList(frame.nodes)) })
+            return MainActor.assumeIsolated({ self.handles(matching: selectorText, in: treeToList(frame.nodes), scope: frame.dom.root) })
         })
 
         engine.define("_querySelectorAllInside", {
@@ -332,7 +334,7 @@ class JSRuntime: @unchecked Sendable {
                 let id = self.nodeID(handle)
             else { return [] }
             return MainActor.assumeIsolated({
-                self.handles(matching: selectorText, in: treeToList(frame.dom.ref(id)).dropFirst())
+                self.handles(matching: selectorText, in: treeToList(frame.dom.ref(id)).dropFirst(), scope: id)
             })
         })
 
@@ -1021,7 +1023,7 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({
                 let node: DOMRef = frame.dom.ref(id)
                 let chain: [DOMRef] = climbs ? Array(sequence(first: node, next: { $0.parent })) : [node]
-                return self.handles(matching: selector, in: chain).first ?? -1
+                return self.handles(matching: selector, in: chain, scope: id).first ?? -1
             })
         })
         engine.define("_cloneNode", {

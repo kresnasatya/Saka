@@ -47,6 +47,10 @@ struct StyleSnapshotCacheTests {
         let added: NodeID = dom.createElement(tag: "span", attributes: ["title": "new"])
         dom.append(added, to: firstParagraph)
         dom.append(dom.createText("tail"), to: added)
+        dom.insert(dom.createElement(tag: "i", attributes: [:]), before: firstParagraph, in: box)
+        dom.insert(dom.createText("gap"), before: firstParagraph, in: box)
+        let last: NodeID = try #require(dom.children(of: box).last)
+        dom.insert(last, before: firstText, in: firstParagraph)
         StyleSnapshotBuilder.update(&snapshot, dom: dom)
 
         let fresh: StyleSnapshot = StyleSnapshotBuilder.build(dom: dom)
@@ -59,6 +63,7 @@ struct StyleSnapshotCacheTests {
             #expect(actual.content.text == expected.content.text, "node \(index)")
             #expect(actual.identity.parent == expected.identity.parent, "node \(index)")
             #expect(actual.identity.children == expected.identity.children, "node \(index)")
+            #expect(actual.previousElement == expected.previousElement, "node \(index)")
             #expect(actual.state.isHovered == expected.state.isHovered, "node \(index)")
             #expect(actual.state.satisfiedHas == expected.state.satisfiedHas, "node \(index)")
         }

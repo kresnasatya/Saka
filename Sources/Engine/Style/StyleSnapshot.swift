@@ -23,6 +23,10 @@ struct StyleSnapshot {
         return node(index).identity.parent
     }
 
+    func previousElement(of index: Int) -> Int? {
+        return node(index).previousElement
+    }
+
     func children(of index: Int) -> [Int] {
         return node(index).identity.children
     }
@@ -30,6 +34,14 @@ struct StyleSnapshot {
     func host(of index: Int) -> Int? {
         let node: StyleNode = node(index)
         return node.content.tag == nil ? node.identity.border : nil
+    }
+
+    mutating func linkChildren(of index: Int) {
+        var previous: Int? = nil
+        for child: Int in children(of: index) {
+            nodes[child]?.previousElement = previous
+            if nodes[child]?.content.tag != nil { previous = child }
+        }
     }
 
     func preorder(from index: Int, into order: inout [Int]) {
@@ -50,6 +62,7 @@ struct StyleNode {
     var identity: StyleIdentity
     var content: StyleContent
     var state: StyleState
+    var previousElement: Int?
 }
 
 struct StyleIdentity {
@@ -66,7 +79,7 @@ struct StyleContent {
     var text: String?
 }
 
-struct StyleState {
+struct StyleState: Equatable {
     var isFocused: Bool
     var isFocusVisible: Bool
     var isHovered: Bool

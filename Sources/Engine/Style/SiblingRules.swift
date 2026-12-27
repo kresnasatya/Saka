@@ -1,0 +1,70 @@
+// MARK: - SiblingRules
+// Selectors 4 §14.3 and §14.4: what an element looks like can depend on the elements before it.
+struct SiblingRules {
+    private var anchors: [any CSSSelector] = []
+    private var reach: Int = 0
+
+    var isEmpty: Bool { reach == 0 }
+
+    init(_ selectors: [any CSSSelector]) {
+        for selector: any CSSSelector in selectors {
+            reach = max(reach, collect(selector))
+        }
+    }
+
+    func affected(from before: StyleSnapshot, to after: StyleSnapshot) -> [NodeID] {
+        var moved: Set<Int> = []
+        var changed: Set<Int> = []
+        var parents: Set<Int> = []
+        for index: Int in before.nodes.indices {
+            guard let old: StyleNode = before.nodes[index], let new: StyleNode = after.nodes[index], new.content.tag != nil,
+                let parent: Int = new.identity.parent, parent == old.identity.parent
+            else { continue }
+            if old.previousElement != new.previousElement {
+                moved.insert(index)
+                parents.insert(parent)
+            }
+            let isEdited: Bool = old.state != new.state || old.content.attributes != new.content.attributes
+            if isEdited, anchors.contains(where: { $0.matches(before, index) != $0.matches(after, index) }) {
+                changed.insert(index)
+                parents.insert(parent)
+            }
+        }
+
+        var affected: [NodeID] = []
+        for parent: Int in parents {
+            var remaining: Int = 0
+            for child: Int in after.children(of: parent) where after.node(child).content.tag != nil {
+                if moved.contains(child) { remaining = reach }
+                if remaining > 0 {
+                    affected.append(after.node(child).identity.id)
+                    remaining -= 1
+                }
+                if changed.contains(child) { remaining = reach }
+            }
+        }
+        return affected
+    }
+
+    private mutating func collect(_ selector: any CSSSelector) -> Int {
+        var inner: [any CSSSelector] = []
+        var distance: Int = 0
+        switch selector {
+        case let complex as ComplexSelector:
+            inner = complex.selectors
+            anchors += complex.siblings
+            distance = complex.combinators.contains(.laterSibling) ? .max : complex.combinators.count(where: { $0 == .nextSibling })
+        case let sequence as SelectorSequence: inner = sequence.selectors
+        case let list as IsSelector: inner = list.alternatives
+        case let negation as NotSelector: inner = negation.rejected
+        case let pseudoclass as PseudoclassSelector: inner = [pseudoclass.base]
+        case let wrapped as OriginSelector: inner = [wrapped.base]
+        default: break
+        }
+        for selector: any CSSSelector in inner {
+            let (sum, overflows): (Int, Bool) = distance.addingReportingOverflow(collect(selector))
+            distance = overflows ? .max : sum
+        }
+        return distance
+    }
+}

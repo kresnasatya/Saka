@@ -489,12 +489,12 @@ class CSSParser {
             if keyword == "has" {
                 guard (try? literal("(")) != nil else { break }
                 skipWhitespace()
-                let combinator: Combinator = (try? literal(">")) != nil ? .child : .descendant
+                let combinator: Combinator = combinator()
                 skipWhitespace()
                 let inner: any CSSSelector = selector()
                 skipWhitespace()
                 _ = try? literal(")")
-                if combinator == .child && inner is ComplexSelector { return TagSelector(tag: "") }
+                if combinator != .descendant && inner is ComplexSelector { return TagSelector(tag: "") }
                 parts.append(HasSelector(inner: inner, combinator: combinator))
             } else if keyword == "is" || keyword == "where" {
                 guard (try? literal("(")) != nil else { return TagSelector(tag: "") }
@@ -510,6 +510,8 @@ class CSSParser {
                     let negation: NotSelector = NotSelector(rejecting: list)
                 else { return TagSelector(tag: "") }
                 parts.append(negation)
+            } else if keyword.lowercased() == "scope" {
+                parts.append(ScopeSelector())
             } else if keyword == "host" {
                 guard (try? literal("(")) != nil else {
                     parts.append(HostSelector(argument: nil))
@@ -534,6 +536,12 @@ class CSSParser {
         return parts.count == 1 ? parts[0] : SelectorSequence(selectors: parts)
     }
 
+    private func combinator() -> Combinator {
+        guard i < chars.count, let combinator: Combinator = Combinator(chars[i]) else { return .descendant }
+        i += 1
+        return combinator
+    }
+
     func selector() -> any CSSSelector {
         guard let first = parseCompoundSelector() else {
             return TagSelector(tag: "")
@@ -544,11 +552,11 @@ class CSSParser {
         skipWhitespace()
         while i < chars.count && chars[i] != "{" && chars[i] != ")" {
             let start: Int = i
-            let combinator: Combinator = (try? literal(">")) != nil ? .child : .descendant
+            let combinator: Combinator = combinator()
             skipWhitespace()
             guard let compound = parseCompoundSelector() else {
                 i = start
-                if combinator == .child { return TagSelector(tag: "") }
+                if combinator != .descendant { return TagSelector(tag: "") }
                 break
             }
             parts.append(compound)
