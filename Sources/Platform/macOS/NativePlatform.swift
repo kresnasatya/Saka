@@ -21,6 +21,14 @@ private struct MacOSBackend: PlatformBackend {
         return CGBitmapSurface(size: size, target: target)
     }
 
+    func makeImage(pixels: [UInt32], width: Int, height: Int) -> (any BrowserImage)? {
+        return CGBrowserImage(pixels: pixels, width: width, height: height)
+    }
+
+    func encode(_ image: any BrowserImage, as encoding: ImageEncoding) -> Data? {
+        return ImageIOEncoder.encode(image.cgImage, as: encoding)
+    }
+
     func makeScriptEngine(watching watch: GlobalWatch?) -> any ScriptEngine {
         return JSCScriptEngine(watching: watch)
     }

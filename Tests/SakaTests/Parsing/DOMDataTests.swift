@@ -50,14 +50,14 @@ struct DOMDataTests {
             CanvasRenderingContext2D(width: 1, height: 1, scale: 1)
         )
 
-        tables.images.images[id] = image
+        tables.images.images[id] = PageImage(image: image, isReadable: true)
         tables.images.backgroundSources[id] = "background.png"
         tables.embeds.frames[id] = frameID
         tables.embeds.frameSources[id] = "frame.html"
         tables.canvases.contexts[id] = canvas
         tables.scrollOffsets[id] = 42
 
-        #expect(tables.images.images[id] === image)
+        #expect(tables.images.images[id]?.image === image)
         #expect(tables.images.backgroundSources[id] == "background.png")
         #expect(tables.embeds.frames[id] == frameID)
         #expect(tables.embeds.frameSources[id] == "frame.html")

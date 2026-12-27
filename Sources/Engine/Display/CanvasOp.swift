@@ -9,6 +9,7 @@ enum CanvasOp {
     case strokePath(BrowserPath, CanvasPaint, CGFloat)
     case fillText(String, Point, CanvasPaint, BrowserFont)
     case drawImage(any BrowserImage, Rect)
+    case putImage(any BrowserImage, Rect)
 
     func draw(on renderer: any Renderer) {
         switch self {
@@ -26,6 +27,9 @@ enum CanvasOp {
                 renderer.drawText(text, font: font, color: BrowserColor(cssName: paint.solidColor), at: Point(x: point.x, y: point.y - font.ascent))
             case .drawImage(let image, let rect):
                 image.draw(on: renderer, in: rect, rendering: .auto)
+            case .putImage(let image, let rect):
+                renderer.clearRect(rect)
+                image.draw(on: renderer, in: rect, rendering: .crispEdges)
         }
     }
 

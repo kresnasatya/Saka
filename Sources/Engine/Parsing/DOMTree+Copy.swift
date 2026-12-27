@@ -40,7 +40,7 @@ extension DOMTree {
     }
 
     private func copySideTables(_ id: NodeID, from source: DOMTree, to copy: NodeID) {
-        if let image: any BrowserImage = source.side.images.images[id] {
+        if let image: PageImage = source.side.images.images[id] {
             side.images.images[copy] = image
             side.images.revision &+= 1
         }

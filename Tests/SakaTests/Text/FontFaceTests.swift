@@ -61,6 +61,10 @@ private final class FixedWidthFace: FontFace, @unchecked Sendable {
         return (0...text.count).map({ CGFloat($0) * 6 })
     }
 
+    func inkBounds(of text: String) -> Rect {
+        return Rect(left: 0, top: -8, right: CGFloat(text.count) * 6, bottom: 2)
+    }
+
     func isEqual(to other: any FontFace) -> Bool {
         return other is FixedWidthFace
     }

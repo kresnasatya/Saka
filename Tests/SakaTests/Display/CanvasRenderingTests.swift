@@ -174,7 +174,7 @@ import Testing
 
         let pixels: PagePixels = try Self.draw({ context in
             context.drawImage(
-                image,
+                PageImage(image: image, isReadable: true),
                 source: Rect(left: 0, top: 20, right: 10, bottom: 30),
                 dest: Rect(left: 0, top: 0, right: 20, bottom: 20)
             )
@@ -191,7 +191,7 @@ import Testing
 
         let pixels: PagePixels = try Self.draw({ context in
             context.drawImage(
-                image,
+                PageImage(image: image, isReadable: true),
                 source: Rect(left: 100, top: 100, right: 110, bottom: 110),
                 dest: Rect(left: 0, top: 0, right: 20, bottom: 20)
             )

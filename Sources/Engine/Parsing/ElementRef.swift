@@ -46,7 +46,9 @@ extension ElementRef {
         nonmutating set { dom.setCheckedness(newValue, of: id) }
     }
 
-    var image: (any BrowserImage)? {
+    var image: (any BrowserImage)? { pageImage?.image }
+
+    var pageImage: PageImage? {
         get { dom.side.images.images[id] }
         nonmutating set {
             dom.side.images.images[id] = newValue

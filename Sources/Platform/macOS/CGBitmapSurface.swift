@@ -33,4 +33,17 @@ final class CGBitmapSurface: BitmapSurface {
         guard let image: CGImage = context.makeImage() else { return nil }
         return CGBrowserImage(image)
     }
+
+    func readPixels(_ area: PixelArea) -> [UInt32] {
+        var pixels: [UInt32] = Array(repeating: 0, count: area.count)
+        let columns: Range<Int> = max(area.left, 0)..<max(max(area.left, 0), min(area.left + area.width, context.width))
+        guard let data: UnsafeMutableRawPointer = context.data, !columns.isEmpty else { return pixels }
+        for row: Int in 0..<area.height where (0..<context.height).contains(area.top + row) {
+            let line: UnsafeMutableRawPointer = data + (area.top + row) * context.bytesPerRow
+            for column: Int in columns {
+                pixels[row * area.width + column - area.left] = UInt32(littleEndian: line.load(fromByteOffset: column * 4, as: UInt32.self))
+            }
+        }
+        return pixels
+    }
 }

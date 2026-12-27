@@ -1,5 +1,6 @@
 import Engine
 import CoreGraphics
+import Foundation
 
 // MARK: - CGBrowserImage
 
@@ -8,6 +9,17 @@ public final class CGBrowserImage: BrowserImage {
 
     init(_ cgImage: CGImage) {
         self.cgImage = cgImage
+    }
+
+    convenience init?(pixels: [UInt32], width: Int, height: Int) {
+        let data: Data = pixels.map({ $0.littleEndian }).withUnsafeBytes({ Data($0) })
+        guard width > 0, height > 0, data.count == width * height * 4, let provider: CGDataProvider = CGDataProvider(data: data as CFData),
+            let image: CGImage = CGImage(
+                width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: BrowserColorSpace.sRGB.cgColorSpace,
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+            )
+        else { return nil }
+        self.init(image)
     }
 
     public var width: Int { cgImage.width }

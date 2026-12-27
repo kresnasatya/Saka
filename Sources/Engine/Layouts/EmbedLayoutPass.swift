@@ -539,10 +539,13 @@ func iframeDisplaySize(_ metrics: EmbedMetrics) -> (width: CGFloat, height: CGFl
 let canvasDefaultWidthPx: CGFloat = 300
 let canvasDefaultHeightPx: CGFloat = 150
 
+// HTML §4.12.5 and §2.3.4.2 "rules for parsing non-negative integers"
 func canvasContentSize(attributes: [String: String]) -> (width: CGFloat, height: CGFloat) {
-    let width: CGFloat = attributes["width"].flatMap({ Double($0) }).map({ CGFloat($0) }) ?? canvasDefaultWidthPx
-    let height: CGFloat = attributes["height"].flatMap({ Double($0) }).map({ CGFloat($0) }) ?? canvasDefaultHeightPx
-    return (width, height)
+    func length(_ name: String) -> CGFloat? {
+        let digits: Substring? = attributes[name].map({ $0.drop(while: { " \t\n\r\u{0C}".contains($0) }) }).map({ ($0.first == "+" ? $0.dropFirst() : $0).prefix(while: { $0.isASCII && $0.isNumber }) })
+        return digits.flatMap({ Int32($0) }).map({ CGFloat($0) })
+    }
+    return (length("width") ?? canvasDefaultWidthPx, length("height") ?? canvasDefaultHeightPx)
 }
 
 extension LayoutTree {

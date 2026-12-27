@@ -281,22 +281,22 @@ public class WebURL: @unchecked Sendable {
         return HTTPRequest(method: content.method, url: foundationURL, headers: headers, body: content.body)
     }
 
-    func requestRawBytes(referrer: WebURL? = nil, timer: ResourceTimer? = nil) async throws -> (status: Int, headers: [String: String], data: Data) {
+    func requestRawBytes(referrer: WebURL? = nil, timer: ResourceTimer? = nil) async throws -> (status: Int, headers: [String: String], data: Data, addresses: [WebURL]) {
         if scheme == "file" {
             let data: Data = try Data(contentsOf: URL(fileURLWithPath: path))
-            return (status: 200, headers: [:], data: data)
+            return (status: 200, headers: [:], data: data, addresses: [self])
         }
-        if scheme == "about" { return (status: 200, headers: [:], data: Data()) }
+        if scheme == "about" { return (status: 200, headers: [:], data: Data(), addresses: [self]) }
         if scheme == "blob" {
             let entry: BlobURLEntry = try blob(for: "GET")
-            return (status: 200, headers: entry.headers, data: entry.data)
+            return (status: 200, headers: entry.headers, data: entry.data, addresses: [self])
         }
         if scheme == "data" {
             if mimeType.hasSuffix(";base64") {
                 let type: String = String(mimeType.dropLast(";base64".count))
-                return (status: 200, headers: ["content-type": type], data: Data(base64Encoded: path) ?? Data())
+                return (status: 200, headers: ["content-type": type], data: Data(base64Encoded: path) ?? Data(), addresses: [self])
             }
-            return (status: 200, headers: ["content-type": mimeType], data: Data(path.utf8))
+            return (status: 200, headers: ["content-type": mimeType], data: Data(path.utf8), addresses: [self])
         }
 
         let secureURL: WebURL = await HSTSStore.shared.upgrade(self)
@@ -307,7 +307,8 @@ public class WebURL: @unchecked Sendable {
         let request: HTTPRequest = try await makeHTTPRequest(.get, referrer: referrer)
         let response: HTTPResponse = try await HTTPExchange.send(request)
         timer?.arrived(response)
-        return (response.status, response.headers.lowercased, response.body)
+        let visited: [URL] = (response.timing?.redirects ?? []).map(\.url) + [response.url]
+        return (response.status, response.headers.lowercased, response.body, [self] + visited.map({ WebURL($0.absoluteString) }))
     }
 
     // Fetch §4.3 "scheme fetch"

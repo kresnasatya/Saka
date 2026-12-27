@@ -353,7 +353,7 @@ class Frame {
             guard isShowing(runtime) else { return }
 
             self.browser?.measure.start("BrowserTab.load.images")
-            let images: [(index: Int, image: (any BrowserImage)?)] = await networkTaskRunner.schedule(name: "fetch-images") {
+            let images: [(index: Int, image: FetchedImage?)] = await networkTaskRunner.schedule(name: "fetch-images") {
                 await self.fetchImages(urls: resources.imageURLs)
             }
             if isShowing(runtime) { self.applyImages(images) }
@@ -620,10 +620,17 @@ class Frame {
         return elements.filter({ $0.tag == "script" && $0.attributes["src"] != nil && ScriptType.isClassic($0.attributes) })
     }
 
-    private func fetchImages(urls: [ResourceLoad]) async -> [(index: Int, image: (any BrowserImage)?)] {
+    // URL Standard §4.4 "scheme state": a data URL stands for itself.
+    private static func imageAddress(_ source: String, on base: WebURL) -> WebURL {
+        let source: String = source.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard source.prefix(5).lowercased() == "data:" else { return base.resolve(source) }
+        return WebURL("data:\(source.dropFirst(5))")
+    }
+
+    private func fetchImages(urls: [ResourceLoad]) async -> [(index: Int, image: FetchedImage?)] {
         let runtime: JSRuntime? = js
-        var result: [(index: Int, image: (any BrowserImage)?)] = []
-        await withTaskGroup(of: (Int, ResourceTimer?, (any BrowserImage)?).self) { group in
+        var result: [(index: Int, image: FetchedImage?)] = []
+        await withTaskGroup(of: (Int, ResourceTimer?, FetchedImage?).self) { group in
             for (i, imageURL, ref) in urls {
                 let timer: ResourceTimer? = ResourceTimer.make(for: imageURL, initiator: "img")
                 group.addTask(operation: {
@@ -638,9 +645,9 @@ class Frame {
         return result
     }
 
-    private nonisolated func decodeImage(url: WebURL, referrer: WebURL?, timer: ResourceTimer?) async -> (any BrowserImage)? {
-        guard let (_, headers, data) = try? await url.requestRawBytes(referrer: referrer, timer: timer) else { return nil }
-        return ImageFile.decode(data, contentType: headers["content-type"], path: url.path)
+    private nonisolated func decodeImage(url: WebURL, referrer: WebURL?, timer: ResourceTimer?) async -> FetchedImage? {
+        guard let (_, headers, data, addresses) = try? await url.requestRawBytes(referrer: referrer, timer: timer) else { return nil }
+        return ImageFile.decode(data, contentType: headers["content-type"], path: url.path).map({ FetchedImage(image: $0, addresses: addresses) })
     }
 
     // MARK: - Timing
@@ -654,11 +661,23 @@ class Frame {
         runtime.addResource(timer.finish(for: origin))
     }
 
-    private func applyImages(_ images: [(index: Int, image: (any BrowserImage)?)]) {
+    private func show(_ fetched: FetchedImage?, in element: ElementRef) {
+        element.pageImage = fetched.map({ PageImage(image: $0.image, isReadable: canRead(imageFrom: $0.addresses)) })
+            ?? BrokenImage.replacement(for: element.attributes).map({ PageImage(image: $0, isReadable: false) })
+    }
+
+    // HTML §4.12.5.6 and Fetch §2.2.6: one address of another origin on the way is enough.
+    func canRead(imageFrom addresses: [WebURL]) -> Bool {
+        return !addresses.isEmpty && addresses.allSatisfy({ (address: WebURL) -> Bool in
+            address.scheme == "data" || origin.isOrigin(of: address) || address.blobEntry.map({ $0.origin.isSameOrigin(as: origin) }) == true
+        })
+    }
+
+    private func applyImages(_ images: [(index: Int, image: FetchedImage?)]) {
         let elements: [ElementRef] = treeToList(nodes).compactMap({ $0.element })
         let imgs: [ElementRef] = elements.filter({ $0.tag == "img" })
         for (i, image) in images where i < imgs.count {
-            imgs[i].image = image ?? BrokenImage.replacement(for: imgs[i].attributes)
+            show(image, in: imgs[i])
             LayoutInvalidation.imageChanged(imgs[i].ref)
         }
     }
@@ -690,12 +709,12 @@ class Frame {
             tab.loadStarted()
             Task { @MainActor [weak tab] in
                 defer { tab?.loadEnded() }
-                let image: (any BrowserImage)? = await runner.schedule(name: "lazy-image", {
+                let image: FetchedImage? = await runner.schedule(name: "lazy-image", {
                     await self.decodeImage(url: imageURL, referrer: referrer, timer: timer)
                 })
                 self.report(timer, to: runtime)
                 guard let el = ref.element else { return }
-                el.image = image ?? BrokenImage.replacement(for: el.attributes)
+                self.show(image, in: el)
                 LayoutInvalidation.imageChanged(ref)
                 self.setNeedsLayout()
             }
@@ -747,7 +766,7 @@ class Frame {
             Task { @MainActor [weak tab] in
                 defer { tab?.loadEnded() }
                 let image: (any BrowserImage)? = await runner.schedule(name: "bg-image", {
-                    await self.decodeImage(url: resolved, referrer: referrer, timer: timer)
+                    await self.decodeImage(url: resolved, referrer: referrer, timer: timer)?.image
                 })
                 self.report(timer, to: runtime)
                 guard let image else { return }

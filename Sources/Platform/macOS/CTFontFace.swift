@@ -35,6 +35,12 @@ final class CTFontFace: FontFace, @unchecked Sendable {
         return offsets
     }
 
+    func inkBounds(of text: String) -> Rect {
+        let bounds: CGRect = CTLineGetBoundsWithOptions(line(text), .useGlyphPathBounds)
+        guard !bounds.isNull, !bounds.isEmpty else { return Rect(left: 0, top: 0, right: 0, bottom: 0) }
+        return Rect(left: bounds.minX, top: -bounds.maxY, right: bounds.maxX, bottom: -bounds.minY)
+    }
+
     func isEqual(to other: any FontFace) -> Bool {
         guard let other: CTFontFace = other as? CTFontFace else { return false }
         return CFEqual(ctFont, other.ctFont)

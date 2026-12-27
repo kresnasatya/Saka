@@ -9,6 +9,7 @@ public protocol FontFace: AnyObject, Sendable {
 
     func advance(of text: String) -> CGFloat
     func caretOffsets(_ text: String) -> [CGFloat]
+    func inkBounds(of text: String) -> Rect
     func isEqual(to other: any FontFace) -> Bool
 }
 

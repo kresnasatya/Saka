@@ -38,7 +38,7 @@ extension DOMSideTables {
 // MARK: - ImageTable
 
 struct ImageTable {
-    var images: [NodeID: any BrowserImage]
+    var images: [NodeID: PageImage]
     var backgrounds: [NodeID: any BrowserImage]
     var backgroundSources: [NodeID: String]
     var revision: UInt64

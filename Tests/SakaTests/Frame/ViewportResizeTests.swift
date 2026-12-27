@@ -320,7 +320,7 @@ struct ViewportResizeTests {
             """
         )
         let image: ElementRef = try #require(page.firstElement(id: "photo"))
-        image.image = makeTestImage(width: 200, height: 100)
+        image.pageImage = PageImage(image: makeTestImage(width: 200, height: 100), isReadable: true)
         LayoutInvalidation.imageChanged(page.ref(of: image))
         page.frame.setNeedsRender()
         page.frame.render()

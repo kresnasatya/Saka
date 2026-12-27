@@ -36,6 +36,17 @@ struct WorkerRuntimeTests {
         worker.stop()
     }
 
+    // Geometry Interfaces 1 §6: a worker has no CSS parser.
+    @Test func aWorkerCanCalculateWithMatricesAndImages() async {
+        let (log, worker): (Log, WorkerRuntime) = start("""
+            var name = ''; try { new DOMMatrix('scale(2)'); } catch (error) { name = error.name; }
+            postMessage([new DOMMatrix().scale(2).transformPoint({ x: 3 }).x, new ImageData(2, 2).data.length, name, 'WebKitCSSMatrix' in self].join());
+        """)
+        #expect(await log.wait(for: 1))
+        #expect(log.messages == ["\"6,16,TypeError,false\""])
+        worker.stop()
+    }
+
     // MARK: - Messages and timers
 
     @Test func messagesWaitForTheScriptAndKeepTheirOrder() async {

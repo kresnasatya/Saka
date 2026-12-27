@@ -4,12 +4,12 @@ import Foundation
 
 enum RuntimeScripts {
     static let shared: [String] = [
-        "globals", "events", "geometry", "console", "base64", "pair-iterator", "url-search-params", "url", "crypto", "performance", "timers", "string-compilation", "trusted-types", "message-ports",
+        "globals", "events", "geometry", "matrix", "image-data", "console", "base64", "pair-iterator", "url-search-params", "url", "crypto", "performance", "timers", "string-compilation", "trusted-types", "message-ports",
         "structured-data", "text-encoding", "abort", "streams", "microtasks", "writable-streams", "stream-pipes", "blob", "file", "form-data", "multipart",
         "performance-entries", "performance-observer", "browser-facts", "requests", "headers", "body", "request", "response", "fetch",
     ]
     static let page: [String] = [
-        "nodes", "node-interfaces", "node-lists", "page-events", "resource-timing", "navigator", "runtime", "dom-token-list", "history", "node-edits", "adoption", "mutations", "mutation-observer", "resize-observer", "intersection-observer", "shadow-root", "page-geometry", "screen", "css-style", "node-tree", "character-data", "documents", "attributes", "forms", "traversal", "ranges", "range-contents", "css-sheets", "mouse-events", "inner-text", "windows", "workers",
+        "nodes", "node-interfaces", "node-lists", "page-events", "resource-timing", "navigator", "runtime", "dom-token-list", "history", "node-edits", "adoption", "mutations", "mutation-observer", "resize-observer", "intersection-observer", "shadow-root", "page-geometry", "screen", "css-style", "node-tree", "canvas", "character-data", "documents", "attributes", "forms", "traversal", "ranges", "range-contents", "css-sheets", "mouse-events", "inner-text", "windows", "workers",
     ]
     static let worker: [String] = ["worker-scope"]
 

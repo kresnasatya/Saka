@@ -137,7 +137,7 @@ struct LayoutInputsCacheTests {
         )
         let image: ElementRef = try #require(page.firstElement(id: "pic"))
 
-        image.image = makeTestImage()
+        image.pageImage = PageImage(image: makeTestImage(), isReadable: true)
         LayoutInvalidation.imageChanged(image.ref)
         page.frame.setNeedsLayout()
         page.frame.render()

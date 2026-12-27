@@ -113,7 +113,7 @@ struct BlobURLTests {
     @Test func bytesAreKeptForImages() async throws {
         try await open { js in
             let address: String = try #require(js.evaluate("URL.createObjectURL(new Blob([new Uint8Array([0x89, 0, 0xff])], { type: 'image/png' }))"))
-            let raw: (status: Int, headers: [String: String], data: Data) = try await WebURL(address).requestRawBytes()
+            let raw: (status: Int, headers: [String: String], data: Data, addresses: [WebURL]) = try await WebURL(address).requestRawBytes()
             #expect(raw.headers["content-type"] == "image/png" && raw.data == Data([0x89, 0, 0xff]))
         }
     }

@@ -281,6 +281,11 @@ class JSRuntime: @unchecked Sendable {
         if attr.lowercased() == "media", frame.touchesStylesheets(ref) {
             frame.reloadStylesheets()
         }
+        // HTML §4.12.5 "set bitmap dimensions": this empties the canvas, also when the size stays the same.
+        if ["width", "height"].contains(attr.lowercased()), let context: CanvasRenderingContext2D = ref.element?.canvasContext {
+            let size: (width: CGFloat, height: CGFloat) = canvasContentSize(attributes: ref.element?.attributes ?? [:])
+            context.reset(width: size.width, height: size.height)
+        }
         frame.noteStyleInvalidation("style.invalidate.js.attribute")
         frame.setNeedsStyleSubtree(ref)
     }
