@@ -23,7 +23,7 @@ extension DOMTree {
         switch node.kind {
         case .element(let data):
             let copy: NodeID = createElement(tag: data.tag, list: data.list)
-            setChecked(data.isChecked, of: copy)
+            setCheckedness(data.checkedness, of: copy)
             if let nonce: String = data.slots.nonce { setNonce(nonce, of: copy) }
             if data.slots.isVisitedLink { setVisitedLink(true, of: copy) }
             copySideTables(id, from: source, to: copy)

@@ -240,9 +240,17 @@ function __reflectText(constructors, name) {
   });
 }
 
+function __reflectBoolean(constructors, name) {
+  __defineOn(constructors, name, {
+    get: function () { return this.hasAttribute(name); },
+    set: function (value) { if (value) this.setAttribute(name, ""); else this.removeAttribute(name); },
+  });
+}
+
 __reflectText([HTMLScriptElement, HTMLStyleElement, HTMLLinkElement, HTMLSourceElement, HTMLObjectElement, HTMLEmbedElement], "type");
 __reflectText([HTMLElement], "title");
 __reflectText([HTMLElement], "lang");
 __reflectText([HTMLFormElement, HTMLButtonElement, HTMLSelectElement, HTMLTextAreaElement, HTMLIFrameElement, HTMLMetaElement], "name");
 __reflectText([HTMLFormElement, HTMLAnchorElement, HTMLBaseElement], "target");
 __reflectText([HTMLLinkElement, HTMLAnchorElement], "rel");
+__reflectBoolean([HTMLButtonElement, HTMLFieldSetElement, HTMLInputElement, HTMLOptGroupElement, HTMLOptionElement, HTMLSelectElement, HTMLTextAreaElement], "disabled");

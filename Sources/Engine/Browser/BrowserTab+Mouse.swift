@@ -22,7 +22,9 @@ extension BrowserTab {
         let input: MouseInput = inPage(input)
         guard let target: PointerTarget = rootFrame.pointerTarget(at: input.position) else { return }
         cross(to: target, input)
+        pointer.pressed?.frame?.setActiveElement(nil)
         pointer.pressed = target
+        target.liveFrame?.setActiveElement(target.node)
         pointer.sendsMouseEvents = !send("pointerdown", input, to: target)
         if pointer.sendsMouseEvents { send("mousedown", input, to: target) }
     }
@@ -34,6 +36,7 @@ extension BrowserTab {
         let pressed: PointerTarget? = pointer.pressed
         let sendsMouseEvents: Bool = pointer.sendsMouseEvents
         pointer.pressed = nil
+        pressed?.frame?.setActiveElement(nil)
         pointer.sendsMouseEvents = true
         guard let target: PointerTarget = rootFrame.pointerTarget(at: input.position) else { return }
         cross(to: target, input)

@@ -27,7 +27,7 @@ struct DOMTreeTests {
         #expect(dom.children(of: el).isEmpty)
         #expect(dom.parent(of: el) == nil)
         #expect(dom.style(of: el).computed == .initial)
-        #expect(!dom.flags(of: el).isFocused)
+        #expect(!dom.flags(of: el).interaction.isFocused)
     }
 
     // MARK: - Element description
@@ -50,7 +50,7 @@ struct DOMTreeTests {
         #expect(dom.children(of: node).isEmpty)
         #expect(dom.parent(of: node) == nil)
         #expect(dom.style(of: node).computed == .initial)
-        #expect(!dom.flags(of: node).isFocused)
+        #expect(!dom.flags(of: node).interaction.isFocused)
     }
 
     // MARK: - Text description
@@ -196,6 +196,6 @@ struct DOMTreeTests {
         let dom: DOMTree = DOMTree()
         let el: NodeID = dom.createElement(tag: "input", attributes: [:])
         dom.setFlag(\.isFocused, true, of: el)
-        #expect(dom.flags(of: el).isFocused)
+        #expect(dom.flags(of: el).interaction.isFocused)
     }
 }

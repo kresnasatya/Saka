@@ -3,15 +3,17 @@ import Foundation
 struct ElementData {
     var tag: String
     var list: AttributeList
-    var isChecked: Bool
+    // HTML §4.10.5 "dirty checkedness flag": unset means the checked attribute decides.
+    var checkedness: Bool? = nil
     var slots: ElementSlots = ElementSlots()
 
     var attributes: [String: String] { list.values }
+    var isChecked: Bool { checkedness ?? (attributes["checked"] != nil) }
 }
 
 extension ElementData {
-    init(tag: String, attributes: [String: String], isChecked: Bool) {
-        self.init(tag: tag, list: AttributeList(attributes), isChecked: isChecked)
+    init(tag: String, attributes: [String: String], checkedness: Bool? = nil) {
+        self.init(tag: tag, list: AttributeList(attributes), checkedness: checkedness)
     }
 }
 

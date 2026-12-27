@@ -64,7 +64,7 @@ struct StyleSnapshotCacheTests {
             #expect(actual.identity.parent == expected.identity.parent, "node \(index)")
             #expect(actual.identity.children == expected.identity.children, "node \(index)")
             #expect(actual.previousElement == expected.previousElement, "node \(index)")
-            #expect(actual.state.isHovered == expected.state.isHovered, "node \(index)")
+            #expect(actual.state == expected.state, "node \(index)")
             #expect(actual.state.satisfiedHas == expected.state.satisfiedHas, "node \(index)")
         }
     }

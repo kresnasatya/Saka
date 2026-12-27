@@ -80,8 +80,7 @@ struct StyleContent {
 }
 
 struct StyleState: Equatable {
-    var isFocused: Bool
-    var isFocusVisible: Bool
-    var isHovered: Bool
+    var interaction: InteractionFlags
+    var isChecked: Bool
     var satisfiedHas: Set<Int>
 }

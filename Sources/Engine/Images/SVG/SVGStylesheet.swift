@@ -39,7 +39,7 @@ struct SVGStylesheet {
             return StyleNode(
                 identity: StyleIdentity(id: NodeID(raw: UInt32(truncatingIfNeeded: index)), parent: element.parent, children: []),
                 content: StyleContent(tag: element.name.lowercased(), attributes: element.attributes, text: nil),
-                state: StyleState(isFocused: false, isFocusVisible: false, isHovered: false, satisfiedHas: []),
+                state: StyleState(interaction: InteractionFlags(), isChecked: false, satisfiedHas: []),
                 previousElement: previous[element.parent]
             )
         })

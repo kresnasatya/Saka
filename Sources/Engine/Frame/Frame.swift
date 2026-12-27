@@ -453,17 +453,7 @@ class Frame {
                 })
             )
             state.runtime.animation.activeCount = 0
-            state.runtime.interaction.hovered.removeAll()
-
-            profiler.measure("load.checkboxes", {
-                for node in treeToList(nodes) {
-                    if let el = node.element, el.tag == "input",
-                        el.attributes["type"] == "checkbox"
-                    {
-                        el.isChecked = el.attributes["checked"] != nil
-                    }
-                }
-            })
+            state.runtime.interaction.pointed = PointedElements()
 
             let timing: NavigationTiming = NavigationTiming(kind: navigation.kind, address: url, resource: navigation.timer.finish(for: origin))
             setJSRuntime(profiler.measure("load.jsInit", { JSRuntime(frame: self, navigation: timing) }))
@@ -1848,7 +1838,7 @@ class Frame {
     func releaseRemovedNodes(keeping reachable: [NodeID]) {
         guard isLayoutSettled, let box: LayoutBox = state.layout.tree.box else { return }
         let dom: DOMTree = self.dom
-        var held: [NodeID] = reachable + state.runtime.interaction.hovered + dom.side.embeds.frames.keys
+        var held: [NodeID] = reachable + state.runtime.interaction.pointed.hovered + state.runtime.interaction.pointed.active + dom.side.embeds.frames.keys
         held += [focus, state.runtime.interaction.scrollFocus].compactMap({ $0 }) + (tab?.pointer.nodes(in: self) ?? [])
         if let selection: TextSelection = textSelection {
             held += [selection.anchor, selection.focus].flatMap({ [$0.start.node, $0.end.node] })
@@ -2300,27 +2290,41 @@ class Frame {
 
     private func resolveCursor() {
         guard parentFrame == nil else { return }
-        let declared: CursorKind = CursorKind.inherited(along: state.runtime.interaction.hovered, in: dom)
+        let declared: CursorKind = CursorKind.inherited(along: state.runtime.interaction.pointed.hovered, in: dom)
         tab?.setCursor(declared.resolved(overText: hoversText))
     }
 
     private func setHoveredElements(_ chain: [NodeID]) {
+        setPointed(\.hovered, flag: \.isHovered, to: chain)
+    }
+
+    // Selectors 4 §9.2 and HTML §4.16.3 ":active": the ancestors match too, and so does the field of a label.
+    func setActiveElement(_ node: NodeID?) {
+        guard let node: NodeID else { return setPointed(\.active, flag: \.isActive, to: []) }
+        let dom: DOMTree = self.dom
+        let chain: [NodeID] = sequence(first: node, next: { dom.flatParent(of: $0) }).filter({ dom.isElement($0) })
+        let fields: [NodeID] = chain.compactMap({ dom.tag(of: $0) == "label" ? labeledField(of: dom.ref($0))?.id : nil })
+        setPointed(\.active, flag: \.isActive, to: chain + fields.filter({ !chain.contains($0) }))
+    }
+
+    private func setPointed(_ list: WritableKeyPath<PointedElements, [NodeID]>, flag: WritableKeyPath<InteractionFlags, Bool>, to chain: [NodeID]) {
+        let pointed: [NodeID] = state.runtime.interaction.pointed[keyPath: list]
         let entering: Set<NodeID> = Set(chain)
-        let leaving: Set<NodeID> = Set(state.runtime.interaction.hovered)
+        let leaving: Set<NodeID> = Set(pointed)
         guard entering != leaving else { return }
 
-        let before: StyleSnapshot? = !hoverReachesOtherNodes ? nil : StyleSnapshotBuilder.build(root: nodes)
+        let before: StyleSnapshot? = !pointerReachesOtherNodes ? nil : StyleSnapshotBuilder.build(root: nodes)
         var changed: [NodeID] = []
-        for element in state.runtime.interaction.hovered where !entering.contains(element) {
-            dom.setFlag(\.isHovered, false, of: element)
+        for element in pointed where !entering.contains(element) {
+            dom.setFlag(flag, false, of: element)
             changed.append(element)
         }
 
         for element in chain where !leaving.contains(element) {
-            dom.setFlag(\.isHovered, true, of: element)
+            dom.setFlag(flag, true, of: element)
             changed.append(element)
         }
-        state.runtime.interaction.hovered = chain
+        state.runtime.interaction.pointed[keyPath: list] = chain
 
         for element in changed {
             noteStyleInvalidation("style.invalidate.hover.node")
@@ -2328,7 +2332,7 @@ class Frame {
         }
 
         if let before {
-            markHoverDescendants(of: changed, before: before)
+            markPointedDescendants(of: changed, before: before)
         }
     }
 
@@ -2496,17 +2500,17 @@ class Frame {
         state.layout.tree.isDirty = true
     }
 
-    private var hoverReachesOtherNodes: Bool {
-        return state.document.sheets.index.list.index.hoverStylesDescendants
-            || state.document.sheets.index.shadows.trees.values.contains(where: { $0.index.hoverStylesDescendants })
+    private var pointerReachesOtherNodes: Bool {
+        return state.document.sheets.index.list.index.pointerStylesDescendants
+            || state.document.sheets.index.shadows.trees.values.contains(where: { $0.index.pointerStylesDescendants })
     }
 
-    private func hoverSelectors(in tree: NodeID?) -> [any CSSSelector] {
-        guard let tree: NodeID else { return state.document.sheets.index.list.index.hoverAncestorSelectors }
-        return state.document.sheets.index.shadows.trees[tree]?.index.hoverAncestorSelectors ?? []
+    private func pointerSelectors(in tree: NodeID?) -> [any CSSSelector] {
+        guard let tree: NodeID else { return state.document.sheets.index.list.index.pointerAncestorSelectors }
+        return state.document.sheets.index.shadows.trees[tree]?.index.pointerAncestorSelectors ?? []
     }
 
-    private func markHoverDescendants(of changed: [NodeID], before: StyleSnapshot) {
+    private func markPointedDescendants(of changed: [NodeID], before: StyleSnapshot) {
         let after: StyleSnapshot = StyleSnapshotBuilder.build(root: nodes)
         let changedSet: Set<NodeID> = Set(changed)
 
@@ -2515,13 +2519,13 @@ class Frame {
         for element in changed {
             let ref: DOMRef = dom.ref(element)
             if let root: DOMRef = ref.shadowRoot {
-                collectHoverMatches(under: root, selectors: hoverSelectors(in: root.id), snapshot: before, into: &matched)
-                collectHoverMatches(under: root, selectors: hoverSelectors(in: root.id), snapshot: after, into: &matched)
+                collectPointerMatches(under: root, selectors: pointerSelectors(in: root.id), snapshot: before, into: &matched)
+                collectPointerMatches(under: root, selectors: pointerSelectors(in: root.id), snapshot: after, into: &matched)
             }
             guard !hasAncestor(ref, in: changedSet) else { continue }
-            let selectors: [any CSSSelector] = hoverSelectors(in: dom.shadowRoot(around: element))
-            collectHoverMatches(under: ref, selectors: selectors, snapshot: before, into: &matched)
-            collectHoverMatches(under: ref, selectors: selectors, snapshot: after, into: &matched)
+            let selectors: [any CSSSelector] = pointerSelectors(in: dom.shadowRoot(around: element))
+            collectPointerMatches(under: ref, selectors: selectors, snapshot: before, into: &matched)
+            collectPointerMatches(under: ref, selectors: selectors, snapshot: after, into: &matched)
         }
 
         for node in matched.values {
@@ -2540,7 +2544,7 @@ class Frame {
         return false
     }
 
-    private func collectHoverMatches(
+    private func collectPointerMatches(
         under element: DOMRef,
         selectors: [any CSSSelector],
         snapshot: StyleSnapshot,
@@ -2556,7 +2560,7 @@ class Frame {
             }) {
                 matched[child.id] = child
             }
-            collectHoverMatches(
+            collectPointerMatches(
                 under: child,
                 selectors: selectors,
                 snapshot: snapshot,

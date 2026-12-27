@@ -13,7 +13,7 @@ final class DOMTree {
 
     init() {
         self.store = DOMNodeStore(root: DOMNode(
-            kind: .element(ElementData(tag: "html", attributes: [:], isChecked: false)),
+            kind: .element(ElementData(tag: "html", attributes: [:])),
             base: DOMBase(epoch: StyleEpoch())
         ))
         self.root = NodeID(raw: 0)
@@ -208,7 +208,7 @@ final class DOMTree {
             cloneSubtree(self, id, into: holder)
         } else if let element: ElementData = element(id) {
             let copy: NodeID = createElement(tag: element.tag, list: element.list)
-            setChecked(element.isChecked, of: copy)
+            setCheckedness(element.checkedness, of: copy)
             append(copy, to: holder)
         }
         if fragment(id) != nil { return holder }
@@ -290,7 +290,7 @@ final class DOMTree {
     func createElement(tag: String, list: AttributeList) -> NodeID {
         let id: NodeID = store.add(
             DOMNode(
-                kind: .element(ElementData(tag: tag, list: list, isChecked: false)),
+                kind: .element(ElementData(tag: tag, list: list)),
                 base: DOMBase(epoch: styleEpoch)
             )
         )
@@ -498,18 +498,18 @@ final class DOMTree {
         }
     }
 
-    func setChecked(_ checked: Bool, of id: NodeID) {
+    func setCheckedness(_ checked: Bool?, of id: NodeID) {
         mutate(id) { node in
             guard case .element(var data) = node.kind else { return }
-            data.isChecked = checked
+            data.checkedness = checked
             node.kind = .element(data)
         }
     }
 
     // MARK: - State
 
-    func setFlag(_ keyPath: WritableKeyPath<DOMFlags, Bool>, _ value: Bool, of id: NodeID) {
-        mutate(id) { $0.base.state.flags[keyPath: keyPath] = value }
+    func setFlag(_ keyPath: WritableKeyPath<InteractionFlags, Bool>, _ value: Bool, of id: NodeID) {
+        mutate(id) { $0.base.state.flags.interaction[keyPath: keyPath] = value }
     }
 
     func setSatisfiedHas(_ satisfied: Set<Int>, of id: NodeID) {
@@ -550,7 +550,7 @@ final class DOMTree {
         switch node.kind {
         case .element(let data):
             let id: NodeID = createElement(tag: data.tag, list: data.list)
-            setChecked(data.isChecked, of: id)
+            setCheckedness(data.checkedness, of: id)
             append(id, to: parent)
             for child in source.children(of: sourceID) {
                 cloneSubtree(source, child, into: id)

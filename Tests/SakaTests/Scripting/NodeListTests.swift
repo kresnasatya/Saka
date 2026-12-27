@@ -62,7 +62,7 @@ struct NodeListTests {
     }
 
     @Test func aRadioListKnowsTheCheckedValue() {
-        #expect(evaluate("var r = f.elements.r, was = r.value; r.value = 'v1'; var now = r.value; r.value = 'none'; [was, now, r.value, r[0].checked, r[1].checked].join()") == ",v1,v1,true,false")
+        #expect(evaluate("var r = f.elements.r, was = r.value; r.value = 'v1'; var now = r.value; r.value = 'none'; [was, now, r.value, r[0].checked, r[1].checked].join()") == "on,v1,v1,true,false")
         #expect(evaluate("var r = f.elements.r; r.value = 'on'; [r.value, r[0].checked, r[1].checked].join()") == "on,false,true")
     }
 

@@ -43,7 +43,7 @@ extension ElementRef {
 
     var isChecked: Bool {
         get { dom.isChecked(id) }
-        nonmutating set { dom.setChecked(newValue, of: id) }
+        nonmutating set { dom.setCheckedness(newValue, of: id) }
     }
 
     var image: (any BrowserImage)? {

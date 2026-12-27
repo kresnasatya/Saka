@@ -4,8 +4,8 @@ struct RuleIndex {
     typealias Rule = (MediaQuery?, any CSSSelector, [String: String])
 
     let orderedRules: [Rule]
-    let hoverAncestorSelectors: [any CSSSelector]
-    var hoverStylesDescendants: Bool { !hoverAncestorSelectors.isEmpty }
+    let pointerAncestorSelectors: [any CSSSelector]
+    var pointerStylesDescendants: Bool { !pointerAncestorSelectors.isEmpty }
     private let buckets: SelectorBuckets
     var universalRuleCount: Int { buckets.universal.count }
     var hostRules: [Int] { orderedRules.indices.filter({ orderedRules[$0].1.key == .host }) }
@@ -18,7 +18,7 @@ struct RuleIndex {
             if !requirements.isEmpty { descendantRequirements[index] = requirements }
         }
         self.orderedRules = rules
-        self.hoverAncestorSelectors = rules.map(\.1).filter(selectorHoversAncestor)
+        self.pointerAncestorSelectors = rules.map(\.1).filter(selectorPointsAtAncestor)
         self.buckets = SelectorBuckets(rules.map({ $0.1.key }))
         self.descendantRequirements = descendantRequirements
     }
@@ -88,35 +88,37 @@ private func necessaryKeys(_ selector: any CSSSelector) -> Set<SelectorKey> {
     }
 }
 
-private func selectorHoversAncestor(_ selector: any CSSSelector) -> Bool {
+private func selectorPointsAtAncestor(_ selector: any CSSSelector) -> Bool {
     if let complex = selector as? ComplexSelector {
-        return complex.ancestors.contains(where: selectorContainsHover)
+        return complex.ancestors.contains(where: selectorContainsPointerState)
     }
     if let wrapped = selector as? OriginSelector {
-        return selectorHoversAncestor(wrapped.base)
+        return selectorPointsAtAncestor(wrapped.base)
     }
     if let has = selector as? HasSelector {
-        return selectorHoversAncestor(has.inner)
+        return selectorPointsAtAncestor(has.inner)
     }
     return false
 }
 
-private func selectorContainsHover(_ selector: any CSSSelector) -> Bool {
+private func selectorContainsPointerState(_ selector: any CSSSelector) -> Bool {
     switch selector {
     case let pseudo as PseudoclassSelector:
-        return pseudo.pseudoclass == "hover" || selectorContainsHover(pseudo.base)
+        return ["active", "hover"].contains(pseudo.pseudoclass) || selectorContainsPointerState(pseudo.base)
     case let sequence as SelectorSequence:
-        return sequence.selectors.contains(where: selectorContainsHover)
+        return sequence.selectors.contains(where: selectorContainsPointerState)
     case let complex as ComplexSelector:
-        return complex.selectors.contains(where: selectorContainsHover)
+        return complex.selectors.contains(where: selectorContainsPointerState)
     case let wrapped as OriginSelector:
-        return selectorContainsHover(wrapped.base)
+        return selectorContainsPointerState(wrapped.base)
     case let has as HasSelector:
-        return selectorContainsHover(has.inner)
+        return selectorContainsPointerState(has.inner)
     case let host as HostSelector:
-        return host.argument.map(selectorContainsHover) ?? false
+        return host.argument.map(selectorContainsPointerState) ?? false
+    case let list as IsSelector:
+        return list.alternatives.contains(where: selectorContainsPointerState)
     case let negation as NotSelector:
-        return negation.rejected.contains(where: selectorContainsHover)
+        return negation.rejected.contains(where: selectorContainsPointerState)
     default:
         return false
     }

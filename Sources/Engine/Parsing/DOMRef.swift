@@ -16,11 +16,11 @@ extension DOMRef {
         nonmutating set { dom.setAnimations(newValue, of: id) }
     }
 
-    var isFocused: Bool { dom.flags(of: id).isFocused }
+    var isFocused: Bool { dom.flags(of: id).interaction.isFocused }
 
-    var isFocusVisible: Bool { dom.flags(of: id).isFocusVisible }
+    var isFocusVisible: Bool { dom.flags(of: id).interaction.isFocusVisible }
 
-    var isHovered: Bool { dom.flags(of: id).isHovered }
+    var isHovered: Bool { dom.flags(of: id).interaction.isHovered }
 
     var satisfiedHas: Set<Int> {
         get { dom.flags(of: id).satisfiedHas }

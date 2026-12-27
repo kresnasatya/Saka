@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct DOMDataTests {
     @Test func payloadsHaveValueSemantics() {
-        let element: ElementData = ElementData(tag: "p", attributes: ["id": "a"], isChecked: false)
+        let element: ElementData = ElementData(tag: "p", attributes: ["id": "a"])
         var copy: ElementData = element
         copy.tag = "div"
         copy.list.set("id", "b")
@@ -24,7 +24,7 @@ struct DOMDataTests {
         #expect(storedPropertyCount(DOMBase(epoch: StyleEpoch())) <= 4)
         #expect(storedPropertyCount(DOMState()) <= 4)
         #expect(storedPropertyCount(DOMFlags()) <= 4)
-        #expect(storedPropertyCount(ElementData(tag: "p", attributes: [:], isChecked: false)) <= 4)
+        #expect(storedPropertyCount(ElementData(tag: "p", attributes: [:])) <= 4)
         #expect(storedPropertyCount(DOMTextData(text: "")) <= 4)
         #expect(storedPropertyCount(DOMSideTables()) <= 4)
         #expect(storedPropertyCount(ImageTable()) <= 4)
@@ -66,7 +66,7 @@ struct DOMDataTests {
     }
 
     @Test func kindSwitchesAreExhaustive() {
-        let element: DOMKind = .element(ElementData(tag: "p", attributes: [:], isChecked: true))
+        let element: DOMKind = .element(ElementData(tag: "p", attributes: [:], checkedness: true))
         let text: DOMKind = .text(DOMTextData(text: "hello"))
         let comment: DOMKind = .comment(DOMCommentData(data: "$?"))
         #expect(describe(element) == "element:p checked:true")

@@ -258,7 +258,6 @@ Metric storage is nanoseconds; emission writes:
 | Metric | Work |
 |---|---|
 | `load.parse` | `HTMLParser` |
-| `load.checkboxes` | checkbox state initialization |
 | `load.title` | title extraction |
 | `load.resources` | resource URL collection |
 | `load.defaultCss` | default stylesheet parse |

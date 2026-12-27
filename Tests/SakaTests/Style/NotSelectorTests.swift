@@ -69,7 +69,7 @@ struct NotSelectorTests {
     @Test func hoveringAnAncestorIsNoticed() {
         let rules: [RuleIndex.Rule] = CSSParser("div:not(:hover) p { color: red }").parse().rules
 
-        #expect(RuleIndex(rules: rules).hoverStylesDescendants)
+        #expect(RuleIndex(rules: rules).pointerStylesDescendants)
     }
 
     // MARK: - Specificity

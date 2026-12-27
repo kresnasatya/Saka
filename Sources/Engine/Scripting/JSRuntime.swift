@@ -290,8 +290,14 @@ class JSRuntime: @unchecked Sendable {
         guard let dom: DOMTree = nodes.first?.dom else { return [] }
         let list: [any CSSSelector] = (try? CSSParser(selectorText).selectorList()) ?? []
         var snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: dom)
+        let pageRoot: Int = snapshot.root
+        let hasSelectors: [HasSelector] = list.flatMap({ $0.hasSelectors })
+        if !hasSelectors.isEmpty, let top: Int = snapshot.index(of: dom.treeRoot(of: scope)) {
+            snapshot.root = top
+            fillHas(&snapshot, selectors: hasSelectors)
+        }
         let start: NodeID? = dom.isDocument(scope) ? dom.children(of: scope).first(where: { dom.isElement($0) }) : scope
-        snapshot.root = start.flatMap({ snapshot.index(of: $0) }) ?? snapshot.root
+        snapshot.root = start.flatMap({ snapshot.index(of: $0) }) ?? pageRoot
         return nodes.compactMap({ (node: DOMRef) -> Int? in
             guard let index: Int = snapshot.index(of: node.id), list.contains(where: { $0.matches(snapshot, index) }) else { return nil }
             return getHandle(node)

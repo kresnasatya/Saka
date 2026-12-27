@@ -36,17 +36,13 @@ extension DOMState {
 // MARK: - DOMFlags
 
 struct DOMFlags {
-    var isFocused: Bool
-    var isFocusVisible: Bool
-    var isHovered: Bool
+    var interaction: InteractionFlags
     var satisfiedHas: Set<Int>
 }
 
 extension DOMFlags {
     init() {
-        self.isFocused = false
-        self.isFocusVisible = false
-        self.isHovered = false
+        self.interaction = InteractionFlags()
         self.satisfiedHas = []
     }
 }

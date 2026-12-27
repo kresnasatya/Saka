@@ -55,9 +55,22 @@ extension Frame {
     }
 
     func setChecked(_ isChecked: Bool, of element: ElementRef) {
-        guard element.isChecked != isChecked else { return }
+        let wasChecked: Bool = element.isChecked
         element.isChecked = isChecked
+        if isChecked { uncheckRadioGroup(of: element) }
+        guard wasChecked != isChecked else { return }
         setNeedsStyle(element.ref)
+    }
+
+    // HTML §4.10.5.1.16 "radio button group": one tree, one form and one name.
+    private func uncheckRadioGroup(of radio: ElementRef) {
+        guard radio.isRadio, let name: String = radio.attributes["name"], !name.isEmpty else { return }
+        let owner: NodeID? = form(around: radio.ref)?.id
+        for other: ElementRef in treeToList(dom.ref(dom.treeRoot(of: radio.id))).compactMap({ $0.element })
+        where other.id != radio.id && other.isRadio && other.isChecked && other.attributes["name"] == name && form(around: other.ref)?.id == owner {
+            other.isChecked = false
+            setNeedsStyle(other.ref)
+        }
     }
 
     private func activate(_ source: DOMRef, _ input: MouseInput, isTrusted: Bool) {
@@ -104,8 +117,13 @@ extension Frame {
         }
     }
 
-    // HTML §4.10.4: a label names its field with for, or holds it.
     private func activateLabel(_ label: DOMRef, from source: DOMRef, _ click: (DOMRef) -> Void) {
+        guard let field: DOMRef = labeledField(of: label), field.id != source.id else { return }
+        click(field)
+    }
+
+    // HTML §4.10.4: a label names its field with for, or holds it.
+    func labeledField(of label: DOMRef) -> DOMRef? {
         let fields: Set<String> = ["input", "button", "select", "textarea"]
         let field: DOMRef?
         if let name: String = label.element?.attributes["for"] {
@@ -114,13 +132,14 @@ extension Frame {
         } else {
             field = treeToList(label).first(where: { fields.contains($0.element?.tag ?? "") && $0.element?.attributes["type"]?.lowercased() != "hidden" })
         }
-        guard let field, field.id != source.id, fields.contains(field.element?.tag ?? "") else { return }
-        click(field)
+        guard let field, fields.contains(field.element?.tag ?? "") else { return nil }
+        return field
     }
 }
 
-// MARK: - Checkboxes
+// MARK: - Checkboxes and radio buttons
 
 private extension ElementRef {
     var isCheckbox: Bool { return tag == "input" && attributes["type"]?.lowercased() == "checkbox" }
+    var isRadio: Bool { return tag == "input" && attributes["type"]?.lowercased() == "radio" }
 }

@@ -63,9 +63,8 @@ enum StyleSnapshotBuilder {
                 text: node.text?.text
             ),
             state: StyleState(
-                isFocused: node.isFocused,
-                isFocusVisible: node.isFocusVisible,
-                isHovered: node.isHovered,
+                interaction: dom.flags(of: id).interaction,
+                isChecked: element?.isChecked ?? false,
                 satisfiedHas: node.satisfiedHas
             )
         )
