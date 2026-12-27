@@ -5,36 +5,59 @@ import Foundation
 extension LayoutTree {
     @MainActor
     func hitTest(_ id: LayoutID, x: CGFloat, y: CGFloat) -> LayoutHit? {
-        return CommittedGeometry.read({ hitTestBox(id, x: x, y: y) })
+        return CommittedGeometry.read({ hitTestBoxes(from: id, at: Point(x: x, y: y)) })
     }
 
     @MainActor
-    private func hitTestBox(_ id: LayoutID, x: CGFloat, y: CGFloat) -> LayoutHit? {
-        var x: CGFloat = x
-        var y: CGFloat = y
-
-        if let t: Point = inputs.style(domID(of: id)).visual.effects.translation {
-            x -= t.x
-            y -= t.y
+    private func hitTestBoxes(from root: LayoutID, at start: Point) -> LayoutHit? {
+        var pending: [HitStep] = [.enter(root, start)]
+        while let step: HitStep = pending.popLast() {
+            switch step {
+            case .enter(let id, let outside):
+                let point: Point = pointInside(id, outside)
+                let box: OpenHitBox = OpenHitBox(id: id, point: point, inlineBoxes: isLine(id) ? currentInlineBoxes(id) : nil)
+                let children: [LayoutID] = hitChildren(of: box)
+                guard !children.isEmpty, let childPoint: Point = pointForChildren(of: id, point) else {
+                    if let hit: LayoutHit = hitOwnBox(box) { return hit }
+                    continue
+                }
+                pending.append(.leave(box))
+                for child in paintOrder(children) {
+                    pending.append(.enter(child, childPoint))
+                }
+            case .leave(let box):
+                if let hit: LayoutHit = hitOwnBox(box) { return hit }
+            }
         }
+        return nil
+    }
 
+    private func pointInside(_ id: LayoutID, _ point: Point) -> Point {
+        guard let t: Point = inputs.style(domID(of: id)).visual.effects.translation else { return point }
+        return Point(x: point.x - t.x, y: point.y - t.y)
+    }
+
+    @MainActor
+    private func pointForChildren(of id: LayoutID, _ point: Point) -> Point? {
         let scrollsContent: Bool = isBlock(id)
             && domView(id).element != nil
             && domView(id).style.computed.layout.overflow == .scroll
-        let reachesChildren: Bool = !scrollsContent || selfRect(id).containsPoint(x, y)
-        let childY: CGFloat = scrollsContent ? y + blockScrollOffset(id) : y
+        guard scrollsContent else { return point }
+        guard selfRect(id).containsPoint(point.x, point.y) else { return nil }
+        return Point(x: point.x, y: point.y + blockScrollOffset(id))
+    }
 
-        let boxes: [InlineBox]? = isLine(id) ? currentInlineBoxes(id) : nil
-        let childIDs: [LayoutID] = boxes == nil
-            ? childrenIDs(of: id)
-            : childrenIDs(of: id).filter({ !isText($0) })
-        for child in paintOrder(childIDs).reversed() where reachesChildren {
-            if let hit: LayoutHit = hitTestBox(child, x: x, y: childY) {
-                return hit
-            }
-        }
+    private func hitChildren(of box: OpenHitBox) -> [LayoutID] {
+        let children: [LayoutID] = childrenIDs(of: box.id)
+        return box.inlineBoxes == nil ? children : children.filter({ !isText($0) })
+    }
 
-        if let boxes {
+    @MainActor
+    private func hitOwnBox(_ open: OpenHitBox) -> LayoutHit? {
+        let id: LayoutID = open.id
+        let x: CGFloat = open.point.x
+        let y: CGFloat = open.point.y
+        if let boxes: [InlineBox] = open.inlineBoxes {
             for box in boxes.reversed() {
                 let rect: Rect = Rect(
                     left: box.geometry.x,
