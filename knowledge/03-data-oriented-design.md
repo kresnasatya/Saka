@@ -149,8 +149,7 @@ finish 1 → height of 1
 
 | Where | Now | Cost |
 |---|---|---|
-| `LayoutTree.layoutBlock` | recursive, one box at a time, but with a small frame | overflows first on a deep page: 207 nested `<div>`s in a debug build and 160 in a release build on the 512 KB background thread, see [Case 3](#case-3-recursive-layout-overflows-the-stack) |
-| `LayoutTree.collectDetachedSubtree` | recursive | the depth is still set by the page |
+| `LayoutTree.layoutBlock` | keeps nested blocks in an array, but a grid, a float or a button label still starts a nested call | grids and floats inside each other still overflow the 512 KB background thread, at about 60 to 120 levels, see [Case 3](#case-3-recursive-layout-overflows-the-stack) |
 | `LayoutNode` | geometry, links, and rare data in one struct with a stride of 592 bytes | a loop that needs only `x` and `y` loads far more |
 | `LayoutKind` | an enum of 400 bytes, sized by its largest case | a text box pays for the largest case |
 | `LayoutID` | `Int`, 8 bytes | twice the size of `NodeID` in every list of children |
@@ -385,7 +384,7 @@ Lesson: **rare data belongs in a side table**, so code that needs it never walks
 
 ### Case 3: recursive layout overflows the stack
 
-Status: **partly fixed**. `intrinsicWidths` keeps its progress in an array now, but `layoutBlock` is still recursive. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
+Status: **partly fixed**. `intrinsicWidths` keeps its progress in an array now, and so does `layoutBlock` for plain blocks. Grids, floats and button labels still nest calls. Opening GitHub killed the process while a background thread was in `layoutBlock`, 24 blocks deep. The layout data was fine: for 30 nested `<div>`s it is 35 nodes, about 20 KB. The call stack was not (debug build, arm64):
 
 | For 30 nested `<div>`s, before the fix | Memory |
 |---|---|
@@ -407,6 +406,8 @@ Deepest nesting that still works on a 512 KB stack, debug build:
 Painting had the same problem on the main thread: about 75 KB per level in a debug build, so about 105 levels used up 8 MB. `PaintPass` now has an `enter` and a `leave` step and keeps its open nodes in an array (`OpenPaintNode`). `leave` closes clips and effects and stores the line cache. `PaintSceneBuilder` works the same way (`OpenSceneNode`). `DeepNestingPaintTests` covers both. Keep the entries small: the first version carried a whole `DisplayOp` in each entry and copied every node twice, which made the paint pass up to 1.7 times slower.
 
 Styling was next, at about 18 KB per level in a debug build and about 445 levels. `applyStyle` now has the same two steps (`OpenStyleNode`): `leave` restores the tree whose rules apply and the ancestor keys used to match selectors. `DeepNestingStyleTests` and `DeepNestingTraversalTests` cover it and the smaller walks that styling uses.
+
+Last came `layoutBlock` itself. `enterBlock` does the work before the children, `leaveBlock` the work after them, and the open blocks are in an array (`OpenBlock`). On the 512 KB thread, 2,500 nested `<div>`s now lay out, where a release build stopped at 160. A grid lays out its items when its block is left, because it needs their heights row by row.
 
 `DeepNestingLayoutTests` covers all four rows of the table. A smaller frame moves the limit; keeping the progress in an array removes it.
 
