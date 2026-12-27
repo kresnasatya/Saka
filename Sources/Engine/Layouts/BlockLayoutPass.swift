@@ -491,7 +491,7 @@ extension LayoutTree {
                         || plan?.lines != oldPlan?.lines
                 }
                 let canReusePlan: Bool = !inlineContentChanged || preservedItems
-                if !shouldPlace, widthChanged, !frameMoved,
+                if !shouldPlace, widthChanged, !frameMoved, floats.isEmpty, !hasOwnFloats,
                     !isDirty(.height, at: id),
                     canSkipInlineChildren(id)
                 {
