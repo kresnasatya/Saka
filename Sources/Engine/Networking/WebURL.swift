@@ -178,7 +178,7 @@ public class WebURL: @unchecked Sendable {
             return try await secureURL.load(referrer: referrer, content: outgoing, bypassingCache: bypassingCache, timer: timer)
         }
 
-        let cacheKey: String = toString()
+        let cacheKey: CacheKey = CacheKey(address: toString(), status: outgoing.modes.initiator.status(of: self))
         if outgoing.isCacheable && !bypassingCache {
             if let cached = await ResponseCache.shared.get(cacheKey) {
                 timer?.arrived(from: arrival(at: cached.redirectedTo), (cached.status, cached.headers, cached.body.count), isCached: true)
@@ -269,7 +269,7 @@ public class WebURL: @unchecked Sendable {
             headers["Referer"] = referrer.toString()
         }
         if content.credentials.allows(self),
-            let cookie: String = await CookieJar.shared.header(for: self, method: content.method, referrerHost: referrer?.host)
+            let cookie: String = await CookieJar.shared.header(for: self, method: content.method, by: content.modes.initiator)
         {
             headers["Cookie"] = cookie
         }

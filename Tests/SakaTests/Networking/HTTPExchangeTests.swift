@@ -76,7 +76,7 @@ import Testing
     }
 
     private static func cookie(for host: String) async -> String? {
-        await CookieJar.shared.header(for: WebURL("https://\(host)/"), method: "GET", referrerHost: nil)
+        await CookieJar.shared.header(for: WebURL("https://\(host)/"), method: "GET", by: .user)
     }
 }
 

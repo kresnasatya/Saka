@@ -57,7 +57,7 @@ struct RedirectCookieTests {
     }
 
     private static func cookies(sentTo host: String) async -> [String] {
-        split(await CookieJar.shared.header(for: WebURL("http://\(host)/"), method: "GET", referrerHost: nil))
+        split(await CookieJar.shared.header(for: WebURL("http://\(host)/"), method: "GET", by: .user))
     }
 
     private static func split(_ header: String?) -> [String] {

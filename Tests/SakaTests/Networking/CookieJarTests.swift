@@ -28,7 +28,7 @@ import Testing
         let jar: CookieJar = CookieJar()
         await jar.receive("a=1", from: Self.secure)
 
-        #expect(await jar.header(for: WebURL("https://other.test/"), method: "GET", referrerHost: nil) == nil)
+        #expect(await jar.header(for: WebURL("https://other.test/"), method: "GET", by: .user) == nil)
     }
 
     @Test func foldedSetCookieHeaderKeepsEveryCookie() async {
@@ -65,23 +65,23 @@ import Testing
         let jar: CookieJar = CookieJar()
         await jar.receive("a=1; SameSite=Lax, b=2", from: Self.secure)
 
-        #expect(await jar.header(for: Self.secure, method: "POST", referrerHost: "other.test") == "b=2")
-        #expect(await jar.header(for: Self.secure, method: "POST", referrerHost: "example.test") == "a=1; b=2")
+        #expect(await jar.header(for: Self.secure, method: "POST", by: .navigation(by: Site(WebURL("https://other.test/")))) == "b=2")
+        #expect(await jar.header(for: Self.secure, method: "POST", by: .navigation(by: Site(Self.secure))) == "a=1; b=2")
     }
 
     @Test func secureCookieIsSentOnlyOverHTTPS() async {
         let jar: CookieJar = CookieJar()
         await jar.receive("a=1; Secure, b=2", from: Self.secure)
 
-        #expect(await jar.header(for: Self.secure, method: "GET", referrerHost: nil) == "a=1; b=2")
-        #expect(await jar.header(for: Self.plain, method: "GET", referrerHost: nil) == "b=2")
+        #expect(await jar.header(for: Self.secure, method: "GET", by: .user) == "a=1; b=2")
+        #expect(await jar.header(for: Self.plain, method: "GET", by: .user) == "b=2")
     }
 
     @Test func onlySecureCookiesMeanNoHeaderOverHTTP() async {
         let jar: CookieJar = CookieJar()
         await jar.receive("a=1; Secure", from: Self.secure)
 
-        #expect(await jar.header(for: Self.plain, method: "GET", referrerHost: nil) == nil)
+        #expect(await jar.header(for: Self.plain, method: "GET", by: .user) == nil)
     }
 
     @Test func scriptOnAnHTTPPageDoesNotSeeSecureCookies() async {
@@ -263,7 +263,7 @@ import Testing
 
         _ = try await WebURL(address).request(bypassingCache: true)
 
-        let sent: [String] = (await CookieJar.shared.header(for: WebURL(address), method: "GET", referrerHost: nil) ?? "")
+        let sent: [String] = (await CookieJar.shared.header(for: WebURL(address), method: "GET", by: .user) ?? "")
             .components(separatedBy: "; ")
         #expect(sent.contains(first))
         #expect(sent.contains(second))
@@ -293,12 +293,12 @@ import Testing
 
         _ = try await WebURL(address).request(bypassingCache: true)
 
-        let sent: [String] = (await CookieJar.shared.header(for: WebURL("https://127.0.0.1/"), method: "GET", referrerHost: nil) ?? "")
+        let sent: [String] = (await CookieJar.shared.header(for: WebURL("https://127.0.0.1/"), method: "GET", by: .user) ?? "")
             .components(separatedBy: "; ")
         #expect(!sent.contains(cookie))
     }
 
     private static func sent(by jar: CookieJar) async -> String? {
-        await jar.header(for: secure, method: "GET", referrerHost: nil)
+        await jar.header(for: secure, method: "GET", by: .user)
     }
 }

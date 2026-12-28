@@ -8,7 +8,7 @@ import Testing
     }
 
     private static func sent(by jar: CookieJar, to host: String) async -> String? {
-        return await jar.header(for: address(host), method: "GET", referrerHost: nil)
+        return await jar.header(for: address(host), method: "GET", by: .user)
     }
 
     // MARK: - Where a cookie is sent
@@ -109,10 +109,11 @@ import Testing
     ])
     func aFormFromTheSameSiteBringsLaxCookies(source: String, target: String, isSameSite: Bool) async {
         let jar: CookieJar = CookieJar()
+        let initiator: RequestInitiator = .navigation(by: Site(Self.address(source)))
         await jar.receive("a=1; SameSite=Lax, b=2", from: Self.address(target))
 
-        #expect(await jar.header(for: Self.address(target), method: "POST", referrerHost: source) == (isSameSite ? "a=1; b=2" : "b=2"))
-        #expect(await jar.header(for: Self.address(target), method: "GET", referrerHost: source) == "a=1; b=2")
+        #expect(await jar.header(for: Self.address(target), method: "POST", by: initiator) == (isSameSite ? "a=1; b=2" : "b=2"))
+        #expect(await jar.header(for: Self.address(target), method: "GET", by: initiator) == "a=1; b=2")
     }
 
     // MARK: - Protected cookies

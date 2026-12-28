@@ -18,6 +18,20 @@ extension WebURL {
     }
 }
 
+extension CookieJar {
+    func receive(_ setCookie: String, from url: WebURL) {
+        receive(setCookie, from: url, by: .user)
+    }
+
+    func receiveFromScript(_ cookie: String, page url: WebURL) {
+        receiveFromScript(cookie, page: url, by: .user)
+    }
+
+    func scriptCookies(for url: WebURL) -> String {
+        return scriptCookies(for: url, by: .user)
+    }
+}
+
 extension HTTPExchange {
     static func send(_ request: HTTPRequest, over transport: any HTTPTransport) async throws -> HTTPResponse {
         return try await send(request, for: .get, over: transport)

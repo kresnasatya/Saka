@@ -485,10 +485,11 @@ class JSRuntime: @unchecked Sendable {
             [weak self] () -> String in
             guard let self, let frame = self.frame else { return "" }
             guard let url: WebURL = MainActor.assumeIsolated({ frame.origin.address }), !url.host.isEmpty else { return "" }
+            let initiator: RequestInitiator = MainActor.assumeIsolated({ frame.initiator })
             var result: String = ""
             let semaphore: DispatchSemaphore = DispatchSemaphore(value: 0)
             Task {
-                result = await CookieJar.shared.scriptCookies(for: url)
+                result = await CookieJar.shared.scriptCookies(for: url, by: initiator)
                 semaphore.signal()
             }
             semaphore.wait()
@@ -499,9 +500,10 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (cookieStr: String) -> Void in
             guard let self, let frame = self.frame else { return }
             guard let url: WebURL = MainActor.assumeIsolated({ frame.origin.address }), !url.host.isEmpty else { return }
+            let initiator: RequestInitiator = MainActor.assumeIsolated({ frame.initiator })
             let semaphore: DispatchSemaphore = DispatchSemaphore(value: 0)
             Task {
-                await CookieJar.shared.receiveFromScript(cookieStr, page: url)
+                await CookieJar.shared.receiveFromScript(cookieStr, page: url, by: initiator)
                 semaphore.signal()
             }
             semaphore.wait()

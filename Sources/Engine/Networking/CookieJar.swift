@@ -10,9 +10,10 @@ actor CookieJar {
 
     private var storage: [String: [Cookie]] = [:]
 
-    func receive(_ setCookie: String, from url: WebURL) {
+    func receive(_ setCookie: String, from url: WebURL, by initiator: RequestInitiator) {
+        let status: SameSiteStatus = initiator.status(of: url)
         for part in Cookie.unfold(setCookie) {
-            guard let cookie: Cookie = Cookie(part, from: url) else { continue }
+            guard let cookie: Cookie = Cookie(part, from: url), cookie.sameSite.allowsStoring(status) else { continue }
             store(cookie, from: url)
         }
     }
@@ -20,21 +21,24 @@ actor CookieJar {
     /// `document.cookie = ...` on the page at `url`: one cookie, which may not
     /// touch HttpOnly ones. RFC 6265 §5.3 steps 10 and 11.2: a script can
     /// neither create an HttpOnly cookie nor replace one.
-    func receiveFromScript(_ cookieString: String, page url: WebURL) {
-        guard let cookie: Cookie = Cookie(cookieString, from: url), !cookie.isHTTPOnly else { return }
+    func receiveFromScript(_ cookieString: String, page url: WebURL, by initiator: RequestInitiator) {
+        guard let cookie: Cookie = Cookie(cookieString, from: url), !cookie.isHTTPOnly, cookie.sameSite.allowsStoring(initiator.status(of: url)) else { return }
         if live(for: Site.domain(of: url.host)).contains(where: { $0.isHTTPOnly && cookie.replaces($0) }) { return }
         store(cookie, from: url)
     }
 
-    // draft-ietf-httpbis-rfc6265bis-22 §5.2: hosts of one registrable domain are the same site.
-    func header(for url: WebURL, method: String, referrerHost: String?) -> String? {
-        let crossSiteWrite: Bool = method != "GET" && referrerHost.map({ Site.domain(of: $0) != Site.domain(of: url.host) }) ?? false
-        let sendable: [Cookie] = visible(at: url).filter({ !(crossSiteWrite && $0.params["samesite"] == "lax") })
+    func header(for url: WebURL, method: String, by initiator: RequestInitiator) -> String? {
+        let status: SameSiteStatus = initiator.status(of: url)
+        let sendable: [Cookie] = visible(at: url).filter({ $0.sameSite.allowsSending(status, method: method) })
         return sendable.isEmpty ? nil : sendable.map(\.pair).joined(separator: "; ")
     }
 
-    func scriptCookies(for url: WebURL) -> String {
-        visible(at: url).filter({ !$0.isHTTPOnly }).map(\.pair).joined(separator: "; ")
+    func scriptCookies(for url: WebURL, by initiator: RequestInitiator) -> String {
+        let status: SameSiteStatus = initiator.status(of: url)
+        return visible(at: url)
+            .filter({ !$0.isHTTPOnly && $0.sameSite.allowsSending(status, method: "GET") })
+            .map(\.pair)
+            .joined(separator: "; ")
     }
 
     // RFC 6265 §5.3 step 11: a cookie replaces the one with the same name, domain

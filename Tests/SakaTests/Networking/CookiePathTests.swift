@@ -8,7 +8,7 @@ import Testing
     }
 
     private static func sent(by jar: CookieJar, to path: String) async -> String? {
-        return await jar.header(for: address(path), method: "GET", referrerHost: nil)
+        return await jar.header(for: address(path), method: "GET", by: .user)
     }
 
     // MARK: - Where a cookie is sent

@@ -18,6 +18,11 @@ enum HTTPMethod {
         return name == "GET" || name == "HEAD" || name == "POST"
     }
 
+    // RFC 9110 §9.2.1
+    static func isSafe(_ name: String) -> Bool {
+        return name == "GET" || name == "HEAD" || name == "OPTIONS" || name == "TRACE"
+    }
+
     // RFC 9110 §5.6.2: the characters of a token.
     static func isToken(_ text: String) -> Bool {
         return !text.isEmpty && text.utf8.allSatisfy({ (byte: UInt8) -> Bool in

@@ -7,7 +7,7 @@ enum HTTPExchange {
         over transport: any HTTPTransport = PlatformServices.backend.httpTransport
     ) async throws -> HTTPResponse {
         let response: HTTPResponse = try await transport.send(request, onRedirect: { await RedirectFollower.follow($0, for: content) })
-        await RememberedHeaders.record(response.headers, from: response.url, credentials: content.credentials)
+        await RememberedHeaders.record(response.headers, from: response.url, for: content)
         return response
     }
 }

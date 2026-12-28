@@ -47,6 +47,8 @@ struct Cookie {
 
     var isSecure: Bool { params["secure"] != nil }
 
+    var sameSite: CookieSameSite { CookieSameSite(attribute: params["samesite"]) }
+
     // draft-ietf-httpbis-rfc6265bis-22 §5.7 step 23
     func replaces(_ other: Cookie) -> Bool {
         return name == other.name && domain == other.domain && path == other.path

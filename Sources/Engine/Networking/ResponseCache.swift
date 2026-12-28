@@ -21,19 +21,28 @@ struct CacheEntry {
     }
 }
 
+// MARK: - CacheKey
+
+// draft-ietf-httpbis-rfc6265bis-22 §5.8.3: the status decides which cookies go along, so an answer
+// for one status may not fit another.
+struct CacheKey: Hashable {
+    let address: String
+    let status: SameSiteStatus
+}
+
 // MARK: - ResponseCache
 
 actor ResponseCache {
     static let shared: ResponseCache = ResponseCache()
 
-    private var storage: [String: CacheEntry] = [:]
+    private var storage: [CacheKey: CacheEntry] = [:]
 
-    func get(_ url: String) -> CacheResponse? {
-        guard let entry = storage[url] else { return nil }
+    func get(_ key: CacheKey) -> CacheResponse? {
+        guard let entry = storage[key] else { return nil }
         if entry.maxAge >= 0 {
             let age: TimeInterval = Date().timeIntervalSince(entry.timestamp)
             if age > Double(entry.maxAge) {
-                storage.removeValue(forKey: url)
+                storage.removeValue(forKey: key)
                 return nil
             }
         }
@@ -41,7 +50,7 @@ actor ResponseCache {
         return entry.response
     }
 
-    func set(_ url: String, response: CacheResponse, maxAge: Int) {
-        storage[url] = CacheEntry(response, maxAge: maxAge)
+    func set(_ key: CacheKey, response: CacheResponse, maxAge: Int) {
+        storage[key] = CacheEntry(response, maxAge: maxAge)
     }
 }
