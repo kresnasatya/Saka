@@ -208,7 +208,7 @@ final class DOMTree {
             cloneSubtree(self, id, into: holder)
         } else if let element: ElementData = element(id) {
             let copy: NodeID = createElement(tag: element.tag, list: element.list)
-            setCheckedness(element.checkedness, of: copy)
+            if element.tag == "input" { setCheckedness(element.checkedness, of: copy) }
             append(copy, to: holder)
         }
         if fragment(id) != nil { return holder }
@@ -435,6 +435,7 @@ final class DOMTree {
     private func changeChildren(of parent: NodeID, _ change: (inout DOMNode) -> Void) {
         mutate(parent, change)
         links.treeRevision &+= 1
+        optionListChanged(at: parent)
         if let host: NodeID = fragment(parent)?.host { mutate(host) { _ in } }
     }
 
@@ -572,7 +573,7 @@ final class DOMTree {
         switch node.kind {
         case .element(let data):
             let id: NodeID = createElement(tag: data.tag, list: data.list)
-            setCheckedness(data.checkedness, of: id)
+            if data.tag == "input" { setCheckedness(data.checkedness, of: id) }
             append(id, to: parent)
             for child in source.children(of: sourceID) {
                 cloneSubtree(source, child, into: id)

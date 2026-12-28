@@ -806,6 +806,8 @@ class JSRuntime: @unchecked Sendable {
             MainActor.assumeIsolated({ self?.frame?.isSecureContext ?? false })
         }).register(on: functions)
 
+        SelectBridge(frame: { [weak self] in self?.frame }, nodeID: { [weak self] (handle: Int) -> NodeID? in self?.nodeID(handle) }).register(on: functions)
+
         CanvasBridge(
             functions: functions,
             elementForHandle: { [weak self] handle in

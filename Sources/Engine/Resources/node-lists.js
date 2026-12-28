@@ -28,6 +28,12 @@ var __nodeLists = (function () {
       if (typeof name !== "string" || name in target) return Reflect.get(target, name, list);
       return stateOf(target).named(name) || undefined;
     },
+    set: function (target, name, value, list) {
+      var index = indexOf(name), state = stateOf(target);
+      if (index === -1 || !state.put) return Reflect.set(target, name, value, list);
+      state.put(index, value);
+      return true;
+    },
     has: function (target, name) {
       return indexOf(name) === -1 && name in target || valueOf(target, name) !== null;
     },
@@ -122,6 +128,14 @@ var __nodeLists = (function () {
       return make(HTMLFormControlsCollection, withNames(state, firstOrList.bind(state)));
     },
 
+    // HTML §2.6.4.3
+    options: function (select, put) {
+      var state = withNames(live(_treeRevision, function () { return _selectOptions(__handleOf(select)); }), first);
+      state.select = select;
+      state.put = put;
+      return make(HTMLOptionsCollection, state);
+    },
+
     // Web IDL §3.3.12 "[SameObject]"
     ownedBy: function (owner, name, create) {
       if (!owned.has(owner)) owned.set(owner, new Map());
@@ -149,6 +163,7 @@ var __nodeLists = (function () {
   var lists = [expose("NodeList"), expose("HTMLCollection")];
   expose("RadioNodeList", NodeList);
   expose("HTMLFormControlsCollection", HTMLCollection);
+  expose("HTMLOptionsCollection", HTMLCollection);
 
   __defineOn(lists, "length", { get: function () { return __nodeLists.stateOf(this).length(); } });
   __defineOn(lists, "item", {

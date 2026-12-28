@@ -43,11 +43,10 @@ extension StyleSnapshot {
 
     // HTML §4.10.7 "ask for a reset": a drop-down always has a chosen option.
     private func isSelected(_ index: Int) -> Bool {
-        let isMarked: Bool = has("selected", index)
-        guard let select: Int = select(around: index), !has("multiple", select) else { return isMarked }
+        guard let select: Int = select(around: index), !has("multiple", select) else { return node(index).state.isChecked }
         let options: [Int] = options(of: select)
-        if let marked: Int = options.last(where: { has("selected", $0) }) { return marked == index }
-        guard (node(select).content.attributes["size"].flatMap({ Int($0) }) ?? 1) <= 1 else { return false }
+        if let chosen: Int = options.last(where: { node($0).state.isChecked }) { return chosen == index }
+        guard node(select).state.isChecked, (node(select).content.attributes["size"].flatMap({ Int($0) }) ?? 1) <= 1 else { return false }
         return options.first(where: { !isDisabled($0) }) == index
     }
 

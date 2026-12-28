@@ -3,12 +3,13 @@ import Foundation
 struct ElementData {
     var tag: String
     var list: AttributeList
-    // HTML §4.10.5 "dirty checkedness flag": unset means the checked attribute decides.
+    // HTML §4.10.5 "dirty checkedness flag": unset means the checked attribute decides. HTML §4.10.10 "selectedness":
+    // for an option the selected attribute decides. HTML §4.10.7: false on a select is a script's choice of no option.
     var checkedness: Bool? = nil
     var slots: ElementSlots = ElementSlots()
 
     var attributes: [String: String] { list.values }
-    var isChecked: Bool { checkedness ?? (attributes["checked"] != nil) }
+    var isChecked: Bool { checkedness ?? (tag == "select" || attributes[tag == "option" ? "selected" : "checked"] != nil) }
 }
 
 extension ElementData {
