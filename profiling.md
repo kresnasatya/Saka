@@ -443,6 +443,21 @@ and `profiler.snapshot()` after it.
 
 Every `C` event is one sample for one frame.
 
+`load.cache`: one sample per loaded page, with the totals of the response cache.
+Each arg is a pair `<event>.count` and `<event>.bytes` (bodies, not headers):
+
+| Event | Meaning |
+|---|---|
+| `memoryHit`, `diskHit` | answers found in memory, or on disk |
+| `download` | answers from the server that could have come from the cache |
+| `notKept` | the part of `download` that could not be kept: no usable lifetime, a redirect, or an error status |
+| `removedFromMemory`, `removedFromDisk` | fresh answers removed to make room |
+
+The totals are for all tabs. The app keeps them after a restart in
+`~/Library/Caches/Saka/statistics.json`, because `browser.trace` starts again
+from nothing each time. `removedFromDisk.count` of 0 means the disk limit was
+never reached. The file has no addresses.
+
 `layout.animation.fallback` (`nodes`): an animated layout property dirtied no
 layout field, so the animation loop marked the nearest block as a fallback.
 Non-zero is a missing dependency edge and traps in debug builds.

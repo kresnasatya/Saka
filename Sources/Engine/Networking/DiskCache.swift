@@ -27,10 +27,14 @@ actor DiskCache {
         return file
     }
 
-    func update(_ key: CacheKey, with response: CacheResponse, until end: Date?, now: Date = Date()) {
-        guard isWorking else { return }
+    @discardableResult
+    func update(_ key: CacheKey, with response: CacheResponse, until end: Date?, now: Date = Date()) -> CacheStatistics.Tally {
+        guard isWorking else { return CacheStatistics.Tally() }
         let name: String = Self.name(of: key)
-        guard let end: Date, end > now, response.size <= budget.largestAnswer else { return remove(name) }
+        guard let end: Date, end > now, response.size <= budget.largestAnswer else {
+            remove(name)
+            return CacheStatistics.Tally()
+        }
         do {
             let data: Data = try DiskCacheFile(key: key, lifetime: DateInterval(start: now, end: end), response: response).encoded()
             try folder.write(data, to: name, at: now)
@@ -39,7 +43,7 @@ actor DiskCache {
             remove(name)
             turnOff(because: error)
         }
-        if index.size > budget.total { evict(downTo: budget.afterEviction, now: now) }
+        return index.size > budget.total ? evict(downTo: budget.afterEviction, now: now) : CacheStatistics.Tally()
     }
 
     func empty() -> Bool {
@@ -72,8 +76,11 @@ actor DiskCache {
         limit(to: .disk(available: folder.availableSpace))
     }
 
-    private func evict(downTo limit: Int, now: Date) {
-        for name: String in index.evict(downTo: limit, now: now) { remove(name) }
+    @discardableResult
+    private func evict(downTo limit: Int, now: Date) -> CacheStatistics.Tally {
+        let evicted: DiskCacheIndex.Evicted = index.evict(downTo: limit, now: now)
+        for name: String in evicted.names { remove(name) }
+        return evicted.forRoom
     }
 
     // MARK: - Files

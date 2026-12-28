@@ -9,6 +9,11 @@ struct DiskCacheIndex: Sendable {
         var lastUse: Date
     }
 
+    struct Evicted {
+        var names: [String]
+        var forRoom: CacheStatistics.Tally = CacheStatistics.Tally()
+    }
+
     private(set) var size: Int = 0
     private var entries: [String: Entry] = [:]
 
@@ -35,13 +40,14 @@ struct DiskCacheIndex: Sendable {
         for (name, entry) in other.entries where !contains(name) && exists(name) { insert(entry, for: name) }
     }
 
-    mutating func evict(downTo limit: Int, now: Date) -> [String] {
+    mutating func evict(downTo limit: Int, now: Date) -> Evicted {
         let oldestFirst: [(key: String, value: Entry)] = entries.sorted(by: { $0.value.lastUse < $1.value.lastUse })
-        var evicted: [String] = oldestFirst.filter({ $0.value.end <= now }).map(\.key)
-        for name: String in evicted { remove(name) }
+        var evicted: Evicted = Evicted(names: oldestFirst.filter({ $0.value.end <= now }).map(\.key))
+        for name: String in evicted.names { remove(name) }
         for (name, entry) in oldestFirst where entry.end > now && size > limit {
             remove(name)
-            evicted.append(name)
+            evicted.names.append(name)
+            evicted.forRoom += CacheStatistics.Tally(count: 1, bytes: entry.size)
         }
         return evicted
     }

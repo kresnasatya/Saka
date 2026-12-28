@@ -377,7 +377,13 @@ class Frame {
             state.document.meta.loaded = true
             fitContainer()
             announceToContainer()
+            traceCache()
         }
+    }
+
+    private func traceCache() {
+        guard let measure: MeasureTime = browser?.measure else { return }
+        Task { measure.counter("load.cache", await ResponseCache.shared.statistics.counters) }
     }
 
     private func isShowing(_ runtime: JSRuntime) -> Bool {

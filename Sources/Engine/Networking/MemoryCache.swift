@@ -32,14 +32,15 @@ struct MemoryCache {
         return entry.response
     }
 
-    mutating func update(_ key: CacheKey, with response: CacheResponse, until end: Date?, now: Date) {
+    @discardableResult
+    mutating func update(_ key: CacheKey, with response: CacheResponse, until end: Date?, now: Date) -> CacheStatistics.Tally {
         remove(key)
         let entrySize: Int = response.size + key.address.utf8.count
-        guard let end: Date, end > now, entrySize <= budget.largestAnswer else { return }
+        guard let end: Date, end > now, entrySize <= budget.largestAnswer else { return CacheStatistics.Tally() }
         useCount += 1
         storage[key] = CacheEntry(response: response, end: end, size: entrySize, lastUse: useCount)
         size += entrySize
-        if size > budget.total { evict(downTo: budget.afterEviction, now: now) }
+        return size > budget.total ? evict(downTo: budget.afterEviction, now: now) : CacheStatistics.Tally()
     }
 
     mutating func adapt(to pressure: MemoryPressure, now: Date) {
@@ -58,13 +59,16 @@ struct MemoryCache {
 
     // MARK: - Making room
 
-    private mutating func evict(downTo limit: Int, now: Date) {
+    @discardableResult
+    private mutating func evict(downTo limit: Int, now: Date) -> CacheStatistics.Tally {
+        var forRoom: CacheStatistics.Tally = CacheStatistics.Tally()
         let oldestFirst: [(key: CacheKey, value: CacheEntry)] = storage.sorted(by: { $0.value.lastUse < $1.value.lastUse })
         for (key, _) in oldestFirst.filter({ $0.value.end <= now }) { remove(key) }
-        for (key, _) in oldestFirst {
-            guard size > limit else { return }
+        for (key, entry) in oldestFirst where entry.end > now && size > limit {
             remove(key)
+            forRoom += CacheStatistics.Tally(count: 1, bytes: entry.size)
         }
+        return forRoom
     }
 
     private mutating func remove(_ key: CacheKey) {
