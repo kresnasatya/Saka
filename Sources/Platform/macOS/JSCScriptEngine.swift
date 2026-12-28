@@ -87,7 +87,8 @@ final class JSCScriptEngine: ScriptEngine {
         precondition(self.scope == nil, "an engine has one scope")
         _ = try read(as: .nothing, { (exception: inout JSValueRef?) -> JSValueRef? in
             let maker: JSValueRef? = JSCScopeSources.shared.withScript(of: scope, {
-                JSEvaluateScript(context, $0, nil, nil, 1, &exception)
+                (script: JSStringRef) -> JSValueRef? in
+                JSCValueConverter.withJSString("[native code]", { JSEvaluateScript(context, script, nil, $0, 1, &exception) })
             })
             guard let maker: JSObjectRef else { return nil }
             let made: JSValueRef? = withProtected(scope.functions, makeFunction, {

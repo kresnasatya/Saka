@@ -4,7 +4,7 @@ import Foundation
 
 enum RuntimeScripts {
     static let shared: [String] = [
-        "globals", "native-source", "events", "geometry", "matrix", "image-data", "console", "base64", "pair-iterator", "url-search-params", "url", "crypto", "secure-context", "performance", "timers", "string-compilation", "trusted-types", "message-ports",
+        "globals", "native-source", "error-stacks", "events", "geometry", "matrix", "image-data", "console", "base64", "pair-iterator", "url-search-params", "url", "crypto", "secure-context", "performance", "timers", "string-compilation", "trusted-types", "message-ports",
         "structured-data", "text-encoding", "crypto-algorithms", "crypto-keys", "crypto-work", "crypto-key-formats", "subtle-crypto", "abort", "streams", "microtasks", "writable-streams", "stream-pipes", "blob", "file", "form-data", "multipart",
         "performance-entries", "performance-observer", "browser-facts", "requests", "headers", "body", "request", "response", "fetch",
     ]
@@ -27,7 +27,11 @@ enum RuntimeScripts {
     }
 
     private static func joined(_ names: [String]) -> String {
-        return marked(names.map({ source(of: $0) }).joined(separator: "\n")) + "\nreturn __scope;"
+        return marked(nameless(names.map({ source(of: $0) }).joined(separator: "\n"))) + "\nreturn __scope;"
+    }
+
+    private static func nameless(_ source: String) -> String {
+        return source.replacing(#/(?m)^(async )?function (__\w+)\(/#, with: { "\($0.2).displayName = \"\"; \($0.0)" })
     }
 
     // ECMAScript §20.2.3.5: a function of the browser does not show its source. Saka puts a mark into each

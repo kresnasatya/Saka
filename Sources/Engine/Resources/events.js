@@ -114,7 +114,7 @@ __exposeClass(class ErrorEvent extends Event {
 });
 
 function __errorEvent(error) {
-  var place = /^(?:[^@\n]*@)?([^\n]*?):(\d+)(?::(\d+))?$/m.exec(error.stack || "") || [];
+  var place = /^(?:[^@\n]*@)?((?!\[native code\])[^\n]*?):(\d+)(?::(\d+))?$/m.exec(error.stack || "") || [];
   return new ErrorEvent("error", { cancelable: true, message: error.message, filename: place[1], lineno: place[2], colno: place[3], error: null });
 }
 

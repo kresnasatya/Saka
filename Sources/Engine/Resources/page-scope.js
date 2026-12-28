@@ -1,5 +1,9 @@
 // MARK: - Page scope
 
+function __dispatchWorker(event, id, value) {
+  __workers[event](id, value);
+}
+
 var __scope = {
   // MARK: - For the engine
 
@@ -16,7 +20,7 @@ var __scope = {
   dispatchStorage: __dispatchStorage,
   dispatchSubmit: __dispatchSubmit,
   dispatchVisibilityChange: __dispatchVisibilityChange,
-  dispatchWorker: function (event, id, value) { __workers[event](id, value); },
+  dispatchWorker: __dispatchWorker,
   finishCrypto: __finishCrypto,
   finishLoading: __finishLoading,
   finishParsing: __finishParsing,

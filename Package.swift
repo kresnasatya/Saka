@@ -51,6 +51,7 @@ let package = Package(
             resources: [
                 .process("Resources/globals.js"),
                 .process("Resources/native-source.js"),
+                .process("Resources/error-stacks.js"),
                 .process("Resources/events.js"),
                 .process("Resources/console.js"),
                 .process("Resources/base64.js"),
