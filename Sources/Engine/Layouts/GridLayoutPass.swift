@@ -35,7 +35,8 @@ extension LayoutTree {
 
     private func startSettling(_ grid: inout OpenGrid, _ pass: GridPass) {
         let rows: GridTracks = gridRows(pass)
-        grid.start(.settling(pass, rows: pass.height.map({ rows.stretched(to: $0) }) ?? rows, contentHeight: rows.total))
+        let height: CGFloat = pass.height ?? heightLimits(grid.id, zoom: zoom(grid.id)).minimum
+        grid.start(.settling(pass, rows: rows.stretched(to: height), contentHeight: rows.total))
     }
 
     private mutating func placeColumns(of id: LayoutID) -> GridPass {
@@ -45,7 +46,8 @@ extension LayoutTree {
         let placement: GridPlacement = GridPlacement(items.map({ gridPlace(of: $0) }), explicitColumns: template.columns.count)
         let grid: GridColumns = template.columns(for: placement)
         let columns: GridTracks = columnTracks(items, grid, template, in: id)
-        let height: CGFloat? = specifiedHeight(id) ?? stretchedHeight(id)
+        let limits: SizeLimits = heightLimits(id, zoom: zoom(id))
+        let height: CGFloat? = (specifiedHeight(id) ?? stretchedHeight(id)).map({ limits.clamp($0) })
         let rowGap: CGFloat = max(0, style.gap.row?.resolved(available: height ?? 0, zoom: zoom(id)) ?? 0)
         placeColumnCells(items, grid.areas, columns: columns, in: id)
         return GridPass(items: items, placement: placement, height: height, rowGap: rowGap)
@@ -88,9 +90,13 @@ extension LayoutTree {
     // CSS Grid 1 §6.6
     private func gridTrackItem(_ node: LayoutDOMView, _ tracks: Range<Int>, widths: IntrinsicWidths, zoom: CGFloat) -> GridTrackItem {
         let style: ComputedStyle = node.style.computed
+        let ownZoom: CGFloat = zoom * (style.box.zoom ?? 1)
+        let space: SizeSpace = SizeSpace(available: nil, zoom: ownZoom, edges: style.box.paddingAndBorder.scaled(by: ownZoom).horizontal)
         let minimum: GridTrackItem.Minimum
         if style.box.size.width?.fixed != nil {
             minimum = .size
+        } else if style.box.size.constraints.minimum.width != nil {
+            minimum = .written(style.box.size.widthLimits(in: space).minimum)
         } else {
             minimum = style.layout.overflow.scrolls ? .none : .content
         }
@@ -101,10 +107,14 @@ extension LayoutTree {
         let isRightToLeft: Bool = domView(id).style.computed.text.direction == .rtl
         for (item, area): (LayoutID, GridArea) in zip(items, areas) {
             let areaWidth: CGFloat = columns.length(of: area.columns)
-            var cell: ItemCell = itemCell(item) ?? ItemCell(origin: Point(x: 0, y: 0), width: 0, stretchedHeight: nil)
+            var cell: ItemCell = itemCell(item) ?? ItemCell(origin: Point(x: 0, y: 0), width: 0, areaWidth: 0, stretchedHeight: nil)
             let alignment: ItemAlignment = itemAlignment(item).justifySelf ?? domView(id).style.computed.layout.items.alignment.justifyItems
-            cell.width = usedItemWidth(item, areaWidth: areaWidth, fills: alignment.fills, in: id)
-            let start: CGFloat = columns.start(of: area.columns) + alignment.offset(in: areaWidth - cell.width, isRightToLeft: isRightToLeft)
+            let margins: AutoMarginPair = autoMargins(of: item).horizontal
+            cell.width = usedItemWidth(item, areaWidth: areaWidth, fills: alignment.fills && margins == .none, in: id)
+            cell.areaWidth = areaWidth
+            let free: CGFloat = areaWidth - cell.width
+            let offset: CGFloat = margins == .none ? alignment.offset(in: free, isRightToLeft: isRightToLeft) : margins.share(of: max(0, free), fromEnd: isRightToLeft)
+            let start: CGFloat = columns.start(of: area.columns) + offset
             cell.origin.x = isRightToLeft ? width(id) - start - cell.width : start
             setItemCell(cell, for: item)
         }
@@ -114,10 +124,28 @@ extension LayoutTree {
         return hasExtraNodes(id) ? ItemsStyle.initial.alignment : domView(id).style.computed.layout.items.alignment
     }
 
+    // CSS Grid 1 §10.2: auto margins take the free space of the area before the item is aligned.
+    private func autoMargins(of item: LayoutID) -> AutoMargins {
+        return hasExtraNodes(item) ? [] : domView(item).style.computed.box.spacing.autoMargins
+    }
+
     // CSS Grid 1 §6.2: an item without a width fills its columns, or fits its content when it is aligned.
     private mutating func usedItemWidth(_ item: LayoutID, areaWidth: CGFloat, fills: Bool, in id: LayoutID) -> CGFloat {
-        let hasWidth: Bool = !hasExtraNodes(item) && domView(item).style.computed.box.size.width?.fixed != nil
-        guard hasWidth || !fills else { return areaWidth }
+        guard !hasExtraNodes(item) else { return fills ? areaWidth : fittedItemWidth(item, areaWidth: areaWidth, in: id) }
+        let zoom: CGFloat = resolvedZoom(item)
+        let style: BlockStyle = blockStyle(item)
+        let outside: CGFloat = blockOutsideWidth(item, style: style, zoom: zoom)
+        let space: SizeSpace = widthSpace(style, border: borderValues(item), containing: areaWidth, zoom: zoom)
+        let written: CGFloat? = style.box.size.content(style.box.size.width, in: space)
+        let found: CGFloat = written ?? (fills ? areaWidth : fittedItemWidth(item, areaWidth: areaWidth, in: id)) - outside
+        return max(0, style.box.size.widthLimits(in: space).clamp(found)) + outside
+    }
+
+    private mutating func fittedItemWidth(_ item: LayoutID, areaWidth: CGFloat, in id: LayoutID) -> CGFloat {
+        if holdsReplacedElement(item), let element: LayoutElementView = domView(item).element {
+            let margin: CGFloat = blockOutsideWidth(item, style: blockStyle(item), zoom: resolvedZoom(item))
+            return embedLineWidth(element, available: ContainingSize(width: areaWidth, height: nil), zoom: resolvedZoom(item)) + margin
+        }
         let widths: IntrinsicWidths = itemWidths(item, in: id)
         return min(max(widths.minContent, areaWidth), widths.maxContent)
     }
@@ -184,8 +212,10 @@ extension LayoutTree {
         let alignment: ItemAlignment = itemAlignment(item).alignSelf ?? alignItems
         let areaHeight: CGFloat = rows.length(of: area.rows)
         let isReplaced: Bool = inputs.tag(domID(of: item)).map({ LayoutInputs.replacedTags.contains($0) }) ?? false
-        cell.origin.y = rows.start(of: area.rows) + alignment.offset(in: areaHeight - itemHeight(item))
-        cell.stretchedHeight = alignment.fills && !isReplaced && specifiedHeight(item) == nil ? areaHeight : nil
+        let margins: AutoMarginPair = autoMargins(of: item).vertical
+        let free: CGFloat = areaHeight - itemHeight(item)
+        cell.origin.y = rows.start(of: area.rows) + (margins == .none ? alignment.offset(in: free) : margins.startShare(of: max(0, free)))
+        cell.stretchedHeight = alignment.fills && margins == .none && !isReplaced && specifiedHeight(item) == nil ? areaHeight : nil
         setItemCell(cell, for: item)
         return true
     }

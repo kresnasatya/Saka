@@ -359,7 +359,10 @@ extension EmbedMetrics {
     var withoutPercentages: EmbedMetrics {
         var style: ComputedStyle = style
         if style.box.size.width?.fixed == nil { style.box.size.width = nil }
-        if style.box.size.constraints.maxWidth?.fixed == nil { style.box.size.constraints.maxWidth = nil }
+        var limits: BoxStyle.Size.Limits = style.box.size.constraints.limits
+        if limits.minimum.width?.fixed == nil { limits.minimum.width = nil }
+        if limits.maximum.width?.fixed == nil { limits.maximum.width = nil }
+        style.box.size.constraints.limits = limits
         return EmbedMetrics(image: image, style: style, attributes: attributes)
     }
 }
@@ -389,6 +392,8 @@ extension LayoutTree {
     }
 
     func containingSize(inside block: LayoutID) -> ContainingSize {
+        // CSS Grid 1 §6.2: an item is sized within the containing block that its area makes.
+        if holdsReplacedElement(block), let cell: ItemCell = itemCell(block) { return ContainingSize(width: cell.areaWidth, height: nil) }
         guard holdsReplacedElement(block), isOutOfFlow(block) else {
             return ContainingSize(width: width(embedContainer(in: block)), height: nil)
         }

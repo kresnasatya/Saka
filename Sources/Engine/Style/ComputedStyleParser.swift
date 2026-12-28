@@ -98,13 +98,22 @@ enum ComputedStyleParser {
         style.box.size.width = units.length(take("width"))
         style.box.size.height = units.length(take("height"))
         style.box.size.boxSizing = BoxSizing(css: take("box-sizing"))
-        style.box.size.constraints.maxWidth = units.length(take("max-width"))
+        style.box.size.constraints.limits = BoxStyle.Size.Limits(
+            minimum: BoxStyle.Size.Limit(width: units.length(take("min-width")), height: units.length(take("min-height"))),
+            maximum: BoxStyle.Size.Limit(width: units.length(take("max-width")), height: units.length(take("max-height")))
+        )
         style.box.size.constraints.aspectRatio = AspectRatio(css: take("aspect-ratio"))
+        func margin(_ name: String, _ side: AutoMargins) -> CGFloat {
+            guard let raw: String = take(name) else { return 0 }
+            if let length: CGFloat = units.px(raw) { return length }
+            if raw.lowercased() == "auto" { style.box.spacing.autoMargins.insert(side) }
+            return 0
+        }
         style.box.spacing.margin = EdgeInsets(
-            top: units.px(take("margin-top")) ?? 0,
-            right: units.px(take("margin-right")) ?? 0,
-            bottom: units.px(take("margin-bottom")) ?? 0,
-            left: units.px(take("margin-left")) ?? 0
+            top: margin("margin-top", .top),
+            right: margin("margin-right", .right),
+            bottom: margin("margin-bottom", .bottom),
+            left: margin("margin-left", .left)
         )
         style.box.spacing.padding = EdgeInsets(
             top: max(0, units.px(take("padding-top")) ?? 0),

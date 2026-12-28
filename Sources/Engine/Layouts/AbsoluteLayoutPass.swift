@@ -50,7 +50,7 @@ extension LayoutTree {
         for embed: LayoutID in embedsInside(box) { markField(.width, at: embed) }
     }
 
-    private func embedsInside(_ box: LayoutID) -> [LayoutID] {
+    func embedsInside(_ box: LayoutID) -> [LayoutID] {
         guard holdsReplacedElement(box) else { return [] }
         return childrenIDs(of: box).filter({ isLine($0) }).flatMap({ childrenIDs(of: $0) }).filter({ isEmbed($0) })
     }
@@ -110,9 +110,14 @@ extension LayoutTree {
             end: insets.right?.resolved(available: boxWidth, zoom: zoom),
             staticStart: origin.x
         )
+        let space: SizeSpace = widthSpace(style, border: borderValues(id), containing: boxWidth, zoom: zoom)
         let span: AxisSpan = across.placed(
-            size: absoluteWidth(id, style: style, containing: boxWidth, zoom: zoom),
-            outside: margin.horizontal + edges.horizontal,
+            AbsoluteAxisBox(
+                size: absoluteWidth(id, style: style, space: space),
+                limits: style.box.size.widthLimits(in: space),
+                outside: margin.horizontal + edges.horizontal,
+                margins: .across(style.box.autoMargins.horizontal)
+            ),
             fitting: { (available: CGFloat) -> CGFloat in
                 let widths: IntrinsicWidths = intrinsicWidths(of: domView(id), zoom: zoom, available: available)
                 return min(max(widths.minContent, available), widths.maxContent)
@@ -133,7 +138,7 @@ extension LayoutTree {
     private func verticalSpan(of id: LayoutID, staticStart: CGFloat, zoom: CGFloat) -> AxisSpan {
         let box: Rect = containingBox(of: id)
         let insets: Insets = inputs.style(domID(of: id)).layout.position.insets
-        let margin: EdgeInsets = domView(id).style.computed.box.spacing.margin.scaled(by: zoom)
+        let spacing: BoxStyle.Spacing = domView(id).style.computed.box.spacing
         let natural: CGFloat = storedCGFloat(.height, at: id)
         let axis: AbsoluteAxis = AbsoluteAxis(
             container: AxisSpan(start: box.top, length: box.height),
@@ -142,8 +147,12 @@ extension LayoutTree {
             staticStart: staticStart
         )
         return axis.placed(
-            size: specifiedHeight(id, zoom: zoom) ?? (holdsReplacedElement(id) ? natural : nil),
-            outside: margin.vertical + edgesInside(id, zoom: zoom).vertical,
+            AbsoluteAxisBox(
+                size: specifiedHeight(id, zoom: zoom) ?? (holdsReplacedElement(id) ? natural : nil),
+                limits: heightLimits(id, zoom: zoom),
+                outside: spacing.margin.scaled(by: zoom).vertical + edgesInside(id, zoom: zoom).vertical,
+                margins: .down(spacing.autoMargins.vertical)
+            ),
             fitting: { (_: CGFloat) -> CGFloat in natural }
         )
     }
@@ -154,10 +163,28 @@ extension LayoutTree {
         return verticalSpan(of: id, staticStart: 0, zoom: zoom(id)).length
     }
 
-    mutating func movesToBottomEdge(_ box: LayoutID) -> Bool {
+    func usedAbsoluteMargin(_ id: LayoutID, _ side: AutoMargins) -> CGFloat {
+        let area: Rect = containingBox(of: id)
+        let own: Rect = selfRect(id)
+        let insets: Insets = inputs.style(domID(of: id)).layout.position.insets
+        let isAcross: Bool = side == .left || side == .right
+        let length: CGFloat = isAcross ? area.right - area.left : area.height
+        let edges: (start: Length?, end: Length?) = isAcross ? (insets.left, insets.right) : (insets.top, insets.bottom)
+        guard let start: CGFloat = edges.start?.resolved(available: length, zoom: zoom(id)), let end: CGFloat = edges.end?.resolved(available: length, zoom: zoom(id)) else { return 0 }
+        switch side {
+        case .left: return own.left - area.left - start
+        case .right: return area.right - end - own.right
+        case .top: return own.top - area.top - start
+        default: return area.bottom - end - own.bottom
+        }
+    }
+
+    // CSS 2.1 §10.6.4: the bottom edge and auto margins need the height, which comes last.
+    mutating func movesAfterItsHeight(_ box: LayoutID) -> Bool {
         guard contains(box), isOutOfFlow(box) else { return false }
         let insets: Insets = inputs.style(domID(of: box)).layout.position.insets
-        guard insets.top == nil, insets.bottom != nil else { return false }
+        let hasAutoMargin: Bool = domView(box).style.computed.box.spacing.autoMargins.vertical.start
+        guard insets.top == nil || hasAutoMargin, insets.bottom != nil else { return false }
         let zoom: CGFloat = zoom(box)
         let margin: CGFloat = domView(box).style.computed.box.spacing.margin.top * zoom
         let top: CGFloat = verticalSpan(of: box, staticStart: 0, zoom: zoom).start + margin + edgesInside(box, zoom: zoom).top
@@ -167,17 +194,12 @@ extension LayoutTree {
     }
 
     // CSS 2.1 §10.3.8: the width of a replaced element does not follow from its edges.
-    private func absoluteWidth(_ id: LayoutID, style: BlockStyle, containing: CGFloat, zoom: CGFloat) -> CGFloat? {
-        if holdsReplacedElement(id), let tag: String = inputs.tag(domID(of: id)), LayoutInputs.styleSizedTags.contains(tag) {
+    private func absoluteWidth(_ id: LayoutID, style: BlockStyle, space: SizeSpace) -> CGFloat? {
+        if holdsReplacedElement(id), let tag: String = inputs.tag(domID(of: id)), LayoutInputs.styleSizedTags.contains(tag) || style.box.size.width == nil {
             let height: CGFloat = containingBox(of: id).height
-            return domView(id).element.map({ embedLineWidth($0, available: ContainingSize(width: containing, height: height), zoom: zoom) })
+            return domView(id).element.map({ embedLineWidth($0, available: ContainingSize(width: space.available ?? 0, height: height), zoom: space.zoom) })
         }
-        guard let width: Length = style.box.size.width else { return nil }
-        let edges: EdgeInsets = style.box.padding.scaled(by: zoom) + borderValues(id).scaled(by: zoom)
-        return style.box.size.boxSizing.contentSize(
-            specified: max(0, width.resolved(available: containing, zoom: zoom)),
-            paddingAndBorder: edges.horizontal
-        )
+        return style.box.size.content(style.box.size.width, in: space)
     }
 
     private func staticPosition(of id: LayoutID, zoom: CGFloat) -> Point {

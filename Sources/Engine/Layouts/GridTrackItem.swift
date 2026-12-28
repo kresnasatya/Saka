@@ -16,10 +16,11 @@ struct GridTrackItem {
     }
 
     // CSS Grid 1 §6.6: a scroll container has no smallest size of its own. An item with a size keeps
-    // that size, and any other item is as small as its content.
+    // that size, one with a smallest size gets that, and any other item is as small as its content.
     enum Minimum {
         case content
         case size
+        case written(CGFloat)
         case none
     }
 }

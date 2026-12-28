@@ -44,12 +44,15 @@ extension ComputedStyle {
         case .width: return box.size.width == other.box.size.width
         case .height: return box.size.height == other.box.size.height
         case .boxSizing: return box.size.boxSizing == other.box.size.boxSizing
-        case .maxWidth: return box.size.constraints.maxWidth == other.box.size.constraints.maxWidth
+        case .minWidth: return box.size.constraints.minimum.width == other.box.size.constraints.minimum.width
+        case .minHeight: return box.size.constraints.minimum.height == other.box.size.constraints.minimum.height
+        case .maxWidth: return box.size.constraints.maximum.width == other.box.size.constraints.maximum.width
+        case .maxHeight: return box.size.constraints.maximum.height == other.box.size.constraints.maximum.height
         case .aspectRatio: return box.size.constraints.aspectRatio == other.box.size.constraints.aspectRatio
-        case .marginTop: return box.spacing.margin.top == other.box.spacing.margin.top
-        case .marginRight: return box.spacing.margin.right == other.box.spacing.margin.right
-        case .marginBottom: return box.spacing.margin.bottom == other.box.spacing.margin.bottom
-        case .marginLeft: return box.spacing.margin.left == other.box.spacing.margin.left
+        case .marginTop: return box.spacing.margin.top == other.box.spacing.margin.top && box.spacing.autoMargins.contains(.top) == other.box.spacing.autoMargins.contains(.top)
+        case .marginRight: return box.spacing.margin.right == other.box.spacing.margin.right && box.spacing.autoMargins.contains(.right) == other.box.spacing.autoMargins.contains(.right)
+        case .marginBottom: return box.spacing.margin.bottom == other.box.spacing.margin.bottom && box.spacing.autoMargins.contains(.bottom) == other.box.spacing.autoMargins.contains(.bottom)
+        case .marginLeft: return box.spacing.margin.left == other.box.spacing.margin.left && box.spacing.autoMargins.contains(.left) == other.box.spacing.autoMargins.contains(.left)
         case .paddingTop: return box.spacing.padding.top == other.box.spacing.padding.top
         case .paddingRight: return box.spacing.padding.right == other.box.spacing.padding.right
         case .paddingBottom: return box.spacing.padding.bottom == other.box.spacing.padding.bottom

@@ -19,7 +19,8 @@ struct BlockStyle {
                 bottom: max(0, padding.bottom),
                 left: max(0, padding.left)
             ),
-            margin: style.box.spacing.margin
+            margin: style.box.spacing.margin,
+            autoMargins: style.box.spacing.autoMargins
         )
         self.flags = BlockStyleFlags(
             overflowScroll: style.layout.overflow == .scroll,
@@ -34,6 +35,7 @@ struct BlockBoxStyle {
     let size: BoxStyle.Size
     let padding: EdgeInsets
     let margin: EdgeInsets
+    let autoMargins: AutoMargins
 }
 
 // MARK: - BlockStyleFlags

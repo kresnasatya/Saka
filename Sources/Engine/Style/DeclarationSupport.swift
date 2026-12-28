@@ -19,6 +19,7 @@ enum DeclarationSupport {
         if FlexDeclaration.names.contains(property) { return false }
         if GridDeclaration.names.contains(property) { return GridDeclaration.longhands(of: property, value: value) != nil }
         if InsetDeclaration.names.contains(property) { return InsetDeclaration.longhands(of: property, value: value) != nil }
+        if SizeLimitDeclaration.names.contains(property) { return SizeLimitDeclaration.longhands(of: property, value: value) != nil }
         if let longhands: [String: String] = CSSParser.longhands(of: property, value: value) {
             return !longhands.isEmpty && longhands.allSatisfy({ supports($0.key, $0.value) })
         }
@@ -57,7 +58,7 @@ enum DeclarationSupport {
         case .direction: return ["ltr"]
         case .fontStyle, .fontWeight, .whiteSpace, .mixBlendMode, .zoom: return ["normal"]
         case .width, .height, .aspectRatio, .zIndex, .backgroundSize, .imageRendering: return ["auto"]
-        case .maxWidth, .float, .clear, .backgroundImage, .transform, .filter: return ["none"]
+        case .float, .clear, .backgroundImage, .transform, .filter: return ["none"]
         default: return []
         }
     }

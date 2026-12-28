@@ -8,7 +8,7 @@ import Testing
 
     private func place(_ start: CGFloat?, _ size: CGFloat?, _ end: CGFloat?, outside: CGFloat = 20, content: CGFloat = 50) -> [CGFloat] {
         let axis: AbsoluteAxis = AbsoluteAxis(container: Self.container, start: start, end: end, staticStart: 130)
-        let found: AxisSpan = axis.placed(size: size, outside: outside, fitting: { min(content, $0) })
+        let found: AxisSpan = axis.placed(AbsoluteAxisBox(size: size, limits: .none, outside: outside, margins: .across(.none)), fitting: { min(content, $0) })
         return [found.start, found.length]
     }
 

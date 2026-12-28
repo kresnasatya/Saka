@@ -30,10 +30,9 @@ struct BoxStyle: Hashable {
             width: nil,
             height: nil,
             boxSizing: .contentBox,
-            constraints: Size.Constraints(maxWidth: nil, aspectRatio: nil)
+            constraints: Size.Constraints(aspectRatio: nil)
         ),
-        spacing: Spacing(margin: EdgeInsets(top: 0, right: 0, bottom: 0, left: 0),
-                         padding: EdgeInsets(top: 0, right: 0, bottom: 0, left: 0)),
+        spacing: Spacing(margin: .zero, autoMargins: [], padding: .zero),
         decoration: Decoration(
             border: Decoration.Border(sides: .initial, radii: .zero),
             outline: Decoration.Outline(width: 3, color: nil, style: .none)
@@ -52,8 +51,34 @@ extension BoxStyle {
         var constraints: Constraints
 
         struct Constraints: Hashable {
-            var maxWidth: Length?
             var aspectRatio: AspectRatio?
+            private var sharedLimits: SharedLimits?
+
+            init(aspectRatio: AspectRatio?) {
+                self.aspectRatio = aspectRatio
+            }
+
+            var limits: Limits {
+                get { return sharedLimits?.value ?? .none }
+                set { sharedLimits = newValue == .none ? nil : SharedLimits(newValue) }
+            }
+
+            var minimum: Limit { limits.minimum }
+            var maximum: Limit { limits.maximum }
+        }
+
+        struct Limits: Hashable {
+            var minimum: Limit
+            var maximum: Limit
+
+            static let none: Limits = Limits(minimum: .none, maximum: .none)
+        }
+
+        struct Limit: Hashable {
+            var width: Length?
+            var height: Length?
+
+            static let none: Limit = Limit(width: nil, height: nil)
         }
     }
 }
@@ -63,6 +88,7 @@ extension BoxStyle {
 extension BoxStyle {
     struct Spacing: Hashable {
         var margin: EdgeInsets
+        var autoMargins: AutoMargins
         var padding: EdgeInsets
     }
 }

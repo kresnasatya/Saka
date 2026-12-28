@@ -2,7 +2,7 @@ import Foundation
 
 enum LayoutInputTable {
     static let structuralStyleProperties: Set<StyleProperty> = [
-        .display, .position, .float, .clear, .direction, .whiteSpace, .aspectRatio, .maxWidth,
+        .display, .position, .float, .clear, .direction, .whiteSpace, .aspectRatio, .minWidth, .minHeight, .maxWidth, .maxHeight,
     ]
 
     static func inputs(
@@ -134,6 +134,8 @@ enum LayoutInputTable {
                 .style(dom, .borderWidth),
                 .style(dom, .borderStyle),
                 .style(dom, .width),
+                .style(dom, .minWidth),
+                .style(dom, .maxWidth),
                 .style(dom, .boxSizing),
                 .style(dom, .display),
                 .style(dom, .position),
@@ -292,10 +294,9 @@ enum LayoutInputTable {
             return [
                 .layout(id, .zoom),
                 .style(dom, .aspectRatio),
-                .style(dom, .maxWidth),
                 .style(dom, .width),
                 .style(dom, .height),
-            ] + sizedByAttributeKeys(dom)
+            ] + sizeLimitKeys(dom) + sizedByAttributeKeys(dom)
         case .input:
             return inputSizeKeys(id, dom)
         case .button:
@@ -321,7 +322,7 @@ enum LayoutInputTable {
                 .style(dom, .aspectRatio),
                 .style(dom, .width),
                 .style(dom, .height),
-            ] + sizedByAttributeKeys(dom)
+            ] + sizeLimitKeys(dom) + sizedByAttributeKeys(dom)
         case .input:
             return inputSizeKeys(id, dom)
         case .button:
@@ -348,8 +349,12 @@ enum LayoutInputTable {
     }
 
     static func embedSizeKeys(_ dom: NodeID) -> [FieldKey] {
-        let keys: [FieldKey] = [.style(dom, .width), .style(dom, .height), .style(dom, .maxWidth), .style(dom, .aspectRatio)]
-        return keys + sizedByAttributeKeys(dom)
+        let keys: [FieldKey] = [.style(dom, .width), .style(dom, .height), .style(dom, .aspectRatio)]
+        return keys + sizeLimitKeys(dom) + sizedByAttributeKeys(dom)
+    }
+
+    private static func sizeLimitKeys(_ dom: NodeID) -> [FieldKey] {
+        return [.style(dom, .minWidth), .style(dom, .minHeight), .style(dom, .maxWidth), .style(dom, .maxHeight)]
     }
 
     private static func sizedByAttributeKeys(_ dom: NodeID) -> [FieldKey] {

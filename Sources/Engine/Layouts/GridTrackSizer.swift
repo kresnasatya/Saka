@@ -155,6 +155,7 @@ struct GridTrackSizer {
         switch item.minimum {
         case .size: return item.widths.minContent
         case .none: return item.edges
+        case .written(let size): return item.edges + size
         case .content:
             guard item.tracks.contains(where: { tracks[$0].minimum == .auto }), item.tracks.count == 1 || !crossesFlexible(item) else { return item.edges }
             return max(item.edges, min(item.widths.minContent, fixedMaximum(over: item.tracks)))

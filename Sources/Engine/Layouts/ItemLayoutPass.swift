@@ -60,6 +60,10 @@ extension LayoutTree {
         if old?.origin.x != cell?.origin.x { markField(.x, at: id) }
         if old?.origin.y != cell?.origin.y { markField(.y, at: id) }
         if old?.width != cell?.width { markField(.width, at: id) }
+        if old?.areaWidth != cell?.areaWidth, !embedsInside(id).isEmpty {
+            markField(.inlineContent, at: id)
+            for embed: LayoutID in embedsInside(id) { markField(.width, at: embed) }
+        }
         if old?.stretchedHeight != cell?.stretchedHeight { markField(.height, at: id) }
     }
 
@@ -107,7 +111,7 @@ extension LayoutTree {
     }
 
     func itemHeight(_ id: LayoutID) -> CGFloat {
-        return (specifiedHeight(id) ?? blockContentHeight(id)) + outsideHeight(id)
+        return heightLimits(id, zoom: zoom(id)).clamp(specifiedHeight(id) ?? blockContentHeight(id)) + outsideHeight(id)
     }
 
     func outsideHeight(_ id: LayoutID) -> CGFloat {

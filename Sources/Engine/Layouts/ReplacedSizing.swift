@@ -12,28 +12,45 @@ struct ReplacedSizing {
     // the aspect ratio, and two auto values give the image its natural size.
     var usedSize: Size {
         let ratio: AspectRatio? = aspectRatio
-        let specifiedWidth: CGFloat? = contentWidth(style.width)
-        let specifiedHeight: CGFloat? = contentHeight(style.height)
+        let specifiedWidth: CGFloat? = content(width: style.width)
+        let specifiedHeight: CGFloat? = content(height: style.height).map({ heightLimits.clamp($0) })
         let widthFromHeight: CGFloat? = specifiedHeight.map({ (height: CGFloat) -> CGFloat in
             ratio.map({ CGFloat($0.width(forHeight: Double(height))) }) ?? height
         })
-        var width: CGFloat = specifiedWidth ?? widthFromHeight ?? naturalWidth
-        // CSS 2.1 §10.4: max-width replaces a larger width before the height is found.
-        if let limit: CGFloat = contentWidth(style.constraints.maxWidth) { width = min(width, limit) }
+        // CSS 2.1 §10.4: a limit replaces the width before the height is found.
+        let width: CGFloat = widthLimits.clamp(specifiedWidth ?? widthFromHeight ?? naturalWidth)
         if let specifiedHeight: CGFloat { return Size(width: width, height: specifiedHeight) }
-        return Size(width: width, height: ratio.map({ CGFloat($0.height(forWidth: Double(width))) }) ?? width)
+        guard specifiedWidth == nil else { return Size(width: width, height: heightLimits.clamp(height(forWidth: width, ratio))) }
+        return withinLimits(Size(width: naturalWidth, height: height(forWidth: naturalWidth, ratio)))
+    }
+
+    private func height(forWidth width: CGFloat, _ ratio: AspectRatio?) -> CGFloat {
+        return ratio.map({ CGFloat($0.height(forWidth: Double(width))) }) ?? width
+    }
+
+    // CSS 2.1 §10.4: the table for "auto" in both directions. The size shrinks or grows in its shape
+    // until it is within the limits, and loses its shape where they contradict each other.
+    private func withinLimits(_ size: Size) -> Size {
+        let across: SizeLimits = widthLimits
+        let down: SizeLimits = heightLimits
+        guard across != .none || down != .none else { return size }
+        guard size.width > 0, size.height > 0 else { return Size(width: across.clamp(size.width), height: down.clamp(size.height)) }
+        let scales: [CGFloat] = [across.clamp(size.width) / size.width, down.clamp(size.height) / size.height]
+        let smallest: CGFloat = min(1, scales[0], scales[1])
+        let largest: CGFloat = max(1, scales[0], scales[1])
+        let scale: CGFloat = smallest < 1 && largest > 1 ? 1 : smallest * largest
+        return Size(width: across.clamp(size.width * scale), height: down.clamp(size.height * scale))
     }
 
     // CSS 2.1 §10.3.2 and §10.6.2: the CSS width and height come first. What the element itself asks for is used where one of them is auto.
     func usedSize(insteadOf own: (width: CGFloat, height: CGFloat)) -> Size {
         let ratio: AspectRatio? = style.constraints.aspectRatio
-        let specifiedWidth: CGFloat? = contentWidth(style.width)
-        let specifiedHeight: CGFloat? = contentHeight(style.height)
+        let specifiedWidth: CGFloat? = content(width: style.width)
+        let specifiedHeight: CGFloat? = content(height: style.height).map({ heightLimits.clamp($0) })
         let fromHeight: CGFloat? = specifiedHeight.flatMap({ (height: CGFloat) in ratio.map({ CGFloat($0.width(forHeight: Double(height))) }) })
-        var width: CGFloat = specifiedWidth ?? fromHeight ?? own.width
-        if let limit: CGFloat = contentWidth(style.constraints.maxWidth) { width = min(width, limit) }
+        let width: CGFloat = widthLimits.clamp(specifiedWidth ?? fromHeight ?? own.width)
         let fromWidth: CGFloat? = specifiedWidth == nil ? nil : ratio.map({ CGFloat($0.height(forWidth: Double(width))) })
-        return Size(width: width, height: specifiedHeight ?? fromWidth ?? own.height)
+        return Size(width: width, height: specifiedHeight ?? heightLimits.clamp(fromWidth ?? own.height))
     }
 
     private var style: BoxStyle.Size { metrics.style.box.size }
@@ -55,19 +72,16 @@ struct ReplacedSizing {
         return AspectRatio(intrinsicWidth: Double(width), intrinsicHeight: Double(height))
     }
 
-    private func contentWidth(_ length: Length?) -> CGFloat? {
-        guard let length: Length else { return nil }
-        return style.boxSizing.contentSize(
-            specified: max(0, length.resolved(available: containing.width, zoom: zoom)),
-            paddingAndBorder: edges.horizontal
-        )
+    private var across: SizeSpace { SizeSpace(available: containing.width, zoom: zoom, edges: edges.horizontal) }
+    private var down: SizeSpace { SizeSpace(available: containing.height, zoom: zoom, edges: edges.vertical) }
+    private var widthLimits: SizeLimits { style.widthLimits(in: across) }
+    private var heightLimits: SizeLimits { style.heightLimits(in: down) }
+
+    private func content(width: Length?) -> CGFloat? {
+        return style.content(width, in: across)
     }
 
-    private func contentHeight(_ length: Length?) -> CGFloat? {
-        guard let length: Length, let available: CGFloat = length.percent == 0 ? 0 : containing.height else { return nil }
-        return style.boxSizing.contentSize(
-            specified: max(0, length.resolved(available: available, zoom: zoom)),
-            paddingAndBorder: edges.vertical
-        )
+    private func content(height: Length?) -> CGFloat? {
+        return style.content(height, in: down)
     }
 }

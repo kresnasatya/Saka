@@ -54,6 +54,17 @@ struct ImageSizingTests {
         expect(try size(page("", "img { \(css) }")), width, height)
     }
 
+    // CSS 2.1 §10.4: the table of limits that keeps the shape of an image.
+    @Test(arguments: [
+        ("max-height: 50px", 100, 50), ("max-width: 100px; max-height: 20px", 40, 20), ("max-width: 40px; max-height: 50px", 40, 20), ("min-width: 300px", 300, 150), ("min-height: 200px", 400, 200), ("min-width: 300px; min-height: 200px", 400, 200),
+        ("min-width: 300px; max-height: 100px", 300, 100), ("max-width: 50px; min-height: 60px", 50, 60), ("min-height: 200px; max-width: 300px", 300, 200), ("max-width: 100px; min-width: 150px", 150, 75), ("max-height: 50%", 200, 100), ("min-width: 150%", 600, 300),
+        ("width: 300px; max-height: 50px", 300, 50), ("height: 300px; max-height: 50px", 100, 50), ("height: 10px; min-height: 50px", 100, 50), ("width: 50px; min-width: 100px", 100, 50), ("width: 10px; height: 10px; min-width: 20px; min-height: 30px", 20, 30),
+        ("max-height: 50px; box-sizing: border-box; padding: 10px", 60, 30),
+    ])
+    func theLimitsKeepTheShape(css: String, width: CGFloat, height: CGFloat) throws {
+        expect(try size(page("", "img { \(css) }")), width, height)
+    }
+
     @Test func variablesInCalcSizeEachLogo() throws {
         let page: LayoutTestPage = try page(#"style="--w: 3""#, "p { --h: 20px } img { width: calc(var(--h) * var(--w)); height: auto; max-width: 100% }")
 

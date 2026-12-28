@@ -8,7 +8,7 @@ enum StyleProperty: CaseIterable, Hashable {
     case gridColumnStart, gridColumnEnd, gridRowStart, gridRowEnd
     case alignItems, justifyItems, alignSelf, justifySelf
     case flexDirection, flexWrap, justifyContent, alignContent, flexGrow, flexShrink, flexBasis, order
-    case width, height, boxSizing, maxWidth, aspectRatio
+    case width, height, boxSizing, minWidth, minHeight, maxWidth, maxHeight, aspectRatio
     case marginTop, marginRight, marginBottom, marginLeft
     case paddingTop, paddingRight, paddingBottom, paddingLeft
     case top, right, bottom, left, zoom
@@ -48,7 +48,10 @@ enum StyleProperty: CaseIterable, Hashable {
         case "width": self = .width
         case "height": self = .height
         case "box-sizing": self = .boxSizing
+        case "min-width": self = .minWidth
+        case "min-height": self = .minHeight
         case "max-width": self = .maxWidth
+        case "max-height": self = .maxHeight
         case "aspect-ratio": self = .aspectRatio
         case "margin-top": self = .marginTop
         case "margin-right": self = .marginRight
@@ -129,7 +132,10 @@ enum StyleProperty: CaseIterable, Hashable {
         case .width: return "width"
         case .height: return "height"
         case .boxSizing: return "box-sizing"
+        case .minWidth: return "min-width"
+        case .minHeight: return "min-height"
         case .maxWidth: return "max-width"
+        case .maxHeight: return "max-height"
         case .aspectRatio: return "aspect-ratio"
         case .marginTop: return "margin-top"
         case .marginRight: return "margin-right"

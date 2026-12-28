@@ -116,12 +116,15 @@ enum StyleText {
         case .width: return box.size.width.map(length) ?? "auto"
         case .height: return box.size.height.map(length) ?? "auto"
         case .boxSizing: return box.size.boxSizing == .borderBox ? "border-box" : "content-box"
-        case .maxWidth: return box.size.constraints.maxWidth.map(length) ?? "none"
+        case .minWidth: return box.size.constraints.minimum.width.map(length) ?? "auto"
+        case .minHeight: return box.size.constraints.minimum.height.map(length) ?? "auto"
+        case .maxWidth: return box.size.constraints.maximum.width.map(length) ?? "none"
+        case .maxHeight: return box.size.constraints.maximum.height.map(length) ?? "none"
         case .aspectRatio: return box.size.constraints.aspectRatio.map({ "\(number($0.ratio)) / 1" }) ?? "auto"
-        case .marginTop: return px(box.spacing.margin.top)
-        case .marginRight: return px(box.spacing.margin.right)
-        case .marginBottom: return px(box.spacing.margin.bottom)
-        case .marginLeft: return px(box.spacing.margin.left)
+        case .marginTop: return box.spacing.autoMargins.contains(.top) ? "auto" : px(box.spacing.margin.top)
+        case .marginRight: return box.spacing.autoMargins.contains(.right) ? "auto" : px(box.spacing.margin.right)
+        case .marginBottom: return box.spacing.autoMargins.contains(.bottom) ? "auto" : px(box.spacing.margin.bottom)
+        case .marginLeft: return box.spacing.autoMargins.contains(.left) ? "auto" : px(box.spacing.margin.left)
         case .paddingTop: return px(box.spacing.padding.top)
         case .paddingRight: return px(box.spacing.padding.right)
         case .paddingBottom: return px(box.spacing.padding.bottom)

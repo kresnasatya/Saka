@@ -242,6 +242,8 @@ extension LayoutTree {
             .layout(id, .children),
             .layout(id, .zoom),
             .style(domID(of: id), .height),
+            .style(domID(of: id), .minHeight),
+            .style(domID(of: id), .maxHeight),
             .style(domID(of: id), .boxSizing),
             .style(domID(of: id), .paddingTop),
             .style(domID(of: id), .paddingBottom),
@@ -375,7 +377,7 @@ extension LayoutTree {
             }
             switch step {
             case .place(let box): return box
-            case .settle(let box): if movesToBottomEdge(box) { return box }
+            case .settle(let box): if movesAfterItsHeight(box) { return box }
             }
         }
         if open.lastIsPlacingLines {
@@ -579,7 +581,7 @@ extension LayoutTree {
             if self[block: id].sizing.contentHeight != sumHeight {
                 self[block: id].sizing.contentHeight = sumHeight
             }
-            setField(.height, specifiedHeight(id) ?? stretchedHeight(id) ?? sumHeight, for: id)
+            setField(.height, heightLimits(id, zoom: zoom(id)).clamp(specifiedHeight(id) ?? stretchedHeight(id) ?? sumHeight), for: id)
         }
 
         if let el = domView(id).element, el.attributes["id"] == "toc" {
@@ -607,6 +609,14 @@ extension LayoutTree {
         )
     }
 
+    func heightLimits(_ id: LayoutID, zoom: CGFloat) -> SizeLimits {
+        guard !hasExtraNodes(id), !holdsReplacedElement(id) else { return .none }
+        let size: BoxStyle.Size = domView(id).style.computed.box.size
+        guard size.constraints.minimum.height != nil || size.constraints.maximum.height != nil else { return .none }
+        let available: CGFloat? = isOutOfFlow(id) ? containingBox(of: id).height : nil
+        return size.heightLimits(in: SizeSpace(available: available, zoom: zoom, edges: edgesInside(id, zoom: zoom).vertical))
+    }
+
     func edgesInside(_ id: LayoutID, zoom: CGFloat) -> EdgeInsets {
         guard !hasExtraNodes(id), !holdsReplacedElement(id) else { return .zero }
         return domView(id).style.computed.box.paddingAndBorder.scaled(by: zoom)
@@ -626,27 +636,41 @@ extension LayoutTree {
     }
 
     mutating private func usedBlockWidth(_ id: LayoutID, style: BlockStyle, zoom zoomValue: CGFloat) -> CGFloat {
-        let ownBorder: EdgeInsets = borderValues(id).scaled(by: zoomValue)
-        let padHorizontal: CGFloat = !hasExtraNodes(id)
-            ? (style.box.padding.left + style.box.padding.right) * zoomValue
-            : 0
-        if let w: CGFloat = style.box.size.width?.fixed {
-            return style.box.size.boxSizing.contentSize(
-                specified: w * zoomValue,
-                paddingAndBorder: padHorizontal + ownBorder.horizontal
-            )
-        }
-        let available: CGFloat = max(0, width(parentID(of: id)!) - blockOutsideWidth(id, style: style, zoom: zoomValue))
-        guard shrinksToFit(id, style: style) else { return available }
+        let containing: CGFloat = width(parentID(of: id)!)
+        guard !hasExtraNodes(id) else { return containing }
+        let space: SizeSpace = widthSpace(style, border: borderValues(id), containing: containing, zoom: zoomValue)
+        let limits: SizeLimits = style.box.size.widthLimits(in: space)
+        if let written: CGFloat = style.box.size.content(style.box.size.width, in: space) { return limits.clamp(written) }
+        let available: CGFloat = max(0, containing - blockOutsideWidth(id, style: style, zoom: zoomValue))
+        guard shrinksToFit(id, style: style) else { return limits.clamp(available) }
         // CSS 2.1 §10.3.5: an auto-width float shrinks to fit its content.
-        let container: CGFloat = holdsReplacedElement(id) ? width(parentID(of: id)!) : available
+        let container: CGFloat = holdsReplacedElement(id) ? containing : available
         let preferred: IntrinsicWidths = intrinsicWidths(of: domView(id), zoom: zoomValue, available: container)
-        return min(max(preferred.minContent, available), preferred.maxContent)
+        return limits.clamp(min(max(preferred.minContent, available), preferred.maxContent))
+    }
+
+    func widthSpace(_ style: BlockStyle, border: EdgeInsets, containing: CGFloat, zoom: CGFloat) -> SizeSpace {
+        return SizeSpace(available: containing, zoom: zoom, edges: (style.box.padding.horizontal + border.horizontal) * zoom)
     }
 
     private func shrinksToFit(_ id: LayoutID, style: BlockStyle) -> Bool {
-        guard style.box.size.width?.fixed == nil else { return false }
-        return isOutOfFlow(id) || blockFloating(id).side != .none
+        guard style.box.size.width == nil else { return false }
+        if isOutOfFlow(id) || blockFloating(id).side != .none { return true }
+        // CSS 2.1 §10.3.4: a block-level replaced element with auto margins keeps its own width.
+        return holdsReplacedElement(id) && style.box.autoMargins.horizontal != .none
+    }
+
+    func usedAutoMargin(_ id: LayoutID, _ side: AutoMargins) -> CGFloat {
+        var box: LayoutID = id
+        while !isBlock(box), let parent: LayoutID = parentID(of: box) { box = parent }
+        guard isBlock(box), domID(of: box) == domID(of: id), let parent: LayoutID = parentID(of: box), isBlock(parent) else { return 0 }
+        if isOutOfFlow(box) { return usedAbsoluteMargin(box, side) }
+        guard side == .left || side == .right, itemCell(box) == nil, blockFloating(box).side == .none else { return 0 }
+        let spacing: BoxStyle.Spacing = domView(box).style.computed.box.spacing
+        let own: Rect = selfRect(id)
+        let free: CGFloat = max(0, width(parent) - (own.right - own.left) - spacing.margin.scaled(by: zoom(box)).horizontal)
+        let start: CGFloat = spacing.autoMargins.horizontal.startShare(of: free)
+        return side == .left ? start : free - start
     }
 
     func blockOutsideWidth(_ id: LayoutID, style: BlockStyle, zoom zoomValue: CGFloat) -> CGFloat {
@@ -685,12 +709,18 @@ extension LayoutTree {
         let padHorizontal: CGFloat = !hasExtraNodes(id)
             ? (style.box.padding.left + style.box.padding.right) * zoomValue
             : 0
-        var frameWidth: CGFloat = usedBlockWidth(id, style: style, zoom: zoomValue)
+        let usedWidth: CGFloat = usedBlockWidth(id, style: style, zoom: zoomValue)
+        var frameWidth: CGFloat = usedWidth
 
         let element = domView(id).element
         if element?.tag == "li" {
             frameX += liIndent
             frameWidth -= liIndent
+        }
+
+        if floating.side == .none, !hasExtraNodes(id) {
+            let free: CGFloat = width(parent) - blockOutsideWidth(id, style: style, zoom: zoomValue) - usedWidth
+            frameX += style.box.autoMargins.horizontal.startShare(of: max(0, free))
         }
 
         var besideFloats: Bool = false
@@ -725,16 +755,19 @@ extension LayoutTree {
             if !placer.earlier.isEmpty {
                 besideFloats = true
                 let outside: CGFloat = marginLeft + ownBorder.horizontal + padHorizontal + marginRight
-                let isAutoWidth: Bool = style.box.size.width?.fixed == nil
+                let isAutoWidth: Bool = style.box.size.width == nil && !holdsReplacedElement(id)
+                let space: SizeSpace = widthSpace(style, border: borderValues(id), containing: width(parent), zoom: zoomValue)
+                let limits: SizeLimits = style.box.size.widthLimits(in: space)
                 let needed: CGFloat = isAutoWidth
-                    ? intrinsicWidths(of: domView(id), zoom: zoomValue, available: frameWidth).minContent
+                    ? limits.clamp(intrinsicWidths(of: domView(id), zoom: zoomValue, available: frameWidth).minContent)
                     : frameWidth
                 let room: FloatRoom = placer.room(top: marginTop, width: needed + outside)
                 frameY += room.top - marginTop
                 frameX = room.left + marginLeft + ownBorder.left + padLeft
                 if isAutoWidth {
-                    frameWidth = max(0, room.right - room.left - outside)
+                    frameWidth = limits.clamp(max(0, room.right - room.left - outside))
                 }
+                frameX += style.box.autoMargins.horizontal.startShare(of: max(0, room.right - room.left - outside - frameWidth))
             }
         }
         let readsFloats: Bool = floating.side != .none ? anchor == nil : floating.clear != .none || besideFloats

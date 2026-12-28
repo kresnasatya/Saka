@@ -32,7 +32,7 @@ struct InputSizeTests {
         ("width: 24px; height: 24px", [24, 24]), ("width: 300px; height: 50px", [300, 50]), ("width: 50%; height: 30px", [300, 30]), ("width: calc(50% - 10px); height: 30px", [290, 30]),
         ("width: 0; height: 0", [0, 0]), ("width: -5px; height: 24px; width: 40px", [40, 24]), ("width: 24px; height: 24px; padding: 3px; border: 2px solid red", [34, 34]),
         ("width: 24px; height: 24px; padding: 3px; border: 2px solid red; box-sizing: border-box", [24, 24]), ("width: 5px; height: 5px; border: 4px solid red; box-sizing: border-box", [8, 8]),
-        ("width: 100px; height: 20px; max-width: 60px", [60, 20]), ("width: 200px; height: 30px; max-width: 10%", [60, 30]), ("zoom: 2; width: 20px; height: 10px", [40, 20]),
+        ("width: 100px; height: 20px; max-width: 60px", [60, 20]), ("width: 100px; height: 20px; min-height: 30px", [100, 30]), ("width: 100px; height: 50px; max-height: 30px", [100, 30]), ("width: 10px; min-width: 60px; height: 20px", [60, 20]), ("width: 200px; height: 30px; max-width: 10%", [60, 30]), ("zoom: 2; width: 20px; height: 10px", [40, 20]),
     ] as [(String, [CGFloat])])
     func theStyleGivesTheSize(css: String, expected: [CGFloat]) throws {
         for type: String in ["checkbox", "radio", "text"] {
