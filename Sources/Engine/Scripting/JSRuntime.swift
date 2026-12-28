@@ -160,8 +160,8 @@ class JSRuntime: @unchecked Sendable {
         return entries
     }
 
-    func stylesheetText(of element: DOMRef) -> String {
-        var text: String = ""
+    func stylesheetText(of element: DOMRef) -> String? {
+        var text: String? = ""
         report("stylesheet", { text = try engine.evaluate("__sheetText(\(getHandle(element)))") })
         return text
     }
@@ -891,7 +891,12 @@ class JSRuntime: @unchecked Sendable {
         engine.define("_stylesheetSource", {
             [weak self] (handle: Int) -> String? in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return nil }
-            return MainActor.assumeIsolated({ frame.stylesheetSource(of: id) })
+            return MainActor.assumeIsolated({ frame.scriptStylesheet(of: id)?.source })
+        })
+        engine.define("_isStylesheetReadable", {
+            [weak self] (handle: Int) -> Bool in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return false }
+            return MainActor.assumeIsolated({ frame.scriptStylesheet(of: id)?.isReadable ?? false })
         })
         engine.define("_noteSheetEdit", {
             [weak self] (handle: Int) -> Void in

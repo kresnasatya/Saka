@@ -3,7 +3,7 @@ import Foundation
 // MARK: - StylesheetResources
 
 struct StylesheetResources {
-    var texts: [String: String] = [:]
+    var fetched: [String: FetchedStylesheet] = [:]
     var announced: Set<NodeID> = []
     var edits: StylesheetEdits = StylesheetEdits()
     private var addresses: [NodeID: StylesheetAddress] = [:]
@@ -14,6 +14,13 @@ struct StylesheetResources {
         addresses[link] = StylesheetAddress(href: href, url: url)
         return url
     }
+}
+
+// MARK: - FetchedStylesheet
+
+struct FetchedStylesheet {
+    let text: String
+    let address: WebURL
 }
 
 // MARK: - StylesheetAddress

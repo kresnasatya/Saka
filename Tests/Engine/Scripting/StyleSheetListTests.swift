@@ -77,6 +77,37 @@ struct StyleSheetListTests {
         }
     }
 
+    @Test func scriptsNeverGetTheTextOfAnotherSite() async throws {
+        let html: String = "<html><head><link rel=stylesheet href='https://other-sheet.example/other.css'></head><body><div id=t>x</div></body></html>"
+        try await ScriptedSite(files: ["/": html, "/other.css": "#t { display: block; width: 5px }"]).open { tab in
+            let js: JSRuntime = tab.rootFrame.js
+            #expect(js.evaluate("_stylesheetSource(document.styleSheets[0].ownerNode.handle)") == "")
+            js.run(script: "test", code: "document.styleSheets[0].disabled = true;")
+            tab.rootFrame.render()
+            #expect(js.evaluate("getComputedStyle(document.getElementById('t')).width") != "5px")
+            js.run(script: "test", code: "document.styleSheets[0].disabled = false;")
+            tab.rootFrame.render()
+            #expect(js.evaluate("getComputedStyle(document.getElementById('t')).width") == "5px")
+        }
+    }
+
+    @Test func aSheetThatWasRedirectedToAnotherSiteStaysSecret() async throws {
+        let headers: [String: String] = ["Content-Type": "text/css"]
+        let other: LocalPageServer = try LocalPageServer(reply: .answer(status: 200, headers: headers, body: "p { width: 5px }"))
+        defer { other.stop() }
+        let target: String = try await other.start()
+        let server: LocalPageServer = try LocalPageServer(reply: .page("<p>x</p>"))
+        defer { server.stop() }
+        try await ServedPage.open(server) { tab in
+            server.setReply(.redirect(target))
+            tab.rootFrame.js.run(script: "test", code: """
+                var link = document.createElement('link'); link.setAttribute('rel', 'stylesheet'); link.setAttribute('href', '/moved.css'); document.body.append(link);
+            """)
+            #expect(await ScriptedSite.wait({ tab.rootFrame.js.evaluate("document.styleSheets.length") == 1 }))
+            #expect(tab.rootFrame.js.evaluate("var name = 'none'; try { document.styleSheets[0].cssRules; } catch (error) { name = error.name; } name") == "SecurityError")
+        }
+    }
+
     // MARK: - Helpers
 
     private static func page() -> LayoutTestPage {

@@ -357,10 +357,10 @@ var __sheets = (function () {
     return own;
   }
 
-  function make(element, source) {
+  function make(element, source, isReadable) {
     var sheet = Object.create(CSSStyleSheet.prototype);
     var own = {
-      element: element, isDisabled: false,
+      element: element, isDisabled: false, isReadable: isReadable,
       record: __cssRules.sheet(source, function () { if (of(element) === sheet) _noteSheetEdit(__adoption.handleHere(element)); }),
       owner: function () { return of(element) === sheet ? element : null; },
     };
@@ -373,8 +373,10 @@ var __sheets = (function () {
   function of(element) {
     var version = _stylesheetVersion(), known = byElement.get(element);
     if (known && known.version === version) return known.sheet;
-    var source = _stylesheetSource(__adoption.handleHere(element));
-    if (!known || known.source !== source) known = { source: source, sheet: source === undefined ? null : make(element, source) };
+    var handle = __adoption.handleHere(element), source = _stylesheetSource(handle), isReadable = _isStylesheetReadable(handle);
+    if (!known || known.source !== source || known.isReadable !== isReadable) {
+      known = { source: source, isReadable: isReadable, sheet: source === undefined ? null : make(element, source, isReadable) };
+    }
     known.version = version;
     byElement.set(element, known);
     return known.sheet;
@@ -386,7 +388,7 @@ var __sheets = (function () {
     // CSSOM §6.1.2: the rules of a sheet from another site stay secret.
     readable: function (sheet) {
       var own = state(sheet);
-      if (sheet.href !== null && new __URL(sheet.href).origin !== __location.origin) throw __domException("SecurityError", "The rules of a sheet from another site cannot be read.");
+      if (!own.isReadable) throw __domException("SecurityError", "The rules of a sheet from another site cannot be read.");
       return own;
     },
     listOf: function (tree) {
@@ -394,7 +396,8 @@ var __sheets = (function () {
     },
     textOf: function (handle) {
       var sheet = of(__nodes.get(handle));
-      return !sheet || state(sheet).isDisabled ? "" : __cssRules.sourceOf(state(sheet).record);
+      if (!sheet || state(sheet).isDisabled) return "";
+      return state(sheet).isReadable ? __cssRules.sourceOf(state(sheet).record) : null;
     },
   };
 })();

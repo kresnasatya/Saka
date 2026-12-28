@@ -335,7 +335,7 @@ class Frame {
             state.document.resources.network.referrer = referrer?.toString() ?? ""
 
             self.browser?.measure.start("BrowserTab.load.styles")
-            let styleBodies: [(index: Int, url: WebURL, body: String)] = await networkTaskRunner.schedule(name: "fetch-styles") {
+            let styleBodies: [(url: WebURL, sheet: FetchedStylesheet)] = await networkTaskRunner.schedule(name: "fetch-styles") {
                 await self.fetchStyles(urls: resources.styleURLs)
             }
             self.browser?.measure.stop("BrowserTab.load.styles")
@@ -510,35 +510,35 @@ class Frame {
         }
     }
 
-    private func fetchStyles(urls: [ResourceLoad]) async -> [(index: Int, url: WebURL, body: String)] {
+    private func fetchStyles(urls: [ResourceLoad]) async -> [(url: WebURL, sheet: FetchedStylesheet)] {
         typealias Response = (url: WebURL, status: Int, headers: [String: String], content: String)
         let runtime: JSRuntime? = js
         let content: RequestContent = .get(by: initiator)
-        var result: [(index: Int, url: WebURL, body: String)] = []
-        await withTaskGroup(of: (Int, ResourceTimer?, WebURL, Response?).self) { group in
-            for (i, styleURL, ref) in urls {
+        var result: [(url: WebURL, sheet: FetchedStylesheet)] = []
+        await withTaskGroup(of: (ResourceTimer?, WebURL, Response?).self) { group in
+            for (_, styleURL, ref) in urls {
                 let timer: ResourceTimer? = ResourceTimer.make(for: styleURL, initiator: "link")
                 group.addTask {
-                    return (i, timer, styleURL, try? await styleURL.request(referrer: ref, content: content, timer: timer))
+                    return (timer, styleURL, try? await styleURL.request(referrer: ref, content: content, timer: timer))
                 }
             }
-            for await (i, timer, styleURL, response) in group {
+            for await (timer, styleURL, response) in group {
                 report(timer, to: runtime)
                 guard let response,
                     BrowserTab.isUsableStylesheet(status: response.status, headers: response.headers, url: styleURL)
                 else { continue }
-                result.append((i, styleURL, response.content))
+                result.append((styleURL, FetchedStylesheet(text: response.content, address: response.url)))
             }
         }
         return result
     }
 
-    private func applyStyles(bodies: [(index: Int, url: WebURL, body: String)]) {
-        for (_, styleURL, body) in bodies {
-            state.document.resources.stylesheets.texts[styleURL.toString()] = body
+    private func applyStyles(bodies: [(url: WebURL, sheet: FetchedStylesheet)]) {
+        for (styleURL, sheet) in bodies {
+            state.document.resources.stylesheets.fetched[styleURL.toString()] = sheet
         }
         appendPageStylesheets(textOf: { [self] (styleURL: WebURL) -> String? in
-            state.document.resources.stylesheets.texts[styleURL.toString()]
+            state.document.resources.stylesheets.fetched[styleURL.toString()]?.text
         })
     }
 
@@ -1033,14 +1033,27 @@ class Frame {
     }
 
     var stylesheetVersion: String {
-        return "\(dom.revision) \(state.document.resources.stylesheets.texts.count)"
+        return "\(dom.revision) \(state.document.resources.stylesheets.fetched.count)"
     }
 
-    func stylesheetSource(of id: NodeID) -> String? {
+    // CSSOM §6.1.2: the rules of a sheet from another site stay secret. Saka also counts a sheet that was
+    // redirected to another site, and gives scripts an empty text.
+    func scriptStylesheet(of id: NodeID) -> (source: String, isReadable: Bool)? {
+        guard let sheet: (source: String, isReadable: Bool) = stylesheet(of: id) else { return nil }
+        return sheet.isReadable ? sheet : ("", false)
+    }
+
+    private func stylesheet(of id: NodeID) -> (source: String, isReadable: Bool)? {
         guard dom.isConnected(id), let element: ElementRef = dom.ref(id).element else { return nil }
-        if element.tag == "style" { return Self.scriptText(of: element) }
+        if element.tag == "style" { return (Self.scriptText(of: element), true) }
         guard Self.isStylesheetLink(element), let href: String = element.attributes["href"] else { return nil }
-        return state.document.resources.stylesheets.texts[stylesheetURL(of: element, href: href).toString()]
+        let address: WebURL = stylesheetURL(of: element, href: href)
+        guard let sheet: FetchedStylesheet = state.document.resources.stylesheets.fetched[address.toString()] else { return nil }
+        return (sheet.text, isOwnStylesheet(address) && isOwnStylesheet(sheet.address))
+    }
+
+    private func isOwnStylesheet(_ address: WebURL) -> Bool {
+        return address.blobEntry.map({ $0.origin.isSameOrigin(as: origin) }) ?? origin.isOrigin(of: address)
     }
 
     func stylesheetEdited(_ id: NodeID) {
@@ -1050,8 +1063,8 @@ class Frame {
 
     private func applyStylesheetEdits() {
         for id: NodeID in state.document.resources.stylesheets.edits.takePending() {
-            guard let source: String = stylesheetSource(of: id) else { continue }
-            state.document.resources.stylesheets.edits.set(js.stylesheetText(of: dom.ref(id)), insteadOf: source, for: id)
+            guard let source: String = stylesheet(of: id)?.source else { continue }
+            state.document.resources.stylesheets.edits.set(js.stylesheetText(of: dom.ref(id)) ?? source, insteadOf: source, for: id)
         }
         reloadStylesheets()
     }
@@ -1076,7 +1089,7 @@ class Frame {
                 let href: String = element.attributes["href"]
             else { return false }
             let styleURL: WebURL = stylesheetURL(of: element, href: href)
-            return state.document.resources.stylesheets.texts[styleURL.toString()] != nil
+            return state.document.resources.stylesheets.fetched[styleURL.toString()] != nil
         })
     }
 
@@ -1090,18 +1103,16 @@ class Frame {
 
     private func stylesheetText(at styleURL: WebURL) -> String? {
         let key: String = styleURL.toString()
-        if let body: String = state.document.resources.stylesheets.texts[key] {
-            return body
-        }
+        if let known: FetchedStylesheet = state.document.resources.stylesheets.fetched[key] { return known.text }
         let timer: ResourceTimer? = ResourceTimer.make(for: styleURL, initiator: "link")
         let response: (url: WebURL, status: Int, headers: [String: String], content: String)? = styleURL.requestSync(by: initiator, timer: timer)
         report(timer)
-        guard let (_, status, headers, body) = response,
+        guard let (address, status, headers, body) = response,
             BrowserTab.isUsableStylesheet(status: status, headers: headers, url: styleURL)
         else {
             return nil
         }
-        state.document.resources.stylesheets.texts[key] = body
+        state.document.resources.stylesheets.fetched[key] = FetchedStylesheet(text: body, address: address)
         return body
     }
 
