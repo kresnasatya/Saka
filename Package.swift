@@ -10,6 +10,19 @@ let testGroups: [(name: String, folders: [String])] = [
     (name: "LoadingTests", folders: ["Networking", "Parsing"]),
     (name: "RenderingTests", folders: ["Display", "Geometry", "Images", "Presentation", "Raster"]),
 ]
+let groupedFolders: [String] = testGroups.flatMap({ $0.folders })
+// Folders of Tests/SakaTests outside testGroups. SwiftPM warns about files a target neither builds nor excludes.
+let ungroupedFolders: [String] = ["Platform", "PlatformInterface", "Resources", "Saka", "SakaHeadless", "Support"]
+let groupTargets: [Target] = testGroups.map({ (group: (name: String, folders: [String])) -> Target in
+    let otherGroups: [String] = groupedFolders.filter({ !group.folders.contains($0) })
+    return .testTarget(
+        name: group.name,
+        dependencies: ["Engine", "Platform", "TestSupport"],
+        path: "Tests/SakaTests",
+        exclude: ungroupedFolders + otherGroups,
+        sources: group.folders
+    )
+})
 
 let package = Package(
     name: "Saka",
@@ -149,14 +162,7 @@ let package = Package(
             name: "SakaTests",
             dependencies: ["Engine", "Platform", "TestSupport", "Saka", "SakaHeadless"],
             path: "Tests/SakaTests",
-            exclude: ["Support"] + testGroups.flatMap({ $0.folders })
+            exclude: ["Support"] + groupedFolders
         ),
-    ] + testGroups.map({
-        .testTarget(
-            name: $0.name,
-            dependencies: ["Engine", "Platform", "TestSupport"],
-            path: "Tests/SakaTests",
-            sources: $0.folders
-        )
-    })
+    ] + groupTargets
 )
