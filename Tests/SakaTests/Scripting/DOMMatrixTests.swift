@@ -1,6 +1,7 @@
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 // Geometry Interfaces 1 §5 and §6
 @Suite(.serialized)

@@ -1,6 +1,7 @@
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 // Selectors 4 §14.2
 @Suite(.serialized)

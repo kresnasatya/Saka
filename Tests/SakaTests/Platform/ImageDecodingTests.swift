@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite struct ImageDecodingTests {
     private let decoder: any ImageDecoder = PlatformServices.backend.imageDecoder

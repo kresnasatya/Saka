@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite struct SVGImageTests {
     private static let red: BrowserColor = BrowserColor(red: 1, green: 0, blue: 0)

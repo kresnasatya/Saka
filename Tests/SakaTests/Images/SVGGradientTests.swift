@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite struct SVGGradientTests {
     static let red: BrowserColor = SVGTestPixels.red

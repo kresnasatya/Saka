@@ -1,6 +1,7 @@
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite struct PreferredLanguagesTests {
     // RFC 9110 §12.5.4 and §12.4.2

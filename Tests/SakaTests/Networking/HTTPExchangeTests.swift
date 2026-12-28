@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite struct HTTPExchangeTests {
     @Test func headersOfTheFinalResponseAreRemembered() async throws {

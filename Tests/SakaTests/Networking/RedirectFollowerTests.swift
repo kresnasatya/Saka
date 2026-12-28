@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 /// The local test server speaks no TLS, and an HSTS header only counts over
 /// https (RFC 6797 §8.1), so these tests hand a redirect straight to the

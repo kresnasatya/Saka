@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 // CSS 2.1 §9.4.1: an absolutely positioned box keeps its floats inside and the others outside.
 @Suite(.serialized)

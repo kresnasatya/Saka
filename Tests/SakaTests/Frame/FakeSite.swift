@@ -1,6 +1,7 @@
 import Foundation
 
 @testable import Engine
+@testable import TestSupport
 
 // MARK: - FakeSite
 

@@ -1,6 +1,7 @@
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite struct CookieDomainTests {
     private static func address(_ host: String, scheme: String = "https") -> WebURL {

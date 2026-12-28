@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite struct CanvasRenderingTests {
     private static let size: CGFloat = 40

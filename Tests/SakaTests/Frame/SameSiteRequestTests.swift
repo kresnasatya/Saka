@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 // The page is on 127.0.0.1 and the other server on [::1], which are two sites.
 @Suite(.serialized)

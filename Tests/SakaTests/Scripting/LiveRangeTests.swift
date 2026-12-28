@@ -1,6 +1,7 @@
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 // DOM §5.6: a range follows the changes of its tree.
 @Suite(.serialized)

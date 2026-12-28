@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 /// Both addresses are IP literals so no HSTS rule set by another suite can
 /// send the redirect over https (RFC 6797 §8.1.1 never notes an IP as an HSTS host).

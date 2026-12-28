@@ -1,6 +1,7 @@
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 // CSSOM View §4.2
 @Suite(.serialized)

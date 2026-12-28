@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 // Selectors 4 §9.2 and HTML §4.16.3
 @Suite(.serialized)

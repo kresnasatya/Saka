@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 private let embedPageRules: String = """
     html { width: 400px; }

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 /// The cookie jar is one store shared by every suite, so these tests run one
 /// at a time and each uses a cookie value no other test sends. Both hosts are

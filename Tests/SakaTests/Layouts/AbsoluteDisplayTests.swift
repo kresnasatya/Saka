@@ -1,6 +1,7 @@
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 // CSS 2.1 §9.7
 @Suite(.serialized)

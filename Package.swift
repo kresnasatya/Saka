@@ -3,6 +3,14 @@
 
 import PackageDescription
 
+let testGroups: [(name: String, folders: [String])] = [
+    (name: "ScriptingTests", folders: ["Scripting"]),
+    (name: "LayoutTests", folders: ["Layouts", "Style", "Text"]),
+    (name: "PageTests", folders: ["Accessibility", "Animation", "Browser", "Diagnostic", "Frame", "Scheduling"]),
+    (name: "LoadingTests", folders: ["Networking", "Parsing"]),
+    (name: "RenderingTests", folders: ["Display", "Geometry", "Images", "Presentation", "Raster"]),
+]
+
 let package = Package(
     name: "Saka",
     platforms: [
@@ -132,8 +140,23 @@ let package = Package(
             path: "Tests/PlatformBootstrap"
         ),
         .testTarget(
-            name: "SakaTests",
-            dependencies: ["Engine", "Platform", "PlatformBootstrap", "Saka", "SakaHeadless"]
+            name: "TestSupport",
+            dependencies: ["Engine", "Platform", "PlatformBootstrap"],
+            path: "Tests/SakaTests/Support"
         ),
-    ]
+        // Runs every folder of Tests/SakaTests that testGroups does not list.
+        .testTarget(
+            name: "SakaTests",
+            dependencies: ["Engine", "Platform", "TestSupport", "Saka", "SakaHeadless"],
+            path: "Tests/SakaTests",
+            exclude: ["Support"] + testGroups.flatMap({ $0.folders })
+        ),
+    ] + testGroups.map({
+        .testTarget(
+            name: $0.name,
+            dependencies: ["Engine", "Platform", "TestSupport"],
+            path: "Tests/SakaTests",
+            sources: $0.folders
+        )
+    })
 )

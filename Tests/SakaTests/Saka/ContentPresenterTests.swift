@@ -4,6 +4,7 @@ import Testing
 
 @testable import Engine
 @testable import Saka
+@testable import TestSupport
 
 @Suite(.timeLimit(.minutes(1)))
 struct ContentPresenterTests {

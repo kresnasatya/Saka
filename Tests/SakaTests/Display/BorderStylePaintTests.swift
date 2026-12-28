@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 /// CSS Backgrounds 3 §3.2: what each border-style looks like on screen.
 @Suite(.serialized)
