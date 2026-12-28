@@ -252,10 +252,6 @@ extension LayoutTree {
             self[line: id].paint.generation += 1
         }
 
-        for child in children where !isText(child) && !childrenIDs(of: child).isEmpty {
-            layout(child)
-        }
-
         if inputs.style(domID(of: id)).text.direction == .rtl {
             let usedWidth: CGFloat = contentWidth(id, trimsEndSpace: false)
             shiftChildren(id, by: width(id) - usedWidth)
@@ -263,6 +259,10 @@ extension LayoutTree {
 
         if self[line: id].content.centered {
             shiftChildren(id, by: (width(id) - contentWidth(id, trimsEndSpace: true)) / 2)
+        }
+
+        for child in children where !isText(child) && !childrenIDs(of: child).isEmpty {
+            layout(child)
         }
 
         setField(.height, ascent(id) + descent(id), for: id)

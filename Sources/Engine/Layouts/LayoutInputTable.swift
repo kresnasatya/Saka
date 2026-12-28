@@ -304,7 +304,7 @@ enum LayoutInputTable {
         case .input:
             return inputSizeKeys(id, dom)
         case .button:
-            return inputSizeKeys(id, dom)
+            return inputSizeKeys(id, dom) + [.style(dom, .direction)]
         case .iframe:
             return [.layout(id, .zoom), .style(dom, .aspectRatio)] + sizedByAttributeKeys(dom)
         case .canvas:
@@ -353,7 +353,7 @@ enum LayoutInputTable {
     }
 
     static func embedSizeKeys(_ dom: NodeID) -> [FieldKey] {
-        let keys: [FieldKey] = [.style(dom, .width), .style(dom, .height), .style(dom, .aspectRatio)]
+        let keys: [FieldKey] = [.style(dom, .zoom), .style(dom, .width), .style(dom, .height), .style(dom, .aspectRatio)]
         return keys + sizeLimitKeys(dom) + sizedByAttributeKeys(dom)
     }
 

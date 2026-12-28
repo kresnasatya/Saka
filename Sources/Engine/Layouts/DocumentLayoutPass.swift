@@ -31,6 +31,7 @@ extension LayoutTree {
             consumeStyleChanges()
             refreshContainingBlocks()
             setViewportHeight(viewport.height)
+            restartChangedContexts()
         })
         defer {
             clearStyleChanges()

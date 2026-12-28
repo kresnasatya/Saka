@@ -137,6 +137,28 @@ extension LayoutTree {
         markMoved(inner + readers)
     }
 
+    static let formattingContextProperties: Set<StyleProperty> = [.overflow, .display, .flexDirection, .flexWrap]
+
+    // CSS 2.1 §9.4.1: a box whose overflow becomes "visible", or stops being so, lets floats out or keeps them in.
+    // CSS Grid 1 §5.1: so does a box that starts or stops being a grid.
+    mutating func restartChangedContexts() {
+        guard !self[document: rootID].floats.boxes.isEmpty else { return }
+        for (node, changes): (NodeID, Set<StyleProperty>) in inputs.styleChanges where !changes.isDisjoint(with: Self.formattingContextProperties) {
+            guard let box: LayoutID = primaryLayout(for: node).flatMap({ blockBox(of: $0) }) else { continue }
+            restartFloats(around: box)
+            markField(.y, at: box)
+        }
+    }
+
+    func blockBox(of id: LayoutID) -> LayoutID? {
+        var box: LayoutID = id
+        while !isBlock(box) {
+            guard let parent: LayoutID = parentID(of: box) else { return nil }
+            box = parent
+        }
+        return domID(of: box) == domID(of: id) ? box : nil
+    }
+
     mutating func pruneFloatRegistry() {
         var registry: FloatRegistry = self[document: rootID].floats
         guard !registry.boxes.isEmpty || !registry.positioned.isEmpty || !registry.wrapped.isEmpty || !registry.anchors.isEmpty else {
@@ -215,7 +237,7 @@ extension LayoutTree {
                 if sibling == current {
                     isAfter = true
                 } else if isAfter, !markBeside(sibling, box) {
-                    return
+                    break
                 }
             }
             if establishesFormattingContext(parent) { return }
@@ -228,18 +250,29 @@ extension LayoutTree {
         while let id: LayoutID = pending.popLast() {
             guard isBlock(id), hasExtraNodes(id) || !isOutOfFlow(domView(id)) else { continue }
             guard isUsed(.y, at: id), isUsed(.height, at: id) else { continue }
-            let top: CGFloat = storedCGFloat(.y, at: id)
-            if top >= box.rect.bottom { return false }
-            if top + storedCGFloat(.height, at: id) < box.rect.top { continue }
+            let top: CGFloat = storedOuterTop(id)
+            if top >= box.rect.bottom {
+                if id == root { return false }
+                continue
+            }
             let children: [LayoutID] = childrenIDs(of: id)
             let isContext: Bool = !hasExtraNodes(id) && establishesFormattingContext(id)
-            if isContext || !children.contains(where: { isBlock($0) }) {
+            if !isContext, storedCGFloat(.y, at: id) + storedCGFloat(.height, at: id) < box.rect.top { continue }
+            let hasFlowBlock: Bool = children.contains(where: { isBlock($0) && (hasExtraNodes($0) || !isOutOfFlow(domView($0))) })
+            if isContext || !hasFlowBlock {
                 markField(.y, at: id)
             } else {
                 pending.append(contentsOf: children.reversed())
             }
         }
         return true
+    }
+
+    private func storedOuterTop(_ id: LayoutID) -> CGFloat {
+        let top: CGFloat = storedCGFloat(.y, at: id)
+        guard !hasExtraNodes(id), !holdsReplacedElement(id) else { return top }
+        let box: BoxStyle = domView(id).style.computed.box
+        return top - max(0, box.spacing.margin.top + box.paddingAndBorder.top) * storedCGFloat(.zoom, at: id)
     }
 
     private func formattingRoot(of id: LayoutID) -> LayoutID? {

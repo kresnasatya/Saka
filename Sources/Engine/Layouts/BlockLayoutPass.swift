@@ -159,7 +159,9 @@ extension LayoutTree {
             keys.append(.style(child, .position))
             keys.append(.style(child, .float))
             if inputs.isInlineContainer(child) {
-                pending.append(contentsOf: inputs.allChildren(child).reversed())
+                let inner: [NodeID] = inputs.allChildren(child)
+                if inner.isEmpty { keys.append(contentsOf: LayoutInputTable.boxEdgeKeys(child)) }
+                pending.append(contentsOf: inner.reversed())
             }
         }
     }
@@ -489,7 +491,7 @@ extension LayoutTree {
         let oldGeometry: GeometryFields = self[node: id].state.fields.geometry
         let widthWasDirty: Bool = isDirty(.width, at: id)
         let geometryDirty: Bool = isDirty(.zoom, at: id) || isDirty(.x, at: id)
-            || isDirty(.y, at: id) || widthWasDirty || shrinksToFit(id, style: style)
+            || isDirty(.y, at: id) || widthWasDirty || shrinksToFit(id, style: style) || isPositionedByFloats(id)
         do {
             profiler.count("layout.rebuilt")
             if geometryDirty {
@@ -694,9 +696,7 @@ extension LayoutTree {
     }
 
     func usedAutoMargin(_ id: LayoutID, _ side: AutoMargins) -> CGFloat {
-        var box: LayoutID = id
-        while !isBlock(box), let parent: LayoutID = parentID(of: box) { box = parent }
-        guard isBlock(box), domID(of: box) == domID(of: id), let parent: LayoutID = parentID(of: box), isBlock(parent) else { return 0 }
+        guard let box: LayoutID = blockBox(of: id), let parent: LayoutID = parentID(of: box), isBlock(parent) else { return 0 }
         if isOutOfFlow(box) { return usedAbsoluteMargin(box, side) }
         guard side == .left || side == .right, itemCell(box) == nil, blockFloating(box).side == .none else { return 0 }
         let spacing: BoxStyle.Spacing = domView(box).style.computed.box.spacing
@@ -2603,7 +2603,7 @@ struct InlinePlacement {
         in tree: inout LayoutTree
     ) {
         let dropsInstead: Bool = !state.cursor.floats.isEmpty && lineIsEmpty
-        if !dropsInstead, !fits(width, extent: extent, blockWidth: blockWidth) {
+        if !dropsInstead, !lineIsEmpty, !fits(width, extent: extent, blockWidth: blockWidth) {
             endLine(in: &tree)
         }
         dropBelowFloats(toFit: width, extent: extent, blockWidth: blockWidth)
