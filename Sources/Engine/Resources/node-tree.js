@@ -40,6 +40,14 @@ __defineOn([Node], "ownerDocument", {
   },
 });
 
+// DOM §4.4 "baseURI"
+__defineOn([Node], "baseURI", {
+  get: function () {
+    if (!(this instanceof Document) && !(this instanceof Attr)) __handleOf(this);
+    return _baseURL();
+  },
+});
+
 __defineOn([Node], "lastChild", {
   get: function () {
     var nodes = this.childNodes;

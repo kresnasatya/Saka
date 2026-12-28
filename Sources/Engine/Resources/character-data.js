@@ -8,6 +8,46 @@ function __replaceData(node, offset, count, text) {
   __ranges.replacing(node, offset, count, text.length);
 }
 
+// DOM §4.4 "normalize()"
+(function () {
+  function isText(handle) { return _nodeType(handle) === 3; }
+
+  function joinTexts(handles, at) {
+    var data = _getData(handles[at]), node = __nodes.get(handles[at]);
+    if (data === "") {
+      node.remove();
+      return at + 1;
+    }
+    var end = at + 1;
+    while (end < handles.length && isText(handles[end])) end++;
+    if (end === at + 1) return end;
+    var length = data.length, others = handles.slice(at + 1, end).map(__nodes.get);
+    __replaceData(node, length, 0, others.map(function (other) { return _getData(__handleOf(other)); }).join(""));
+    others.forEach(function (other) {
+      var size = _getData(__handleOf(other)).length;
+      __ranges.joining(node, length, other);
+      length += size;
+    });
+    others.forEach(function (other) { other.remove(); });
+    return end;
+  }
+
+  Node.prototype.normalize = function normalize() {
+    var levels = [{ handles: this === __document ? [_documentElement()] : _childNodes(__handleOf(this)), at: 0 }];
+    while (levels.length > 0) {
+      var level = levels[levels.length - 1], handle = level.handles[level.at];
+      if (level.at === level.handles.length) {
+        levels.pop();
+      } else if (isText(handle)) {
+        level.at = joinTexts(level.handles, level.at);
+      } else {
+        level.at += 1;
+        levels.push({ handles: _childNodes(handle), at: 0 });
+      }
+    }
+  };
+})();
+
 // DOM §4.10
 (function () {
   function dataOf(node) {

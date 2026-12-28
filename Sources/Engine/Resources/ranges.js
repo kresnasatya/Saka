@@ -157,6 +157,16 @@ var __ranges = (function () {
       });
     },
 
+    // DOM §4.4 "normalize()": a text goes into the one before it.
+    joining: function (node, length, joined) {
+      if (live.size === 0) return;
+      var parent = joined.parentNode, index = indexOf(joined);
+      movePoints(function (point) {
+        if (point.node === joined) return { node: node, offset: point.offset + length };
+        if (point.node === parent && point.offset === index) return { node: node, offset: length };
+      });
+    },
+
     // DOM §4.11 "split"
     splitting: function (node, offset, made) {
       if (live.size === 0) return;
