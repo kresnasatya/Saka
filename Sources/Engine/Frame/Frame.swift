@@ -924,8 +924,15 @@ class Frame {
 
     // HTML §13.2.6.4.4: a script in markup that a page sets with innerHTML never runs.
     func skipScripts(in root: DOMRef) {
-        let scripts: [NodeID] = dom.descendants(of: root.id, tag: "script")
-        state.document.resources.scripts.started.formUnion(scripts)
+        state.document.resources.scripts.started.formUnion(dom.scripts(in: root.id).filter({ $0 != root.id }))
+    }
+
+    // HTML §4.12.1.1, the cloning steps: a copy of a script that started never starts.
+    func skipCopiedScripts(in copy: NodeID, of original: NodeID) {
+        guard !state.document.resources.scripts.started.isEmpty else { return }
+        for (old, new): (NodeID, NodeID) in zip(dom.scripts(in: original), dom.scripts(in: copy)) where state.document.resources.scripts.started.contains(old) {
+            state.document.resources.scripts.started.insert(new)
+        }
     }
 
     // HTML §4.12.1.1 "prepare the script element": a script starts once, when it is connected

@@ -10,6 +10,8 @@ struct DOMFragmentData {
     var host: NodeID?
     var mode: Mode
     var isDocument: Bool = false
+    // HTML §4.12.3 "template contents": the element that holds this fragment.
+    var template: NodeID? = nil
 }
 
 extension DOMFragmentData {

@@ -3,6 +3,8 @@
 struct DOMDocuments {
     var pageDoctype: NodeID?
     var hasOthers: Bool = false
+    // HTML §4.12.3 "appropriate template contents owner document"
+    var ofTemplates: NodeID?
     // DOM §4.4 "node document", for the top of each tree that is in no document. A node without an entry
     // belongs to the page.
     private(set) var owners: [NodeID: NodeID] = [:]

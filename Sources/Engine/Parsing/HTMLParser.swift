@@ -20,7 +20,7 @@ class HTMLParser {
     static let headTags: Set<String> = [
         "base", "basefont", "bgsound",
         "noscript", "link", "meta",
-        "title", "style", "script",
+        "title", "style", "script", "template",
     ]
 
     // HTML §13.2.6.4.6: after the head has ended, these still go into it, but a noscript does not.
@@ -143,19 +143,19 @@ class HTMLParser {
         // which Saka does not model, so it is dropped.
         if unfinished.count == 1, !sawTag { return }
         guard let parent: NodeID = unfinished.last else { return }
-        dom.append(dom.createComment(data), to: parent)
+        dom.append(dom.createComment(data), to: dom.holder(of: parent))
     }
 
     // HTML §13.2.5.69: "&" is an ordinary character in a CDATA section.
     private func addCDATA(_ data: String) {
         guard !data.isEmpty, let parent: NodeID = unfinished.last else { return }
-        dom.append(dom.createText(data), to: parent)
+        dom.append(dom.createText(data), to: dom.holder(of: parent))
     }
 
     private func appendText(_ text: String, to parent: NodeID) {
         let isRaw: Bool = holdsRawText(dom.tag(of: parent) ?? "")
         let node: NodeID = dom.createText(isRaw ? text : CharacterReferences.decode(text, inAttribute: false))
-        dom.append(node, to: parent)
+        dom.append(node, to: dom.holder(of: parent))
     }
 
     private func holdsRawText(_ tag: String) -> Bool {
@@ -189,8 +189,13 @@ class HTMLParser {
         if tagName.hasPrefix("/") {
             let baseTag: String = String(tagName.dropFirst())
 
+            if baseTag == "template" { return closeTemplate() }
+            // HTML §13.2.6.4.7: an end tag inside a template closes nothing outside of it.
+            if dom.tag(of: unfinished.last!) == "template" { return }
+
             if HTMLParser.formattingTags.contains(baseTag),
-                let targetIdx = unfinished.lastIndex(where: { dom.tag(of: $0) == baseTag }),
+                let targetIdx = unfinished.lastIndex(where: { [baseTag, "template"].contains(dom.tag(of: $0)) }),
+                dom.tag(of: unfinished[targetIdx]) == baseTag,
                 targetIdx < unfinished.count - 1
             {
                 let toReopen: [String] = unfinished[(targetIdx + 1)...]
@@ -199,12 +204,12 @@ class HTMLParser {
 
                 while unfinished.count > targetIdx + 1 {
                     let node: NodeID = unfinished.removeLast()
-                    dom.append(node, to: unfinished.last!)
+                    dom.append(node, to: dom.holder(of: unfinished.last!))
                 }
 
                 if unfinished.count > 1 {
                     let node: NodeID = unfinished.removeLast()
-                    dom.append(node, to: unfinished.last!)
+                    dom.append(node, to: dom.holder(of: unfinished.last!))
                 }
 
                 for tag in toReopen {
@@ -216,14 +221,23 @@ class HTMLParser {
 
             if unfinished.count == 1 { return }
             let node: NodeID = unfinished.removeLast()
-            dom.append(node, to: unfinished.last!)
+            dom.append(node, to: dom.holder(of: unfinished.last!))
         } else if HTMLParser.selfClosingTags.contains(tagName) || closesItself(tag, tagName: tagName) {
             let parent: NodeID = unfinished.last!
             let node: NodeID = dom.createElement(tag: tagName, list: attributes)
-            dom.append(node, to: parent)
+            dom.append(node, to: dom.holder(of: parent))
         } else {
             let node: NodeID = dom.createElement(tag: tagName, list: attributes)
             unfinished.append(node)
+        }
+    }
+
+    // HTML §13.2.6.4.4: the end tag of a template also closes everything that is still open in it.
+    private func closeTemplate() {
+        guard let index: Int = unfinished.lastIndex(where: { dom.tag(of: $0) == "template" }) else { return }
+        while unfinished.count > index {
+            let node: NodeID = unfinished.removeLast()
+            dom.append(node, to: dom.holder(of: unfinished.last!))
         }
     }
 
@@ -286,7 +300,7 @@ class HTMLParser {
     func finish() -> DOMTree {
         while unfinished.count > 1 {
             let node: NodeID = unfinished.removeLast()
-            dom.append(node, to: unfinished.last!)
+            dom.append(node, to: dom.holder(of: unfinished.last!))
         }
         // HTML §13.2.6.4.6: a page that ends without a body gets an empty one.
         if rootChild("body") == nil, rootChild("frameset") == nil {
@@ -348,12 +362,13 @@ class HTMLParser {
     private func closeIfOpen(_ target: String, stoppedBy stoppers: Set<String>) {
         for idx in stride(from: unfinished.count - 1, through: 0, by: -1) {
             let t: String = dom.tag(of: unfinished[idx]) ?? ""
-            if stoppers.contains(t) { return }
+            // HTML §13.2.4.2: a template bounds every scope.
+            if t == "template" || stoppers.contains(t) { return }
             if t == target {
                 while unfinished.count > idx {
                     let node: NodeID = unfinished.removeLast()
                     if !unfinished.isEmpty {
-                        dom.append(node, to: unfinished.last!)
+                        dom.append(node, to: dom.holder(of: unfinished.last!))
                     }
                 }
                 return

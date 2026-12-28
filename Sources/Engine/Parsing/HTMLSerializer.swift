@@ -21,7 +21,7 @@ enum HTMLSerializer {
     }
 
     static func inner(of node: DOMRef) -> String {
-        return node.children.map({ markup(of: $0) }).joined()
+        return node.dom.children(of: node.dom.holder(of: node.id)).map({ markup(of: node.dom.ref($0)) }).joined()
     }
 
     private static func escaped(_ text: String, inAttribute: Bool) -> String {

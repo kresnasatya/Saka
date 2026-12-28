@@ -100,6 +100,11 @@ Node.prototype.cloneNode = function cloneNode(deep) {
   return __nodes.get(_cloneNode(__handleOf(this), !!deep));
 };
 
+// HTML §4.12.3
+__defineOn([HTMLTemplateElement], "content", {
+  get: function () { return __nodes.get(_templateContents(__handleOf(this))); },
+});
+
 // MARK: - Points and focus
 
 // CSSOM View §5 and DOM §4.8 "retarget": outside a shadow tree, its host stands for what is inside.

@@ -9,6 +9,10 @@ extension DOMTree {
             copied.append((old, new))
             if let parent: NodeID { append(new, to: parent) }
             pending += source.children(of: old).reversed().map({ ($0, new) })
+            if let contents: NodeID = source.templateContents(of: old), let copy: NodeID = templateContents(of: new) {
+                copied.append((contents, copy))
+                pending += source.children(of: contents).reversed().map({ ($0, copy) })
+            }
             guard let shadow: NodeID = source.shadowRoot(of: old), let mode: DOMFragmentData.Mode = source.fragment(shadow)?.mode,
                 let root: NodeID = attachShadow(to: new, mode: mode)
             else { continue }

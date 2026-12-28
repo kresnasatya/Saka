@@ -16,6 +16,7 @@ extension DOMTree {
     func ownerDocument(of id: NodeID) -> NodeID? {
         guard links.documents.hasOthers else { return nil }
         let top: NodeID = treeRoot(of: id)
+        if fragment(top)?.template != nil { return links.documents.ofTemplates }
         return isDocument(top) ? top : links.documents.owners[top]
     }
 

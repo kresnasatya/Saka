@@ -285,8 +285,10 @@ __defineOn([Element], "innerHTML", {
     return _serializeInner(__handleOf(this));
   },
   set: function (s) {
-    __noteLeaving(this);
-    _innerHTML(__handleOf(this), s.toString());
+    // HTML §8.5.5: markup goes into the contents of a template.
+    var holder = this instanceof HTMLTemplateElement ? this.content : this;
+    __noteLeaving(holder);
+    _innerHTML(__handleOf(holder), s.toString());
     __defineIDs();
   },
 });

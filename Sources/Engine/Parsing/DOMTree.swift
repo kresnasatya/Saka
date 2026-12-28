@@ -245,6 +245,16 @@ final class DOMTree {
         return node.base.parent ?? node.fragment?.host
     }
 
+    private func hostIncludingParent(of id: NodeID) -> NodeID? {
+        return shadowIncludingParent(of: id) ?? fragment(id)?.template
+    }
+
+    func holdingRoot(of id: NodeID) -> NodeID {
+        var top: NodeID = id
+        while let parent: NodeID = hostIncludingParent(of: top) { top = parent }
+        return top
+    }
+
     // MARK: - Ancestors
 
     // DOM §4.8 "shadow-including root"
@@ -259,12 +269,12 @@ final class DOMTree {
         return treeRoot(of: id) == root
     }
 
-    // DOM §4.8 "shadow-including inclusive ancestor"
+    // DOM §4.7 "host-including inclusive ancestor", also across the host of a shadow root.
     func isInclusiveAncestor(_ ancestor: NodeID, of id: NodeID) -> Bool {
         var current: NodeID? = id
         while let candidate = current {
             if candidate == ancestor { return true }
-            current = shadowIncludingParent(of: candidate)
+            current = hostIncludingParent(of: candidate)
         }
         return false
     }
@@ -297,7 +307,18 @@ final class DOMTree {
         if tag == "iframe" {
             side.embeds.iframes.append(id)
         }
+        if tag == "template" { addTemplateContents(to: id) }
         return id
+    }
+
+    private func addTemplateContents(to template: NodeID) {
+        if links.documents.ofTemplates == nil { links.documents.ofTemplates = createDocument() }
+        let contents: NodeID = createFragment(DOMFragmentData(host: nil, mode: .open, template: template))
+        mutate(template) { node in
+            guard case .element(var data) = node.kind else { return }
+            data.slots.templateContents = contents
+            node.kind = .element(data)
+        }
     }
 
     func createText(_ text: String) -> NodeID {
@@ -330,13 +351,14 @@ final class DOMTree {
 
     func release(keeping held: [NodeID]) -> [NodeID] {
         var isKept: [Bool] = Array(repeating: false, count: store.count)
-        for node in [root] + [links.documents.pageDoctype].compactMap({ $0 }) + held where contains(node) {
-            var pending: [NodeID] = [treeRoot(of: node)]
+        for node in [root] + [links.documents.pageDoctype, links.documents.ofTemplates].compactMap({ $0 }) + held where contains(node) {
+            var pending: [NodeID] = [holdingRoot(of: node)]
             while let id: NodeID = pending.popLast() {
                 guard !isKept[Int(id.raw)] else { continue }
                 isKept[Int(id.raw)] = true
                 pending.append(contentsOf: children(of: id))
                 shadowRoot(of: id).map({ pending.append($0) })
+                templateContents(of: id).map({ pending.append($0) })
                 links.documents.owners[id].map({ pending.append($0) })
             }
         }
@@ -554,6 +576,10 @@ final class DOMTree {
             append(id, to: parent)
             for child in source.children(of: sourceID) {
                 cloneSubtree(source, child, into: id)
+            }
+            guard let contents: NodeID = data.slots.templateContents, let copy: NodeID = templateContents(of: id) else { return }
+            for child in source.children(of: contents) {
+                cloneSubtree(source, child, into: copy)
             }
         case .text(let data):
             append(createText(data.text), to: parent)

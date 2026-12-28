@@ -251,7 +251,7 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({
                 handles.map({ (handle: Int) -> Int in
                     guard let id: NodeID = self.nodeID(handle) else { return -1 }
-                    return Int(frame.dom.treeRoot(of: id).raw)
+                    return Int(frame.dom.holdingRoot(of: id).raw)
                 })
             })
         })
@@ -1038,6 +1038,7 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({ frame.attachShadow(to: host, mode: mode).map({ self.getHandle(frame.dom.ref($0)) }) ?? -1 })
         })
         registerNodeLookup("_shadowRoot", on: functions, { dom, id in dom.shadowRoot(of: id) })
+        registerNodeLookup("_templateContents", on: functions, { dom, id in dom.templateContents(of: id) })
         registerNodeLookup("_shadowHost", on: functions, { dom, id in dom.fragment(id)?.host })
 
         functions.define("_shadowMode", {
@@ -1091,6 +1092,7 @@ class JSRuntime: @unchecked Sendable {
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return -1 }
             return MainActor.assumeIsolated({
                 guard let copy: NodeID = frame.dom.clone(id, isDeep: isDeep) else { return -1 }
+                frame.skipCopiedScripts(in: copy, of: id)
                 frame.loadNewImages(in: copy)
                 return self.getHandle(frame.dom.ref(copy))
             })
