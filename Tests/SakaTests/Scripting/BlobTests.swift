@@ -5,6 +5,9 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct BlobTests {
+    private static let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+    private static let js: JSRuntime = JSRuntime(frame: page.frame)
+
     // MARK: - Making one
 
     @Test(arguments: [
@@ -74,9 +77,8 @@ struct BlobTests {
     }
 
     private func result(_ code: String) async -> String? {
-        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        js.run(script: "test", code: "var answer; function done(value) { answer = String(value); }\n" + code)
+        let js: JSRuntime = Self.js
+        js.run(script: "test", code: "var answer = undefined; function done(value) { answer = String(value); }\n" + code)
         guard await ScriptedSite.wait({ js.evaluate("answer !== undefined") == true }) else { return nil }
         return js.evaluate("answer")
     }

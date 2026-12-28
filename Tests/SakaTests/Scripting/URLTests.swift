@@ -5,13 +5,11 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct URLTests {
-    private func makeRuntime() -> JSRuntime {
-        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        return JSRuntime(frame: page.frame)
-    }
+    private static let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+    private static let js: JSRuntime = JSRuntime(frame: page.frame)
 
     @Test func relativeURLResolvesAgainstTheBase() {
-        let js: JSRuntime = makeRuntime()
+        let js: JSRuntime = Self.js
         let result: String? = js.evaluate("""
             var u = new URL('../img/a.png?w=2#top', 'https://example.com:8443/blog/post/');
             [u.href, u.protocol, u.host, u.hostname, u.port, u.pathname, u.search, u.hash, u.origin].join('|')
@@ -20,19 +18,19 @@ struct URLTests {
     }
 
     @Test func defaultPortIsLeftOut() {
-        let js: JSRuntime = makeRuntime()
+        let js: JSRuntime = Self.js
         let result: String? = js.evaluate("var u = new URL('https://example.com/'); [u.host, u.port, u.origin, String(u)].join('|')")
         #expect(result == "example.com||https://example.com|https://example.com/")
     }
 
     @Test func absoluteInputIgnoresTheBase() {
-        let js: JSRuntime = makeRuntime()
+        let js: JSRuntime = Self.js
         let result: String? = js.evaluate("new URL('https://cdn.example.net/x.js', 'https://example.com/a/').href")
         #expect(result == "https://cdn.example.net/x.js")
     }
 
     @Test func unparseableInputThrowsTypeError() {
-        let js: JSRuntime = makeRuntime()
+        let js: JSRuntime = Self.js
         let result: String? = js.evaluate("""
             var names = [];
             try { new URL('not a url'); } catch (e) { names.push(e instanceof TypeError); }
@@ -47,7 +45,7 @@ struct URLTests {
         "'https://', 'https://example.com/'", "'//', 'https://example.com/'", "'/a', 'https://'",
     ])
     func anAddressWithoutAHostThrowsTypeError(arguments: String) {
-        let js: JSRuntime = makeRuntime()
+        let js: JSRuntime = Self.js
         let result: String? = js.evaluate("""
             var outcome;
             try { outcome = new URL(\(arguments)).href; } catch (e) { outcome = String(e instanceof TypeError); }
@@ -61,7 +59,7 @@ struct URLTests {
         ("https:///example.com/a", "https://example.com/a"), ("https://example.com?q", "https://example.com/?q"),
     ])
     func addressesThatNeedNoHostOrHaveOneAreStillAccepted(input: String, expected: String) {
-        let js: JSRuntime = makeRuntime()
+        let js: JSRuntime = Self.js
         let result: String? = js.evaluate("new URL('\(input)').href")
         #expect(result == expected)
     }
@@ -78,18 +76,18 @@ struct URLTests {
         ("u.protocol = 'data:'", "https://a.example:81/p/q?k=v#h"), ("u.origin = 'x'", "https://a.example:81/p/q?k=v#h"), ("u.href = 'http://c.example'", "http://c.example/"),
     ])
     func eachPartChangesTheAddress(code: String, expected: String) {
-        let js: JSRuntime = makeRuntime()
+        let js: JSRuntime = Self.js
         #expect(js.evaluate("var u = new URL('https://a.example:81/p/q?k=v#h'); \(code); [u.href, String(u) === u.href, JSON.stringify(u) === JSON.stringify(u.href), new URL(u.href).href === u.href].join(' ')")
             == expected + " true true true")
     }
 
     @Test func aWrongAddressChangesNothing() {
-        let js: JSRuntime = makeRuntime()
-        #expect(js.evaluate("var u = new URL('https://a.example/'), name; try { u.href = 'nothing'; } catch (error) { name = error.name; } name + u.href + u.host") == "TypeErrorhttps://a.example/a.example")
+        let js: JSRuntime = Self.js
+        #expect(js.evaluate("var u = new URL('https://a.example/'), name = 'none'; try { u.href = 'nothing'; } catch (error) { name = error.name; } name + u.href + u.host") == "TypeErrorhttps://a.example/a.example")
     }
 
     @Test func addressesCanBeTriedWithoutAnError() {
-        let js: JSRuntime = makeRuntime()
+        let js: JSRuntime = Self.js
         #expect(js.evaluate("[URL.canParse('x'), URL.canParse('x', 'https://a.example/'), URL.parse('x'), URL.parse('x', 'https://a.example/').href].map(String).join()") == "false,true,null,https://a.example/x")
     }
 
@@ -98,18 +96,18 @@ struct URLTests {
         ("data:text/plain,a b", "data:text/plain,a b"),
     ])
     func unusualCharactersAreEncoded(input: String, expected: String) {
-        let js: JSRuntime = makeRuntime()
+        let js: JSRuntime = Self.js
         #expect(js.evaluate("new URL(\"\(input)\").href") == expected)
     }
 
     @Test(arguments: ["URL('https://a.example/')", "new URL()", "URL.prototype.href", "URL.canParse()"])
     func wrongUsesThrow(code: String) {
-        let js: JSRuntime = makeRuntime()
+        let js: JSRuntime = Self.js
         #expect(js.evaluate("var name = 'none'; try { \(code); } catch (error) { name = error.name; } name") == "TypeError")
     }
 
     @Test func turbopackCanSubclassAndCopyAURL() {
-        let js: JSRuntime = makeRuntime()
+        let js: JSRuntime = Self.js
         let result: String? = js.evaluate("""
             var R = function () {}; R.prototype = URL.prototype;
             var copied = [];

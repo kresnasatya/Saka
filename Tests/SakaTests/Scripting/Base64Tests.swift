@@ -5,6 +5,9 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct Base64Tests {
+    private static let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+    private static let js: JSRuntime = JSRuntime(frame: page.frame)
+
     // MARK: - btoa
 
     @Test(arguments: [
@@ -49,7 +52,6 @@ struct Base64Tests {
     }
 
     private func evaluate(_ code: String) -> String? {
-        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        return JSRuntime(frame: page.frame).evaluate(code)
+        return Self.js.evaluate(code)
     }
 }

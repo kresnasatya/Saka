@@ -5,6 +5,9 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct CryptoTests {
+    private static let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+    private static let js: JSRuntime = JSRuntime(frame: page.frame)
+
     // MARK: - getRandomValues
 
     @Test(arguments: [
@@ -96,7 +99,6 @@ struct CryptoTests {
     }
 
     private func evaluate(_ code: String) -> String? {
-        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        return JSRuntime(frame: page.frame).evaluate(code)
+        return Self.js.evaluate(code)
     }
 }

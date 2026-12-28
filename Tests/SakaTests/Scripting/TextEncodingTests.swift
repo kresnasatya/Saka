@@ -5,6 +5,9 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct TextEncodingTests {
+    private static let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+    private static let js: JSRuntime = JSRuntime(frame: page.frame)
+
     // MARK: - TextEncoder
 
     @Test(arguments: [
@@ -97,7 +100,6 @@ struct TextEncodingTests {
     }
 
     private func result(_ code: String) -> String? {
-        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        return JSRuntime(frame: page.frame).evaluate(code)
+        return Self.js.evaluate(code)
     }
 }

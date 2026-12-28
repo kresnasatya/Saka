@@ -5,6 +5,9 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct AbortSignalTests {
+    private static let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+    private static let js: JSRuntime = JSRuntime(frame: page.frame)
+
     @Test func abortTellsTheListenersOnce() {
         #expect(result("""
             var c = new AbortController(), s = c.signal;
@@ -51,9 +54,7 @@ struct AbortSignalTests {
     }
 
     private func result(_ code: String) -> String? {
-        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        js.run(script: "test", code: "var log = []; function nameOf(call) { try { call(); return 'none'; } catch (error) { return error.name || String(error); } }\n" + code)
-        return js.evaluate("log.join()")
+        Self.js.run(script: "test", code: "var log = []; function nameOf(call) { try { call(); return 'none'; } catch (error) { return error.name || String(error); } }\n" + code)
+        return Self.js.evaluate("log.join()")
     }
 }

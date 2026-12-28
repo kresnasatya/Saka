@@ -5,6 +5,9 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct DOMImplementationTests {
+    private static let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+    private static let js: JSRuntime = JSRuntime(frame: page.frame)
+
     // DOM §4.5.1 "createHTMLDocument"
     @Test(arguments: [
         ("d.documentElement.outerHTML", "<html><head><title>t</title></head><body></body></html>"),
@@ -47,11 +50,7 @@ struct DOMImplementationTests {
     // MARK: - Helpers
 
     private static func value(of code: String) -> String? {
-        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        return withExtendedLifetime(page, {
-            let js: JSRuntime = JSRuntime(frame: page.frame)
-            js.engine.setGlobal("__code", .string(code))
-            return js.evaluate("var d = document.implementation.createHTMLDocument('t'); String((0, eval)(__code))")
-        })
+        js.engine.setGlobal("__code", .string(code))
+        return js.evaluate("var d = document.implementation.createHTMLDocument('t'); String((0, eval)(__code))")
     }
 }

@@ -5,6 +5,9 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct URLSearchParamsTests {
+    private static let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+    private static let js: JSRuntime = JSRuntime(frame: page.frame)
+
     // MARK: - Making one
 
     @Test(arguments: [
@@ -45,9 +48,9 @@ struct URLSearchParamsTests {
 
     @Test func itCanBeWalkedThrough() {
         #expect(evaluate("""
-            var p = new URLSearchParams('a=1&b=2'), seen = [], self = {};
+            var p = new URLSearchParams('a=1&b=2'), seen = [], receiver = {};
             for (var pair of p) seen.push(pair.join('='));
-            p.forEach(function (value, name, all) { seen.push(name + value + (all === p) + (this === self)); }, self);
+            p.forEach(function (value, name, all) { seen.push(name + value + (all === p) + (this === receiver)); }, receiver);
             seen.push(Array.from(p.keys()).join('+'), Array.from(p.values()).join('+'), p.entries === p[Symbol.iterator], Object.prototype.toString.call(p), Object.prototype.toString.call(p.keys()));
             seen.join()
         """) == "a=1,b=2,a1truetrue,b2truetrue,a+b,1+2,true,[object URLSearchParams],[object URLSearchParams Iterator]")
@@ -94,7 +97,6 @@ struct URLSearchParamsTests {
     }
 
     private func evaluate(_ code: String) -> String? {
-        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        return JSRuntime(frame: page.frame).evaluate(code)
+        return Self.js.evaluate(code)
     }
 }

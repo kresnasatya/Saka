@@ -5,6 +5,13 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct RequestTests {
+    private static let page: LayoutTestPage = {
+        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+        page.frame.setURL(WebURL("https://site.example/page"))
+        return page
+    }()
+    private static let js: JSRuntime = JSRuntime(frame: page.frame)
+
     @Test(arguments: [
         ("var r = new Request('/a#b'); [r.method, r.url, r.mode, r.credentials, r.redirect, r.cache, r.referrer, r.referrerPolicy, r.integrity, r.keepalive, r.destination, r.body, r.bodyUsed, r.signal.aborted].map(String)",
          "GET,https://site.example/a#b,cors,same-origin,follow,default,about:client,,,false,,null,false,false"),
@@ -37,8 +44,6 @@ struct RequestTests {
     }
 
     private func evaluate(_ code: String) -> String? {
-        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        page.frame.setURL(WebURL("https://site.example/page"))
-        return withExtendedLifetime(page, { JSRuntime(frame: page.frame).evaluate(code) })
+        return Self.js.evaluate(code)
     }
 }

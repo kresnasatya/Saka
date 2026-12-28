@@ -5,6 +5,9 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct DOMRectTests {
+    private static let page: LayoutTestPage = LayoutTestPage(html: "<html><body><p>x</p></body></html>", rules: "")
+    private static let js: JSRuntime = JSRuntime(frame: page.frame)
+
     @Test(arguments: [
         ("var r = new DOMRect(10, 20, 30, 40); [r.x, r.y, r.width, r.height, r.top, r.right, r.bottom, r.left]", "10,20,30,40,20,40,60,10"),
         ("var r = new DOMRect(10, 20, -5, -8); [r.top, r.right, r.bottom, r.left]", "12,10,20,5"), ("var r = new DOMRect(); [r.x, r.y, r.width, r.height]", "0,0,0,0"),
@@ -16,8 +19,6 @@ struct DOMRectTests {
         ("var h = document.createElement('div'), t = h.attachShadow({ mode: 'open' }).appendChild(document.createElement('b')); [t.parentElement, t.parentNode === h.shadowRoot]", ",true"),
     ])
     func rectsAndParents(code: String, expected: String) {
-        let page: LayoutTestPage = LayoutTestPage(html: "<html><body><p>x</p></body></html>", rules: "")
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        #expect(js.evaluate("(function () { return eval(\"\(code)\").join(); })()") == expected)
+        #expect(Self.js.evaluate("(function () { return eval(\"\(code)\").join(); })()") == expected)
     }
 }

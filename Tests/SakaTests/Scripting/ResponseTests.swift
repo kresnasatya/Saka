@@ -5,6 +5,13 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct ResponseTests {
+    private static let page: LayoutTestPage = {
+        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
+        page.frame.setURL(WebURL("https://site.example/page"))
+        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
+        return page
+    }()
+
     @Test(arguments: [
         ("var r = new Response('x', { status: 404, statusText: 'No', headers: { A: 1 } }); [r.status, r.ok, r.statusText, r.type, r.url, r.redirected, r.headers.get('a'), r.headers.get('content-type')]", "404,false,No,default,,false,1,text/plain;charset=UTF-8"),
         ("var r = new Response(); [r.status, r.ok, r.body, r.bodyUsed].map(String)", "200,true,null,false"), ("var r = Response.error(); [r.type, r.status, r.ok]", "error,0,false"),
@@ -13,7 +20,7 @@ struct ResponseTests {
         ("var r = new Response('x'); [r.body instanceof ReadableStream, r.body === r.body, r.body.locked, r.bodyUsed]", "true,true,false,false"),
     ])
     func aResponseDescribesAnAnswer(code: String, expected: String) {
-        #expect(runtime().evaluate("String(\(Self.statement(code)))") == expected)
+        #expect(Self.page.frame.js.evaluate("String(\(Self.statement(code)))") == expected)
     }
 
     @Test(arguments: [
@@ -22,7 +29,7 @@ struct ResponseTests {
         ("var r = new Response('x'); r.text(); r.clone()", "TypeError"), ("var r = new Response('x'); r.body.getReader(); r.clone()", "TypeError"), ("Response.prototype.status", "TypeError"),
     ])
     func wrongResponsesThrow(code: String, expected: String) {
-        #expect(runtime().evaluate("(function () { try { \(code); } catch (error) { return error.name; } return 'none'; })()") == expected)
+        #expect(Self.page.frame.js.evaluate("(function () { try { \(code); } catch (error) { return error.name; } return 'none'; })()") == expected)
     }
 
     @Test(arguments: [
@@ -51,14 +58,4 @@ struct ResponseTests {
         guard let last: Range<String.Index> = code.range(of: "; ", options: .backwards), code.hasPrefix("var") else { return code }
         return "(function () { \(code[..<last.upperBound])return \(code[last.upperBound...]) })()"
     }
-
-    private func runtime() -> JSRuntime {
-        let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        page.frame.setURL(WebURL("https://site.example/page"))
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        Self.kept = page
-        return page.frame.js
-    }
-
-    private static var kept: LayoutTestPage? = nil
 }
