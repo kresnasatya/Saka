@@ -38,6 +38,13 @@ A computer operator using the Hypertext Editing System in 1969.
 - File: `Sources/Engine/Resources/tlds-alpha-by-domain.txt`
 - Source: IANA, https://data.iana.org/TLD/tlds-alpha-by-domain.txt
 
+### Public Suffix List
+
+- File: `Sources/Engine/Resources/public_suffix_list.dat`
+- Source: Mozilla Foundation, https://publicsuffix.org/list/public_suffix_list.dat
+- License: [MPL 2.0](https://mozilla.org/MPL/2.0/), only for this file
+- Changes: none
+
 ### HTML named character references
 
 - File: `Sources/Engine/Resources/html-entities.txt`
