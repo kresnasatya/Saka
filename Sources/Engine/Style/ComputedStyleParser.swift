@@ -274,7 +274,12 @@ enum ComputedStyleParser {
         if parent == nil {
             fontDocument.rootFontSize = TextStyle.initial.font.size
         }
-        return RelativeLengths(font: base, document: fontDocument).px(raw)
+        let units: RelativeLengths = RelativeLengths(font: base, document: fontDocument)
+        guard CalcExpression.isCalc(raw) else { return units.px(raw) }
+        // CSS Fonts 4 §2.5: a percentage is of the parent element's font size.
+        // CSS Values 4 §10.12: a result outside the allowed range is clamped to it.
+        guard let length: Length = units.signedLength(raw) else { return nil }
+        return max(0, length.px + base.size * length.percent / 100)
     }
 
     private static func borderSide(

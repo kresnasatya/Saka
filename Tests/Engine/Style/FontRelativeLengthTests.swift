@@ -31,6 +31,23 @@ struct FontRelativeLengthTests {
         #expect(style.text.font.size == 20)
     }
 
+    @Test(arguments: [
+        ("calc(20px * .5)", 10), ("calc(2em + 1px)", 21), ("calc(50% + 1rem)", 21), ("calc(1px - 9px)", 0), ("calc(2 * 3)", 10), ("calc(var(--base) * .9)", 18),
+    ] as [(String, CGFloat)])
+    func fontSizeReadsCalc(value: String, size: CGFloat) throws {
+        let style: ComputedStyle = try box(":root { --base: 20px; } #outer { font-size: 10px; } #x { font-size: \(value); }")
+        #expect(abs(style.text.font.size - size) < 0.0001)
+    }
+
+    @Test func aCalcFontSizeFollowsItsParent() throws {
+        let page: BoxPage = BoxPage("<div id=o><div id=x>text</div></div>", "#x { font-size: calc(1em + 2px); }")
+        for size: CGFloat in [10, 30] {
+            try page.set("o", "font-size", "\(Int(size))px")
+            page.expectSettled()
+            #expect(page.page.firstElement(id: "x")?.style.computed.text.font.size == size + 2)
+        }
+    }
+
     @Test func emKeepsAFractionalFontSize() throws {
         let style: ComputedStyle = try box("#x { font-size: 66%; width: 10em; }")
         let width: CGFloat = try #require(style.box.size.width?.fixed)
