@@ -38,9 +38,8 @@ struct RemovedNodeTests {
                     row.remove();
                 }
                 row = null;
-                for (var j = 0, junk = []; j < 30000; j++) junk.push({ j: j });
-                junk = null;
             """)
+            collectGarbage(page.frame.js)
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
         #expect(page.frame.dom.nodeCount > 1_600)

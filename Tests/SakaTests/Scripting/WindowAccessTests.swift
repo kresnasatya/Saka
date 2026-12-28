@@ -217,7 +217,7 @@ struct WindowAccessTests {
                 try? await Task.sleep(nanoseconds: 1_000_000)
             }
             for _ in 0..<10 {
-                js.run(script: "garbage", code: "for (var j = 0, junk = []; j < 100000; j++) junk.push({ j: j }); junk = null;")
+                collectGarbage(js)
                 try? await Task.sleep(nanoseconds: 5_000_000)
             }
             let left: Int = try #require(js.evaluate("watched.filter(function (ref) { return ref.deref(); }).length"))

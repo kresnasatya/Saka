@@ -107,9 +107,10 @@ struct ScriptImageTests {
         defer { server.stop() }
         let address: String = try await server.start()
         try await ImagePage.open("", { (page: ImagePage) -> Void in
-            _ = page.value("(function () { for (var n = 0; n < 5; n++) note(new Image(), 'a').src = '\(address)?' + n; })(); for (var j = 0, junk = []; j < 30000; j++) junk.push({ j: j }); junk = null;")
+            _ = page.value("(function () { for (var n = 0; n < 5; n++) note(new Image(), 'a').src = '\(address)?' + n; })();")
+            collectGarbage(page.tab.rootFrame.js)
             page.tab.rootFrame.js.sweepNodes()
-            _ = page.value("for (var j = 0, junk = []; j < 30000; j++) junk.push({ j: j }); junk = null;")
+            collectGarbage(page.tab.rootFrame.js)
             #expect(await page.reaches("5", "log.length"))
         })
     }

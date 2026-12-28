@@ -76,7 +76,7 @@ struct MatchMediaTests {
         try await ObservedPage.open("<p>text</p>", { (page: ObservedPage) -> Void in
             page.run(Self.watch + "(function () { matchMedia('(max-width: 500px)').addListener(note('a')); })(); for (var i = 0; i < 3000; i++) matchMedia('(max-width: 1px)');")
             for _ in 0..<3 {
-                page.run("for (var j = 0, junk = []; j < 60000; j++) junk.push({ j: j }); junk = null;")
+                collectGarbage(page.tab.rootFrame.js)
                 await page.draw()
             }
             page.tab.browser?.resize(to: Size(width: 400, height: 600))
