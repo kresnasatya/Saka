@@ -3,7 +3,7 @@
 // Fetch §2.8 "determine the HTTP cache partition": every site in the address bar has its own answers.
 // draft-ietf-httpbis-rfc6265bis-22 §5.8.3: the status decides which cookies go along, so an answer
 // for one status may not fit another.
-struct CacheKey: Hashable {
+struct CacheKey: Hashable, Codable {
     let address: String
     let partition: Site
     let status: SameSiteStatus

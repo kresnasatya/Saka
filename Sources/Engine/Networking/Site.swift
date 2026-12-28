@@ -1,7 +1,7 @@
 // MARK: - Site
 
 // HTML §7.1.1 "obtain a site" and "same site"
-struct Site: Hashable, Sendable {
+struct Site: Hashable, Codable, Sendable {
     let scheme: String
     let domain: String
 
