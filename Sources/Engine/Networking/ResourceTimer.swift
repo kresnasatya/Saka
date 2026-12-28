@@ -20,7 +20,7 @@ final class ResourceTimer: @unchecked Sendable {
     func arrived(_ response: HTTPResponse) {
         set(ResourceTiming.Answer(
             url: WebURL(response.url.absoluteString), status: response.status, headers: response.headers.lowercased,
-            size: response.body.count, isCached: response.timing?.isFromCache ?? false, end: Date(), http: response.timing
+            size: response.body.count, isCached: false, end: Date(), http: response.timing
         ))
     }
 

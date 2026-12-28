@@ -223,18 +223,18 @@ import Testing
         #expect(response.url.toString() == "http://127.0.0.1:\(port)/page#about")
     }
 
-    @Test func cachedRedirectStillReportsWhereItEnded() async throws {
+    // RFC 9111 §4: an answer is used again only for its own address, and a redirect may lead elsewhere next time.
+    @Test func aRedirectIsFollowedAgainNextTime() async throws {
         let server: LocalPageServer = try LocalPageServer(reply: .page(""))
         defer { server.stop() }
         let port: Int = WebURL(try await server.start()).port
-        server.setReply(.canonicalHost("127.0.0.1:\(port)", page: "<p>canonical</p>"))
-        let address: WebURL = WebURL("http://[::1]:\(port)/page")
-        _ = try await address.request()
-        let requestsBeforeCacheHit: Int = server.requests.count
+        let address: WebURL = WebURL("http://[::1]:\(port)/hop/x")
+        server.setReply(.answer(status: 200, headers: ["Cache-Control": "max-age=600"], body: "login"))
 
-        let response: (url: WebURL, status: Int, headers: [String: String], content: String) = try await address.request()
-
-        #expect(server.requests.count == requestsBeforeCacheHit)
-        #expect(response.url.toString() == "http://127.0.0.1:\(port)/page")
+        for count: Int in [2, 4] {
+            let response: (url: WebURL, status: Int, headers: [String: String], content: String) = try await address.request()
+            #expect(server.requests.count == count)
+            #expect(response.url.toString() == "http://[::1]:\(port)/landed")
+        }
     }
 }

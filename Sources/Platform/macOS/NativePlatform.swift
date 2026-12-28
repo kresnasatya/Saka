@@ -8,6 +8,12 @@ public enum NativePlatform {
     public static func install() {
         PlatformServices.install(MacOSBackend())
     }
+
+    public static func watchMemory() {
+        Task.detached(priority: .utility, operation: {
+            for await pressure: MemoryPressure in MemoryPressureMonitor.changes() { await pressure.reachedEngine() }
+        })
+    }
 }
 
 // MARK: - MacOSBackend

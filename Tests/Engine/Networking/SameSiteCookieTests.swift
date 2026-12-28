@@ -61,7 +61,7 @@ import Testing
     // MARK: - Storing
 
     // draft-ietf-httpbis-rfc6265bis-22 §5.7 step 18
-    @Test(arguments: [(.user, true), (.page(own), true), (.navigation(by: other), true), (.page(other), false), (.page(nil), false)] as [(RequestInitiator, Bool)])
+    @Test(arguments: [(.user, true), (.page(own), true), (.navigation(by: other), true), (.page(other), false), (.page(nil), false), (.embedded(in: own), false)] as [(RequestInitiator, Bool)])
     func anEmbeddedAnswerOfAnotherSiteStoresOnlyOpenCookies(initiator: RequestInitiator, isStored: Bool) async {
         let jar: CookieJar = CookieJar()
         await jar.receive("strict=1; SameSite=Strict, lax=1; SameSite=Lax, plain=1, none=1; SameSite=None; Secure", from: Self.address, by: initiator)

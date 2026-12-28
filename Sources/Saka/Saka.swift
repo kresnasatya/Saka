@@ -47,6 +47,7 @@ struct Saka: App {
 
     init() {
         NativePlatform.install()
+        NativePlatform.watchMemory()
     }
 
     var body: some Scene {

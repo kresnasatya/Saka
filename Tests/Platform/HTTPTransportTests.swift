@@ -84,6 +84,20 @@ import Testing
         #expect(server.cookies == [nil, nil])
     }
 
+    @Test func everyRequestReachesTheServerWithoutExtraCacheHeaders() async throws {
+        let server: LocalPageServer = try LocalPageServer(reply: .answer(status: 200, headers: ["Cache-Control": "max-age=600"], body: "x"))
+        defer { server.stop() }
+        let request: HTTPRequest = Self.request(try await server.start())
+
+        for _ in 0..<2 {
+            _ = try await transport.send(request, onRedirect: Self.keep)
+            try await Task.sleep(for: .milliseconds(100))
+        }
+
+        #expect(server.requests.count == 2)
+        #expect(server.heads.allSatisfy({ !$0.lowercased().contains("cache-control") && !$0.lowercased().contains("pragma") }))
+    }
+
     @Test func serverThatHangsUpThrowsAURLError() async throws {
         let server: LocalPageServer = try LocalPageServer(reply: .hangUp)
         defer { server.stop() }

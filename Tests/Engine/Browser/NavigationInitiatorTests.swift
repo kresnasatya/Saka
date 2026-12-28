@@ -47,9 +47,10 @@ struct NavigationInitiatorTests {
 
     @Test func aFrameOfAnotherSiteThatMovesTheWholePageIsTheOneThatStartsIt() async throws {
         try await IframePage.open(.otherOrigin, files: ["/second": IframePage.inner]) { page in
+            let top: Site = Site(page.tab.url)
             page.inner.run(script: "test", code: "top.location = '/second'")
             #expect(await arrive(page.tab, at: "/second"))
-            #expect(initiator(of: page.tab.rootFrame) == .page(nil))
+            #expect(initiator(of: page.tab.rootFrame) == .embedded(in: top))
         }
     }
 
@@ -70,7 +71,7 @@ struct NavigationInitiatorTests {
 
             page.inner.run(script: "test", code: "location = '/third'")
             #expect(await ScriptedSite.wait({ page.child.url.path == "/third" && !page.tab.isLoading }))
-            #expect(initiator(of: page.child) == .page(nil))
+            #expect(initiator(of: page.child) == .embedded(in: Site(page.tab.url)))
         }
     }
 
@@ -106,5 +107,6 @@ struct NavigationInitiatorTests {
         #expect(RequestInitiator.user.openingTopPage == .user)
         #expect(RequestInitiator.page(site).openingTopPage == .navigation(by: site))
         #expect(RequestInitiator.page(nil).openingTopPage == .navigation(by: nil))
+        #expect(RequestInitiator.embedded(in: site).openingTopPage == .navigation(by: nil))
     }
 }

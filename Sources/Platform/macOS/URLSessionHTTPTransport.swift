@@ -4,6 +4,12 @@ import Foundation
 // MARK: - URLSessionHTTPTransport
 
 struct URLSessionHTTPTransport: HTTPTransport {
+    private let session: URLSession = {
+        let configuration: URLSessionConfiguration = .default
+        configuration.urlCache = nil
+        return URLSession(configuration: configuration)
+    }()
+
     func send(_ request: HTTPRequest, onRedirect: @escaping HTTPRedirectHandler) async throws -> HTTPResponse {
         var outgoing: URLRequest = URLRequest(url: request.url)
         outgoing.httpMethod = request.method
@@ -14,7 +20,7 @@ struct URLSessionHTTPTransport: HTTPTransport {
         }
 
         let delegate: TaskDelegate = TaskDelegate(onRedirect: onRedirect)
-        let (data, response): (Data, URLResponse) = try await URLSession.shared.data(for: outgoing, delegate: delegate)
+        let (data, response): (Data, URLResponse) = try await session.data(for: outgoing, delegate: delegate)
         guard let answer: HTTPURLResponse = response as? HTTPURLResponse else {
             throw URLError(.badServerResponse)
         }
@@ -104,7 +110,6 @@ extension HTTPTiming {
         responseEnd = last.responseEndDate
         protocolName = last.networkProtocolName ?? ""
         encodedSize = Int(last.countOfResponseBodyBytesReceived)
-        isFromCache = last.resourceFetchType == .localCache
     }
 }
 

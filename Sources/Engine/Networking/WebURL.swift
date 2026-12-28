@@ -178,55 +178,32 @@ public class WebURL: @unchecked Sendable {
             return try await secureURL.load(referrer: referrer, content: outgoing, bypassingCache: bypassingCache, timer: timer)
         }
 
-        let cacheKey: CacheKey = CacheKey(address: toString(), status: outgoing.modes.initiator.status(of: self))
-        if outgoing.isCacheable && !bypassingCache {
-            if let cached = await ResponseCache.shared.get(cacheKey) {
-                timer?.arrived(from: arrival(at: cached.redirectedTo), (cached.status, cached.headers, cached.body.count), isCached: true)
-                return (arrival(at: cached.redirectedTo), cached.status, cached.headers, cached.body)
-            }
+        let (answer, redirectedTo, _): Exchanged = try await exchange(outgoing, referrer: referrer, bypassingCache: bypassingCache, timer: timer)
+        return (arrival(at: redirectedTo), answer.status, answer.headers, answer.body)
+    }
+
+    private typealias Exchanged = (answer: CacheResponse, redirectedTo: String?, addresses: [WebURL])
+
+    // RFC 9111 §4: a stored answer belongs to its own address, so an answer that came after a redirect is not kept.
+    private func exchange(_ content: RequestContent, referrer: WebURL?, bypassingCache: Bool, timer: ResourceTimer?) async throws -> Exchanged {
+        let key: CacheKey? = content.isCacheable ? CacheKey(self, by: content.modes.initiator) : nil
+        if !bypassingCache, let key: CacheKey, let cached: CacheResponse = await ResponseCache.shared.get(key) {
+            timer?.arrived(from: self, (cached.status, cached.headers, cached.body.count), isCached: true)
+            return (cached, nil, [self])
         }
 
-        let request: HTTPRequest = try await makeHTTPRequest(outgoing, referrer: referrer)
-        let response: HTTPResponse = try await HTTPExchange.send(request, for: outgoing)
+        let request: HTTPRequest = try await makeHTTPRequest(content, referrer: referrer)
+        let response: HTTPResponse = try await HTTPExchange.send(request, for: content)
         timer?.arrived(response)
-        let redirectedTo: String? = response.url == request.url ? nil : response.url.absoluteString
-        let headers: [String: String] = response.headers.lowercased
-
-        if outgoing.isCacheable && response.status == 200 {
-            let cacheControl: String = headers["cache-control"] ?? ""
-            if cacheControl.contains("no-store") {
-
-            } else if cacheControl.contains("max-age="),
-                let range = cacheControl.range(of: "max-age="),
-                let maxAge = Int(
-                    cacheControl[range.upperBound...].prefix(while: { $0.isNumber })
-                )
-            {
-                await ResponseCache.shared.set(
-                    cacheKey,
-                    response: CacheResponse(
-                        status: response.status,
-                        headers: headers,
-                        body: response.body,
-                        redirectedTo: redirectedTo
-                    ),
-                    maxAge: maxAge
-                )
-            } else if cacheControl.isEmpty {
-                await ResponseCache.shared.set(
-                    cacheKey,
-                    response: CacheResponse(
-                        status: response.status,
-                        headers: headers,
-                        body: response.body,
-                        redirectedTo: redirectedTo
-                    ),
-                    maxAge: -1
-                )
-            }
+        let answer: CacheResponse = CacheResponse(status: response.status, headers: response.headers.lowercased, body: response.body)
+        let isDirect: Bool = response.url == request.url
+        if let key: CacheKey {
+            let now: Date = Date()
+            let end: Date? = isDirect && answer.status == 200 ? CacheLifetime.end(for: answer.headers, now: now) : nil
+            await ResponseCache.shared.update(key, with: answer, until: end, now: now)
         }
-
-        return (arrival(at: redirectedTo), response.status, headers, response.body)
+        let visited: [URL] = (response.timing?.redirects ?? []).map(\.url) + [response.url]
+        return (answer, isDirect ? nil : response.url.absoluteString, [self] + visited.map({ WebURL($0.absoluteString) }))
     }
 
     /// Fetch §2.2.6 (location URL) step 4: a redirect target without a fragment
@@ -303,12 +280,8 @@ public class WebURL: @unchecked Sendable {
             return try await secureURL.requestRawBytes(by: initiator, referrer: referrer, timer: timer)
         }
 
-        let content: RequestContent = .get(by: initiator)
-        let request: HTTPRequest = try await makeHTTPRequest(content, referrer: referrer)
-        let response: HTTPResponse = try await HTTPExchange.send(request, for: content)
-        timer?.arrived(response)
-        let visited: [URL] = (response.timing?.redirects ?? []).map(\.url) + [response.url]
-        return (response.status, response.headers.lowercased, response.body, [self] + visited.map({ WebURL($0.absoluteString) }))
+        let (answer, _, addresses): Exchanged = try await exchange(.get(by: initiator), referrer: referrer, bypassingCache: false, timer: timer)
+        return (answer.status, answer.headers, answer.body, addresses)
     }
 
     // Fetch §4.3 "scheme fetch"

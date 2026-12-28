@@ -28,7 +28,7 @@ extension BrowserTab {
     }
 
     func pageShown(in frame: Frame) {
-        _ = history.commit(frame.links.id, at: frame.url!, by: .page(frame.parentFrame?.siteForCookies))
+        _ = history.commit(frame.links.id, at: frame.url!, by: frame.parentFrame?.initiator ?? .page(nil))
     }
 
     // MARK: - Same page

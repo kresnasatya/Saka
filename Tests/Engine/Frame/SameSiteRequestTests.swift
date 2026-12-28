@@ -114,6 +114,7 @@ struct SameSiteRequestTests {
         try await open { tab, other in
             let address: String = try #require(tab.rootFrame.js.evaluate("other"))
             let path: String = "/cached/\(id)"
+            other.setReply(.answer(status: 200, headers: ["Content-Type": "text/html", "Cache-Control": "max-age=600"], body: "<p>other</p>"))
             #expect(await sent(by: Self.embeds[2], in: tab, to: other, path: path) == "")
             #expect(await ScriptedSite.wait({ !tab.isLoading }))
 

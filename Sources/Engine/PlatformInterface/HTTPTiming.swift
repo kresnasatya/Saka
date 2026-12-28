@@ -19,7 +19,6 @@ package struct HTTPTiming: Sendable {
     package var responseEnd: Date?
     package var protocolName: String = ""
     package var encodedSize: Int = 0
-    package var isFromCache: Bool = false
 
     package init() {}
 }

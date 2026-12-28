@@ -13,6 +13,7 @@ extension RequestInitiator {
         switch self {
         case .user: return .sameSite
         case .page(let site): return site == Site(url) ? .sameSite : .crossSite
+        case .embedded: return .crossSite
         case .navigation(let site): return site == Site(url) ? .sameSite : .crossSiteNavigation
         }
     }
