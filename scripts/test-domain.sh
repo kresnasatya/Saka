@@ -29,4 +29,4 @@ for domain in "$@"; do
 done
 
 cd "$root"
-exec swift test --disable-xctest --filter "\\.($suites)/"
+exec swift test --jobs 4 --enable-swift-testing --disable-xctest --filter "\\.($suites)/"

@@ -52,10 +52,11 @@ Example:
 
 ## Running Tests
 
-1. While working on a fix or feature, run only the suite you are changing: `swift test --disable-xctest --filter CookieJarTests`.
+1. While working on a fix or feature, run only the suite you are changing: `swift test --jobs 4 --enable-swift-testing --disable-xctest --filter CookieJarTests`.
 2. Before finishing, run every domain the change touches: `scripts/test-domain.sh Networking Frame`.
-3. Run the whole suite (`swift test --disable-xctest`) once before a commit, not between edits.
-4. To run again without code changes, add `--skip-build` to `swift test`.
+3. Run the whole suite (`swift test --jobs 4 --enable-swift-testing --disable-xctest`) once before a commit, not between edits.
+
+Tip: when rerunning tests on unchanged code (checking a flaky test, or narrowing a failure with `--filter`), add `--skip-build` to save time. Never use it after an edit: it tests the old build.
 
 ## Commit Style
 
