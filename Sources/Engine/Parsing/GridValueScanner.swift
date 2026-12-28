@@ -5,12 +5,20 @@ import Foundation
 enum GridValueScanner {
     // CSS Syntax 3 §4.3.2: a comment separates the values beside it and means nothing else.
     static func normalized(_ raw: String) -> String {
+        if raw.utf8.allSatisfy(isPlain) { return raw }
         var text: String = raw
         while let open: Range<String.Index> = text.range(of: "/*") {
             let end: String.Index = text.range(of: "*/", range: open.upperBound..<text.endIndex)?.upperBound ?? text.endIndex
             text.replaceSubrange(open.lowerBound..<end, with: " ")
         }
         return text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    private static func isPlain(_ byte: UInt8) -> Bool {
+        switch byte {
+        case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "0")...UInt8(ascii: "9"), UInt8(ascii: "-"), UInt8(ascii: "."), UInt8(ascii: "%"): return true
+        default: return false
+        }
     }
 
     static func components(_ value: String) -> [String]? {

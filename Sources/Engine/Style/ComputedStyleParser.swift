@@ -85,12 +85,12 @@ enum ComputedStyleParser {
         // floated box is block-level whatever its display said.
         if positionKind == .absolute || positionKind == .fixed {
             style.layout.position.floating.side = .none
-        } else if style.layout.position.floating.side != .none, style.layout.display != .none, style.layout.display != .grid {
+        } else if style.layout.position.floating.side != .none, style.layout.display != .none, style.layout.display != .grid, style.layout.display != .flex {
             style.layout.display = .block
         }
         style.layout.overflow = LayoutStyle.Overflow(css: take("overflow"))
         style.layout.zIndex = take("z-index").flatMap({ Int($0) })
-        if css.keys.contains(where: { GridDeclaration.isGridName($0) }) {
+        if css.keys.contains(where: { GridDeclaration.isGridName($0) || FlexDeclaration.isFlexName($0) }) {
             style.layout.items = itemsStyle(take, units: units)
         }
 
@@ -209,6 +209,12 @@ enum ComputedStyleParser {
         func alignment(_ name: String) -> ItemAlignment? {
             return take(name).flatMap({ GridDeclaration.alignment(GridValueScanner.normalized($0), for: name) })
         }
+        func content(_ name: String) -> ContentAlignment {
+            return take(name).flatMap({ FlexDeclaration.content(GridValueScanner.normalized($0), for: name) }) ?? .normal
+        }
+        func factor(_ name: String) -> CGFloat? {
+            return take(name).flatMap({ FlexDeclaration.factor(GridValueScanner.normalized($0)) })
+        }
         return ItemsStyle(
             gap: ItemsStyle.Gap(row: gap("row-gap"), column: gap("column-gap")),
             alignment: ItemsStyle.Alignment(
@@ -223,6 +229,19 @@ enum ComputedStyleParser {
                     columns: GridStyle.Lines(start: line("grid-column-start"), end: line("grid-column-end")),
                     rows: GridStyle.Lines(start: line("grid-row-start"), end: line("grid-row-end"))
                 )
+            ),
+            flex: FlexStyle(
+                flow: FlexStyle.Flow(
+                    direction: take("flex-direction").flatMap({ FlexStyle.Direction(rawValue: GridValueScanner.normalized($0)) }) ?? .row,
+                    wrap: take("flex-wrap").flatMap({ FlexStyle.Wrap(rawValue: GridValueScanner.normalized($0)) }) ?? .nowrap
+                ),
+                content: FlexStyle.Content(justify: content("justify-content"), align: content("align-content")),
+                flexibility: FlexStyle.Flexibility(
+                    grow: factor("flex-grow") ?? 0,
+                    shrink: factor("flex-shrink") ?? 1,
+                    basis: take("flex-basis").flatMap({ FlexDeclaration.basis(GridValueScanner.normalized($0), units: units) }) ?? .auto
+                ),
+                order: take("order").flatMap({ FlexDeclaration.order(GridValueScanner.normalized($0)) }) ?? 0
             )
         )
     }

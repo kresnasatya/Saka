@@ -19,7 +19,7 @@ struct GridItemDisplayTests {
 
     // CSS Grid 1 §6.1 and CSS Display 3 §2.7: an item of a grid is blockified.
     @Test(arguments: [
-        ("", LayoutStyle.Display.block), ("display: inline", .block), ("display: inline-block", .block), ("display: inline-flex", .block), ("display: inline-grid", .grid),
+        ("", LayoutStyle.Display.block), ("display: inline", .block), ("display: inline-block", .block), ("display: inline-flex", .flex), ("display: inline-grid", .grid),
         ("display: grid", .grid), ("display: none", .none), ("display: contents", .other("contents")),
     ])
     func itemsBecomeBlocks(item: String, expected: LayoutStyle.Display) throws {

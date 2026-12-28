@@ -70,11 +70,12 @@ extension LayoutStyle {
         case inline
         case block
         case grid
+        case flex
         case none
         case other(String)
 
         var isBlockLevel: Bool {
-            return self == .block || self == .grid
+            return self == .block || self == .grid || self == .flex
         }
 
         // CSS Display 3 §2.7: a blockified box is block-level on the outside and keeps its inside
@@ -94,8 +95,9 @@ extension LayoutStyle {
         // the children out as normal blocks, but the box still starts on its own line.
         init(css: String?) {
             switch css {
-            case "block", "flex", "flow-root", "list-item", "table": self = .block
+            case "block", "flow-root", "list-item", "table": self = .block
             case "grid": self = .grid
+            case "flex": self = .flex
             case "none": self = .none
             case "inline": self = .inline
             case let value?: self = .other(value)

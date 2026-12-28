@@ -16,6 +16,7 @@ enum DeclarationSupport {
         let property: String = name.lowercased()
         guard !value.isEmpty else { return false }
         if animated.contains(property) { return true }
+        if FlexDeclaration.names.contains(property) { return false }
         if GridDeclaration.names.contains(property) { return GridDeclaration.longhands(of: property, value: value) != nil }
         if InsetDeclaration.names.contains(property) { return InsetDeclaration.longhands(of: property, value: value) != nil }
         if let longhands: [String: String] = CSSParser.longhands(of: property, value: value) {

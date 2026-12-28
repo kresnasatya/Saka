@@ -6,11 +6,13 @@ struct ItemsStyle: Hashable {
     var gap: Gap
     var alignment: Alignment
     var grid: GridStyle
+    var flex: FlexStyle
 
     static let initial: ItemsStyle = ItemsStyle(
         gap: Gap(row: nil, column: nil),
         alignment: Alignment(alignItems: .normal, justifyItems: .normal, alignSelf: nil, justifySelf: nil),
-        grid: .initial
+        grid: .initial,
+        flex: .initial
     )
 }
 
@@ -46,6 +48,7 @@ extension ItemsStyle {
         case .justifyItems: return alignment.justifyItems == other.alignment.justifyItems
         case .alignSelf: return alignment.alignSelf == other.alignment.alignSelf
         case .justifySelf: return alignment.justifySelf == other.alignment.justifySelf
+        case .flexDirection, .flexWrap, .justifyContent, .alignContent, .flexGrow, .flexShrink, .flexBasis, .order: return flex.matches(other.flex, for: property)
         default: return grid.matches(other.grid, for: property)
         }
     }

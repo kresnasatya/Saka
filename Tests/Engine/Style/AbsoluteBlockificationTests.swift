@@ -19,7 +19,7 @@ struct AbsoluteBlockificationTests {
 
     // CSS 2.1 §9.7
     @Test(arguments: [
-        ("", LayoutStyle.Display.block), ("display: inline;", .block), ("display: inline-block;", .block), ("display: inline-flex;", .block), ("display: inline-grid;", .grid),
+        ("", LayoutStyle.Display.block), ("display: inline;", .block), ("display: inline-block;", .block), ("display: inline-flex;", .flex), ("display: inline-grid;", .grid),
         ("display: block;", .block), ("display: grid;", .grid), ("display: none;", .none), ("float: left;", .block),
     ])
     func anAbsoluteBoxIsABlock(css: String, expected: LayoutStyle.Display) throws {

@@ -96,7 +96,7 @@ class CSSParser {
             return (prop, rawValue())
         }
         let name: String = prop.lowercased()
-        if name == "font-family" || GridDeclaration.names.contains(name) || InsetDeclaration.names.contains(name) {
+        if name == "font-family" || GridDeclaration.names.contains(name) || FlexDeclaration.names.contains(name) || InsetDeclaration.names.contains(name) {
             let list: String = rawValue()
             guard !list.isEmpty else { throw CSSParseError.parseError }
             return (name, list)
@@ -290,12 +290,14 @@ class CSSParser {
         case "outline": return edges.map({ "outline-\($0)" })
         case "margin", "padding": return boxSides.map({ "\(shorthand)-\($0)" })
         case InsetDeclaration.shorthand: return InsetDeclaration.edges
+        case _ where FlexDeclaration.shorthands.contains(shorthand): return FlexDeclaration.longhandNames(of: shorthand)
         default: return GridDeclaration.longhandNames(of: shorthand)
         }
     }
 
     static func longhands(of shorthand: String, value: String) -> [String: String]? {
         if GridDeclaration.shorthands.contains(shorthand) { return GridDeclaration.longhands(of: shorthand, value: value) }
+        if FlexDeclaration.shorthands.contains(shorthand) { return FlexDeclaration.longhands(of: shorthand, value: value) }
         if shorthand == InsetDeclaration.shorthand { return InsetDeclaration.longhands(of: shorthand, value: value) }
         let parser: CSSParser = CSSParser(value)
         let tokens: [String] = parser.shorthandTokens()
@@ -355,6 +357,10 @@ class CSSParser {
                     }
                 } else if GridDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
                     for (k, v) in GridDeclaration.longhands(of: prop, value: val) ?? [:] {
+                        isImportant ? (important[k] = v) : (normal[k] = v)
+                    }
+                } else if FlexDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
+                    for (k, v) in FlexDeclaration.longhands(of: prop, value: val) ?? [:] {
                         isImportant ? (important[k] = v) : (normal[k] = v)
                     }
                 } else if InsetDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {

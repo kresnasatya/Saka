@@ -15,7 +15,7 @@ enum StyleText {
 
     static let shorthands: Set<String> = Set(
         [InsetDeclaration.shorthand, "margin", "padding", "border", "border-width", "border-style", "border-color", "border-radius", "outline"] + sides.map({ "border-\($0)" })
-    ).union(GridDeclaration.shorthands)
+    ).union(GridDeclaration.shorthands).union(FlexDeclaration.shorthands)
 
     static let writeOnly: Set<String> = ["animation", "background", "font", "transition"]
 
@@ -33,8 +33,10 @@ enum StyleText {
             let all: [String?] = sides.map({ shorthand("border-\($0)", read) })
             return all.allSatisfy({ $0 == all[0] }) ? all[0] : nil
         case "outline": return joined(["color", "style", "width"].map({ read("outline-\($0)") }))
-        case "gap", "place-items", "place-self":
-            let values: [String] = GridDeclaration.longhandNames(of: name).compactMap(read)
+        case "flex": return joined(FlexDeclaration.longhandNames(of: name).map(read))
+        case "flex-flow": return flow(FlexDeclaration.longhandNames(of: name).compactMap(read))
+        case "gap", "place-items", "place-self", "place-content":
+            let values: [String] = CSSParser.longhandNames(of: name).compactMap(read)
             guard values.count == 2 else { return nil }
             return values[0] == values[1] ? values[0] : values.joined(separator: " ")
         case "grid-row", "grid-column", "grid-area": return places(GridDeclaration.longhandNames(of: name).map(read))
@@ -46,6 +48,13 @@ enum StyleText {
     private static func joined(_ values: [String?]) -> String? {
         let known: [String] = values.compactMap({ $0 })
         return known.count == values.count ? known.joined(separator: " ") : nil
+    }
+
+    // CSSOM §6.7.2: a part with its initial value is left out when the text stays the same value.
+    private static func flow(_ values: [String]) -> String? {
+        guard values.count == 2 else { return nil }
+        if values[1] == "nowrap" { return values[0] }
+        return values[0] == "row" ? values[1] : values.joined(separator: " ")
     }
 
     // CSS Grid 1 §8.4: an automatic line at the end may be left out.
@@ -95,7 +104,8 @@ enum StyleText {
         case .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction: return value(property, in: style.text)
         case .backgroundColor, .backgroundImage, .backgroundSize, .imageRendering, .objectFit, .opacity, .mixBlendMode, .transform, .filter:
             return value(property, in: style.visual)
-        case .gridTemplateColumns, .rowGap, .columnGap, .gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd, .alignItems, .justifyItems, .alignSelf, .justifySelf:
+        case .gridTemplateColumns, .rowGap, .columnGap, .gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd, .alignItems, .justifyItems, .alignSelf, .justifySelf,
+            .flexDirection, .flexWrap, .justifyContent, .alignContent, .flexGrow, .flexShrink, .flexBasis, .order:
             return value(property, in: style.layout.items)
         default: return value(property, in: style.box)
         }
@@ -137,6 +147,14 @@ enum StyleText {
         case .justifyItems: return items.alignment.justifyItems.rawValue
         case .alignSelf: return items.alignment.alignSelf?.rawValue ?? "auto"
         case .justifySelf: return items.alignment.justifySelf?.rawValue ?? "auto"
+        case .flexDirection: return items.flex.flow.direction.rawValue
+        case .flexWrap: return items.flex.flow.wrap.rawValue
+        case .justifyContent: return items.flex.content.justify.rawValue
+        case .alignContent: return items.flex.content.align.rawValue
+        case .flexGrow: return number(Double(items.flex.flexibility.grow))
+        case .flexShrink: return number(Double(items.flex.flexibility.shrink))
+        case .flexBasis: return text(items.flex.flexibility.basis)
+        case .order: return String(items.flex.order)
         default: return nil
         }
     }
@@ -257,6 +275,16 @@ enum StyleText {
         case .auto: return "auto"
         case .minContent: return "min-content"
         case .maxContent: return "max-content"
+        }
+    }
+
+    // MARK: - Flex
+
+    private static func text(_ basis: FlexStyle.Basis) -> String {
+        switch basis {
+        case .auto: return "auto"
+        case .content: return "content"
+        case .length(let value): return length(value)
         }
     }
 
