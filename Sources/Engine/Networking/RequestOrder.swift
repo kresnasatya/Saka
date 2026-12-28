@@ -37,6 +37,11 @@ struct RequestOrder {
         return isUnchanged
     }
 
+    mutating func outdateOpenRequests() {
+        lastNumber += 1
+        for key: CacheKey in open.keys { open[key]?.newestAnswer = lastNumber }
+    }
+
     private mutating func close(_ key: CacheKey) {
         open[key]?.count -= 1
         if open[key]?.count == 0 { open[key] = nil }

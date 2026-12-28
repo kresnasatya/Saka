@@ -45,11 +45,15 @@ struct MemoryCache {
     mutating func adapt(to pressure: MemoryPressure, now: Date) {
         budget.pressure = pressure
         if pressure == .critical {
-            storage = [:]
-            size = 0
+            removeAll()
         } else if size > budget.total {
             evict(downTo: budget.total, now: now)
         }
+    }
+
+    mutating func removeAll() {
+        storage = [:]
+        size = 0
     }
 
     // MARK: - Making room

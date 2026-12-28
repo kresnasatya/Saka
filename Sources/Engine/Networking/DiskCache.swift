@@ -42,13 +42,24 @@ actor DiskCache {
         if index.size > budget.total { evict(downTo: budget.afterEviction, now: now) }
     }
 
+    func empty() -> Bool {
+        index = DiskCacheIndex()
+        do {
+            try folder.removeAll()
+            isWorking = true
+        } catch {
+            turnOff(because: error)
+        }
+        return isWorking
+    }
+
     // MARK: - Making room
 
     func readFolder(now: Date = Date()) async {
         let folder: DiskCacheFolder = folder
         let contents: DiskCacheFolder.Contents = await Task.detached(priority: .utility, operation: { folder.contents() }).value
         for name: String in contents.strays where !index.contains(name) { remove(name) }
-        index.addMissing(from: contents.index)
+        index.addMissing(from: contents.index, where: { folder.contains($0) })
         evict(downTo: index.size > budget.total ? budget.afterEviction : budget.total, now: now)
     }
 

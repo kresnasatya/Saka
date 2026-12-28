@@ -56,6 +56,21 @@ public actor ResponseCache {
         memory.adapt(to: pressure, now: now)
     }
 
+    // MARK: - Emptying
+
+    public func empty() async -> Bool {
+        forgetMemory()
+        await finishWrites()
+        let isEmpty: Bool = await disk?.empty() ?? true
+        forgetMemory()
+        return isEmpty
+    }
+
+    private func forgetMemory() {
+        memory.removeAll()
+        order.outdateOpenRequests()
+    }
+
     // MARK: - Requests
 
     func begin(_ key: CacheKey) -> RequestOrder.Ticket {

@@ -27,6 +27,10 @@ struct DiskCacheFolder: Sendable {
         return try? Data(contentsOf: file(name))
     }
 
+    func contains(_ name: String) -> Bool {
+        return FileManager.default.fileExists(atPath: file(name).path)
+    }
+
     func write(_ data: Data, to name: String, at now: Date) throws {
         try FileManager.default.createDirectory(at: address, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try data.write(to: file(name), options: .atomic)
@@ -34,8 +38,16 @@ struct DiskCacheFolder: Sendable {
     }
 
     func remove(_ name: String) throws {
+        try remove(at: file(name))
+    }
+
+    func removeAll() throws {
+        try remove(at: address)
+    }
+
+    private func remove(at address: URL) throws {
         do {
-            try FileManager.default.removeItem(at: file(name))
+            try FileManager.default.removeItem(at: address)
         } catch CocoaError.fileNoSuchFile {}
     }
 

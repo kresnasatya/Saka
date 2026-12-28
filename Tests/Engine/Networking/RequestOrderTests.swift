@@ -41,6 +41,22 @@ import Testing
         #expect(order.isEmpty)
     }
 
+    @Test func whatWasOpenWhenTheCacheIsEmptiedNoLongerCounts() {
+        var order: RequestOrder = RequestOrder()
+        let download: RequestOrder.Ticket = order.begin(key)
+        let reading: RequestOrder.Ticket = order.begin(key)
+        order.outdateOpenRequests()
+        let new: RequestOrder.Ticket = order.begin(key)
+
+        let downloadCounts: Bool = order.finish(download)
+        let isUnchangedForReader: Bool = order.abandon(reading)
+        let newCounts: Bool = order.finish(new)
+        #expect(!downloadCounts)
+        #expect(!isUnchangedForReader)
+        #expect(newCounts)
+        #expect(order.isEmpty)
+    }
+
     @Test func aReaderKnowsWhenSomethingArrivedMeanwhile() {
         var order: RequestOrder = RequestOrder()
         let download: RequestOrder.Ticket = order.begin(key)

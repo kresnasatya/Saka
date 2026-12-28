@@ -31,8 +31,8 @@ struct DiskCacheIndex: Sendable {
         entries[name]?.lastUse = now
     }
 
-    mutating func addMissing(from other: DiskCacheIndex) {
-        for (name, entry) in other.entries where !contains(name) { insert(entry, for: name) }
+    mutating func addMissing(from other: DiskCacheIndex, where exists: (String) -> Bool) {
+        for (name, entry) in other.entries where !contains(name) && exists(name) { insert(entry, for: name) }
     }
 
     mutating func evict(downTo limit: Int, now: Date) -> [String] {

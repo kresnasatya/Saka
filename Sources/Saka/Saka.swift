@@ -65,6 +65,18 @@ struct Saka: App {
         WindowGroup("Saka", id: "browser", for: UUID.self) { _ in
             BrowserView(bookmarks: bookmarks)
         }
+        .commands {
+            CommandGroup(after: .appSettings) {
+                Button("Empty Cache", action: Self.emptyCache)
+            }
+        }
+    }
+
+    private static func emptyCache() {
+        Task { @MainActor in
+            guard await !ResponseCache.shared.empty() else { return }
+            BrowserTab.showAlert("The cache could not be emptied", "Some files are still in the folder Library/Caches/Saka/Responses. Saka does not use them until the next start.")
+        }
     }
 }
 
