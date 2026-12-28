@@ -11,14 +11,14 @@ let testGroups: [(name: String, folders: [String])] = [
     (name: "RenderingTests", folders: ["Display", "Geometry", "Images", "Presentation", "Raster"]),
 ]
 let groupedFolders: [String] = testGroups.flatMap({ $0.folders })
-// Folders of Tests/SakaTests outside testGroups. SwiftPM warns about files a target neither builds nor excludes.
-let ungroupedFolders: [String] = ["Platform", "PlatformInterface", "Resources", "Saka", "SakaHeadless", "Support"]
+// Folders of Tests/Engine outside testGroups. SwiftPM warns about files a target neither builds nor excludes.
+let ungroupedFolders: [String] = ["PlatformInterface", "Resources"]
 let groupTargets: [Target] = testGroups.map({ (group: (name: String, folders: [String])) -> Target in
     let otherGroups: [String] = groupedFolders.filter({ !group.folders.contains($0) })
     return .testTarget(
         name: group.name,
         dependencies: ["Engine", "Platform", "TestSupport"],
-        path: "Tests/SakaTests",
+        path: "Tests/Engine",
         exclude: ungroupedFolders + otherGroups,
         sources: group.folders
     )
@@ -150,19 +150,34 @@ let package = Package(
         ),
         .target(
             name: "PlatformBootstrap",
-            path: "Tests/PlatformBootstrap"
+            path: "Tests/Support/PlatformBootstrap"
         ),
         .testTarget(
             name: "TestSupport",
             dependencies: ["Engine", "Platform", "PlatformBootstrap"],
-            path: "Tests/SakaTests/Support"
+            path: "Tests/Support/TestSupport"
         ),
-        // Runs every folder of Tests/SakaTests that testGroups does not list.
+        // Runs every folder of Tests/Engine that testGroups does not list.
+        .testTarget(
+            name: "EngineTests",
+            dependencies: ["Engine", "Platform", "TestSupport"],
+            path: "Tests/Engine",
+            exclude: groupedFolders
+        ),
+        .testTarget(
+            name: "PlatformTests",
+            dependencies: ["Engine", "Platform", "TestSupport"],
+            path: "Tests/Platform"
+        ),
         .testTarget(
             name: "SakaTests",
-            dependencies: ["Engine", "Platform", "TestSupport", "Saka", "SakaHeadless"],
-            path: "Tests/SakaTests",
-            exclude: ["Support"] + groupedFolders
+            dependencies: ["Engine", "Platform", "TestSupport", "Saka"],
+            path: "Tests/Saka"
+        ),
+        .testTarget(
+            name: "SakaHeadlessTests",
+            dependencies: ["Engine", "Platform", "TestSupport", "SakaHeadless"],
+            path: "Tests/SakaHeadless"
         ),
     ] + groupTargets
 )
