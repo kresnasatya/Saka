@@ -5,7 +5,7 @@ import Foundation
 enum RuntimeScripts {
     static let shared: [String] = [
         "globals", "native-source", "events", "geometry", "matrix", "image-data", "console", "base64", "pair-iterator", "url-search-params", "url", "crypto", "secure-context", "performance", "timers", "string-compilation", "trusted-types", "message-ports",
-        "structured-data", "text-encoding", "crypto-algorithms", "crypto-keys", "crypto-key-formats", "subtle-crypto", "abort", "streams", "microtasks", "writable-streams", "stream-pipes", "blob", "file", "form-data", "multipart",
+        "structured-data", "text-encoding", "crypto-algorithms", "crypto-keys", "crypto-work", "crypto-key-formats", "subtle-crypto", "abort", "streams", "microtasks", "writable-streams", "stream-pipes", "blob", "file", "form-data", "multipart",
         "performance-entries", "performance-observer", "browser-facts", "requests", "headers", "body", "request", "response", "fetch",
     ]
     static let page: [String] = [

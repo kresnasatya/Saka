@@ -17,6 +17,21 @@ __exposeClass(class CryptoKey {
   get [Symbol.toStringTag]() { return "CryptoKey"; }
 });
 
+// MARK: - Key material
+
+// Web Cryptography Level 2 §13.2 "[[handle]]": the bytes stay in the engine, and scripts only know their number.
+var __KeyMaterial = (function () {
+  var registry = new FinalizationRegistry(function (id) { _forgetKey(id); });
+
+  return class KeyMaterial {
+    constructor(id, length) {
+      this.id = id;
+      this.length = length;
+      registry.register(this, id);
+    }
+  };
+})();
+
 // MARK: - Keys
 
 var __cryptoKeys = (function () {
@@ -28,12 +43,11 @@ var __cryptoKeys = (function () {
     return Object.assign({}, algorithm, algorithm.hash ? { hash: { name: algorithm.hash.name } } : {});
   }
 
-  // Web Cryptography Level 2 §13.3: the bytes of a key never reach the page, only this file sees them.
-  function make(type, algorithm, bytes, access) {
+  function make(type, algorithm, material, access) {
     var key = Object.create(CryptoKey.prototype);
     var usages = allUsages.filter(function (usage) { return access.usages.indexOf(usage) !== -1; });
     states.set(key, {
-      type: type, algorithm: algorithm, bytes: bytes, extractable: access.extractable, usages: usages,
+      type: type, algorithm: algorithm, material: material, extractable: access.extractable, usages: usages,
       shownAlgorithm: copyOf(algorithm), shownUsages: usages.slice(),
     });
     return key;

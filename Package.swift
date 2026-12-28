@@ -61,6 +61,7 @@ let package = Package(
                 .process("Resources/secure-context.js"),
                 .process("Resources/crypto-algorithms.js"),
                 .process("Resources/crypto-keys.js"),
+                .process("Resources/crypto-work.js"),
                 .process("Resources/crypto-key-formats.js"),
                 .process("Resources/subtle-crypto.js"),
                 .process("Resources/performance.js"),

@@ -189,6 +189,63 @@ struct SubtleCryptoTests {
         withExtendedLifetime(page, {})
     }
 
+    // Replaces what the scripts of the browser could pass key bytes through, and looks for the bytes of KEY.
+    private static let spy: String = """
+        var seen = [], busy = false, secret = Array.from(un(KEY)).join(), texts = ['AAECAwQFBgcICQoLDA0ODw', String.fromCharCode.apply(null, un(KEY))];
+        function look(value, depth, where) {
+          if (typeof value === 'string') { if (texts.some(function (x) { return value.indexOf(x) !== -1; })) seen.push(where); return; }
+          if (value === null || typeof value !== 'object') return;
+          if (value instanceof ArrayBuffer) value = new real.Uint8Array(value);
+          if (ArrayBuffer.isView(value)) { if (Array.prototype.join.call(value).indexOf(secret) !== -1) seen.push(where); return; }
+          if (depth < 3) Object.keys(value).forEach(function (key) { look(value[key], depth + 1, where); });
+        }
+        var real = { Uint8Array: Uint8Array };
+        function watch(holder, name) {
+          var old = holder[name];
+          function noted(self, args, result) { if (busy) return; busy = true; try { look(self, 0, name); look(Array.from(args), 0, name); look(result, 0, name); } finally { busy = false; } }
+          holder[name] = new Proxy(old, {
+            apply: function (f, self, args) { var result = Reflect.apply(f, self, args); noted(self, args, result); return result; },
+            construct: function (f, args, target) { var result = Reflect.construct(f, args, target); noted(null, args, result); return result; },
+          });
+        }
+        function spyOnEverything() {
+          var typed = Object.getPrototypeOf(Uint8Array), all = [[WeakMap.prototype, 'get'], [WeakMap.prototype, 'set'], [Map.prototype, 'get'], [Map.prototype, 'set'], [typed, 'from'], [typed.prototype, 'slice'], [typed.prototype, 'subarray'],
+            [typed.prototype, 'set'], [String, 'fromCharCode'], [String.prototype, 'replace'], [String.prototype, 'charCodeAt'], [JSON, 'stringify'], [JSON, 'parse'], [Object, 'assign'], [Object, 'keys'], [Array.prototype, 'forEach'], [Array.prototype, 'map'],
+            [Array.prototype, 'push'], [Array.prototype, 'join'], [Function.prototype, 'apply'], [Promise.prototype, 'then'], [TextDecoder.prototype, 'decode'], [globalThis, 'Uint8Array'], [globalThis, 'btoa'], [globalThis, 'atob']];
+          all.forEach(function (pair) { watch(pair[0], pair[1]); });
+        }
+        """
+
+    @Test func theBytesOfASecretKeyNeverReachAPage() async throws {
+        let gcm: String = "{ name: 'AES-GCM', iv: new Uint8Array(12) }"
+        let cases: [(code: String, expected: String)] = [
+            ("var k = await s.importKey('raw', un(KEY), 'AES-GCM', false, ['encrypt']), text = t('hello'); spyOnEverything(); await s.encrypt(\(gcm), k, text); k.type; k.usages; await err(s.exportKey('raw', k));", ""),
+            ("var k = await s.importKey('raw', un(KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), text = t('hello'); spyOnEverything(); await s.sign('HMAC', k, text);", ""),
+            ("var k = await aes('AES-GCM'), w = await aes('AES-GCM', ['wrapKey', 'unwrapKey']), a = await s.wrapKey('raw', k, w, \(gcm)); spyOnEverything(); await s.unwrapKey('raw', a, w, \(gcm), 'AES-GCM', false, ['encrypt']);", ""),
+            ("var k = await aes('AES-GCM'), w = await aes('AES-GCM', ['wrapKey', 'unwrapKey']), a = await s.wrapKey('jwk', k, w, \(gcm)); spyOnEverything(); await s.unwrapKey('jwk', a, w, \(gcm), 'AES-GCM', false, ['encrypt']);", ""),
+        ]
+        for (code, expected) in cases {
+            try await check([(Self.spy + code + " busy = true; return Array.from(new Set(seen)).join()", expected)])
+        }
+    }
+
+    // Web Cryptography Level 2 §14.3.12
+    @Test func aWrappedKeyIsReadBack() async throws {
+        let gcm: String = "{ name: 'AES-GCM', iv: new Uint8Array(12) }"
+        let wrapper: String = "var w = await aes('AES-GCM', ['encrypt', 'wrapKey', 'unwrapKey']);"
+        func json(_ text: String) -> String { "s.unwrapKey('jwk', await s.encrypt(\(gcm), w, t('\(text)')), w, \(gcm), 'AES-GCM', true, ['encrypt'])" }
+        try await check([
+            (wrapper + "var k = await s.unwrapKey('jwk', await s.wrapKey('jwk', await aes('AES-CBC'), w, \(gcm)), w, \(gcm), 'AES-CBC', true, ['decrypt']); return hex(await s.exportKey('raw', k)) + k.usages", "000102030405060708090a0b0c0d0e0fdecrypt"),
+            (wrapper + "var p = await s.importKey('jwk', EC, DSA, true, ['sign']), k = await s.unwrapKey('jwk', await s.wrapKey('jwk', p, w, \(gcm)), w, \(gcm), DSA, true, ['sign']); return (await s.exportKey('jwk', k)).d === EC.d", "true"),
+            (wrapper + "var p = await s.importKey('jwk', EC, DSA, true, ['sign']), k = await s.unwrapKey('pkcs8', await s.wrapKey('pkcs8', p, w, \(gcm)), w, \(gcm), DSA, false, ['sign']); return [await err(s.exportKey('jwk', k)), await s.verify(SIG, await s.importKey('jwk', PUB, DSA, true, ['verify']), await s.sign(SIG, k, t('x')), t('x'))].join()", "InvalidAccessError,true"),
+            (wrapper + "var m = await mac('SHA-256', ['sign']), k = await s.unwrapKey('raw', await s.wrapKey('raw', m, w, \(gcm)), w, \(gcm), { name: 'HMAC', hash: 'SHA-1', length: 22 }, true, ['sign']); return hex(await s.exportKey('raw', k)) + k.algorithm.length", "6b657822"),
+            (wrapper + "return err(\(json("not json")))", "DataError"), (wrapper + "return err(\(json("null")))", "DataError"), (wrapper + "return err(\(json("[]")))", "DataError"),
+            (wrapper + "return err(\(json(#"{"kty":"oct","k":5}"#)))", "DataError"), (wrapper + "return err(\(json(#"{"kty":"oct","k":"a"}"#)))", "DataError"), (wrapper + "return err(\(json(#"{"kty":"oct"}"#)))", "DataError"),
+            (wrapper + "return err(\(json(#"{"kty":"oct","k":"AAECAwQFBgcICQoLDA0ODw","ext":false}"#)))", "DataError"),
+            (wrapper + "return err(s.unwrapKey('jwk', new Uint8Array(40), w, \(gcm), 'AES-GCM', true, ['encrypt']))", "OperationError"),
+        ])
+    }
+
     @Test func aKeyCannotBeSentAway() async throws {
         try await check([
             ("var k = await mac('SHA-1'); try { structuredClone(k); } catch (e) { return e.name; }", "DataCloneError"),
