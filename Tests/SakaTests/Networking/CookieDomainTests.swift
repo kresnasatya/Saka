@@ -99,6 +99,22 @@ import Testing
         #expect(await Self.sent(by: jar, to: "app.example.com") == "a=4; b=2; c=3")
     }
 
+    // MARK: - SameSite
+
+    // draft-ietf-httpbis-rfc6265bis-22 §5.2
+    @Test(arguments: [
+        ("login.example.com", "app.example.com", true), ("example.com", "app.example.com", true), ("a.b.example.com", "app.example.com", true), ("LOGIN.Example.com", "app.example.com", true),
+        ("other.com", "app.example.com", false), ("notexample.com", "app.example.com", false), ("jahat.co.id", "toko.co.id", false), ("you.github.io", "me.github.io", false),
+        ("127.0.0.1", "127.0.0.1", true), ("127.0.0.2", "127.0.0.1", false), ("localhost", "localhost", true),
+    ])
+    func aFormFromTheSameSiteBringsLaxCookies(source: String, target: String, isSameSite: Bool) async {
+        let jar: CookieJar = CookieJar()
+        await jar.receive("a=1; SameSite=Lax, b=2", from: Self.address(target))
+
+        #expect(await jar.header(for: Self.address(target), method: "POST", referrerHost: source) == (isSameSite ? "a=1; b=2" : "b=2"))
+        #expect(await jar.header(for: Self.address(target), method: "GET", referrerHost: source) == "a=1; b=2")
+    }
+
     // MARK: - Protected cookies
 
     @Test func aScriptOnAnotherSubdomainCannotReplaceAnHTTPOnlyCookie() async {
