@@ -9,6 +9,10 @@ public enum NativePlatform {
         PlatformServices.install(MacOSBackend())
     }
 
+    public static func removeSystemCache(in directory: URL) {
+        SystemCache.remove(in: directory)
+    }
+
     public static func watchMemory() {
         Task.detached(priority: .utility, operation: {
             for await pressure: MemoryPressure in MemoryPressureMonitor.changes() { await pressure.reachedEngine() }
@@ -51,6 +55,10 @@ private struct MacOSBackend: PlatformBackend {
         case .sha384: return Data(SHA384.hash(data: data))
         case .sha512: return Data(SHA512.hash(data: data))
         }
+    }
+
+    func availableCacheSpace(at address: URL) -> Int? {
+        return SystemCache.availableSpace(at: address)
     }
 
     @MainActor

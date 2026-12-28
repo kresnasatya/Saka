@@ -16,7 +16,7 @@ import Testing
 
     private func start(on folder: URL) async -> ResponseCache {
         let cache: ResponseCache = ResponseCache(memory: MemoryCache(budget: CacheBudget(maximum: 8_000)))
-        await cache.use(DiskCache(folder: folder, budget: CacheBudget(maximum: 80_000)))
+        await cache.use(DiskCache(folder: DiskCacheFolder(address: folder), budget: CacheBudget(maximum: 80_000)))
         return cache
     }
 

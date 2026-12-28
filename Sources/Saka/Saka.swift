@@ -48,6 +48,17 @@ struct Saka: App {
     init() {
         NativePlatform.install()
         NativePlatform.watchMemory()
+        Self.startDiskCache()
+    }
+
+    private static func startDiskCache() {
+        guard let caches: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return }
+        let directory: URL = caches.appendingPathComponent("Saka")
+        Task.detached(priority: .utility, operation: {
+            NativePlatform.removeSystemCache(in: directory)
+            await ResponseCache.shared.persist(in: directory)
+            await ResponseCache.shared.followAvailableSpace()
+        })
     }
 
     var body: some Scene {

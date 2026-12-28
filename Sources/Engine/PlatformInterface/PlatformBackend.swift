@@ -14,6 +14,7 @@ package protocol PlatformBackend: Sendable {
     func makeScriptEngine(watching: GlobalWatch?) -> any ScriptEngine
     @MainActor func makePageEngine(watching: GlobalWatch?) -> any ScriptEngine
     func digest(_ data: Data, using algorithm: DigestAlgorithm) -> Data
+    func availableCacheSpace(at address: URL) -> Int?
     @MainActor func makeSpeechSynthesizer() -> any SpeechSynthesizer
 }
 

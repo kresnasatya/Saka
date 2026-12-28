@@ -27,7 +27,7 @@ import Testing
     }
 
     private func kept(_ names: String, in folder: URL) async throws -> String {
-        let reader: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+        let reader: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
         var kept: String = ""
         for name: Character in names where await reader.get(try key(name), now: Self.now + 50) != nil { kept.append(name) }
         return kept
@@ -41,7 +41,7 @@ import Testing
 
     @Test func whatWasNotUsedForTheLongestTimeGoesFirst() async throws {
         try await open { folder in
-            let cache: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+            let cache: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
             try await store("abcdefgh", in: cache)
             #expect(await cache.get(try key("a"), now: Self.now + 20) != nil)
             #expect(await cache.size == (try bytes(in: folder)))
@@ -55,11 +55,11 @@ import Testing
 
     @Test func theOrderOfUseIsKnownAfterARestart() async throws {
         try await open { folder in
-            let old: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+            let old: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
             try await store("abcdefgh", in: old)
             _ = await old.get(try key("a"), now: Self.now + 20)
 
-            let cache: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+            let cache: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
             await cache.readFolder(now: Self.now + 25)
             #expect(await cache.size == (try bytes(in: folder)))
             try await store("i", in: cache, from: Self.now + 30)
@@ -70,7 +70,7 @@ import Testing
 
     @Test func anAnswerThatIsTooBigRemovesTheOldOne() async throws {
         try await open { folder in
-            let cache: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+            let cache: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
             try await store("a", in: cache)
             try await store("a", in: cache, size: 10_501)
             #expect(try await kept("a", in: folder) == "")
@@ -80,7 +80,7 @@ import Testing
 
     @Test func replacingAnAnswerDoesNotCountItTwice() async throws {
         try await open { folder in
-            let cache: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+            let cache: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
             for _ in 0..<20 { try await store("a", in: cache) }
             #expect(await cache.size == (try bytes(in: folder)))
         }
@@ -90,9 +90,9 @@ import Testing
 
     @Test func answersWorkBeforeTheFolderIsReadAndAreCountedOnce() async throws {
         try await open { folder in
-            try await store("abc", in: DiskCache(folder: folder, budget: Self.budget))
+            try await store("abc", in: DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget))
 
-            let cache: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+            let cache: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
             #expect(await cache.get(try key("a"), now: Self.now + 10) != nil)
             try await store("bd", in: cache, from: Self.now + 20)
             await cache.readFolder(now: Self.now + 30)
@@ -104,11 +104,11 @@ import Testing
 
     @Test func whatIsNoLongerFreshGoesWhenTheFolderIsRead() async throws {
         try await open { folder in
-            let old: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+            let old: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
             try await store("ab", in: old)
             try await store("cd", in: old, until: Self.now + 5)
 
-            let cache: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+            let cache: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
             await cache.readFolder(now: Self.now + 10)
 
             #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 2)
@@ -118,9 +118,9 @@ import Testing
 
     @Test func aFolderOverTheLimitIsMadeSmaller() async throws {
         try await open { folder in
-            try await store("abcdefgh", in: DiskCache(folder: folder, budget: Self.budget))
+            try await store("abcdefgh", in: DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget))
 
-            let cache: DiskCache = DiskCache(folder: folder, budget: CacheBudget(maximum: 42_000))
+            let cache: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: CacheBudget(maximum: 42_000))
             await cache.readFolder(now: Self.now + 10)
 
             #expect(try await kept("abcdefgh", in: folder) == "fgh")
@@ -130,13 +130,13 @@ import Testing
 
     @Test func brokenAndForeignFilesAreRemoved() async throws {
         try await open { folder in
-            try await store("a", in: DiskCache(folder: folder, budget: Self.budget))
+            try await store("a", in: DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget))
             for name: String in ["notes.txt", ".dat.nosync1234", String(repeating: "0", count: 64)] {
                 try Data("x".utf8).write(to: folder.appendingPathComponent(name))
             }
             try FileManager.default.createDirectory(at: folder.appendingPathComponent("folder/inside"), withIntermediateDirectories: true)
 
-            let cache: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+            let cache: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
             await cache.readFolder(now: Self.now + 10)
 
             #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 1)
@@ -146,7 +146,7 @@ import Testing
 
     @Test func aMissingFolderIsEmpty() async throws {
         try await open { folder in
-            let cache: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+            let cache: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
             await cache.readFolder(now: Self.now)
             #expect(await cache.size == 0)
             try await store("a", in: cache)
@@ -156,7 +156,7 @@ import Testing
 
     @Test func filesThatAreGoneAreNoLongerCounted() async throws {
         try await open { folder in
-            let cache: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+            let cache: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
             try await store("abc", in: cache)
             try FileManager.default.removeItem(at: folder)
             for name: Character in "abc" { #expect(await cache.get(try key(name), now: Self.now + 10) == nil) }

@@ -12,7 +12,7 @@ import Testing
         let parent: URL = FileManager.default.temporaryDirectory.appendingPathComponent("disk-cache-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: parent) }
         let folder: URL = parent.appendingPathComponent("Responses")
-        try await check(DiskCache(folder: folder, budget: Self.budget), folder)
+        try await check(DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget), folder)
     }
 
     private func key(_ name: String, by initiator: RequestInitiator = .user) throws -> CacheKey {
@@ -38,7 +38,7 @@ import Testing
             #expect(try await text("a", in: cache) == nil)
             await cache.update(try key("a"), with: answer("one"), until: Self.later, now: Self.now)
 
-            let restarted: DiskCache = DiskCache(folder: folder, budget: Self.budget)
+            let restarted: DiskCache = DiskCache(folder: DiskCacheFolder(address: folder), budget: Self.budget)
             #expect(try await text("a", in: restarted) == "one")
             #expect(try await text("b", in: restarted) == nil)
             #expect(await restarted.get(try key("a"), now: Self.now)?.lifetime.end == Self.later)

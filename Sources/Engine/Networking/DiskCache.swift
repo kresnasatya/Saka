@@ -4,14 +4,14 @@ import Foundation
 
 actor DiskCache {
     private let folder: DiskCacheFolder
-    private let budget: CacheBudget
+    private var budget: CacheBudget
     private var index: DiskCacheIndex = DiskCacheIndex()
     private var isWorking: Bool = true
 
     var size: Int { index.size }
 
-    init(folder: URL, budget: CacheBudget) {
-        self.folder = DiskCacheFolder(address: folder)
+    init(folder: DiskCacheFolder, budget: CacheBudget) {
+        self.folder = folder
         self.budget = budget
     }
 
@@ -50,6 +50,15 @@ actor DiskCache {
         for name: String in contents.strays where !index.contains(name) { remove(name) }
         index.addMissing(from: contents.index)
         evict(downTo: index.size > budget.total ? budget.afterEviction : budget.total, now: now)
+    }
+
+    func limit(to budget: CacheBudget, now: Date = Date()) {
+        self.budget = budget
+        if index.size > budget.total { evict(downTo: budget.total, now: now) }
+    }
+
+    func limitToAvailableSpace() {
+        limit(to: .disk(available: folder.availableSpace))
     }
 
     private func evict(downTo limit: Int, now: Date) {

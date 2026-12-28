@@ -2,8 +2,10 @@ import Foundation
 
 // MARK: - ResponseCache
 
-actor ResponseCache {
-    static let shared: ResponseCache = ResponseCache(memory: MemoryCache(budget: .memory))
+public actor ResponseCache {
+    public static let shared: ResponseCache = ResponseCache(memory: MemoryCache(budget: .memory))
+
+    private static let secondsBetweenSpaceChecks: UInt64 = 600
 
     private typealias Write = (number: Int, task: Task<Void, Never>)
 
@@ -18,6 +20,24 @@ actor ResponseCache {
 
     func use(_ disk: DiskCache) {
         self.disk = disk
+    }
+
+    public func persist(in directory: URL) async {
+        guard disk == nil else { return }
+        guard let folder: DiskCacheFolder = DiskCacheFolder(lockedIn: directory) else {
+            print("The disk cache is off, because", directory.path, "is used by another copy of Saka or cannot be written")
+            return
+        }
+        let disk: DiskCache = DiskCache(folder: folder, budget: .disk(available: folder.availableSpace))
+        self.disk = disk
+        await disk.readFolder()
+    }
+
+    public func followAvailableSpace() async {
+        while let disk: DiskCache {
+            guard (try? await Task.sleep(nanoseconds: Self.secondsBetweenSpaceChecks * 1_000_000_000)) != nil else { return }
+            await disk.limitToAvailableSpace()
+        }
     }
 
     func get(_ key: CacheKey, now: Date = Date()) async -> CacheResponse? {

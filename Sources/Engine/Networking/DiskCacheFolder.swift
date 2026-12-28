@@ -6,6 +6,22 @@ struct DiskCacheFolder: Sendable {
     typealias Contents = (index: DiskCacheIndex, strays: [String])
 
     let address: URL
+    private let lock: FolderLock?
+
+    var availableSpace: Int {
+        return PlatformServices.backend.availableCacheSpace(at: address.deletingLastPathComponent()) ?? 0
+    }
+
+    init(address: URL, lock: FolderLock? = nil) {
+        self.address = address
+        self.lock = lock
+    }
+
+    init?(lockedIn directory: URL) {
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        guard let lock: FolderLock = FolderLock(at: directory.appendingPathComponent("Responses.lock")) else { return nil }
+        self.init(address: directory.appendingPathComponent("Responses"), lock: lock)
+    }
 
     func read(_ name: String) -> Data? {
         return try? Data(contentsOf: file(name))
