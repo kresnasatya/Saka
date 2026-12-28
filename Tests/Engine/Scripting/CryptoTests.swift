@@ -96,7 +96,10 @@ struct CryptoTests {
 
     @Test(arguments: [("-1", 0), ("NaN", 0), ("16", 16), ("65537", 65536), ("Infinity", 65536)])
     func aPageCannotCrashTheSourceWithABadCount(count: String, expected: Int) {
-        #expect(evaluate("String(_randomBytes(\(count)).length)") == String(expected))
+        let engine: any ScriptEngine = PlatformServices.backend.makeScriptEngine()
+        ScriptBasicsBridge().register(on: engine)
+        let found: Int? = try? engine.evaluate("_randomBytes(\(count)).length")
+        #expect(found == expected)
     }
 
     private func evaluate(_ code: String) -> String? {

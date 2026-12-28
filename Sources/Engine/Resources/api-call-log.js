@@ -283,7 +283,7 @@ var __startCallLog = (function () {
       if (typeof property.value === "function" && property.value.prototype instanceof Event) watch(property.value.prototype, named("event"));
     });
     globalNames().forEach(function (name) {
-      if (builtIns.has(name) || name[0] === "_") return;
+      if (builtIns.has(name)) return;
       var property = Object.getOwnPropertyDescriptor(global, name);
       if (typeof property.value === "function") traceClass(name);
       else watchProperty(global, name, named("window"));

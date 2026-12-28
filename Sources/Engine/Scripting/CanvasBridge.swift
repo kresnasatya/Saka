@@ -2,18 +2,18 @@ import Foundation
 
 // MARK: - CanvasBridge
 final class CanvasBridge {
-    private let engine: any ScriptEngine
+    private let functions: any ScriptFunctions
     private let elementForHandle: @MainActor (Int) -> ElementRef?
     private let requestPaint: @MainActor () -> Void
     private let displayScale: @MainActor () -> CGFloat
 
     init(
-        engine: any ScriptEngine,
+        functions: any ScriptFunctions,
         elementForHandle: @escaping @MainActor (Int) -> ElementRef?,
         requestPaint: @escaping @MainActor () -> Void,
         displayScale: @escaping @MainActor () -> CGFloat
     ) {
-        self.engine = engine
+        self.functions = functions
         self.elementForHandle = elementForHandle
         self.requestPaint = requestPaint
         self.displayScale = displayScale
@@ -22,7 +22,7 @@ final class CanvasBridge {
     func register() {
         registerReading()
 
-        engine.define("_canvasContext", {
+        functions.define("_canvasContext", {
             [elementForHandle, displayScale] (handle: Int, type: String) -> Bool in
             guard type == "2d" else { return false }
             return MainActor.assumeIsolated({
@@ -39,7 +39,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasStyleGet", {
+        functions.define("_canvasStyleGet", {
             [elementForHandle] (handle: Int, key: String) -> String in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return "" }
@@ -47,7 +47,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasStyleSet", {
+        functions.define("_canvasStyleSet", {
             [elementForHandle] (handle: Int, key: String, value: String) -> Void in
             MainActor.assumeIsolated({
                 guard let element = elementForHandle(handle), let ctx = element.canvasContext else { return }
@@ -55,7 +55,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasRect", {
+        functions.define("_canvasRect", {
             [elementForHandle, requestPaint] (handle: Int, op: String, nums: [Double]) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
@@ -70,7 +70,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasPath", {
+        functions.define("_canvasPath", {
             [elementForHandle] (handle: Int, op: String, nums: [Double]) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
@@ -90,7 +90,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasPaint", {
+        functions.define("_canvasPaint", {
             [elementForHandle, requestPaint] (handle: Int, op: String) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
@@ -103,7 +103,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasText", {
+        functions.define("_canvasText", {
             [elementForHandle, requestPaint] (handle: Int, text: String, nums: [Double]) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
@@ -112,7 +112,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasState", {
+        functions.define("_canvasState", {
             [elementForHandle] (handle: Int, op: String) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
@@ -120,7 +120,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasTransform", {
+        functions.define("_canvasTransform", {
             [elementForHandle] (handle: Int, op: String, nums: [Double]) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
@@ -136,7 +136,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasDrawImage", {
+        functions.define("_canvasDrawImage", {
             [elementForHandle, requestPaint] (handle: Int, source: Int, mode: String, nums: [Double]) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext,
@@ -183,7 +183,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasCreateGradient", {
+        functions.define("_canvasCreateGradient", {
             [elementForHandle] (handle: Int, kind: String, nums: [Double]) -> Int in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return -1 }
@@ -191,7 +191,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasGradientStop", {
+        functions.define("_canvasGradientStop", {
             [elementForHandle] (handle: Int, id: Int, offset: Double, color: String) -> String in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return "" }
@@ -203,7 +203,7 @@ final class CanvasBridge {
     // MARK: - Reading
 
     private func registerReading() {
-        engine.define("_canvasMatrix", {
+        functions.define("_canvasMatrix", {
             [elementForHandle] (handle: Int) -> [Double] in
             MainActor.assumeIsolated({
                 let matrix: AffineTransform = elementForHandle(handle)?.canvasContext?.transform.matrix ?? .identity
@@ -211,17 +211,17 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasTextMetrics", {
+        functions.define("_canvasTextMetrics", {
             [elementForHandle] (handle: Int, text: String) -> [Double] in
             MainActor.assumeIsolated({ elementForHandle(handle)?.canvasContext?.measureText(text).numbers ?? [] })
         })
 
-        engine.define("_canvasIsClean", {
+        functions.define("_canvasIsClean", {
             [elementForHandle] (handle: Int) -> Bool in
             MainActor.assumeIsolated({ elementForHandle(handle)?.canvasContext?.status.isOriginClean ?? true })
         })
 
-        engine.define("_canvasPixels", {
+        functions.define("_canvasPixels", {
             [elementForHandle] (handle: Int, area: [Int]) -> [Double] in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext, ctx.status.isOriginClean else { return [] }
@@ -229,7 +229,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasPutPixels", {
+        functions.define("_canvasPutPixels", {
             [elementForHandle, requestPaint] (handle: Int, area: [Int], pixels: [Double]) -> Void in
             MainActor.assumeIsolated({
                 elementForHandle(handle)?.canvasContext?.putPixels(pixels.map({ UInt32($0) }), in: PixelArea(left: area[0], top: area[1], width: area[2], height: area[3]))
@@ -237,7 +237,7 @@ final class CanvasBridge {
             })
         })
 
-        engine.define("_canvasDataURL", {
+        functions.define("_canvasDataURL", {
             [elementForHandle] (handle: Int, type: String, quality: Double) -> String in
             MainActor.assumeIsolated({ elementForHandle(handle).map({ Self.dataURL(of: $0, type: type, quality: quality) }) ?? "data:," })
         })

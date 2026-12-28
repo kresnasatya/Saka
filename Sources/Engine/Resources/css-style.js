@@ -138,6 +138,8 @@ function __refuseStyleChange() {
   throw __domException("NoModificationAllowedError", "A computed style cannot be changed.");
 }
 
+__exposeFunctions(getComputedStyle);
+
 // CSSOM §7.2. Saka has no pseudo-elements, so the style of one has no properties.
 function getComputedStyle(element, pseudo) {
   __needArguments(arguments, 1);

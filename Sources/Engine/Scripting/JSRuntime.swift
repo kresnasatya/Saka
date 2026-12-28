@@ -7,8 +7,6 @@ class JSRuntime: @unchecked Sendable {
     private(set) var currentScript: NodeID?
     var watchesLayout: Bool = false
 
-    private static let eventDispatchJS: String = "__dispatchInput(__handle, __type)"
-
     init(frame: Frame, missingAPIs: MissingAPILog? = nil, calls: APICallLog? = nil, navigation: NavigationTiming? = nil) {
         let page: String = MainActor.assumeIsolated({ frame.url?.toString() ?? "" })
         let calls: APICallLog? = calls ?? APICallLog.ifEnabled(page: page)
@@ -17,14 +15,13 @@ class JSRuntime: @unchecked Sendable {
         self.engine = profiler.measure("jsc.context", {
             MainActor.assumeIsolated({ Self.makeEngine(for: frame, watching: log?.globalWatch) })
         })
-        ScriptBasicsBridge(clock: PageClock(startingAt: navigation?.resource.request.start ?? Date())).register(on: engine)
-        engine.setGlobal("__navigationRecord", navigation?.scriptValue ?? .undefined)
-        profiler.measure("jsc.callbacks", { registerCallbacks() })
-        if let calls: APICallLog { prepareCallLog(calls) }
-        profiler.measure("jsc.runtime", { loadRuntime() })
-        if RejectionLog.isEnabled { logRejections() }
-        if let log: MissingAPILog { logMissingAPIs(to: log) }
-        if calls != nil { report("call log", { try engine.run("__startCallLog()") }) }
+        let source: String = profiler.measure("jsc.runtimeHead", { RuntimeScripts.pageSource(logs: Self.logs(missingAPIs: log, calls: calls)) })
+        let scope: ScriptScope = ScriptScope(source: source)
+        ScriptBasicsBridge(clock: PageClock(startingAt: navigation?.resource.request.start ?? Date())).register(on: scope)
+        scope.define("_navigationRecord", { () -> ScriptValue in navigation?.scriptValue ?? .undefined })
+        profiler.measure("jsc.callbacks", { registerCallbacks(on: scope) })
+        registerLogs(missingAPIs: log, calls: calls, on: scope)
+        profiler.measure("jsc.runtime", { open(scope) })
         log?.start()
         MainActor.assumeIsolated({ StorageListeners.shared.add(self) })
     }
@@ -93,120 +90,120 @@ class JSRuntime: @unchecked Sendable {
         }
     }
 
+    private func call(_ name: String, _ arguments: [ScriptValue] = [], for script: String) {
+        report(script, { try engine.call(name, arguments) })
+    }
+
     func dispatchEvent(type: String, el: DOMRef) -> Bool {
-        let handle: Int = getHandle(el)
-        engine.setGlobal("__handle", handle.scriptValue)
-        engine.setGlobal("__type", type.scriptValue)
         var runsDefault: Bool = false
-        report("\(type) event", { runsDefault = try engine.evaluate(Self.eventDispatchJS) })
+        report("\(type) event", { runsDefault = try engine.call("dispatchInput", [getHandle(el).scriptValue, type.scriptValue]) })
         return !runsDefault
+    }
+
+    func runAnimationFrameCallbacks() {
+        call("runAnimationFrame", for: "raf")
     }
 
     func dispatchMouse(_ event: PageMouseEvent, to node: NodeID, isTrusted: Bool = true) -> Bool {
         guard isAttached, let handle: Int = frame.map({ (frame: Frame) -> Int in MainActor.assumeIsolated({ getHandle(frame.dom.ref(node)) }) }) else { return false }
-        engine.setGlobal("__mouseMessage", event.scriptValue)
         var runsDefault: Bool = true
-        report("\(event.type) event", { runsDefault = try engine.evaluate("__mouse.send(\(handle), __mouseMessage, \(isTrusted))") })
+        report("\(event.type) event", { runsDefault = try engine.call("sendMouse", [handle.scriptValue, event.scriptValue, isTrusted.scriptValue]) })
         return !runsDefault
     }
 
     func crossMouse(from left: NodeID?, to entered: NodeID?, _ event: PageMouseEvent) {
         guard isAttached, let frame else { return }
         let handles: [Int] = MainActor.assumeIsolated({ [left, entered].map({ (node: NodeID?) -> Int in node.map({ getHandle(frame.dom.ref($0)) }) ?? -1 }) })
-        engine.setGlobal("__mouseMessage", event.scriptValue)
-        report("mouse event", { try engine.run("__mouse.cross(\(handles[0]), \(handles[1]), __mouseMessage)") })
+        call("crossMouse", [handles[0].scriptValue, handles[1].scriptValue, event.scriptValue], for: "mouse event")
     }
 
     func dispatchChange(of element: DOMRef) {
-        report("change event", { try engine.run("__dispatchChange(\(getHandle(element)))") })
+        call("dispatchChange", [getHandle(element).scriptValue], for: "change event")
     }
 
     func dispatchSubmit(_ form: DOMRef, submitter: DOMRef?) -> Bool {
-        let handles: (form: Int, submitter: Int) = (getHandle(form), submitter.map({ getHandle($0) }) ?? -1)
         var runsDefault: Bool = false
-        report("submit event", { runsDefault = try engine.evaluate("__dispatchSubmit(\(handles.form), \(handles.submitter))") })
+        report("submit event", { runsDefault = try engine.call("dispatchSubmit", handles(form, submitter)) })
         return !runsDefault
     }
 
+    private func handles(_ form: DOMRef, _ submitter: DOMRef?) -> [ScriptValue] {
+        return [getHandle(form).scriptValue, (submitter.map({ getHandle($0) }) ?? -1).scriptValue]
+    }
+
     func updateMediaQueries() {
-        report("media queries", { try engine.run("__mediaLists.update()") })
+        call("updateMediaQueries", for: "media queries")
     }
 
     func updateResizeObservers() {
-        report("ResizeObserver", { try engine.run("__resizeObservers.update()") })
+        call("updateResizeObservers", for: "ResizeObserver")
     }
 
     func updateIntersectionObservers() {
-        report("IntersectionObserver", { try engine.run("__intersectionObservers.update()") })
+        call("updateIntersectionObservers", for: "IntersectionObserver")
     }
 
     @MainActor
     func dispatchPopState() {
-        report("popstate event", { try engine.run("__historyMoved()") })
+        call("historyMoved", for: "popstate event")
     }
 
     @MainActor
     func dispatchHashChange(from old: WebURL, to new: WebURL) {
         schedule("hashchange", { [weak self] in
             guard let self, isAttached else { return }
-            engine.setGlobal("__addresses", .object(["oldURL": .string(old.toString()), "newURL": .string(new.toString())]))
-            report("hashchange event", { try self.engine.run("__fire(window, new HashChangeEvent('hashchange', __addresses))") })
+            call("hashChanged", [.object(["oldURL": .string(old.toString()), "newURL": .string(new.toString())])], for: "hashchange event")
         })
     }
 
     func submittedEntries(of form: DOMRef, submitter: DOMRef?) -> String {
         var entries: String = ""
-        report("formdata event", { entries = try engine.evaluate("__submittedEntries(\(getHandle(form)), \(submitter.map({ getHandle($0) }) ?? -1))") })
+        report("formdata event", { entries = try engine.call("submittedEntries", handles(form, submitter)) })
         return entries
     }
 
     func stylesheetText(of element: DOMRef) -> String? {
         var text: String? = ""
-        report("stylesheet", { text = try engine.evaluate("__sheetText(\(getHandle(element)))") })
+        report("stylesheet", { text = try engine.call("sheetText", [getHandle(element).scriptValue]) })
         return text
     }
 
     func dispatchVisibilityChange() {
-        report("visibilitychange event", { try engine.run("__dispatchVisibilityChange()") })
+        call("dispatchVisibilityChange", for: "visibilitychange event")
     }
 
     func dispatchMessage(_ message: WindowMessage) {
-        engine.setGlobal("__message", message.scriptValue)
-        report("message event", { try engine.run("__dispatchMessage(__message)") })
+        call("dispatchMessage", [message.scriptValue], for: "message event")
     }
 
     func dispatchPortMessage(_ message: PortMessage, to id: Int) {
-        engine.setGlobal("__message", .object(["data": message.data.scriptValue, "ports": message.ports.scriptValue]))
-        report("message event", { try engine.run("__dispatchPortMessage(\(id), __message)") })
+        let content: ScriptValue = .object(["data": message.data.scriptValue, "ports": message.ports.scriptValue])
+        call("dispatchPortMessage", [id.scriptValue, content], for: "message event")
     }
 
     func dispatchWorker(_ event: String, _ value: ScriptValue, to id: Int) {
-        engine.setGlobal("__message", value)
-        report("worker \(event)", { try engine.run("__workers.\(event)(\(id), __message)") })
+        call("dispatchWorker", [event.scriptValue, id.scriptValue, value], for: "worker \(event)")
     }
 
     func addResource(_ timing: ResourceTiming) {
         guard isAttached else { return }
-        engine.setGlobal("__resourceRecord", timing.scriptValue)
-        report("resource timing", { try engine.run("__resourceBuffer.add(__resourceRecord)") })
+        call("addResource", [timing.scriptValue], for: "resource timing")
     }
 
     func openBlankDocument() {
-        report("about:blank", { try engine.run("__openBlankDocument()") })
+        call("openBlankDocument", for: "about:blank")
     }
 
     func rememberFrames() {
-        report("rememberFrames", { try engine.run("__windows.rememberPages()") })
+        call("rememberPages", for: "rememberFrames")
     }
 
     func defineFrames() {
-        report("defineFrames", { try engine.run("__defineFrames()") })
+        call("defineFrames", for: "defineFrames")
     }
 
     func dispatchStorage(_ change: StorageChange, _ kind: StorageKind) {
-        engine.setGlobal("__storageChange", change.scriptValue)
-        engine.setGlobal("__storageKind", kind.rawValue.scriptValue)
-        report("storage event", { try engine.run("__dispatchStorage(__storageChange, __storageKind)") })
+        call("dispatchStorage", [change.scriptValue, kind.rawValue.scriptValue], for: "storage event")
     }
 
     func dispatchLoad(_ element: DOMRef) {
@@ -218,17 +215,15 @@ class JSRuntime: @unchecked Sendable {
     }
 
     private func dispatchResourceEvent(_ type: String, _ element: DOMRef) {
-        engine.setGlobal("__handle", getHandle(element).scriptValue)
-        engine.setGlobal("__type", type.scriptValue)
-        report("\(type) event", { try engine.run("__dispatchResourceEvent(__handle, __type)") })
+        call("dispatchResourceEvent", [getHandle(element).scriptValue, type.scriptValue], for: "\(type) event")
     }
 
     func finishParsing() {
-        report("DOMContentLoaded event", { try engine.run("__finishParsing()") })
+        call("finishParsing", for: "DOMContentLoaded event")
     }
 
     func finishLoading() {
-        report("load event", { try engine.run("__finishLoading()") })
+        call("finishLoading", for: "load event")
     }
 
     private func getHandle(_ node: DOMRef) -> Int {
@@ -244,13 +239,13 @@ class JSRuntime: @unchecked Sendable {
 
     func sweepNodes() {
         report("node sweep", {
-            let reachable: [Int] = try engine.evaluate("__nodes.sweep()")
+            let reachable: [Int] = try engine.call("sweepNodes")
             MainActor.assumeIsolated({ frame?.releaseRemovedNodes(keeping: reachable.compactMap({ nodeID($0) })) })
         })
     }
 
-    private func registerNodeStore() {
-        engine.define("_treeRoots", {
+    private func registerNodeStore(on functions: any ScriptFunctions) {
+        functions.define("_treeRoots", {
             [weak self] (handles: [Int]) -> [Int] in
             guard let self, let frame = self.frame else { return [] }
             return MainActor.assumeIsolated({
@@ -261,7 +256,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_scheduleNodeSweep", {
+        functions.define("_scheduleNodeSweep", {
             [weak self] () -> Void in
             Task { @MainActor in
                 self?.sweepNodes()
@@ -333,21 +328,21 @@ class JSRuntime: @unchecked Sendable {
         }
     }
 
-    private func registerCallbacks() {
-        registerNodeStore()
+    private func registerCallbacks(on functions: any ScriptFunctions) {
+        registerNodeStore(on: functions)
 
-        engine.define("_reportException", {
-            (script: String, message: String, stack: String?) -> Void in
-            print(ScriptErrorReport(script: script, error: ScriptError(message: message, stack: stack)).text)
+        functions.define("_reportException", {
+            [write = ScriptOutput.write] (script: String, message: String, stack: String?) -> Void in
+            write(ScriptErrorReport(script: script, error: ScriptError(message: message, stack: stack)).text)
         })
 
-        engine.define("_querySelectorAll", {
+        functions.define("_querySelectorAll", {
             [weak self] (selectorText: String) -> [Int] in
             guard let self, let frame = self.frame else { return [] }
             return MainActor.assumeIsolated({ self.handles(matching: selectorText, in: treeToList(frame.nodes), scope: frame.dom.root) })
         })
 
-        engine.define("_querySelectorAllInside", {
+        functions.define("_querySelectorAllInside", {
             [weak self] (handle: Int, selectorText: String) -> [Int] in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -357,7 +352,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_documentElementsByTagName", {
+        functions.define("_documentElementsByTagName", {
             [weak self] (name: String) -> [Int] in
             guard let self, let frame = self.frame else { return [] }
             return MainActor.assumeIsolated({
@@ -368,7 +363,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_getElementsByTagName", {
+        functions.define("_getElementsByTagName", {
             [weak self] (handle: Int, name: String) -> [Int] in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -378,7 +373,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_getNonce", {
+        functions.define("_getNonce", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -386,7 +381,7 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({ frame.dom.nonce(of: id) })
         })
 
-        engine.define("_setNonce", {
+        functions.define("_setNonce", {
             [weak self] (handle: Int, value: String) -> Void in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -394,7 +389,7 @@ class JSRuntime: @unchecked Sendable {
             MainActor.assumeIsolated({ frame.dom.setNonce(value, of: id) })
         })
 
-        engine.define("_elementByID", {
+        functions.define("_elementByID", {
             [weak self] (wanted: String) -> Int in
             guard let self, let frame = self.frame, !wanted.isEmpty else { return -1 }
             return MainActor.assumeIsolated({
@@ -403,7 +398,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_elementByIDInside", {
+        functions.define("_elementByIDInside", {
             [weak self] (handle: Int, wanted: String) -> Int in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle), !wanted.isEmpty else { return -1 }
             return MainActor.assumeIsolated({
@@ -412,7 +407,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_getIDs", {
+        functions.define("_getIDs", {
             [weak self] () -> [String: Int] in
             guard let self, let frame = self.frame else { return [:] }
             return MainActor.assumeIsolated({
@@ -427,7 +422,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_getAttribute", {
+        functions.define("_getAttribute", {
             [weak self] (handle: Int, attr: String) -> String? in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -435,7 +430,7 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({ frame.dom.attribute(attr, of: id) })
         })
 
-        engine.define("_hasAttribute", {
+        functions.define("_hasAttribute", {
             [weak self] (handle: Int, attr: String) -> Bool in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -443,7 +438,7 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated { frame.dom.attribute(attr, of: id) != nil }
         })
 
-        engine.define("_setAttribute", {
+        functions.define("_setAttribute", {
             [weak self] (handle: Int, attr: String, value: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
@@ -461,7 +456,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_removeAttribute", {
+        functions.define("_removeAttribute", {
             [weak self] (handle: Int, attr: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
@@ -473,7 +468,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_attributes", {
+        functions.define("_attributes", {
             [weak self] (handle: Int) -> [String: String] in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -481,7 +476,7 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({ frame.dom.attributes(of: id) ?? [:] })
         })
 
-        engine.define("_getCookie", {
+        functions.define("_getCookie", {
             [weak self] () -> String in
             guard let self, let frame = self.frame else { return "" }
             guard let url: WebURL = MainActor.assumeIsolated({ frame.origin.address }), !url.host.isEmpty else { return "" }
@@ -496,7 +491,7 @@ class JSRuntime: @unchecked Sendable {
             return result
         })
 
-        engine.define("_setCookie", {
+        functions.define("_setCookie", {
             [weak self] (cookieStr: String) -> Void in
             guard let self, let frame = self.frame else { return }
             guard let url: WebURL = MainActor.assumeIsolated({ frame.origin.address }), !url.host.isEmpty else { return }
@@ -509,7 +504,7 @@ class JSRuntime: @unchecked Sendable {
             semaphore.wait()
         })
 
-        engine.define("_currentScript", {
+        functions.define("_currentScript", {
             [weak self] () -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated {
@@ -518,9 +513,9 @@ class JSRuntime: @unchecked Sendable {
             }
         })
 
-        registerNodeTraversal()
+        registerNodeTraversal(on: functions)
 
-        engine.define("_serializeInner", {
+        functions.define("_serializeInner", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -530,7 +525,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_serializeOuter", {
+        functions.define("_serializeOuter", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -538,7 +533,7 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({ HTMLSerializer.markup(of: frame.dom.ref(id)) })
         })
 
-        engine.define("_getTextContent", {
+        functions.define("_getTextContent", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -546,7 +541,7 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated({ self.textContent(of: frame.dom.ref(id)) })
         })
 
-        engine.define("_setTextContent", {
+        functions.define("_setTextContent", {
             [weak self] (handle: Int, value: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
@@ -556,7 +551,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_innerHTML", {
+        functions.define("_innerHTML", {
             [weak self] (handle: Int, s: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
@@ -578,7 +573,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_parseMarkup", {
+        functions.define("_parseMarkup", {
             [weak self] (handle: Int, markup: String, mayRunScripts: Bool) -> Int in
             guard let self, let frame = self.frame, let context: NodeID = self.nodeID(handle) else { return -1 }
             return MainActor.assumeIsolated({
@@ -590,17 +585,17 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_treeRevision", {
+        functions.define("_treeRevision", {
             [weak self] () -> Int in
             return MainActor.assumeIsolated({ self?.frame.map({ Int($0.dom.treeRevision) }) ?? -1 })
         })
 
-        engine.define("_domRevision", {
+        functions.define("_domRevision", {
             [weak self] () -> Int in
             return MainActor.assumeIsolated({ self?.frame.map({ Int($0.dom.revision) }) ?? -1 })
         })
 
-        engine.define("_children", {
+        functions.define("_children", {
             [weak self] (handle: Int) -> [Int] in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -612,7 +607,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_createElement", {
+        functions.define("_createElement", {
             [weak self] (tag: String) -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated {
@@ -622,24 +617,24 @@ class JSRuntime: @unchecked Sendable {
             }
         })
 
-        engine.define("_createText", {
+        functions.define("_createText", {
             [weak self] (data: String) -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated({ self.getHandle(frame.dom.ref(frame.dom.createText(data))) })
         })
 
-        engine.define("_createComment", {
+        functions.define("_createComment", {
             [weak self] (data: String) -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated({ self.getHandle(frame.dom.ref(frame.dom.createComment(data))) })
         })
 
-        registerNodeEdits()
-        registerGeometry()
-        registerImages()
-        MediaQueryBridge(frame: { [weak self] in self?.frame }).register(on: engine)
+        registerNodeEdits(on: functions)
+        registerGeometry(on: functions)
+        registerImages(on: functions)
+        MediaQueryBridge(frame: { [weak self] in self?.frame }).register(on: functions)
 
-        engine.define("_requestAnimationFrame", {
+        functions.define("_requestAnimationFrame", {
             [weak self] () -> Void in
             guard let frame = self?.frame else { return }
             MainActor.assumeIsolated({
@@ -648,32 +643,32 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("__allowsEventHandler", {
+        functions.define("__allowsEventHandler", {
             [weak self] (handle: Int, code: String) -> Bool in
             guard let self, let frame = self.frame, let id = self.nodeID(handle) else { return false }
             return MainActor.assumeIsolated({ frame.allowsInline(code, as: .eventHandler, by: id) })
         })
 
-        engine.define("__allowsStringCompilation", {
+        functions.define("__allowsStringCompilation", {
             [weak self] () -> Bool in
             guard let self, let frame = self.frame else { return false }
             return MainActor.assumeIsolated({ frame.allowsStringCompilation(by: self.currentScript) })
         })
 
-        engine.define("_allowsTrustedTypePolicy", {
+        functions.define("_allowsTrustedTypePolicy", {
             [weak self] (name: String, isTaken: Bool) -> Bool in
             guard let self, let frame = self.frame else { return false }
             return MainActor.assumeIsolated({ frame.allowsTrustedTypePolicy(name, isTaken: isTaken, by: self.currentScript) })
         })
 
-        engine.define("__runTimerCode", {
+        functions.define("__runTimerCode", {
             [weak self] (code: String) -> Void in
             guard let self else { return }
             let source: String? = MainActor.assumeIsolated({ self.frame?.url?.toString() })
             self.run(script: "timer string", code: code, source: source)
         })
 
-        engine.define("__setTimeout", {
+        functions.define("__setTimeout", {
             [weak self] (handle: Int, time: Double) -> Void in
             let delay: Double = time / 1000.0
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
@@ -683,14 +678,14 @@ class JSRuntime: @unchecked Sendable {
                         name: "runSetTimeout", priority: .low, measure: tab.browser?.measure
                     ) {
                         guard frame.js === self else { return }
-                        self.run(script: "setTimeout", code: "__runSetTimeout(\(handle))")
+                        self.call("runTimeout", [handle.scriptValue], for: "setTimeout")
                     }
                     tab.taskRunner.scheduleTask(task)
                 }
             }
         })
 
-        engine.define("__setInterval", {
+        functions.define("__setInterval", {
             [weak self] (handle: Int, time: Double) -> Void in
             guard let self else { return }
             let interval: Double = time / 1000.0
@@ -703,7 +698,7 @@ class JSRuntime: @unchecked Sendable {
                         name: "runSetInterval", priority: .low, measure: tab.browser?.measure
                     ) {
                         guard frame.js === self else { return }
-                        self.run(script: "setInterval", code: "__runSetInterval(\(handle))")
+                        self.call("runInterval", [handle.scriptValue], for: "setInterval")
                     }
                     tab.taskRunner.scheduleTask(task)
                 }
@@ -712,7 +707,7 @@ class JSRuntime: @unchecked Sendable {
             self.intervalTimes[handle] = timer
         })
 
-        engine.define("__clearInterval", {
+        functions.define("__clearInterval", {
             [weak self] (handle: Int) -> Void in
             guard let self else { return }
             if let timer = self.intervalTimes[handle] {
@@ -722,7 +717,7 @@ class JSRuntime: @unchecked Sendable {
             }
         })
 
-        engine.define("_setScrollTop", {
+        functions.define("_setScrollTop", {
             [weak self] (handle: Int, value: Double) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let id = self.nodeID(handle),
@@ -733,7 +728,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_focusElement", {
+        functions.define("_focusElement", {
             [weak self] (handle: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
@@ -745,27 +740,27 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        registerStyles()
-        registerStylesheets()
-        registerMouse()
-        registerForms()
+        registerStyles(on: functions)
+        registerStylesheets(on: functions)
+        registerMouse(on: functions)
+        registerForms(on: functions)
 
-        engine.define("_getLocationHref", {
+        functions.define("_getLocationHref", {
             [weak self] () -> String in
             MainActor.assumeIsolated({ self?.frame?.url?.toString() ?? "" })
         })
 
-        engine.define("_baseURL", {
+        functions.define("_baseURL", {
             [weak self] () -> String in
             MainActor.assumeIsolated({ self?.frame?.baseURL?.toString() ?? "" })
         })
 
-        engine.define("_setLocationHref", {
+        functions.define("_setLocationHref", {
             [weak self] (raw: String) -> Void in
             MainActor.assumeIsolated({ self?.frame?.navigateToLocation(raw) })
         })
 
-        engine.define("_reload", {
+        functions.define("_reload", {
             [weak self] () -> Void in
             MainActor.assumeIsolated({
                 guard let frame = self?.frame else { return }
@@ -773,9 +768,9 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        HistoryBridge(frame: { [weak self] in self?.frame }).register(on: engine)
-        DocumentBridge(frame: { [weak self] in self?.frame }, node: { [weak self] in self?.nodeID($0) }).register(on: engine)
-        LayoutObserverBridge(frame: { [weak self] in self?.frame }, node: { [weak self] in self?.nodeID($0) }).register(on: engine)
+        HistoryBridge(frame: { [weak self] in self?.frame }).register(on: functions)
+        DocumentBridge(frame: { [weak self] in self?.frame }, node: { [weak self] in self?.nodeID($0) }).register(on: functions)
+        LayoutObserverBridge(frame: { [weak self] in self?.frame }, node: { [weak self] in self?.nodeID($0) }).register(on: functions)
 
         WindowBridge(
             frame: { [weak self] in self?.frame },
@@ -783,22 +778,22 @@ class JSRuntime: @unchecked Sendable {
                 guard let self, let frame = self.frame, let id = self.nodeID(handle) else { return nil }
                 return frame.dom.ref(id).element
             }
-        ).register(on: engine)
+        ).register(on: functions)
 
-        MessagePortBridge(owner: { [weak self] in self.flatMap({ $0.isAttached ? $0 : nil }) }).register(on: engine)
+        MessagePortBridge(owner: { [weak self] in self.flatMap({ $0.isAttached ? $0 : nil }) }).register(on: functions)
 
         BlobURLBridge(page: { [weak self] in
             guard let self, let frame = self.frame else { return nil }
             return (self, MainActor.assumeIsolated({ frame.origin }))
-        }).register(on: engine)
+        }).register(on: functions)
 
         WorkerBridge(page: { [weak self] in
             guard let self, let frame = self.frame else { return nil }
             return (self, frame)
-        }).register(on: engine)
+        }).register(on: functions)
 
         StorageBridge(
-            engine: engine,
+            functions: functions,
             frame: { [weak self] in self?.frame },
             announce: { [weak self] change, kind in
                 guard let self else { return }
@@ -806,13 +801,13 @@ class JSRuntime: @unchecked Sendable {
             }
         ).register()
 
-        ScriptRequestBridge(host: self).register(on: engine)
+        ScriptRequestBridge(host: self).register(on: functions)
         CryptoBridge(host: { [weak self] in self }, isSecure: { [weak self] () -> Bool in
             MainActor.assumeIsolated({ self?.frame?.isSecureContext ?? false })
-        }).register(on: engine)
+        }).register(on: functions)
 
         CanvasBridge(
-            engine: engine,
+            functions: functions,
             elementForHandle: { [weak self] handle in
                 guard let self, let frame = self.frame,
                     let id = self.nodeID(handle)
@@ -824,18 +819,18 @@ class JSRuntime: @unchecked Sendable {
         ).register()
     }
 
-    private func registerForms() {
-        engine.define("_submitForm", {
+    private func registerForms(on functions: any ScriptFunctions) {
+        functions.define("_submitForm", {
             [weak self] (handle: Int) -> Void in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
             MainActor.assumeIsolated({ frame.dom.ref(id).element.map({ frame.submit($0, by: nil) }) })
         })
-        engine.define("_formEntries", {
+        functions.define("_formEntries", {
             [weak self] (handle: Int, submitter: Int) -> FormEntries in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return FormEntries() }
             return MainActor.assumeIsolated({ frame.dom.ref(id).element.map({ FormEntries(form: $0, submitter: self.nodeID(submitter)) }) ?? FormEntries() })
         })
-        engine.define("_requestSubmit", {
+        functions.define("_requestSubmit", {
             [weak self] (handle: Int, submitter: Int) -> Void in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
             MainActor.assumeIsolated({
@@ -843,38 +838,38 @@ class JSRuntime: @unchecked Sendable {
                 frame.requestSubmit(form, by: self.nodeID(submitter).flatMap({ frame.dom.ref($0).element }))
             })
         })
-        engine.define("_supportsDeclaration", { (name: String, value: String) -> Bool in DeclarationSupport.supports(name, value) })
-        engine.define("_supportsCondition", { (text: String) -> Bool in SupportsCondition.evaluate(text) ?? false })
-        engine.define("_attributeNameText", {
+        functions.define("_supportsDeclaration", { (name: String, value: String) -> Bool in DeclarationSupport.supports(name, value) })
+        functions.define("_supportsCondition", { (text: String) -> Bool in SupportsCondition.evaluate(text) ?? false })
+        functions.define("_attributeNameText", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
             return MainActor.assumeIsolated({ frame.dom.element(id)?.list.names.joined(separator: "\n") ?? "" })
         })
     }
 
-    private func registerStyles() {
-        engine.define("_styleNames", {
+    private func registerStyles(on functions: any ScriptFunctions) {
+        functions.define("_styleNames", {
             () -> String in
             return (StyleText.longhands + StyleText.shorthands + StyleText.writeOnly).joined(separator: " ")
         })
-        engine.define("_computedStyleNames", { () -> String in StyleText.longhands.joined(separator: " ") })
-        engine.define("_computedStyle", {
+        functions.define("_computedStyleNames", { () -> String in StyleText.longhands.joined(separator: " ") })
+        functions.define("_computedStyle", {
             [weak self] (handle: Int, name: String) -> String in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
             return MainActor.assumeIsolated({ frame.resolvedStyle(name, of: id) })
         })
 
-        engine.define("_styleValue", { (text: String, name: String) -> String in InlineStyle(text).value(name) })
-        engine.define("_isStyleImportant", { (text: String, name: String) -> Bool in InlineStyle(text).isImportant(name) })
-        engine.define("_styleNamesIn", { (text: String) -> String in InlineStyle(text).names.joined(separator: " ") })
-        engine.define("_styleText", { (text: String) -> String in InlineStyle(text).text })
-        engine.define("_styleWith", {
+        functions.define("_styleValue", { (text: String, name: String) -> String in InlineStyle(text).value(name) })
+        functions.define("_isStyleImportant", { (text: String, name: String) -> Bool in InlineStyle(text).isImportant(name) })
+        functions.define("_styleNamesIn", { (text: String) -> String in InlineStyle(text).names.joined(separator: " ") })
+        functions.define("_styleText", { (text: String) -> String in InlineStyle(text).text })
+        functions.define("_styleWith", {
             (text: String, name: String, value: String, isImportant: Bool) -> String in
             var style: InlineStyle = InlineStyle(text)
             style.set(name, value, isImportant: isImportant)
             return style.text
         })
-        engine.define("_setInlineStyle", {
+        functions.define("_setInlineStyle", {
             [weak self] (handle: Int, name: String, value: String, isImportant: Bool) -> Void in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
             MainActor.assumeIsolated({
@@ -883,40 +878,40 @@ class JSRuntime: @unchecked Sendable {
         })
     }
 
-    private func registerStylesheets() {
-        engine.define("_stylesheetVersion", {
+    private func registerStylesheets(on functions: any ScriptFunctions) {
+        functions.define("_stylesheetVersion", {
             [weak self] () -> String in
             return MainActor.assumeIsolated({ self?.frame?.stylesheetVersion ?? "" })
         })
-        engine.define("_stylesheetSource", {
+        functions.define("_stylesheetSource", {
             [weak self] (handle: Int) -> String? in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return nil }
             return MainActor.assumeIsolated({ frame.scriptStylesheet(of: id)?.source })
         })
-        engine.define("_isStylesheetReadable", {
+        functions.define("_isStylesheetReadable", {
             [weak self] (handle: Int) -> Bool in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return false }
             return MainActor.assumeIsolated({ frame.scriptStylesheet(of: id)?.isReadable ?? false })
         })
-        engine.define("_noteSheetEdit", {
+        functions.define("_noteSheetEdit", {
             [weak self] (handle: Int) -> Void in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
             MainActor.assumeIsolated({ frame.stylesheetEdited(id) })
         })
     }
 
-    private func registerMouse() {
-        engine.define("_clickElement", {
+    private func registerMouse(on functions: any ScriptFunctions) {
+        functions.define("_clickElement", {
             [weak self] (handle: Int) -> Void in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
             MainActor.assumeIsolated({ frame.clickFromScript(id) })
         })
-        engine.define("_isChecked", {
+        functions.define("_isChecked", {
             [weak self] (handle: Int) -> Bool in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return false }
             return MainActor.assumeIsolated({ frame.dom.isChecked(id) })
         })
-        engine.define("_setChecked", {
+        functions.define("_setChecked", {
             [weak self] (handle: Int, isChecked: Bool) -> Void in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
             MainActor.assumeIsolated({
@@ -924,46 +919,46 @@ class JSRuntime: @unchecked Sendable {
                 frame.setChecked(isChecked, of: element)
             })
         })
-        engine.define("_boxSizes", {
+        functions.define("_boxSizes", {
             [weak self] (handle: Int) -> [Double] in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [0, 0, 0, 0, 0, 0] }
             return MainActor.assumeIsolated({ frame.boxSizes(of: id).map({ Double($0).rounded() }) })
         })
-        engine.define("_devicePixelRatio", {
+        functions.define("_devicePixelRatio", {
             [weak self] () -> Double in
             return MainActor.assumeIsolated({ self?.frame?.devicePixelRatio ?? 1 })
         })
-        engine.define("_screenSizes", {
+        functions.define("_screenSizes", {
             [weak self] () -> [Double] in
             return MainActor.assumeIsolated({ (self?.frame?.screenSizes ?? [0, 0, 0, 0]).map({ Double($0).rounded() }) })
         })
     }
 
-    private func registerImages() {
+    private func registerImages(on functions: any ScriptFunctions) {
         // HTML §4.8.3: whether the image is complete, and its natural size.
-        engine.define("_imageState", {
+        functions.define("_imageState", {
             [weak self] (handle: Int) -> [Double] in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [0, 0, 0] }
             return MainActor.assumeIsolated({ frame.imageState(of: id) })
         })
-        engine.define("_imageAddress", {
+        functions.define("_imageAddress", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
             return MainActor.assumeIsolated({ frame.state.document.resources.images.requests.pairs[id]?.current.url?.toString() ?? "" })
         })
-        engine.define("_imageBox", {
+        functions.define("_imageBox", {
             [weak self] (handle: Int) -> [Double] in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [] }
             return MainActor.assumeIsolated({ frame.contentSize(of: id).map({ [Double($0.width).rounded(), Double($0.height).rounded()] }) ?? [] })
         })
-        engine.define("_loadingImages", {
+        functions.define("_loadingImages", {
             [weak self] () -> [Int] in
             return MainActor.assumeIsolated({ self?.frame?.state.document.resources.images.requests.loading.map({ Int($0.raw) }) ?? [] })
         })
     }
 
-    private func registerGeometry() {
-        engine.define("_boundingRect", {
+    private func registerGeometry(on functions: any ScriptFunctions) {
+        functions.define("_boundingRect", {
             [weak self] (handle: Int) -> [Double] in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [0, 0, 0, 0] }
             return MainActor.assumeIsolated({
@@ -972,7 +967,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_clientRects", {
+        functions.define("_clientRects", {
             [weak self] (handle: Int) -> [Double] in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [] }
             return MainActor.assumeIsolated({
@@ -980,7 +975,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_textRects", {
+        functions.define("_textRects", {
             [weak self] (handle: Int, start: Int, end: Int) -> [Double] in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle), start <= end else { return [] }
             return MainActor.assumeIsolated({
@@ -988,7 +983,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_windowGeometry", {
+        functions.define("_windowGeometry", {
             [weak self] () -> [Double] in
             guard let self, let frame = self.frame else { return [0, 0, 0, 0] }
             return MainActor.assumeIsolated({
@@ -997,61 +992,61 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_documentReferrer", {
+        functions.define("_documentReferrer", {
             [weak self] () -> String in
             return MainActor.assumeIsolated({ self?.frame?.documentReferrer ?? "" })
         })
 
-        engine.define("_documentTitle", {
+        functions.define("_documentTitle", {
             [weak self] () -> String in
             return MainActor.assumeIsolated({ self?.frame?.documentTitle ?? "" })
         })
 
-        engine.define("_setDocumentTitle", {
+        functions.define("_setDocumentTitle", {
             [weak self] (title: String) -> Void in
             MainActor.assumeIsolated({ self?.frame?.setDocumentTitle(title) })
         })
 
-        engine.define("_isPageVisible", {
+        functions.define("_isPageVisible", {
             [weak self] () -> Bool in
             return MainActor.assumeIsolated({ self?.frame?.tab?.isVisible ?? false })
         })
     }
 
-    private func registerNodeEdits() {
-        engine.define("_createFragment", {
+    private func registerNodeEdits(on functions: any ScriptFunctions) {
+        functions.define("_createFragment", {
             [weak self] () -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated({ self.getHandle(frame.dom.ref(frame.dom.createFragment(DOMFragmentData()))) })
         })
 
-        defineNodeEdit("_checkInsertion", { frame, nodes, parent, reference in
+        defineNodeEdit("_checkInsertion", on: functions, { frame, nodes, parent, reference in
             frame.checkInsertion(of: nodes, into: parent, before: reference)
         })
-        defineNodeEdit("_insertNodes", { frame, nodes, parent, reference in
+        defineNodeEdit("_insertNodes", on: functions, { frame, nodes, parent, reference in
             frame.insertNodes(nodes, into: parent, before: reference)
         })
-        defineNodeEdit("_replaceChildren", { frame, nodes, parent, _ in
+        defineNodeEdit("_replaceChildren", on: functions, { frame, nodes, parent, _ in
             frame.replaceChildren(of: parent, with: nodes)
         })
 
-        engine.define("_attachShadow", {
+        functions.define("_attachShadow", {
             [weak self] (handle: Int, mode: String) -> Int in
             guard let self, let frame = self.frame, let host: NodeID = self.nodeID(handle),
                 let mode: DOMFragmentData.Mode = DOMFragmentData.Mode(rawValue: mode)
             else { return -1 }
             return MainActor.assumeIsolated({ frame.attachShadow(to: host, mode: mode).map({ self.getHandle(frame.dom.ref($0)) }) ?? -1 })
         })
-        registerNodeLookup("_shadowRoot", { dom, id in dom.shadowRoot(of: id) })
-        registerNodeLookup("_shadowHost", { dom, id in dom.fragment(id)?.host })
+        registerNodeLookup("_shadowRoot", on: functions, { dom, id in dom.shadowRoot(of: id) })
+        registerNodeLookup("_shadowHost", on: functions, { dom, id in dom.fragment(id)?.host })
 
-        engine.define("_shadowMode", {
+        functions.define("_shadowMode", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
             return MainActor.assumeIsolated({ frame.dom.fragment(id)?.mode.rawValue ?? "" })
         })
 
-        engine.define("_removeChild", {
+        functions.define("_removeChild", {
             [weak self] (parentHandle: Int, childHandle: Int) -> Int in
             guard let self, let frame = self.frame, let parent: NodeID = self.nodeID(parentHandle), let child: NodeID = self.nodeID(childHandle)
             else { return NodeEditOutcome.notAChild.rawValue }
@@ -1060,9 +1055,10 @@ class JSRuntime: @unchecked Sendable {
     }
 
     private func defineNodeEdit(
-        _ name: String, _ edit: @escaping @MainActor (Frame, _ nodes: [NodeID], _ parent: NodeID, _ reference: NodeID?) -> NodeEditOutcome
+        _ name: String, on functions: any ScriptFunctions,
+        _ edit: @escaping @MainActor (Frame, _ nodes: [NodeID], _ parent: NodeID, _ reference: NodeID?) -> NodeEditOutcome
     ) {
-        engine.define(name, {
+        functions.define(name, {
             [weak self] (parentHandle: Int, handles: [Int], referenceHandle: Int) -> Int in
             guard let self, let frame = self.frame, let parent: NodeID = self.nodeID(parentHandle) else { return NodeEditOutcome.wrongPlace.rawValue }
             let nodes: [NodeID] = handles.compactMap({ self.nodeID($0) })
@@ -1070,18 +1066,18 @@ class JSRuntime: @unchecked Sendable {
         })
     }
 
-    private func registerNodeTraversal() {
-        registerNodeLookup("_getParent", { dom, id in dom.parent(of: id) })
-        registerNodeLookup("_firstChild", { dom, id in dom.children(of: id).first })
-        registerNodeLookup("_previousSibling", { dom, id in dom.previousSibling(of: id) })
-        registerNodeLookup("_nextSibling", { dom, id in dom.nextSibling(of: id) })
+    private func registerNodeTraversal(on functions: any ScriptFunctions) {
+        registerNodeLookup("_getParent", on: functions, { dom, id in dom.parent(of: id) })
+        registerNodeLookup("_firstChild", on: functions, { dom, id in dom.children(of: id).first })
+        registerNodeLookup("_previousSibling", on: functions, { dom, id in dom.previousSibling(of: id) })
+        registerNodeLookup("_nextSibling", on: functions, { dom, id in dom.nextSibling(of: id) })
 
-        engine.define("_comparePosition", {
+        functions.define("_comparePosition", {
             [weak self] (handle: Int, other: Int) -> Int in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle), let other: NodeID = self.nodeID(other) else { return 0x21 }
             return MainActor.assumeIsolated({ frame.dom.position(of: other, from: id) })
         })
-        engine.define("_closest", {
+        functions.define("_closest", {
             [weak self] (handle: Int, selector: String, climbs: Bool) -> Int in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return -1 }
             return MainActor.assumeIsolated({
@@ -1090,7 +1086,7 @@ class JSRuntime: @unchecked Sendable {
                 return self.handles(matching: selector, in: chain, scope: id).first ?? -1
             })
         })
-        engine.define("_cloneNode", {
+        functions.define("_cloneNode", {
             [weak self] (handle: Int, isDeep: Bool) -> Int in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return -1 }
             return MainActor.assumeIsolated({
@@ -1099,12 +1095,12 @@ class JSRuntime: @unchecked Sendable {
                 return self.getHandle(frame.dom.ref(copy))
             })
         })
-        engine.define("_elementFromPoint", {
+        functions.define("_elementFromPoint", {
             [weak self] (x: Double, y: Double) -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated({ frame.element(at: Point(x: x, y: y)).map({ self.getHandle(frame.dom.ref($0)) }) ?? -1 })
         })
-        engine.define("_focusedElement", {
+        functions.define("_focusedElement", {
             [weak self] () -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated({
@@ -1113,16 +1109,16 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_documentElement", {
+        functions.define("_documentElement", {
             [weak self] () -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated { self.getHandle(frame.nodes) }
         })
 
-        registerRootChild("_documentHead", tags: ["head"])
-        registerRootChild("_documentBody", tags: ["body", "frameset"])
+        registerRootChild("_documentHead", on: functions, tags: ["head"])
+        registerRootChild("_documentBody", on: functions, tags: ["body", "frameset"])
 
-        engine.define("_childNodes", {
+        functions.define("_childNodes", {
             [weak self] (handle: Int) -> [Int] in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -1132,7 +1128,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_nodeType", {
+        functions.define("_nodeType", {
             [weak self] (handle: Int) -> Int in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -1151,13 +1147,13 @@ class JSRuntime: @unchecked Sendable {
             }
         })
 
-        engine.define("_tagName", {
+        functions.define("_tagName", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
             return MainActor.assumeIsolated({ frame.dom.tag(of: id) ?? "" })
         })
 
-        engine.define("_nodeKind", {
+        functions.define("_nodeKind", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return "" }
             return MainActor.assumeIsolated({
@@ -1172,7 +1168,7 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
-        engine.define("_getData", {
+        functions.define("_getData", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -1182,7 +1178,7 @@ class JSRuntime: @unchecked Sendable {
             }
         })
 
-        engine.define("_setData", {
+        functions.define("_setData", {
             [weak self] (handle: Int, value: String) -> Void in
             MainActor.assumeIsolated({
                 guard let self, let frame = self.frame,
@@ -1203,8 +1199,8 @@ class JSRuntime: @unchecked Sendable {
         })
     }
 
-    private func registerRootChild(_ name: String, tags: Set<String>) {
-        engine.define(name, {
+    private func registerRootChild(_ name: String, on functions: any ScriptFunctions, tags: Set<String>) {
+        functions.define(name, {
             [weak self] () -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated {
@@ -1217,9 +1213,10 @@ class JSRuntime: @unchecked Sendable {
 
     private func registerNodeLookup(
         _ name: String,
+        on functions: any ScriptFunctions,
         _ lookup: @escaping @MainActor (DOMTree, NodeID) -> NodeID?
     ) {
-        engine.define(name, {
+        functions.define(name, {
             [weak self] (handle: Int) -> Int in
             guard let self, let frame = self.frame,
                 let id = self.nodeID(handle)
@@ -1248,43 +1245,33 @@ class JSRuntime: @unchecked Sendable {
     // CSP Level 3 §4.4.1: Saka replaces eval and the function constructors, before any script
     // of the page runs, with ones that throw an EvalError when the policy forbids them.
     func guardStringCompilation() {
-        report("guardStringCompilation", { try engine.run("__guardStringCompilation()") })
+        call("guardStringCompilation", for: "guardStringCompilation")
     }
 
     func defineIDs() {
-        report("defineIDs", { try engine.run("__defineIDs()") })
+        call("defineIDs", for: "defineIDs")
     }
 
-    func logRejections() {
-        runResource("rejection-log")
+    private static func logs(missingAPIs: MissingAPILog?, calls: APICallLog?) -> Set<RuntimeLog> {
+        var logs: Set<RuntimeLog> = []
+        if RejectionLog.isEnabled { logs.insert(.rejections) }
+        if missingAPIs != nil { logs.insert(.missingAPIs) }
+        if calls != nil { logs.insert(.calls) }
+        return logs
     }
 
-    private func logMissingAPIs(to log: MissingAPILog) {
-        defineAPINames()
-        engine.define("_noteMissingAPI", { (name: String) -> Void in log.note(name) })
-        runResource("missing-api-log")
+    private func registerLogs(missingAPIs: MissingAPILog?, calls: APICallLog?, on functions: any ScriptFunctions) {
+        guard missingAPIs != nil || calls != nil else { return }
+        functions.define("_webAPINames", { () -> [String: String] in MissingAPILog.names })
+        if let missingAPIs: MissingAPILog { functions.define("_noteMissingAPI", { (name: String) -> Void in missingAPIs.note(name) }) }
+        if let calls: APICallLog { functions.define("_noteCall", { (line: String) -> Void in calls.note(line) }) }
     }
 
-    private func defineAPINames() {
-        engine.define("_webAPINames", { () -> [String: String] in MissingAPILog.names })
-    }
-
-    private func prepareCallLog(_ log: APICallLog) {
-        defineAPINames()
-        engine.define("_noteCall", { (line: String) -> Void in log.note(line) })
-        runResource("api-call-log")
-    }
-
-    private func loadRuntime() {
-        for name: String in RuntimeScripts.shared + RuntimeScripts.page { runResource(name) }
-    }
-
-    private func runResource(_ name: String) {
-        let source: String = profiler.measure("jsc.runtimeHead", { RuntimeScripts.source(of: name) })
+    private func open(_ scope: ScriptScope) {
         do {
-            try profiler.measure("jsc.runtimeEval", { try engine.run(source) })
+            try profiler.measure("jsc.runtimeEval", { try engine.openScope(scope) })
         } catch {
-            fatalError("\(name).js failed to evaluate: \(error)")
+            fatalError("the runtime scripts failed to evaluate: \(error)")
         }
     }
 }
@@ -1302,13 +1289,12 @@ extension JSRuntime: ScriptRequestHost {
         Task { @MainActor in work() }
     }
 
-    func finishRequest(_ callback: String, _ id: Int, _ response: [String: String]) {
+    func finishRequest(_ name: String, _ id: Int, _ response: [String: String]) {
         MainActor.assumeIsolated({
             guard let frame, let tab = frame.tab else { return }
             let task: BrowserTask = BrowserTask(name: "finishRequest", priority: .low, measure: tab.browser?.measure) { [weak self] in
                 guard let self, frame.js === self else { return }
-                self.engine.setGlobal("__response", response.scriptValue)
-                self.report("request", { try self.engine.run("\(callback)(\(id), __response)") })
+                self.call(name, [id.scriptValue, response.scriptValue], for: "request")
             }
             tab.taskRunner.scheduleTask(task)
         })

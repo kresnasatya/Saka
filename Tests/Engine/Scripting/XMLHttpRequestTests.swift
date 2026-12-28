@@ -180,6 +180,7 @@ struct XMLHttpRequestTests {
     @Test func aPageCannotForgeARequestThroughTheNativeFunctions() async throws {
         try await open(reply: .page("")) { tab, server in
             let before: Int = server.requests.count
+            ScriptRequestBridge(host: tab.rootFrame.js).register(on: tab.rootFrame.js.engine)
             run(tab, """
                 _requestSend(99, false); _requestText(93, 'x'); _requestBytes(92, '%%%');
                 _requestCancel(98);

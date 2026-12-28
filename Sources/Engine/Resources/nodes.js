@@ -4,6 +4,8 @@ function Node() {
   throw new TypeError("Illegal constructor");
 }
 
+__exposeClass(Node);
+
 // MARK: - Node objects
 
 var __nodes = (function () {

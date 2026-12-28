@@ -82,10 +82,13 @@ struct StructuredDataTests {
     @Test(arguments: ["''", "'{'", "'[1]'", "'[[\"ref\",5],[]]'", "'[[\"ref\",0],[[\"Function\",\"x\"]]]'", "'[[\"ref\",0],[[\"View\",\"Function\",[\"ref\",0],0,1]]]'"])
     func brokenDataGivesAnErrorEventAndNoData(text: String) async throws {
         try await open { js in
+            js.engine.define("send", { (data: String) -> Void in
+                js.schedule("message", { js.dispatchMessage(WindowMessage(data: data, origin: .opaque(owner: FrameID(raw: 0)), source: -1, ports: [])) })
+            })
             js.run(script: "test", code: """
                 var failed = null;
                 addEventListener('messageerror', function (event) { failed = event.data; });
-                failed = undefined; _postMessage(_windowID(), \(text), '*');
+                failed = undefined; send(\(text));
             """)
             #expect(await ScriptedSite.wait({ js.evaluate("failed === null") == true }))
             #expect(js.evaluate("arrived") == false)

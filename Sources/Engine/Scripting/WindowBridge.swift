@@ -12,27 +12,27 @@ final class WindowBridge {
         self.element = element
     }
 
-    func register(on engine: any ScriptEngine) {
-        registerRelatives(on: engine)
-        registerContents(on: engine)
-        registerActions(on: engine)
+    func register(on functions: any ScriptFunctions) {
+        registerRelatives(on: functions)
+        registerContents(on: functions)
+        registerActions(on: functions)
     }
 
     // MARK: - Relatives
 
     // HTML §7.2.2.4: the top window is its own parent.
-    private func registerRelatives(on engine: any ScriptEngine) {
-        engine.define("_windowID", {
+    private func registerRelatives(on functions: any ScriptFunctions) {
+        functions.define("_windowID", {
             [self] () -> Int in
             MainActor.assumeIsolated({ frame()?.windowID ?? Self.noWindow })
         })
 
-        engine.define("_windowExists", {
+        functions.define("_windowExists", {
             [self] (id: Int) -> Bool in
             MainActor.assumeIsolated({ window(id) != nil })
         })
 
-        engine.define("_parentWindow", {
+        functions.define("_parentWindow", {
             [self] (id: Int) -> Int in
             MainActor.assumeIsolated({
                 guard let window: Frame = window(id) else { return Self.noWindow }
@@ -40,19 +40,19 @@ final class WindowBridge {
             })
         })
 
-        engine.define("_topWindow", {
+        functions.define("_topWindow", {
             [self] () -> Int in
             MainActor.assumeIsolated({ frame()?.tab?.rootFrame.windowID ?? Self.noWindow })
         })
 
-        engine.define("_childWindows", {
+        functions.define("_childWindows", {
             [self] (id: Int) -> [Int] in
             MainActor.assumeIsolated({ window(id)?.childFrames.map(\.windowID) ?? [] })
         })
 
         // HTML §7.2.2.3 "document-tree child navigable target name property set": the first frame
         // with a name wins.
-        engine.define("_childNames", {
+        functions.define("_childNames", {
             [self] (id: Int) -> [String: Int] in
             MainActor.assumeIsolated({
                 guard let window: Frame = window(id) else { return [:] }
@@ -67,8 +67,8 @@ final class WindowBridge {
 
     // MARK: - Contents
 
-    private func registerContents(on engine: any ScriptEngine) {
-        engine.define("_iframeWindow", {
+    private func registerContents(on functions: any ScriptFunctions) {
+        functions.define("_iframeWindow", {
             [self] (handle: Int) -> Int in
             MainActor.assumeIsolated({
                 guard let iframe: ElementRef = element(handle), iframe.tag == "iframe" else { return Self.notAnIframe }
@@ -78,17 +78,17 @@ final class WindowBridge {
 
         // HTML §7.2.1.3.3: a page gets the global object of another one only when both have the same
         // origin now.
-        engine.define("_windowGlobal", {
-            [self] (id: Int) -> ScriptGlobal in
+        functions.define("_windowScope", {
+            [self] (id: Int) -> ScriptValue in
             MainActor.assumeIsolated({
                 guard let reader: Frame = frame(), let window: Frame = window(id), window.origin.isSameOrigin(as: reader.origin) else {
-                    return ScriptGlobal(engine: nil)
+                    return .undefined
                 }
-                return ScriptGlobal(engine: window.openScripts().engine)
+                return .scope(of: window.openScripts().engine)
             })
         })
 
-        engine.define("_adoptNode", {
+        functions.define("_adoptNode", {
             [self] (id: Int, handle: Int) -> [Int] in
             MainActor.assumeIsolated({
                 guard let target: Frame = frame(), let source: Frame = window(id), source !== target, source.origin.isSameOrigin(as: target.origin),
@@ -98,12 +98,12 @@ final class WindowBridge {
             })
         })
 
-        engine.define("_frameElement", {
+        functions.define("_frameElement", {
             [self] () -> Int in
             MainActor.assumeIsolated({ frame()?.links.element.map({ Int($0.raw) }) ?? -1 })
         })
 
-        engine.define("_windowOrigin", {
+        functions.define("_windowOrigin", {
             [self] () -> String in
             MainActor.assumeIsolated({ frame()?.origin.serialized ?? "null" })
         })
@@ -111,8 +111,8 @@ final class WindowBridge {
 
     // MARK: - Actions
 
-    private func registerActions(on engine: any ScriptEngine) {
-        engine.define("_postMessage", {
+    private func registerActions(on functions: any ScriptFunctions) {
+        functions.define("_postMessage", {
             [self] (id: Int, data: String, targetOrigin: String, ports: [Int]) -> Void in
             MainActor.assumeIsolated({
                 guard let sender: Frame = frame(), let runtime: JSRuntime = sender.js, MessagePortStore.shared.send(ports, from: runtime) else { return }
@@ -122,7 +122,7 @@ final class WindowBridge {
         })
 
         // HTML §7.2.4: false stands for the SyntaxError of an address that cannot be read.
-        engine.define("_navigateWindow", {
+        functions.define("_navigateWindow", {
             [self] (id: Int, address: String, replacing: Bool) -> Bool in
             MainActor.assumeIsolated({
                 guard let source: Frame = frame(), let target: Frame = window(id) else { return true }
@@ -132,7 +132,7 @@ final class WindowBridge {
             })
         })
 
-        engine.define("_focusWindow", {
+        functions.define("_focusWindow", {
             [self] (id: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let source: Frame = frame(), let target: Frame = window(id), target.origin.isSameOrigin(as: source.origin) else { return }

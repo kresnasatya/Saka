@@ -149,14 +149,13 @@ struct PerformanceObserverTests {
     @Test func aFullListStillAnnouncesAndCountsWhatIsLost() async throws {
         try await open { js in
             js.run(script: "test", code: """
-                var record = { name: 'x', initiatorType: 'img', startTime: 0 };
                 function watch(type) {
                   new PerformanceObserver(function (list, observer, options) { log.push(type + list.getEntries().length + ' lost ' + options.droppedEntriesCount); }).observe({ type: type });
                 }
                 performance.setResourceTimingBufferSize(0); watch('resource'); watch('mark');
-                for (var i = 0; i < 3; i++) __resourceBuffer.add(record);
-                performance.mark('a');
             """)
+            try addResources(3, to: js)
+            js.run(script: "test", code: "performance.mark('a');")
             #expect(await settled(js, "resource3 lost 3,mark1 lost 0"))
             #expect(js.evaluate("performance.getEntriesByType('resource').length") == 0)
         }
@@ -168,8 +167,8 @@ struct PerformanceObserverTests {
                 performance.setResourceTimingBufferSize(1);
                 performance.onresourcetimingbufferfull = function () { performance.setResourceTimingBufferSize(5); };
                 new PerformanceObserver(function (list, observer, options) { log.push(list.getEntries().length + ' lost ' + options.droppedEntriesCount); }).observe({ type: 'resource' });
-                for (var i = 0; i < 3; i++) __resourceBuffer.add({ name: 'x', initiatorType: 'img', startTime: 0 });
             """)
+            try addResources(3, to: js)
             #expect(await settled(js, "3 lost 0"))
             #expect(js.evaluate("performance.getEntriesByType('resource').length") == 3)
         }
@@ -215,8 +214,7 @@ struct PerformanceObserverTests {
 
     private func settled(_ js: JSRuntime, _ expected: String) async -> Bool {
         let hasArrived: Bool = await ScriptedSite.wait({ js.evaluate("log.length >= \(expected.split(separator: ",", omittingEmptySubsequences: false).count)") == true })
-        js.run(script: "test", code: "var isLater = false; __setTimeout(__addTimer(function () { isLater = true; }, []), 20);")
-        _ = await ScriptedSite.wait({ js.evaluate("isLater") == true })
+        try? await Task.sleep(nanoseconds: 50_000_000)
         let found: String? = js.evaluate("log.join()")
         #expect(found == expected)
         return hasArrived

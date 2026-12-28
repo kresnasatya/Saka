@@ -111,7 +111,7 @@ struct WindowAccessTests {
     // MARK: - Another origin
 
     @Test(arguments: [
-        "w.document", "w.secret", "w.secret = 1", "w.eval", "w.Array", "w.addEventListener", "w[5]", "w.__structured", "w.name",
+        "w.document", "w.secret", "w.secret = 1", "w.eval", "w.Array", "w.addEventListener", "w[5]", "w.fetch", "w.name",
         "'document' in w", "delete w.secret", "Object.getOwnPropertyDescriptor(w, 'document')", "Object.defineProperty(w, 'x', { value: 1 })",
         "w.location.href", "w.location.reload", "w.location.hash = 'x'", "String(w)",
     ])
@@ -139,9 +139,12 @@ struct WindowAccessTests {
     @Test func theFunctionsUnderTheWindowsCheckTheOriginThemselves() async throws {
         try await IframePage.open(.otherOrigin) { page in
             let outer: Int = page.tab.rootFrame.windowID
-            #expect(page.inner.evaluate("typeof _windowGlobal(\(outer)) + typeof _windowGlobal(-1) + typeof _windowGlobal(99)")
+            WindowBridge(frame: { page.child }, element: { _ in nil }).register(on: page.inner.engine)
+            WindowBridge(frame: { page.tab.rootFrame }, element: { _ in nil }).register(on: page.outer.engine)
+            #expect(page.inner.evaluate("typeof _windowScope(\(outer)) + typeof _windowScope(-1) + typeof _windowScope(99)")
                 == "undefinedundefinedundefined")
-            #expect(page.outer.evaluate("typeof _windowGlobal(\(page.child.windowID))") == "undefined")
+            #expect(page.outer.evaluate("typeof _windowScope(\(page.child.windowID))") == "undefined")
+            #expect(page.outer.evaluate("typeof _windowScope(\(outer))") == "object")
         }
     }
 

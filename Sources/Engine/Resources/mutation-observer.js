@@ -80,12 +80,10 @@ var __mutationObservers = (function () {
 
   // The page a node belongs to records its changes.
   function pageOf(node) {
-    if (node instanceof Node) return __globalThis;
-    var owner = __adoption.ownerOf(node);
-    if (owner) return owner;
-    var other = Object(node) === node && node.nodeType === 9 ? node.defaultView : null;
-    if (!other || other.__document !== node || !other.__mutations) throw new TypeError("The target is not a Node");
-    return other;
+    if (node instanceof Node) return __scope;
+    var owner = __adoption.ownerOf(node) || __otherPage(function (page) { return page.__document === node; });
+    if (!owner) throw new TypeError("The target is not a Node");
+    return owner;
   }
 
   return {

@@ -20,6 +20,8 @@ function btoa(data) {
   return output;
 }
 
+__exposeFunctions(atob, btoa);
+
 // HTML §8.3 atob, with the forgiving-base64 decode of Infra §7: whitespace and missing
 // padding are accepted, and bits left over at the end are dropped.
 function atob(data) {

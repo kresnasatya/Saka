@@ -102,6 +102,7 @@ Object.defineProperty(PerformanceNavigationTiming.prototype, "duration", {
 
 __performanceObservers.support(["navigation", "resource"]);
 
+var __navigationRecord = _navigationRecord();
 var __navigationEntry = null;
 var __navigationState = (function () {
   var times = {

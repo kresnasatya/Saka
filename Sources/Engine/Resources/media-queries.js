@@ -92,6 +92,8 @@ var __mediaLists = (function () {
   };
 })();
 
+__exposeFunctions(matchMedia);
+
 // CSSOM View §4
 function matchMedia(query) {
   __needArguments(arguments, 1);

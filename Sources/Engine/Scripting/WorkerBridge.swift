@@ -9,8 +9,8 @@ final class WorkerBridge {
         self.page = page
     }
 
-    func register(on engine: any ScriptEngine) {
-        engine.define("_startWorker", {
+    func register(on functions: any ScriptFunctions) {
+        functions.define("_startWorker", {
             [page] (address: String, name: String) -> Int in
             MainActor.assumeIsolated({
                 guard let (owner, frame): Page = page() else { return 0 }
@@ -18,7 +18,7 @@ final class WorkerBridge {
             })
         })
 
-        engine.define("_postToWorker", {
+        functions.define("_postToWorker", {
             [page] (id: Int, data: String) -> Void in
             MainActor.assumeIsolated({
                 guard let (owner, _): Page = page() else { return }
@@ -26,7 +26,7 @@ final class WorkerBridge {
             })
         })
 
-        engine.define("_terminateWorker", {
+        functions.define("_terminateWorker", {
             [page] (id: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let (owner, _): Page = page() else { return }

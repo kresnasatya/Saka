@@ -13,6 +13,8 @@ function fetch(input) {
   return result.promise;
 }
 
+__exposeFunctions(fetch);
+
 var __fetches = (function () {
   function open(id, request, bytes) {
     var state = __fetchRequests.stateOf(request);

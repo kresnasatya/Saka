@@ -51,8 +51,8 @@ struct ConsoleTests {
             var link = document.createElement('a'); link.toString = trap('link');
             [getters, error, list, made, new Loud(), link, [new Loud()], Object.create(getters)].forEach(function (value) { console.\(method)(value); });
             for (var i = 0; i < 9; i++) console.groupEnd();
-            lines = [ran.join()];
-        """) == "")
+            console.log('ran:' + ran.join());
+        """)?.hasSuffix("/ran:") == true)
     }
 
     @Test(arguments: [
@@ -95,9 +95,8 @@ struct ConsoleTests {
 
     private func printed(_ code: String) -> String? {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        js.run(script: "capture", code: "var lines = []; _log = function (line) { lines.push(line); };")
-        js.run(script: "console", code: code)
-        return js.evaluate("lines.join('/')")
+        let output: CapturedOutput = CapturedOutput()
+        ScriptOutput.$write.withValue({ output.add($0) }, operation: { JSRuntime(frame: page.frame).run(script: "console", code: code) })
+        return output.lines.joined(separator: "/")
     }
 }

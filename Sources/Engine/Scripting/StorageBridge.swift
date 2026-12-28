@@ -3,16 +3,16 @@
 final class StorageBridge {
     private typealias Access = (store: any StorageStore, origin: String, url: WebURL)
 
-    private let engine: any ScriptEngine
+    private let functions: any ScriptFunctions
     private let frame: @MainActor () -> Frame?
     private let announce: @MainActor (StorageChange, StorageKind) -> Void
 
     init(
-        engine: any ScriptEngine,
+        functions: any ScriptFunctions,
         frame: @escaping @MainActor () -> Frame?,
         announce: @escaping @MainActor (StorageChange, StorageKind) -> Void
     ) {
-        self.engine = engine
+        self.functions = functions
         self.frame = frame
         self.announce = announce
     }
@@ -23,22 +23,22 @@ final class StorageBridge {
     }
 
     private func registerReads() {
-        engine.define("_storageAllowed", {
+        functions.define("_storageAllowed", {
             [frame] (kind: String) -> Bool in
             MainActor.assumeIsolated({ Self.access(kind, frame()) != nil })
         })
 
-        engine.define("_storageLength", {
+        functions.define("_storageLength", {
             [frame] (kind: String) -> Int in
             MainActor.assumeIsolated({ Self.area(kind, frame()).count })
         })
 
-        engine.define("_storageKey", {
+        functions.define("_storageKey", {
             [frame] (kind: String, index: Int) -> String? in
             MainActor.assumeIsolated({ Self.area(kind, frame()).key(at: index) })
         })
 
-        engine.define("_storageGet", {
+        functions.define("_storageGet", {
             [frame] (kind: String, key: String) -> String? in
             MainActor.assumeIsolated({ Self.area(kind, frame())[key] })
         })
@@ -46,7 +46,7 @@ final class StorageBridge {
 
     // HTML §12.2.1: a call that changes nothing sends no storage event.
     private func registerWrites() {
-        engine.define("_storageSet", {
+        functions.define("_storageSet", {
             [frame, announce] (name: String, key: String, value: String) -> Bool in
             MainActor.assumeIsolated({
                 guard let kind: StorageKind = StorageKind(rawValue: name), let access: Access = Self.access(name, frame()) else { return false }
@@ -58,7 +58,7 @@ final class StorageBridge {
             })
         })
 
-        engine.define("_storageRemove", {
+        functions.define("_storageRemove", {
             [frame, announce] (name: String, key: String) -> Void in
             MainActor.assumeIsolated({
                 guard let kind: StorageKind = StorageKind(rawValue: name), let access: Access = Self.access(name, frame()),
@@ -69,7 +69,7 @@ final class StorageBridge {
             })
         })
 
-        engine.define("_storageClear", {
+        functions.define("_storageClear", {
             [frame, announce] (name: String) -> Void in
             MainActor.assumeIsolated({
                 guard let kind: StorageKind = StorageKind(rawValue: name), let access: Access = Self.access(name, frame()),

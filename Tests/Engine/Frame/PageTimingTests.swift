@@ -99,14 +99,16 @@ struct PageTimingTests {
         try await open(reply: .page("<p>x</p>")) { tab, _ in
             let js: JSRuntime = tab.rootFrame.js
             js.run(script: "test", code: """
-                var asked = 0, record = { name: 'x', initiatorType: 'img', startTime: 0 };
+                var asked = 0;
                 function count() { return performance.getEntriesByType('resource').length; }
                 performance.setResourceTimingBufferSize(2); performance.onresourcetimingbufferfull = function () { asked++; if (asked === 1) performance.setResourceTimingBufferSize(3); };
-                for (var i = 0; i < 5; i++) __resourceBuffer.add(record);
             """)
+            try addResources(5, to: js)
             #expect(js.evaluate("count()") == 2)
             #expect(await ScriptedSite.wait({ js.evaluate("asked") == 2 }))
-            #expect(js.evaluate("var full = count(); performance.clearResourceTimings(); __resourceBuffer.add(record); full + ',' + count()") == "3,1")
+            js.run(script: "test", code: "var full = count(); performance.clearResourceTimings();")
+            try addResources(1, to: js)
+            #expect(js.evaluate("full + ',' + count()") == "3,1")
         }
     }
 

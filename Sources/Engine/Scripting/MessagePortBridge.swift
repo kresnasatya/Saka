@@ -7,13 +7,13 @@ final class MessagePortBridge {
         self.owner = owner
     }
 
-    func register(on engine: any ScriptEngine) {
-        engine.define("_makeChannel", {
+    func register(on functions: any ScriptFunctions) {
+        functions.define("_makeChannel", {
             [owner] () -> [Int] in
             MainActor.assumeIsolated({ owner().map({ MessagePortStore.shared.makeChannel(for: $0) }) ?? [0, 0] })
         })
 
-        engine.define("_portPost", {
+        functions.define("_portPost", {
             [owner] (id: Int, data: String, ports: [Int]) -> Void in
             MainActor.assumeIsolated({
                 guard let owner: JSRuntime = owner() else { return }
@@ -21,7 +21,7 @@ final class MessagePortBridge {
             })
         })
 
-        engine.define("_portStart", {
+        functions.define("_portStart", {
             [owner] (id: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let owner: JSRuntime = owner() else { return }
@@ -29,7 +29,7 @@ final class MessagePortBridge {
             })
         })
 
-        engine.define("_closePorts", {
+        functions.define("_closePorts", {
             [owner] (ids: [Int]) -> Void in
             MainActor.assumeIsolated({
                 guard let owner: JSRuntime = owner() else { return }
@@ -37,7 +37,7 @@ final class MessagePortBridge {
             })
         })
 
-        engine.define("_movePorts", {
+        functions.define("_movePorts", {
             [owner] (ids: [Int]) -> Void in
             MainActor.assumeIsolated({
                 guard let owner: JSRuntime = owner(), MessagePortStore.shared.send(ids, from: owner) else { return }

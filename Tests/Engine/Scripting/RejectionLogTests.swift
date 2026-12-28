@@ -54,24 +54,28 @@ struct RejectionLogTests {
     }
 
     private func messages(_ code: String) async throws -> String? {
-        var result: String?
-        try await open { js in
-            js.run(script: "test", code: """
-                var reports = [], done = false;
-                _reportException = function (script, message) { reports.push(message); };
-                \(code);
-                setTimeout(function () { done = true; }, 5);
-            """)
-            #expect(await ScriptedSite.wait({ js.evaluate("done") == true }))
-            result = js.evaluate("reports.join('/')")
-        }
-        return result
+        let output: CapturedOutput = CapturedOutput()
+        try await ScriptOutput.$write.withValue({ output.add($0) }, operation: {
+            try await open { js in
+                js.run(script: "test", code: """
+                    var done = false;
+                    \(code);
+                    setTimeout(function () { done = true; }, 5);
+                """)
+                #expect(await ScriptedSite.wait({ js.evaluate("done") == true }))
+            }
+        })
+        let start: String = "Script promise rejection crashed: "
+        return output.lines.compactMap({ (text: String) -> String? in
+            text.split(separator: "\n").first.flatMap({ $0.hasPrefix(start) ? String($0.dropFirst(start.count)) : nil })
+        }).joined(separator: "/")
     }
 
     private func open(_ check: (JSRuntime) async throws -> Void) async throws {
-        try await ScriptedSite(files: ["/": "<html><body></body></html>"]).open { tab in
-            tab.rootFrame.js.logRejections()
-            try await check(tab.rootFrame.js)
-        }
+        try await RejectionLog.$isEnabled.withValue(true, operation: {
+            try await ScriptedSite(files: ["/": "<html><body></body></html>"]).open { tab in
+                try await check(tab.rootFrame.js)
+            }
+        })
     }
 }

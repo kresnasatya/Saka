@@ -15,23 +15,23 @@ final class ScriptRequestBridge: @unchecked Sendable {
         for task in running.values { task.cancel() }
     }
 
-    func register(on engine: any ScriptEngine) {
-        registerChecks(on: engine)
-        registerDrafts(on: engine)
-        registerOptions(on: engine)
+    func register(on functions: any ScriptFunctions) {
+        registerChecks(on: functions)
+        registerDrafts(on: functions)
+        registerOptions(on: functions)
 
-        engine.define("_requestSend", {
+        functions.define("_requestSend", {
             [self] (id: Int, withCredentials: Bool) -> Void in
             if withCredentials { drafts[id]?.credentials = "include" }
             start(id, for: .xmlHttpRequest)
         })
 
-        engine.define("_fetchSend", {
+        functions.define("_fetchSend", {
             [self] (id: Int) -> Void in
             start(id, for: .fetch)
         })
 
-        engine.define("_requestSendSync", {
+        functions.define("_requestSendSync", {
             [self] (id: Int, withCredentials: Bool) -> [String: String] in
             if withCredentials { drafts[id]?.credentials = "include" }
             guard let (request, origin): Prepared = prepare(id) else { return [:] }
@@ -42,7 +42,7 @@ final class ScriptRequestBridge: @unchecked Sendable {
             return response.map({ client.fields(of: $0, to: request) }) ?? [:]
         })
 
-        engine.define("_requestCancel", {
+        functions.define("_requestCancel", {
             [self] (id: Int) -> Void in
             drafts.removeValue(forKey: id)
             running.removeValue(forKey: id)?.cancel()
@@ -50,38 +50,38 @@ final class ScriptRequestBridge: @unchecked Sendable {
     }
 
     // XMLHttpRequest §3.5.1 and §3.5.2, Fetch §2.2.2
-    private func registerChecks(on engine: any ScriptEngine) {
-        engine.define("_requestMethod", {
+    private func registerChecks(on functions: any ScriptFunctions) {
+        functions.define("_requestMethod", {
             (name: String) -> [String: String] in
             guard HTTPMethod.isToken(name) else { return ["error": "SyntaxError"] }
             guard !HTTPMethod.isForbidden(name) else { return ["error": "SecurityError"] }
             return ["method": HTTPMethod.normalized(name)]
         })
 
-        engine.define("_isRequestHeader", {
+        functions.define("_isRequestHeader", {
             (name: String, value: String) -> Bool in
             RequestHeaderRules.isValid(name, value)
         })
 
-        engine.define("_isForbiddenHeader", {
+        functions.define("_isForbiddenHeader", {
             (name: String, value: String) -> Bool in
             RequestHeaderRules.isForbidden(name, value)
         })
 
-        engine.define("_isSafelistedHeader", {
+        functions.define("_isSafelistedHeader", {
             (name: String, value: String) -> Bool in
             RequestHeaderRules.isSafelisted(name, value)
         })
     }
 
-    private func registerDrafts(on engine: any ScriptEngine) {
-        engine.define("_requestOpen", {
+    private func registerDrafts(on functions: any ScriptFunctions) {
+        functions.define("_requestOpen", {
             [self] (id: Int, method: String, address: String) -> Void in
             guard HTTPMethod.isToken(method), !HTTPMethod.isForbidden(method) else { return }
             drafts[id] = RequestDraft(method: method, url: WebURL(address))
         })
 
-        engine.define("_requestHeader", {
+        functions.define("_requestHeader", {
             [self] (id: Int, name: String, value: String) -> Void in
             guard RequestHeaderRules.isValid(name, value), !RequestHeaderRules.isForbidden(name, value),
                 let old: HTTPHeaders = drafts[id]?.headers
@@ -89,19 +89,19 @@ final class ScriptRequestBridge: @unchecked Sendable {
             drafts[id]?.headers[name] = old[name].map({ $0 + ", " + value }) ?? value
         })
 
-        engine.define("_requestText", {
+        functions.define("_requestText", {
             [self] (id: Int, text: String) -> Void in
             drafts[id]?.body = Data(text.utf8)
         })
 
-        engine.define("_requestBytes", {
+        functions.define("_requestBytes", {
             [self] (id: Int, bytes: String) -> Void in
             drafts[id]?.body = Data(base64Encoded: bytes)
         })
     }
 
-    private func registerOptions(on engine: any ScriptEngine) {
-        engine.define("_requestModes", {
+    private func registerOptions(on functions: any ScriptFunctions) {
+        functions.define("_requestModes", {
             [self] (id: Int, mode: String, redirect: String, credentials: String) -> Void in
             guard let mode: RequestMode = RequestMode(rawValue: mode), let redirect: RedirectMode = RedirectMode(rawValue: redirect) else { return }
             drafts[id]?.mode = mode
@@ -109,13 +109,13 @@ final class ScriptRequestBridge: @unchecked Sendable {
             drafts[id]?.credentials = credentials
         })
 
-        engine.define("_requestReferrer", {
+        functions.define("_requestReferrer", {
             [self] (id: Int, referrer: String, policy: String) -> Void in
             drafts[id]?.referrer = referrer
             drafts[id]?.referrerPolicy = ReferrerPolicy(rawValue: policy)
         })
 
-        engine.define("_requestIntegrity", {
+        functions.define("_requestIntegrity", {
             [self] (id: Int, metadata: String) -> Void in
             drafts[id]?.integrity = IntegrityMetadata(metadata)
         })
@@ -155,7 +155,7 @@ final class ScriptRequestBridge: @unchecked Sendable {
         host?.performRequestWork({ [weak self] in
             guard let self, running.removeValue(forKey: id) != nil else { return }
             if let timing { report(timing.timer, to: timing.origin) }
-            host?.finishRequest("__finishRequest", id, fields)
+            host?.finishRequest("finishRequest", id, fields)
         })
     }
 

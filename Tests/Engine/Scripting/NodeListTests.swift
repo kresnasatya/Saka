@@ -115,11 +115,16 @@ struct NodeListTests {
     // MARK: - Cost
 
     @Test func styleChangesDoNotMakeAListLookAgain() {
-        #expect(evaluate("""
-            var asked = 0, find = _documentElementsByTagName; _documentElementsByTagName = function (name) { asked++; return find(name); };
-            var l = document.getElementsByTagName('p'); for (var i = 0; i < 50; i++) { l[i % 2].style.width = i + 'px'; l[0].setAttribute('title', i); l.length; }
-            asked
-        """) == 1)
+        let page: LayoutTestPage = LayoutTestPage(html: "<body>\(String(repeating: "<p>x</p>", count: 5000))</body>", rules: "")
+        let js: JSRuntime = JSRuntime(frame: page.frame)
+        let clock: ContinuousClock = ContinuousClock()
+        let time: Duration = clock.measure({
+            #expect(js.evaluate("""
+                var l = document.getElementsByTagName('p'); for (var i = 0; i < 3000; i++) { l[0].setAttribute('title', i); l.length; }
+                l[0].getAttribute('title') + ' ' + l.length
+            """) == "2999 5000")
+        })
+        #expect(time < .seconds(3))
     }
 
     // MARK: - Helpers

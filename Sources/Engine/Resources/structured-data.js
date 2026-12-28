@@ -259,6 +259,8 @@ var __structured = (function () {
   return { serialize: serialize, serializeForWorker: serializeForWorker, deserialize: deserialize, isBuffer: isBuffer, bytesText: bytesText, textBytes: function (text) { return new Uint8Array(buffer(text)); } };
 })();
 
+__exposeFunctions(structuredClone);
+
 // HTML §2.7.11
 function structuredClone(value, options) {
   __needArguments(arguments, 1);

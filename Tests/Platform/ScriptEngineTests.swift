@@ -123,30 +123,84 @@ import Testing
         #expect(try text("__type + __handle") == "click4")
     }
 
+    // MARK: - Private scope
+
+    private func openScope(_ source: String) throws {
+        let scope: ScriptScope = ScriptScope(source: source)
+        scope.define("_double", { (value: Int) -> Int in value * 2 })
+        scope.define("_name", { () -> String in "native" })
+        try engine.openScope(scope)
+    }
+
+    @Test func aScopeHidesItsFunctionsAndVariables() throws {
+        try openScope("var secret = _name(); this.shown = function () { return secret + _double(4); }; return {};")
+        #expect(try text("shown() + typeof _name + typeof _double + typeof secret") == "native8undefinedundefinedundefined")
+        #expect(try text("Object.getOwnPropertyNames(globalThis).filter(function (name) { return name[0] === '_'; }).length") == "0")
+    }
+
+    @Test func theEngineCallsWhatAScopeGivesBack() throws {
+        try openScope("return { join: function (a, b, c) { return [a, b.x, c.length, this.end].join(); }, end: 'end', list: function () { return [1, 2]; } };")
+        let joined: String = try engine.call("join", [.string("a"), .object(["x": .number(5)]), .numbers([1, 2, 3])])
+        let list: [Int] = try engine.call("list")
+        #expect(joined == "a,5,3,end")
+        #expect(list == [1, 2])
+    }
+
+    @Test func aCallThatThrowsIsReportedAndOneThatIsMissingToo() throws {
+        try openScope("return { fail: function () { throw new TypeError('broken'); }, text: 'text' };")
+        let error: ScriptError? = #expect(throws: ScriptError.self) { try engine.call("fail") }
+        #expect(error?.message == "TypeError: broken")
+        #expect(error?.stack?.contains("fail@") == true)
+        #expect(throws: ScriptError.self) { try engine.call("text") }
+        #expect(throws: ScriptError.self) { try engine.call("missing") }
+        #expect(try text("'still works'") == "still works")
+    }
+
+    @Test func aCallBeforeTheScopeAndABrokenScopeAreErrors() throws {
+        #expect(throws: ScriptError.self) { try engine.call("early") }
+        #expect(throws: ScriptError.self) { try engine.openScope(ScriptScope(source: "this is not a script")) }
+        #expect(throws: ScriptError.self) { try engine.openScope(ScriptScope(source: "throw new Error('no')")) }
+        #expect(try text("'still works'") == "still works")
+    }
+
+    @Test func aCallRunsThePromisesItLeaves() throws {
+        try openScope("return { later: function () { Promise.resolve().then(function () { globalThis.done = 'done'; }); } };")
+        try engine.call("later")
+        #expect(try text("done") == "done")
+    }
+
     // MARK: - Related engines
 
-    @Test func relatedEnginesHaveTheirOwnGlobalsAndCanShareObjects() throws {
+    private func makeOther() throws -> any ScriptEngine {
         let other: any ScriptEngine = engine.makeRelated()
-        engine.define("other", { (_: Int) -> ScriptGlobal in ScriptGlobal(engine: other) })
+        try other.openScope(ScriptScope(source: "return { global: this };"))
+        return other
+    }
+
+    @Test func relatedEnginesHaveTheirOwnGlobalsAndCanShareObjects() throws {
+        let other: any ScriptEngine = try makeOther()
+        engine.define("other", { (_: Int) -> ScriptValue in .scope(of: other) })
         try other.run("var mine = { n: 7 }")
-        #expect(try text("typeof mine + other(0).mine.n + (other(0) === other(0)) + (other(0).Array !== Array)") == "undefined7truetrue")
-        try engine.run("other(0).mine.n = 8")
+        #expect(try text("typeof mine + other(0).global.mine.n + (other(0) === other(0)) + (other(0).global.Array !== Array)") == "undefined7truetrue")
+        try engine.run("other(0).global.mine.n = 8")
         let changed: Int = try other.evaluate("mine.n")
         #expect(changed == 8)
     }
 
     @Test func aGlobalOfAnUnrelatedOrMissingEngineIsNeverPassed() throws {
         let stranger: any ScriptEngine = PlatformServices.backend.makeScriptEngine()
-        engine.define("stranger", { (_: Int) -> ScriptGlobal in ScriptGlobal(engine: stranger) })
-        engine.define("missing", { (_: Int) -> ScriptGlobal in ScriptGlobal(engine: nil) })
+        try stranger.openScope(ScriptScope(source: "return { global: this };"))
+        let unopened: any ScriptEngine = engine.makeRelated()
+        engine.define("stranger", { (_: Int) -> ScriptValue in .scope(of: stranger) })
+        engine.define("missing", { (_: Int) -> ScriptValue in .scope(of: unopened) })
         #expect(try text("typeof stranger(0) + typeof missing(0)") == "undefinedundefined")
     }
 
     @Test func objectsOutliveTheRelatedEngineTheyCameFrom() throws {
-        var other: (any ScriptEngine)? = engine.makeRelated()
+        var other: (any ScriptEngine)? = try makeOther()
         try other?.run("var kept = { list: [1, 2], add: function (x) { return x + this.list.length; } }")
-        engine.define("other", { (_: Int) -> ScriptGlobal in ScriptGlobal(engine: other) })
-        try engine.run("var kept = other(0).kept")
+        engine.define("other", { (_: Int) -> ScriptValue in other.map({ .scope(of: $0) }) ?? .undefined })
+        try engine.run("var kept = other(0).global.kept")
         other = nil
         try engine.run("for (var i = 0, junk = []; i < 200000; i++) junk.push({ i: i })")
         #expect(try text("typeof other(0) + kept.add(5)") == "undefined7")
@@ -160,6 +214,21 @@ import Testing
             released = token
             let engine: any ScriptEngine = PlatformServices.backend.makeScriptEngine()
             engine.define("hold", { () -> Bool in token === token })
+        }
+        #expect(released == nil)
+    }
+
+    @Test func aScopeIsReleasedWithTheEngine() throws {
+        final class Token {}
+        weak var released: Token?
+        do {
+            let token: Token = Token()
+            released = token
+            let scope: ScriptScope = ScriptScope(source: "return { hold: hold };")
+            scope.define("hold", { () -> Bool in token === token })
+            let engine: any ScriptEngine = PlatformServices.backend.makeScriptEngine()
+            try engine.openScope(scope)
+            try engine.call("hold")
         }
         #expect(released == nil)
     }

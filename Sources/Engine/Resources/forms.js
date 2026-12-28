@@ -162,6 +162,7 @@ __defineOn([HTMLButtonElement], "type", {
 
 // CSSOM §8.1 and CSS Conditional 3 §7.5
 var CSS = Object.create({}, { [Symbol.toStringTag]: { value: "CSS" } });
+Object.defineProperty(__globalThis, "CSS", { value: CSS, writable: true, configurable: true });
 
 CSS.escape = function escape(text) {
   __needArguments(arguments, 1);

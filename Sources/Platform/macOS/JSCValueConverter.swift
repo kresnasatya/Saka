@@ -121,8 +121,8 @@ struct JSCValueConverter {
                 })
             }
             return object
-        case .global(let engine):
-            return (engine as? JSCScriptEngine)?.global(readableBy: family) ?? JSValueMakeUndefined(context)
+        case .scope(let engine):
+            return (engine as? JSCScriptEngine)?.scope(readableBy: family) ?? JSValueMakeUndefined(context)
         }
     }
 

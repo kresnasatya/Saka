@@ -4,19 +4,30 @@ function Window() {
   throw new TypeError("Illegal constructor");
 }
 
+__exposeClass(Window);
 Object.setPrototypeOf(Window.prototype, EventTarget.prototype);
 Object.defineProperty(__globalThis, Symbol.toStringTag, { configurable: true, value: "Window" });
 
 // ECMAScript §20.2.3.6: the engine does not let the global object have another prototype.
 Object.defineProperty(Window, Symbol.hasInstance, {
   value: function (value) {
-    try {
-      return Object(value) === value && value.__windows === __windows;
-    } catch (error) {
-      return false;
-    }
+    if (Object(value) !== value) return false;
+    return __windows.idOf(value) === __windows.ownID || __otherPage(function (page) { return page.__windows.idOf(value) === __windows.ownID; }) !== null;
   },
 });
+
+function __otherPage(isWanted) {
+  var waiting = [_parentWindow(__windows.ownID), _topWindow()], seen = new Set([-1]);
+  while (waiting.length) {
+    var id = waiting.shift();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    var page = id === __windows.ownID ? undefined : _windowScope(id);
+    if (page && isWanted(page)) return page;
+    waiting = waiting.concat(_childWindows(id));
+  }
+  return null;
+}
 
 // MARK: - Window objects
 
@@ -154,7 +165,7 @@ function __childWindow(id, name) {
 
 function __makeWindow(id) {
   var location = __makeLocation(id);
-  var global = null;
+  var page = null;
 
   var properties = {
     __proto__: null,
@@ -181,13 +192,13 @@ function __makeWindow(id) {
 
   function translate(value) {
     if (Object(value) !== value) return value;
-    var found = global.__windows.idOf(value);
+    var found = page.__windows.idOf(value);
     return found === undefined ? value : __windows.get(found);
   }
 
   var local = {
     get: function (name) {
-      var owner = global;
+      var owner = page.global;
       if (name === "postMessage") return properties.postMessage;
       var value = Reflect.get(owner, name);
       if (["addEventListener", "removeEventListener", "dispatchEvent"].indexOf(name) !== -1) {
@@ -196,23 +207,23 @@ function __makeWindow(id) {
       return translate(value);
     },
     set: function (name, value) {
-      if (name !== "location") return Reflect.set(global, name, value);
+      if (name !== "location") return Reflect.set(page.global, name, value);
       properties.location = value;
       return true;
     },
-    has: function (name) { return Reflect.has(global, name); },
+    has: function (name) { return Reflect.has(page.global, name); },
     getOwnPropertyDescriptor: function (name) {
-      var property = Reflect.getOwnPropertyDescriptor(global, name);
+      var property = Reflect.getOwnPropertyDescriptor(page.global, name);
       if (!property) return undefined;
       if ("value" in property) property.value = translate(property.value);
       property.configurable = true;
       return property;
     },
-    ownKeys: function () { return Reflect.ownKeys(global); },
-    defineProperty: function (name, property) { return Reflect.defineProperty(global, name, property); },
-    deleteProperty: function (name) { return Reflect.deleteProperty(global, name); },
-    getPrototypeOf: function () { return Reflect.getPrototypeOf(global); },
-    setPrototypeOf: function (prototype) { return prototype === Reflect.getPrototypeOf(global); },
+    ownKeys: function () { return Reflect.ownKeys(page.global); },
+    defineProperty: function (name, property) { return Reflect.defineProperty(page.global, name, property); },
+    deleteProperty: function (name) { return Reflect.deleteProperty(page.global, name); },
+    getPrototypeOf: function () { return Reflect.getPrototypeOf(page.global); },
+    setPrototypeOf: function (prototype) { return prototype === Reflect.getPrototypeOf(page.global); },
     preventExtensions: function () { return false; },
   };
 
@@ -220,10 +231,10 @@ function __makeWindow(id) {
   // have opened another page. A closed window keeps the page it had, which rememberPages looks up
   // just before a frame goes away.
   return __trapProxy(function () {
-    var current = _windowGlobal(id);
-    if (current !== undefined) global = current;
-    else if (_windowExists(id)) global = null;
-    return global === null ? remote : local;
+    var current = _windowScope(id);
+    if (current !== undefined) page = current;
+    else if (_windowExists(id)) page = null;
+    return page === null ? remote : local;
   });
 }
 
@@ -237,6 +248,8 @@ function blur() {}
 function focus() {
   _focusWindow(__windows.ownID);
 }
+
+__exposeFunctions(close, blur, focus);
 
 // HTML §7.2.2: a page can put its own value in place of these.
 function __defineReplaceable(name, read, isEnumerable) {
@@ -269,7 +282,7 @@ Object.defineProperty(window, "frameElement", {
   enumerable: true,
   get: function () {
     var parentID = _parentWindow(__windows.ownID);
-    var container = parentID === __windows.ownID ? undefined : _windowGlobal(parentID);
+    var container = parentID === __windows.ownID ? undefined : _windowScope(parentID);
     return container ? container.__nodeOrNull(_frameElement()) : null;
   },
 });
@@ -305,8 +318,8 @@ __defineOn([HTMLIFrameElement], "contentDocument", {
   get: function () {
     var id = _iframeWindow(this.handle);
     if (id === -2) return undefined;
-    var global = _windowGlobal(id);
-    return global ? global.document : null;
+    var page = _windowScope(id);
+    return page ? page.__document : null;
   },
 });
 
@@ -328,7 +341,7 @@ function __postMessageTo(id) {
   };
 }
 
-var postMessage = __postMessageTo(__windows.ownID);
+__exposeFunctions(__postMessageTo(__windows.ownID));
 
 function __dispatchMessage(message) {
   __fireMessage(window, message, { origin: message.origin, source: __windows.get(message.source) });

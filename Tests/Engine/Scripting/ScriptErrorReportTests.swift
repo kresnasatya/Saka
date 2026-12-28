@@ -26,22 +26,22 @@ struct ScriptErrorReportTests {
     }
 
     @Test func aCrashInARequestListenerKeepsItsStack() async throws {
-        try await ScriptedSite(files: ["/": "<html><body></body></html>"]).open { tab in
-            let js: JSRuntime = tab.rootFrame.js
-            js.run(
-                script: "test",
-                code: """
-                    var reports = [];
-                    _reportException = function (script, message, stack) { reports.push([script, message, stack].join('|')); };
-                    var request = new XMLHttpRequest();
-                    request.onreadystatechange = function () { throw new Error('no'); };
-                    request.open('GET', '/x');
-                    """,
-                source: "https://a.test/a.js"
-            )
-            let report: String = try #require(js.evaluate("reports.join()"))
-            #expect(report.hasPrefix("readystatechange event|Error: no|"))
-            #expect(report.contains("@https://a.test/a.js:4:"))
-        }
+        let output: CapturedOutput = CapturedOutput()
+        try await ScriptOutput.$write.withValue({ output.add($0) }, operation: {
+            try await ScriptedSite(files: ["/": "<html><body></body></html>"]).open { tab in
+                tab.rootFrame.js.run(
+                    script: "test",
+                    code: """
+                        var request = new XMLHttpRequest();
+                        request.onreadystatechange = function () { throw new Error('no'); };
+                        request.open('GET', '/x');
+                        """,
+                    source: "https://a.test/a.js"
+                )
+            }
+        })
+        let report: String = try #require(output.lines.first)
+        #expect(report.hasPrefix("Script readystatechange event crashed: Error: no\n"))
+        #expect(report.contains("@https://a.test/a.js:2:"))
     }
 }

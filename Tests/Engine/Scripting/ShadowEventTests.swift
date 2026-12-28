@@ -43,10 +43,14 @@ struct ShadowEventTests {
     }
 
     @Test func aRootHasNoHandlerAttributes() {
-        #expect(evaluate(mode: "open", """
-            var reports = 0; _reportException = function () { reports++; }; host.setAttribute('onx', 'seen.push("attribute")');
-            inside.dispatchEvent(new Event('x', { bubbles: true, composed: true })); seen.join() + reports
-        """) == "attribute0")
+        let output: CapturedOutput = CapturedOutput()
+        ScriptOutput.$write.withValue({ output.add($0) }, operation: {
+            #expect(evaluate(mode: "open", """
+                host.setAttribute('onx', 'seen.push("attribute")');
+                inside.dispatchEvent(new Event('x', { bubbles: true, composed: true })); seen.join()
+            """) == "attribute")
+        })
+        #expect(output.lines == [])
     }
 
     // MARK: - The path

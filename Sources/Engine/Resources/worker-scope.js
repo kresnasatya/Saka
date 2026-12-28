@@ -48,9 +48,10 @@ __exposeClass(class DedicatedWorkerGlobalScope extends WorkerGlobalScope {});
 });
 __defineHandlers(__globalThis, ["error", "message", "messageerror"]);
 
-var self = __globalThis;
-var name = _workerName();
-var origin = _workerOrigin();
+__expose("self", __globalThis);
+__expose("name", _workerName());
+__expose("origin", _workerOrigin());
+__exposeFunctions(postMessage, close);
 
 function postMessage(message, options) {
   __needArguments(arguments, 1);

@@ -17,6 +17,7 @@ function XMLHttpRequest() {
   });
 }
 
+__exposeClass(XMLHttpRequest);
 Object.setPrototypeOf(XMLHttpRequest.prototype, EventTarget.prototype);
 
 // XMLHttpRequest §3.4

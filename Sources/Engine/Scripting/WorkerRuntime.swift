@@ -31,8 +31,7 @@ final class WorkerRuntime: @unchecked Sendable {
 
     func post(_ data: String) {
         thread.perform({ [self] in
-            engine?.setGlobal("__message", .object(["data": .string(data), "ports": .numbers([])]))
-            run("__dispatchWorkerMessage(__message)")
+            call("dispatchMessage", [.object(["data": .string(data), "ports": .numbers([])])])
         })
     }
 
@@ -47,49 +46,56 @@ final class WorkerRuntime: @unchecked Sendable {
     private func makeEngine(watching watch: GlobalWatch?) {
         let engine: any ScriptEngine = PlatformServices.backend.makeScriptEngine(watching: watch)
         self.engine = engine
-        ScriptBasicsBridge().register(on: engine)
-        WorkerTimers(run: { [weak self] (code: String) -> Void in
+        let scope: ScriptScope = ScriptScope(source: RuntimeScripts.workerSource)
+        ScriptBasicsBridge().register(on: scope)
+        WorkerTimers(call: { [weak self] (name: String, handle: Int) -> Void in
             guard let self, !thread.hasStopped else { return }
-            run(code)
-        }).register(on: engine)
-        BlobURLBridge(page: { [weak self] in self.map({ ($0, $0.settings.origin) }) }).register(on: engine)
-        ScriptRequestBridge(host: self).register(on: engine)
-        CryptoBridge(host: { [weak self] in self }, isSecure: { [settings] in settings.origin.address?.isTrustworthy ?? false }).register(on: engine)
-        registerScope(on: engine)
-        for name: String in RuntimeScripts.shared + RuntimeScripts.worker {
-            do {
-                try engine.run(RuntimeScripts.source(of: name))
-            } catch {
-                fatalError("\(name).js failed to evaluate: \(error)")
-            }
+            call(name, [handle.scriptValue])
+        }).register(on: scope)
+        BlobURLBridge(page: { [weak self] in self.map({ ($0, $0.settings.origin) }) }).register(on: scope)
+        ScriptRequestBridge(host: self).register(on: scope)
+        CryptoBridge(host: { [weak self] in self }, isSecure: { [settings] in settings.origin.address?.isTrustworthy ?? false }).register(on: scope)
+        registerWorker(on: scope)
+        do {
+            try engine.openScope(scope)
+        } catch {
+            fatalError("the runtime scripts failed to evaluate: \(error)")
         }
-        if !settings.policy.allowsStringCompilation { run("__guardStringCompilation()") }
+        if !settings.policy.allowsStringCompilation { call("guardStringCompilation") }
     }
 
-    private func registerScope(on engine: any ScriptEngine) {
-        engine.define("_windowID", { () -> Int in 0 })
-        engine.define("_parentWindow", { (_: Int) -> Int in 0 })
-        engine.define("_baseURL", { [settings] () -> String in settings.address.toString() })
-        engine.define("_workerName", { [settings] () -> String in settings.name })
-        engine.define("_workerOrigin", { [settings] () -> String in settings.origin.serialized })
-        engine.define("_postToPage", { [output] (data: String) -> Void in output(.message(data)) })
-        engine.define("_closeWorker", { [thread] () -> Void in thread.stop() })
-        engine.define("__allowsStringCompilation", { [settings] () -> Bool in settings.policy.allowsStringCompilation })
-        engine.define("_allowsTrustedTypePolicy", { [settings] (name: String, isTaken: Bool) -> Bool in
+    private func registerWorker(on functions: any ScriptFunctions) {
+        functions.define("_windowID", { () -> Int in 0 })
+        functions.define("_parentWindow", { (_: Int) -> Int in 0 })
+        functions.define("_baseURL", { [settings] () -> String in settings.address.toString() })
+        functions.define("_workerName", { [settings] () -> String in settings.name })
+        functions.define("_workerOrigin", { [settings] () -> String in settings.origin.serialized })
+        functions.define("_postToPage", { [output] (data: String) -> Void in output(.message(data)) })
+        functions.define("_closeWorker", { [thread] () -> Void in thread.stop() })
+        functions.define("__allowsStringCompilation", { [settings] () -> Bool in settings.policy.allowsStringCompilation })
+        functions.define("_allowsTrustedTypePolicy", { [settings] (name: String, isTaken: Bool) -> Bool in
             settings.policy.allowsTrustedTypePolicy(name, isTaken: isTaken)
         })
-        engine.define("__runTimerCode", {
+        functions.define("__runTimerCode", {
             [weak self, settings] (code: String) -> Void in self?.run(code, source: settings.address.toString())
         })
-        engine.define("_reportException", {
+        functions.define("_reportException", {
             [weak self] (_: String, message: String, stack: String?) -> Void in
             self?.report(ScriptError(message: message, stack: stack))
         })
     }
 
     private func run(_ code: String, source: String? = nil) {
+        reportErrors({ try engine?.run(code, source: source) })
+    }
+
+    private func call(_ name: String, _ arguments: [ScriptValue] = []) {
+        reportErrors({ try engine?.call(name, arguments) })
+    }
+
+    private func reportErrors(_ work: () throws -> Void) {
         do {
-            try engine?.run(code, source: source)
+            try work()
         } catch let error as ScriptError {
             report(error)
         } catch {
@@ -99,8 +105,7 @@ final class WorkerRuntime: @unchecked Sendable {
 
     // HTML §10.2.5: an error goes to the page only when the worker does not handle it.
     private func report(_ error: ScriptError) {
-        engine?.setGlobal("__error", error.scriptValue)
-        let isHandled: Bool = (try? engine?.evaluate("__handleError(__error)")) ?? false
+        let isHandled: Bool = (try? engine?.call("handleError", [error.scriptValue])) ?? false
         guard !isHandled else { return }
         print(ScriptErrorReport(script: settings.address.toString(), error: error).text)
         output(.error(error))
@@ -122,9 +127,8 @@ extension WorkerRuntime: ScriptRequestHost {
         thread.perform(work)
     }
 
-    func finishRequest(_ callback: String, _ id: Int, _ response: [String: String]) {
-        engine?.setGlobal("__response", response.scriptValue)
-        run("\(callback)(\(id), __response)")
+    func finishRequest(_ name: String, _ id: Int, _ response: [String: String]) {
+        call(name, [id.scriptValue, response.scriptValue])
     }
 }
 

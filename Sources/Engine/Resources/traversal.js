@@ -12,6 +12,7 @@ var NodeFilter = (function () {
   Object.keys(constants).forEach(function (name) { Object.defineProperty(NodeFilter, name, { enumerable: true, value: constants[name] }); });
   return NodeFilter;
 })();
+__exposeClass(NodeFilter);
 
 // MARK: - Moving in a tree
 

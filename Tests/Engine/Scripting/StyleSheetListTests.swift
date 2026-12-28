@@ -81,7 +81,9 @@ struct StyleSheetListTests {
         let html: String = "<html><head><link rel=stylesheet href='https://other-sheet.example/other.css'></head><body><div id=t>x</div></body></html>"
         try await ScriptedSite(files: ["/": html, "/other.css": "#t { display: block; width: 5px }"]).open { tab in
             let js: JSRuntime = tab.rootFrame.js
-            #expect(js.evaluate("_stylesheetSource(document.styleSheets[0].ownerNode.handle)") == "")
+            let link: NodeID = try #require(tab.rootFrame.dom.descendants(of: tab.rootFrame.dom.root, tag: "link").first)
+            #expect(tab.rootFrame.scriptStylesheet(of: link)?.source == "")
+            #expect(tab.rootFrame.scriptStylesheet(of: link)?.isReadable == false)
             js.run(script: "test", code: "document.styleSheets[0].disabled = true;")
             tab.rootFrame.render()
             #expect(js.evaluate("getComputedStyle(document.getElementById('t')).width") != "5px")

@@ -6,6 +6,8 @@ async function __afterScript(work) {
   work();
 }
 
+__exposeFunctions(queueMicrotask);
+
 // HTML §8.8
 function queueMicrotask(callback) {
   __needArguments(arguments, 1);

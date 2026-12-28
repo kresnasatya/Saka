@@ -138,6 +138,8 @@ struct MessageChannelTests {
     @Test func aPageCannotUseThePortsOfAnother() async throws {
         try await IframePage.open(.otherOrigin) { page in
             page.outer.run(script: "test", code: Self.make + "two.onmessage = function (event) { log.push(event.data); }")
+            MessagePortBridge(owner: { page.inner }).register(on: page.inner.engine)
+            WindowBridge(frame: { page.child }, element: { _ in nil }).register(on: page.inner.engine)
             page.inner.run(script: "test", code: """
                 onmessage = function (event) { window.stolen = event.ports.length; };
                 for (var id = 1; id < 2000; id++) { _portPost(id, '["forged",[]]', []); _postMessage(_windowID(), '["x",[]]', '*', [id]); _portStart(id); _closePorts([id]); }

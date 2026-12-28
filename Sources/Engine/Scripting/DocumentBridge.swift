@@ -9,8 +9,8 @@ final class DocumentBridge {
         self.node = node
     }
 
-    func register(on engine: any ScriptEngine) {
-        engine.define("_parseDocument", {
+    func register(on functions: any ScriptFunctions) {
+        functions.define("_parseDocument", {
             [self] (markup: String) -> Int in
             make({ (frame: Frame) -> NodeID? in
                 guard let document: NodeID = frame.dom.addDocument(parsedFrom: markup) else { return nil }
@@ -18,28 +18,28 @@ final class DocumentBridge {
                 return document
             })
         })
-        engine.define("_createDoctype", {
+        functions.define("_createDoctype", {
             [self] (name: String, publicID: String, systemID: String) -> Int in
             make({ $0.dom.createDoctype(DOMDoctypeData(name: name, publicID: publicID, systemID: systemID)) })
         })
-        engine.define("_pageDoctype", { [self] () -> Int in make({ $0.dom.links.documents.pageDoctype }) })
-        engine.define("_doctype", {
+        functions.define("_pageDoctype", { [self] () -> Int in make({ $0.dom.links.documents.pageDoctype }) })
+        functions.define("_doctype", {
             [self] (handle: Int) -> [String: String] in
             MainActor.assumeIsolated({
                 guard let data: DOMDoctypeData = node(handle).flatMap({ frame()?.dom.doctype($0) }) else { return [:] }
                 return ["name": data.name, "publicId": data.publicID, "systemId": data.systemID]
             })
         })
-        registerOwners(on: engine)
-        registerTitles(on: engine)
+        registerOwners(on: functions)
+        registerTitles(on: functions)
     }
 
-    private func registerOwners(on engine: any ScriptEngine) {
-        engine.define("_ownerDocument", {
+    private func registerOwners(on functions: any ScriptFunctions) {
+        functions.define("_ownerDocument", {
             [self] (handle: Int) -> Int in
             make({ (frame: Frame) -> NodeID? in node(handle).flatMap({ frame.dom.ownerDocument(of: $0) }) })
         })
-        engine.define("_setOwnerDocument", {
+        functions.define("_setOwnerDocument", {
             [self] (handle: Int, document: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let id: NodeID = node(handle) else { return }
@@ -48,12 +48,12 @@ final class DocumentBridge {
         })
     }
 
-    private func registerTitles(on engine: any ScriptEngine) {
-        engine.define("_titleIn", {
+    private func registerTitles(on functions: any ScriptFunctions) {
+        functions.define("_titleIn", {
             [self] (handle: Int) -> String in
             MainActor.assumeIsolated({ node(handle).flatMap({ frame()?.title(in: $0) }) ?? "" })
         })
-        engine.define("_setTitleIn", {
+        functions.define("_setTitleIn", {
             [self] (handle: Int, title: String) -> Void in
             MainActor.assumeIsolated({
                 guard let root: NodeID = node(handle) else { return }

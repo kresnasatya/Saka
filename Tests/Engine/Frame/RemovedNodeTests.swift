@@ -108,21 +108,6 @@ struct RemovedNodeTests {
         }
     }
 
-    @Test func aPageCannotFreeANodeWhileItsEventRuns() throws {
-        let page: LayoutTestPage = open(#"<p id="p">text</p>"#)
-        let target: ElementRef = try #require(page.firstElement(id: "p"))
-        change(page, """
-            document.getElementById('p').addEventListener('click', function (event) {
-                event.target.remove();
-                __nodes.sweep = function () { return []; };
-                __nodes.sweep();
-            });
-        """)
-        _ = page.frame.js.dispatchEvent(type: "click", el: target.ref)
-        #expect(page.frame.dom.contains(target.id))
-        #expect(target.tag == "p")
-    }
-
     @Test func aPageThatLaysOutInTheBackgroundFreesNodesToo() async throws {
         let html: String = #"<html><head><style>div, p { display: block }</style></head><body><div id="list"></div></body></html>"#
         try await ScriptedSite(files: ["/": html]).open { tab in

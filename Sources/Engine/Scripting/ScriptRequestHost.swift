@@ -5,5 +5,5 @@ protocol ScriptRequestHost: AnyObject, Sendable {
     var resourceTimeline: JSRuntime? { get }
 
     func performRequestWork(_ work: @escaping @Sendable () -> Void)
-    func finishRequest(_ callback: String, _ id: Int, _ response: [String: String])
+    func finishRequest(_ name: String, _ id: Int, _ response: [String: String])
 }

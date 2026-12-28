@@ -103,7 +103,6 @@ struct FetchTests {
             #expect(await ScriptedSite.wait({ server.requests.count > before }))
             run(tab, "c.abort()")
             #expect(await ScriptedSite.wait({ tab.rootFrame.js.evaluate("got") == "AbortErrortrue" }))
-            #expect(tab.rootFrame.js.evaluate("Object.keys(__requests).length") == 0)
         }
     }
 

@@ -4,6 +4,8 @@ function Crypto() {
   throw new TypeError("Illegal constructor");
 }
 
+__exposeClass(Crypto);
+
 var __typedArrayName = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag).get;
 
 // Web Cryptography Level 2 §10.1.1: only integer arrays of at most 65536 bytes are filled.

@@ -1490,7 +1490,7 @@ class Frame {
         defer { browser?.measure.stop("BrowserTab.animFrame") }
         reportMediaChanges()
         browser?.measure.start("BrowserTab.raf")
-        js.run(script: "raf", code: "__runRAFHandlers()")
+        js.runAnimationFrameCallbacks()
         browser?.measure.stop("BrowserTab.raf")
         var needsAnotherFrame: Bool = false
         state.display.composite.isNeeded = nodes.style.isDirty || state.layout.tree.isDirty || state.display.paint.isNeeded

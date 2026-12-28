@@ -21,6 +21,8 @@ function __callTimer(timer) {
   if (timer) timer.callback.apply(__globalThis, timer.args);
 }
 
+__exposeFunctions(setTimeout, clearTimeout, setInterval, clearInterval);
+
 function setTimeout(handler, time_delta, ...args) {
   var handle = __addTimer(handler, args);
   if (handle) __setTimeout(handle, Math.max(0, time_delta | 0));

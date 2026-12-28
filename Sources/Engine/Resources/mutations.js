@@ -126,11 +126,10 @@ var __mutations = (function () {
 
   // MARK: - Watched functions
 
-  function watch(name, make) {
-    var change = __globalThis[name];
-    var watched = make(change);
-    __globalThis[name] = function () {
-      return active.count === 0 || isSilent ? change(...arguments) : watched(...arguments);
+  function watched(change, make) {
+    var noted = make(change);
+    return function () {
+      return active.count === 0 || isSilent ? change(...arguments) : noted(...arguments);
     };
   }
 
@@ -147,21 +146,21 @@ var __mutations = (function () {
     if (isInstalled) return;
     isInstalled = true;
 
-    watch("_setAttribute", function (change) {
+    _setAttribute = watched(_setAttribute, function (change) {
       return function (handle, name, value) {
         queueAttribute(handle, name, attributeOf(handle, name));
         change(handle, name, value);
       };
     });
 
-    watch("_removeAttribute", function (change) {
+    _removeAttribute = watched(_removeAttribute, function (change) {
       return function (handle, name) {
         if (_hasAttribute(handle, name)) queueAttribute(handle, name, attributeOf(handle, name));
         change(handle, name);
       };
     });
 
-    watch("_setInlineStyle", function (change) {
+    _setInlineStyle = watched(_setInlineStyle, function (change) {
       return function (handle, name, value, isImportant) {
         var old = attributeOf(handle, "style");
         change(handle, name, value, isImportant);
@@ -169,14 +168,14 @@ var __mutations = (function () {
       };
     });
 
-    watch("_setData", function (change) {
+    _setData = watched(_setData, function (change) {
       return function (handle, value) {
         queue(handle, { type: "characterData", oldValue: _getData(handle) });
         change(handle, value);
       };
     });
 
-    watch("_insertNodes", function (change) {
+    _insertNodes = watched(_insertNodes, function (change) {
       return function (parent, handles, reference) {
         var gone = replaced;
         replaced = null;
@@ -185,7 +184,7 @@ var __mutations = (function () {
       };
     });
 
-    watch("_removeChild", function (change) {
+    _removeChild = watched(_removeChild, function (change) {
       return function (parent, child) {
         if (_getParent(child) === parent) {
           if (replaced && replaced.child === child) keepWatching(child, parent);
@@ -196,7 +195,7 @@ var __mutations = (function () {
     });
 
     // DOM §4.2.3 "replace all"
-    watch("_replaceChildren", function (change) {
+    _replaceChildren = watched(_replaceChildren, function (change) {
       return function (parent, handles, reference) {
         if (_checkInsertion(parent, handles, -1) === 0) {
           var isOwnChild = handles.length === 1 && _getParent(handles[0]) === parent;
@@ -207,14 +206,14 @@ var __mutations = (function () {
       };
     });
 
-    watch("_setTextContent", function (change) {
+    _setTextContent = watched(_setTextContent, function (change) {
       return function (handle, text) {
         if (_nodeType(handle) === 1 || _nodeType(handle) === 11) _replaceChildren(handle, text === "" ? [] : [_createText(text)], -1);
         else change(handle, text);
       };
     });
 
-    watch("_innerHTML", function (change) {
+    _innerHTML = watched(_innerHTML, function (change) {
       return function (handle, markup) {
         var old = _childNodes(handle);
         change(handle, markup);
@@ -223,7 +222,7 @@ var __mutations = (function () {
     });
 
     // HTML §3.1.7 "title": the title element can be a new one.
-    watch("_setDocumentTitle", function (change) {
+    _setDocumentTitle = watched(_setDocumentTitle, function (change) {
       return function (text) {
         var old = new Map(_documentElementsByTagName("title").map(function (title) { return [title, _childNodes(title)]; }));
         change(text);

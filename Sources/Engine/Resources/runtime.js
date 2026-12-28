@@ -198,6 +198,8 @@ function DOMStringMap() {
   throw new TypeError("Illegal constructor");
 }
 
+__exposeClass(DOMStringMap);
+
 function __dataAttribute(name) {
   return "data-" + name.replace(/[A-Z]/g, function (letter) {
     return "-" + letter.toLowerCase();
@@ -563,7 +565,8 @@ __location.replace = function (address) {
 });
 
 var window = __globalThis;
-var self = __globalThis;
+__expose("window", window);
+__expose("self", window);
 
 Object.defineProperty(window, "origin", {
   get: function () {
@@ -592,6 +595,8 @@ function __storageText(stored) {
 function Storage() {
   throw new TypeError("Illegal constructor");
 }
+
+__exposeClass(Storage);
 
 var __storageKinds = new WeakMap();
 
@@ -747,6 +752,8 @@ function __dispatchStorage(change, kind) {
     storageArea: __storages[kind],
   }));
 }
+
+__exposeFunctions(requestAnimationFrame);
 
 function requestAnimationFrame(callback) {
   __RAFHandlers.push(callback);

@@ -52,7 +52,7 @@ var __intersectionObservers = (function () {
   function intersect(state, target) {
     var owner = __adoption.ownerOf(target), root = -1;
     if (!owner) return null;
-    if (state.root === __document) root = owner === __globalThis ? -2 : null;
+    if (state.root === __document) root = owner === __scope ? -2 : null;
     else if (state.root) root = __adoption.ownerOf(state.root) === owner ? state.root.handle : null;
     return root === null ? null : owner._intersection(target.handle, root, marginValues(state.rootMargin), marginValues(state.scrollMargin));
   }

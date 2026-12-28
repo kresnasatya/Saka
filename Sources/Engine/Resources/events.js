@@ -5,18 +5,14 @@
 var __eventStates = (function () {
   var own = _windowID();
   var parent = _parentWindow(own);
-  var global = parent === own ? undefined : _windowGlobal(parent);
-  return global ? global.__eventStates : new WeakMap();
+  var page = parent === own ? undefined : _windowScope(parent);
+  return page ? page.__eventStates : new WeakMap();
 })();
 
 function __eventState(event) {
   var state = __eventStates.get(event);
   if (!state) throw new TypeError("Not an Event");
   return state;
-}
-
-function __exposeClass(value) {
-  Object.defineProperty(globalThis, value.name, { value: value, writable: true, configurable: true });
 }
 
 // DOM §2.2

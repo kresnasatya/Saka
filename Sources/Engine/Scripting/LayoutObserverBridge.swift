@@ -11,13 +11,13 @@ final class LayoutObserverBridge {
         self.node = node
     }
 
-    func register(on engine: any ScriptEngine) {
-        engine.define("_watchLayout", {
+    func register(on functions: any ScriptFunctions) {
+        functions.define("_watchLayout", {
             [frame] () -> Void in
             MainActor.assumeIsolated({ frame()?.watchLayout() })
         })
 
-        engine.define("_observedSizes", {
+        functions.define("_observedSizes", {
             [self] (handle: Int) -> [Double] in
             MainActor.assumeIsolated({
                 guard let frame: Frame = frame(), let id: NodeID = node(handle) else { return Array(repeating: 0, count: 7) }
@@ -25,7 +25,7 @@ final class LayoutObserverBridge {
             })
         })
 
-        engine.define("_intersection", {
+        functions.define("_intersection", {
             [self] (handle: Int, root: Int, rootMargin: [Double], scrollMargin: [Double]) -> [Double] in
             MainActor.assumeIsolated({
                 guard let frame: Frame = frame(), let id: NodeID = node(handle) else { return Array(repeating: 0, count: 14) }

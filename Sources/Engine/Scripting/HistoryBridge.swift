@@ -7,28 +7,28 @@ final class HistoryBridge {
         self.frame = frame
     }
 
-    func register(on engine: any ScriptEngine) {
-        engine.define("_updateHistory", {
+    func register(on functions: any ScriptFunctions) {
+        functions.define("_updateHistory", {
             [frame] (address: String, state: String, isPush: Bool) -> Bool in
             MainActor.assumeIsolated({ frame()?.updateHistory(to: address, state: state, isPush: isPush) ?? false })
         })
 
-        engine.define("_historyState", {
+        functions.define("_historyState", {
             [frame] () -> String? in
             MainActor.assumeIsolated({ Self.entry(of: frame())?.state })
         })
 
-        engine.define("_historyLength", {
+        functions.define("_historyLength", {
             [frame] () -> Int in
             MainActor.assumeIsolated({ frame()?.tab?.historyLength ?? 0 })
         })
 
-        engine.define("_scrollRestoration", {
+        functions.define("_scrollRestoration", {
             [frame] () -> String in
             MainActor.assumeIsolated({ (Self.entry(of: frame())?.scrollRestoration ?? .auto).rawValue })
         })
 
-        engine.define("_setScrollRestoration", {
+        functions.define("_setScrollRestoration", {
             [frame] (name: String) -> Void in
             MainActor.assumeIsolated({
                 guard let mode: ScrollRestoration = ScrollRestoration(rawValue: name), let frame: Frame = frame() else { return }
@@ -37,7 +37,7 @@ final class HistoryBridge {
         })
 
         // HTML §7.4.3: a script asks, and the move happens after it.
-        engine.define("_travel", {
+        functions.define("_travel", {
             [frame] (delta: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let frame: Frame = frame(), let tab: BrowserTab = frame.tab else { return }

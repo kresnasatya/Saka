@@ -11,16 +11,16 @@ struct CryptoBridge {
         self.isSecure = isSecure
     }
 
-    func register(on engine: any ScriptEngine) {
-        engine.define("_isSecureContext", { [isSecure] () -> Bool in isSecure() })
+    func register(on functions: any ScriptFunctions) {
+        functions.define("_isSecureContext", { [isSecure] () -> Bool in isSecure() })
 
-        engine.define("_cryptoStart", {
+        functions.define("_cryptoStart", {
             [host] (id: Int, request: String) -> Void in
             Task.detached(priority: .userInitiated, operation: {
                 let result: Data? = CryptoTask(request)?.run()
                 let answer: [String: String] = result.map({ ["data": $0.base64EncodedString()] }) ?? [:]
                 guard let owner: any ScriptRequestHost = host() else { return }
-                owner.performRequestWork({ host()?.finishRequest("__finishCrypto", id, answer) })
+                owner.performRequestWork({ host()?.finishRequest("finishCrypto", id, answer) })
             })
         })
     }

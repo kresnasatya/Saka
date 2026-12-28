@@ -7,7 +7,7 @@ package enum ScriptValue {
     case string(String)
     case numbers([Double])
     case object([String: ScriptValue])
-    case global(any ScriptEngine)
+    case scope(of: any ScriptEngine)
 }
 
 // MARK: - ScriptValueType

@@ -92,6 +92,7 @@ __exposeClass(class History {
 });
 
 var history = Object.create(History.prototype);
+__expose("history", history);
 
 // MARK: - Events
 
@@ -114,6 +115,10 @@ __exposeClass(class HashChangeEvent extends Event {
     this.newURL = init.newURL === undefined ? "" : String(init.newURL);
   }
 });
+
+function __hashChanged(addresses) {
+  __fire(window, new HashChangeEvent("hashchange", addresses));
+}
 
 function __historyMoved() {
   __sessionHistory.restore();

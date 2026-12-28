@@ -3,18 +3,9 @@
 var __adoption = (function () {
   // Only pages of the same origin can hold each other's nodes.
   function ownerOf(node) {
-    if (__nodes.has(node)) return __globalThis;
+    if (__nodes.has(node)) return __scope;
     if (Object(node) !== node || !Object.prototype.hasOwnProperty.call(node, "handle")) return null;
-    var waiting = [_parentWindow(__windows.ownID), _topWindow()], seen = new Set([-1]);
-    while (waiting.length) {
-      var id = waiting.shift();
-      if (seen.has(id)) continue;
-      seen.add(id);
-      var other = id === __windows.ownID ? undefined : _windowGlobal(id);
-      if (other && other.__nodes.has(node)) return other;
-      waiting = waiting.concat(_childWindows(id));
-    }
-    return null;
+    return __otherPage(function (page) { return page.__nodes.has(node); });
   }
 
   function neededOwner(node) {
@@ -37,7 +28,7 @@ var __adoption = (function () {
   // DOM §4.5 "adopt"
   function adopt(node) {
     var source = neededOwner(node);
-    if (source === __globalThis) return node;
+    if (source === __scope) return node;
     source.__nodes.pin(node);
     source.__noteLeaving(null, [node]);
     source.__mutations.willLeavePage(node.handle);
@@ -68,7 +59,7 @@ Document.prototype.adoptNode = function adoptNode(node) {
   if (Object(node) === node && node.nodeType === 9) throw __domException("NotSupportedError", "A document cannot be adopted.");
   var owner = __adoption.neededOwner(node);
   if (__adoption.isShadowRoot(node, owner)) throw __domException("HierarchyRequestError", "A shadow root cannot be moved.");
-  if (owner !== __globalThis) return __ownedBy(this, __adoption.adopt(node));
+  if (owner !== __scope) return __ownedBy(this, __adoption.adopt(node));
   if (node.handle === _documentElement()) throw __domException("NotSupportedError", "Saka cannot remove the root element yet.");
   var parent = _getParent(node.handle);
   if (parent !== -1) __nodes.get(parent).removeChild(node);

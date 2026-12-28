@@ -5,21 +5,26 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct PageEngineTests {
-    private func page() -> any ScriptEngine {
-        return PlatformServices.backend.makePageEngine(watching: nil)
+    private func page() throws -> any ScriptEngine {
+        return try opened(PlatformServices.backend.makePageEngine(watching: nil))
+    }
+
+    private func opened(_ engine: any ScriptEngine) throws -> any ScriptEngine {
+        try engine.openScope(ScriptScope(source: "return { global: this };"))
+        return engine
     }
 
     private func offer(_ engine: any ScriptEngine, to reader: any ScriptEngine) {
-        reader.define("offered", { () -> ScriptGlobal in ScriptGlobal(engine: engine) })
-        reader.setGlobal("placed", .global(engine))
+        reader.define("offered", { () -> ScriptValue in .scope(of: engine) })
+        reader.setGlobal("placed", .scope(of: engine))
     }
 
     // MARK: - Unrelated pages
 
     @Test func anUnrelatedPageNeverGetsTheGlobalOfAnother() throws {
-        let bank: any ScriptEngine = page()
-        let advert: any ScriptEngine = page()
-        let frames: [any ScriptEngine] = [bank, bank.makeRelated(), bank.makeRelated().makeRelated()]
+        let bank: any ScriptEngine = try page()
+        let advert: any ScriptEngine = try page()
+        let frames: [any ScriptEngine] = [bank, try opened(bank.makeRelated()), try opened(bank.makeRelated().makeRelated())]
         for frame: any ScriptEngine in frames {
             try frame.run("var secret = 'secret'")
             offer(frame, to: advert)
@@ -30,8 +35,8 @@ struct PageEngineTests {
     }
 
     @Test func whatAPageChangesStaysInThatPage() throws {
-        let one: any ScriptEngine = page()
-        let other: any ScriptEngine = page()
+        let one: any ScriptEngine = try page()
+        let other: any ScriptEngine = try page()
         try one.run("var mine = 1; Array.prototype.added = 1; Object.prototype.toString = function () { return 'changed'; }; JSON = null;")
         #expect(try other.evaluate("typeof mine + typeof [].added + String({}) + typeof JSON.parse") == "undefinedundefined[object Object]function")
     }
@@ -39,11 +44,11 @@ struct PageEngineTests {
     // MARK: - Related pages
 
     @Test func relatedPagesStillShareObjects() throws {
-        let outer: any ScriptEngine = page()
-        let inner: any ScriptEngine = outer.makeRelated()
+        let outer: any ScriptEngine = try page()
+        let inner: any ScriptEngine = try opened(outer.makeRelated())
         try inner.run("var shared = { n: 7 }")
         offer(inner, to: outer)
-        try outer.run("offered().shared.n += placed.shared.n")
+        try outer.run("offered().global.shared.n += placed.global.shared.n")
         #expect(try inner.evaluate("shared.n") == 14)
     }
 
@@ -51,13 +56,15 @@ struct PageEngineTests {
 
     @Test func aClosedPageLetsGoOfItsFunctionsWhileOthersStayOpen() async throws {
         final class Token {}
-        let open: any ScriptEngine = page()
+        let open: any ScriptEngine = try page()
         weak var released: Token?
         do {
             let token: Token = Token()
             released = token
-            let closed: any ScriptEngine = page()
-            closed.define("hold", { () -> Bool in token === token })
+            let closed: any ScriptEngine = PlatformServices.backend.makePageEngine(watching: nil)
+            let scope: ScriptScope = ScriptScope(source: "return { hold: hold };")
+            scope.define("hold", { () -> Bool in token === token })
+            try closed.openScope(scope)
         }
         for _ in 0..<100 where released != nil {
             try open.run("for (var i = 0, junk = []; i < 100000; i++) junk.push({ i: i }); junk = null;")
