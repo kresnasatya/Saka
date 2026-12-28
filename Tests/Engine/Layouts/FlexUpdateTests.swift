@@ -1,0 +1,101 @@
+import Foundation
+import Testing
+
+@testable import Engine
+@testable import TestSupport
+
+@Suite(.serialized)
+@MainActor
+struct FlexUpdateTests {
+    private func makePage() -> GridPage {
+        let page: GridPage = GridPage(
+            "<p id=\"a\">one</p><p id=\"b\">two two</p><div id=\"c\"><p id=\"in\">three</p></div>loose<input id=\"q\"><div id=\"e\"><p id=\"e1\">x</p><p id=\"e2\">y</p></div><p id=\"f\">last</p>",
+            css: "#e { display: flex; } #b { flex: 1; } #q { width: 40px; } .wide { width: 200px; }",
+            box: "display: flex; gap: 4px;"
+        )
+        page.enableScripts()
+        return page
+    }
+
+    private func expectSettled(_ page: GridPage, sourceLocation: SourceLocation = #_sourceLocation) {
+        expectAllLayoutFieldsClean(page.tree, sourceLocation: sourceLocation)
+        expectIncrementalMatchesFull(page.page, sourceLocation: sourceLocation)
+    }
+
+    @Test(arguments: [
+        "$('grid').append(document.createElement('p'))", "var p = document.createElement('p'); p.textContent = 'new words here'; $('grid').insertBefore(p, $('b'))", "$('b').remove()", "$('grid').append($('a'))", "$('grid').append('loose text')", "$('grid').insertBefore(document.createTextNode('loose'), $('c'))", "$('grid').textContent = 'only text'", "$('grid').textContent = ''",
+        "$('a').textContent = 'one much wider than it was'", "$('in').textContent = 'deep down'", "$('e2').textContent = 'inside the inner row'", "$('in').append(document.createElement('p'))", "$('a').className = 'wide'", "$('b').style.flex = 'none'", "$('a').style.flexGrow = 2", "$('b').style.flexBasis = '90%'", "$('f').style.flexShrink = 0; $('f').style.width = '500px'",
+        "$('c').style.overflow = 'hidden'", "$('c').style.minWidth = 0", "$('a').style.maxWidth = '3px'", "$('q').style.flex = 1", "$('q').style.width = '90px'", "$('q').style.minWidth = '50%'", "$('grid').style.gap = '20px'", "$('grid').style.width = '90px'", "$('grid').style.height = '400px'", "$('grid').style.direction = 'rtl'", "$('grid').style.zoom = 2", "$('d')",
+        "$('grid').style.flexDirection = 'column'", "$('grid').style.flexWrap = 'wrap'", "$('grid').style.display = 'grid'", "$('grid').style.display = 'block'", "$('e').style.display = 'block'", "$('e').style.flexDirection = 'column'", "$('c').style.display = 'none'", "$('c').style.position = 'absolute'", "$('c').style.position = 'fixed'", "$('b').style.fontSize = '30px'",
+    ])
+    func aChangeGivesTheSameAsANewLayout(code: String) {
+        let page: GridPage = makePage()
+        page.run(code)
+        expectSettled(page)
+        let untouched: String = renderSignature(page.page.frame)
+        page.run("document.body.append(document.createElement('p'))")
+        expectSettled(page)
+        page.run("document.body.lastChild.remove()")
+        #expect(renderSignature(page.page.frame) == untouched)
+    }
+
+    @Test(arguments: [
+        ("grid", "display", ["block", "flex", "grid", "none", "flex"]), ("grid", "flex-direction", ["column", "row"]), ("grid", "flex-wrap", ["wrap", "nowrap"]), ("c", "position", ["absolute", "static", "fixed", "static"]), ("c", "display", ["none", "flex", "grid", "block"]), ("q", "flex", ["1", "none", "2 2 10px"]), ("b", "flex", ["none", "1"]),
+        ("grid", "width", ["90px", "700px"]), ("a", "font-size", ["40px", "10px"]), ("e", "flex-direction", ["column", "row"]),
+    ])
+    func aChangeCanBeTakenBack(id: String, property: String, values: [String]) {
+        let page: GridPage = makePage()
+        for value: String in values {
+            page.setStyle(id, property, value)
+            expectSettled(page)
+        }
+    }
+
+    @Test func theWindowGetsNarrowerAndWider() {
+        let page: GridPage = makePage()
+        page.setStyle("grid", "width", "auto")
+        for width: CGFloat in [300, 90, 1000] {
+            page.page.frame.setViewport(width: width, height: 600)
+            page.page.frame.setNeedsViewportResize()
+            page.page.frame.render()
+            expectSettled(page)
+        }
+    }
+
+    @Test func manyRandomChanges() {
+        let page: GridPage = makePage()
+        var seed: UInt64 = 5
+        func random(_ count: Int) -> Int {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Int((seed >> 33) % UInt64(count))
+        }
+        let ids: [String] = ["a", "b", "c", "e", "f", "in", "q", "e1", "e2", "grid"]
+        let changes: [(String, [String])] = [
+            ("width", ["auto", "40px", "150px", "50%"]), ("height", ["auto", "10px", "70px"]), ("display", ["block", "flex", "flex", "grid", "none"]), ("flex", ["1", "none", "0 1 auto", "2 3 30px"]), ("flex-flow", ["row", "row", "column", "wrap"]), ("min-width", ["auto", "0", "60px"]), ("max-width", ["none", "50px"]),
+            ("gap", ["0", "7px"]), ("padding-left", ["0", "9px"]), ("margin", ["0", "9px"]), ("font-size", ["10px", "25px"]), ("overflow", ["visible", "hidden"]), ("float", ["none", "left"]),
+        ]
+        for _ in 0..<150 {
+            let change: (String, [String]) = changes[random(changes.count)]
+            page.setStyle(ids[random(ids.count)], change.0, change.1[random(change.1.count)])
+            expectSettled(page)
+        }
+    }
+
+    @Test(arguments: ["flex", "grid"])
+    func aChangeWhileTheBoxWasABlockIsMeasured(display: String) {
+        let page: GridPage = makePage()
+        page.setStyle("grid", "display", display)
+        page.setStyle("b", "white-space", "nowrap")
+        page.setStyle("grid", "display", "block")
+        page.setStyle("b", "white-space", "normal")
+        page.setStyle("grid", "width", "60px")
+        page.setStyle("grid", "display", display)
+        expectSettled(page)
+    }
+
+    @Test func aStillRowIsNotMeasuredAgain() {
+        let page: GridPage = makePage()
+        page.run("$('f').textContent = 'other'")
+        #expect(profiler.snapshot()["layout.flex.measured"]?.count == 1)
+    }
+}

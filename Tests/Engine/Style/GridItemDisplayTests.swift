@@ -26,7 +26,13 @@ struct GridItemDisplayTests {
         #expect(try display(makePage(item)) == expected)
     }
 
-    @Test(arguments: ["block", "flex", "inline"])
+    // CSS Flexbox 1 §4: so is an item of a flex box. A column or a box that wraps is still laid out as a block.
+    @Test(arguments: [("flex", LayoutStyle.Display.block), ("flex; flex-direction: column", .inline), ("flex; flex-wrap: wrap", .inline)])
+    func itemsOfARowBecomeBlocks(container: String, expected: LayoutStyle.Display) throws {
+        #expect(try display(makePage("", container: container)) == expected)
+    }
+
+    @Test(arguments: ["block", "inline"])
     func childrenOfOtherBoxesStayInline(container: String) throws {
         #expect(try display(makePage("", container: container)) == .inline)
     }
@@ -40,7 +46,7 @@ struct GridItemDisplayTests {
     @Test func itemsFollowTheirContainer() throws {
         let page: LayoutTestPage = makePage("")
         let box: ElementRef = try #require(page.firstElement(id: "box"))
-        for (value, expected) in [("block", LayoutStyle.Display.inline), ("grid", .block), ("none", .inline), ("grid", .block)] {
+        for (value, expected) in [("block", LayoutStyle.Display.inline), ("grid", .block), ("none", .inline), ("flex", .block), ("block", .inline), ("grid", .block)] {
             setInlineStyle(box, property: "display", value: value)
             page.frame.setNeedsStyle(box.ref)
             page.frame.render()

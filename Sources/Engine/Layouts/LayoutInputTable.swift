@@ -3,6 +3,7 @@ import Foundation
 enum LayoutInputTable {
     static let structuralStyleProperties: Set<StyleProperty> = [
         .display, .position, .float, .clear, .direction, .whiteSpace, .aspectRatio, .minWidth, .minHeight, .maxWidth, .maxHeight,
+        .flexDirection, .flexWrap,
     ]
 
     static func inputs(
@@ -300,7 +301,7 @@ enum LayoutInputTable {
         case .input:
             return inputSizeKeys(id, dom)
         case .button:
-            return [.layout(id, .font), .layout(id, .zoom)] + boxEdgeKeys(dom)
+            return inputSizeKeys(id, dom)
         case .iframe:
             return [.layout(id, .zoom), .style(dom, .aspectRatio)] + sizedByAttributeKeys(dom)
         case .canvas:

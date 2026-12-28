@@ -53,6 +53,11 @@ struct ReplacedSizing {
         return Size(width: width, height: specifiedHeight ?? heightLimits.clamp(fromWidth ?? own.height))
     }
 
+    // CSS 2.1 §10.3.9 and §10.4
+    func usedWidth(insteadOf own: CGFloat) -> CGFloat {
+        return widthLimits.clamp(content(width: style.width) ?? own)
+    }
+
     private var style: BoxStyle.Size { metrics.style.box.size }
 
     private var naturalWidth: CGFloat {
@@ -74,11 +79,19 @@ struct ReplacedSizing {
 
     private var across: SizeSpace { SizeSpace(available: containing.width, zoom: zoom, edges: edges.horizontal) }
     private var down: SizeSpace { SizeSpace(available: containing.height, zoom: zoom, edges: edges.vertical) }
-    private var widthLimits: SizeLimits { style.widthLimits(in: across) }
+    private var widthLimits: SizeLimits {
+        if case .fixed = containing.rule { return .none }
+        return style.widthLimits(in: across)
+    }
+
     private var heightLimits: SizeLimits { style.heightLimits(in: down) }
 
     private func content(width: Length?) -> CGFloat? {
-        return style.content(width, in: across)
+        switch containing.rule {
+        case .written: return style.content(width, in: across)
+        case .natural: return nil
+        case .fixed(let outer): return max(0, outer - edges.horizontal)
+        }
     }
 
     private func content(height: Length?) -> CGFloat? {

@@ -59,6 +59,9 @@ extension LayoutTree {
         if inputs.isGridContainer(box.node.id) {
             return gridWidths(of: box.node, box.contents, measured: box.measured, zoom: box.zoom)
         }
+        if inputs.isFlexContainer(box.node.id) {
+            return flexWidths(of: box.node, box.contents, measured: box.measured, zoom: box.zoom)
+        }
         return box.measured.reduce(.zero, { $0.stacked(with: $1) })
     }
 

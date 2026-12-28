@@ -92,7 +92,7 @@ private func restyle(
     let direct: Bool = cascade.scope.map({ $0.matches(node) }) ?? true
     let applies: Bool = force || direct || node.style.isDirty
     let oldRevision: UInt64 = node.style.revision
-    let wasGrid: Bool = node.style.computed.layout.display == .grid
+    let placedChildren: Bool = node.style.computed.layout.placesOwnChildren
     var inheritsChange: Bool = false
     let oldCustom: CustomProperties = node.style.customProperties
     let oldRootFontSize: CGFloat? = node.flatParent == nil ? node.style.computed.text.font.size : nil
@@ -137,7 +137,7 @@ private func restyle(
         }
         inheritsChange = inheritsChange || oldCustom != node.style.customProperties
     }
-    if wasGrid != (node.style.computed.layout.display == .grid) {
+    if placedChildren != node.style.computed.layout.placesOwnChildren {
         for child in node.flatChildren { child.style.markAll() }
     }
     // CSS Cascading 4 §7.3.2: an explicit inherit follows every change of the parent.
@@ -225,12 +225,12 @@ private func applyNodeStyle(
             }
         }
 
-        // CSS Grid 1 §6.1: the items of a grid are blockified. A line break is not an item.
-        if let tag: String = node.element?.tag, tag != "br", node.flatParent?.style.computed.layout.display == .grid {
+        // CSS Grid 1 §6.1 and CSS Flexbox 1 §4: items are blockified. A line break is not an item.
+        if let tag: String = node.element?.tag, tag != "br", node.flatParent?.style.computed.layout.placesOwnChildren == true {
             if LayoutStyle.Position(css: newStyle["position"]) != .absolute {
                 newStyle["display"] = LayoutStyle.Display.blockified(newStyle["display"])
             }
-            // CSS Grid 1 §5.1: float and clear have no effect on a grid item.
+            // CSS Grid 1 §5.1 and CSS Flexbox 1 §3: float and clear have no effect on an item.
             newStyle["float"] = nil
             newStyle["clear"] = nil
         }

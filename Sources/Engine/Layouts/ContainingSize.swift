@@ -6,4 +6,11 @@ import Foundation
 struct ContainingSize {
     let width: CGFloat
     let height: CGFloat?
+    var rule: WidthRule = .written
+
+    enum WidthRule {
+        case written
+        case natural
+        case fixed(CGFloat)
+    }
 }

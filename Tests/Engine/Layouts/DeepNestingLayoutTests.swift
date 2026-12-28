@@ -10,9 +10,11 @@ struct DeepNestingLayoutTests {
         await #expect(processExitsWith: .success) {
             try await Self.layOutInBackground(.blocks, depth: 5)
             try await Self.layOutInBackground(.grids, depth: 5)
+            try await Self.layOutInBackground(.rows, depth: 5)
             try await Self.layOutInBackground(.floats, depth: 5)
             try await Self.measureInBackground(.blocks, depth: 5)
             try await Self.measureInBackground(.grids, depth: 5)
+            try await Self.measureInBackground(.rows, depth: 5)
         }
     }
 
@@ -49,6 +51,18 @@ struct DeepNestingLayoutTests {
     @Test func backgroundLayoutFinishesThreeHundredNestedGrids() async {
         await #expect(processExitsWith: .success) {
             try await Self.layOutInBackground(.grids, depth: 300)
+        }
+    }
+
+    @Test func backgroundLayoutFinishesThreeHundredNestedFlexBoxes() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.layOutInBackground(.rows, depth: 300)
+        }
+    }
+
+    @Test func intrinsicWidthsFinishAHundredNestedFlexBoxes() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.measureInBackground(.rows, depth: 100)
         }
     }
 
@@ -150,6 +164,7 @@ struct DeepNestingLayoutTests {
     private enum Nesting: String {
         case blocks = "<div>"
         case grids = "<div class=\"grid\">"
+        case rows = "<div class=\"row\">"
         case floats = "text <div class=\"float\">"
     }
 
@@ -159,7 +174,7 @@ struct DeepNestingLayoutTests {
         let closing: String = String(repeating: "</div>", count: depth)
         let page: LayoutTestPage = LayoutTestPage(
             html: "<html><body>\(opening)<div id=\"innermost\">text</div>\(closing)</body></html>",
-            rules: "html, body, div { display: block; } .grid { display: grid; } .float { float: left; }"
+            rules: "html, body, div { display: block; } .grid { display: grid; } .row { display: flex; } .float { float: left; }"
         )
         var ancestors: Int = 0
         var current: LayoutID? = page.tree.parentID(of: try innermostBox(page))

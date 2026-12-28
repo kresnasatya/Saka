@@ -143,8 +143,9 @@ extension LayoutTree {
         guard contentDirty else { return }
 
         let pieces: [ButtonLabelPiece] = buttonLabelPieces(domView(id), zoom: zoom(id))
-        let available: CGFloat = embedContainingSize(id).width - embedEdges(id).horizontal
-        setField(.width, ButtonLabelPiece.shrinkToFit(pieces, available: available), for: id)
+        guard let element: LayoutElementView = domView(id).element else { return }
+        let sizing: ReplacedSizing = ReplacedSizing(metrics: EmbedMetrics(element), containing: embedContainingSize(id), zoom: zoom(id), edges: embedEdges(id))
+        setField(.width, buttonWidth(sizing, pieces), for: id)
 
         setChildrenField([], of: id)
         newButtonLine(id)
@@ -161,6 +162,10 @@ extension LayoutTree {
         let edges: EdgeInsets = embedEdges(id)
         setField(.ascent, font(id).ascent + edges.top, for: id)
         setField(.descent, font(id).descent + edges.bottom, for: id)
+    }
+
+    private func buttonWidth(_ sizing: ReplacedSizing, _ pieces: [ButtonLabelPiece]) -> CGFloat {
+        return sizing.usedWidth(insteadOf: ButtonLabelPiece.shrinkToFit(pieces, available: sizing.containing.width - sizing.edges.horizontal))
     }
 
     mutating private func newButtonLine(_ id: LayoutID) {
@@ -393,7 +398,14 @@ extension LayoutTree {
 
     func containingSize(inside block: LayoutID) -> ContainingSize {
         // CSS Grid 1 §6.2: an item is sized within the containing block that its area makes.
-        if holdsReplacedElement(block), let cell: ItemCell = itemCell(block) { return ContainingSize(width: cell.areaWidth, height: nil) }
+        if holdsReplacedElement(block), let cell: ItemCell = itemCell(block) {
+            switch cell.room {
+            case .area(let width): return ContainingSize(width: width, height: nil)
+            case .flexed(let width):
+                let margin: CGFloat = inputs.style(domID(of: block)).box.spacing.margin.scaled(by: zoom(block)).horizontal
+                return ContainingSize(width: width, height: nil, rule: .fixed(cell.width - margin))
+            }
+        }
         guard holdsReplacedElement(block), isOutOfFlow(block) else {
             return ContainingSize(width: width(embedContainer(in: block)), height: nil)
         }
@@ -433,10 +445,8 @@ extension LayoutTree {
         case "input":
             return inputUsedSize(node, containing: available, zoom: ownZoom, edges: edges).width + edges.horizontal
         case "button":
-            content = ButtonLabelPiece.shrinkToFit(
-                buttonLabelPieces(node.ref, zoom: ownZoom),
-                available: available.width - edges.horizontal
-            )
+            let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containing: available, zoom: ownZoom, edges: edges)
+            return buttonWidth(sizing, buttonLabelPieces(node.ref, zoom: ownZoom)) + edges.horizontal
         case "iframe":
             let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containing: available, zoom: ownZoom, edges: edges)
             return iframeUsedSize(sizing).width + edges.horizontal

@@ -46,6 +46,15 @@ extension LayoutTree {
         return contents
     }
 
+    // CSS Grid 1 §9.2 and CSS Flexbox 1 §4.1: a box out of the flow is not an item and starts at the
+    // content edge of the container. Saka lays a fixed box out there.
+    mutating func leavesFlow(_ box: LayoutID) -> Bool {
+        setItemCell(nil, for: box)
+        guard isOutOfFlow(box) else { return true }
+        noteAbsoluteBox(box)
+        return false
+    }
+
     // MARK: - Cells
 
     func itemCell(_ id: LayoutID) -> ItemCell? {
@@ -54,13 +63,14 @@ extension LayoutTree {
 
     mutating func setItemCell(_ cell: ItemCell?, for id: LayoutID) {
         let old: ItemCell? = itemCell(id)
+        if cell == nil { self[block: id].sizing.widths = nil }
         guard old != cell else { return }
         self[block: id].sizing.cell = cell
         if old == nil, isUsed(.height, at: id) { reindexDependencies(id) }
         if old?.origin.x != cell?.origin.x { markField(.x, at: id) }
         if old?.origin.y != cell?.origin.y { markField(.y, at: id) }
         if old?.width != cell?.width { markField(.width, at: id) }
-        if old?.areaWidth != cell?.areaWidth, !embedsInside(id).isEmpty {
+        if old?.room != cell?.room, !embedsInside(id).isEmpty {
             markField(.inlineContent, at: id)
             for embed: LayoutID in embedsInside(id) { markField(.width, at: embed) }
         }
@@ -99,15 +109,34 @@ extension LayoutTree {
     mutating func itemWidths(_ item: LayoutID, in id: LayoutID) -> IntrinsicWidths {
         let zoom: CGFloat = zoom(id)
         let available: CGFloat = width(id)
-        if let known: MeasuredWidths = self[block: item].sizing.widths, known.zoom == zoom, known.available == available, !blockLayoutNeeded(item) {
-            return known.widths
-        }
+        if let known: MeasuredWidths = knownWidths(of: item, .outer, zoom: zoom, available: available) { return known.widths }
         profiler.count("layout.grid.measured")
         let widths: IntrinsicWidths = hasExtraNodes(item)
             ? runWidths(blockExtraNodes(item), zoom: zoom, available: available)
             : blockWidths(domView(item), zoom: zoom, available: available)
-        self[block: item].sizing.widths = MeasuredWidths(zoom: zoom, available: available, widths: widths)
+        self[block: item].sizing.widths = MeasuredWidths(kind: .outer, zoom: zoom, available: available, widths: widths)
         return widths
+    }
+
+    func knownWidths(of item: LayoutID, _ kind: MeasuredWidths.Kind, zoom: CGFloat, available: CGFloat) -> MeasuredWidths? {
+        guard let known: MeasuredWidths = self[block: item].sizing.widths, known.kind == kind, known.zoom == zoom, known.available == available else { return nil }
+        return known
+    }
+
+    mutating func forgetChangedWidths(of items: [LayoutID]) {
+        for item: LayoutID in items {
+            guard let kind: MeasuredWidths.Kind = self[block: item].sizing.widths?.kind, changedWidths(of: item, kind) else { continue }
+            self[block: item].sizing.widths = nil
+        }
+    }
+
+    private func changedWidths(of item: LayoutID, _ kind: MeasuredWidths.Kind) -> Bool {
+        switch kind {
+        case .outer: return blockLayoutNeeded(item)
+        case .content:
+            return hasDirtyDescendants(at: item) || isDirty(.inlineContent, at: item) || isDirty(.children, at: item) || isDirty(.height, at: item)
+                || !self[block: item].changes.childChanges.isEmpty
+        }
     }
 
     func itemHeight(_ id: LayoutID) -> CGFloat {

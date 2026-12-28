@@ -69,6 +69,9 @@ extension LayoutTree {
             .style(domID(of: id), .direction),
         ]
         if extraNodes.isEmpty {
+            if domView(id).style.computed.layout.display == .flex {
+                inputs += [.style(domID(of: id), .flexDirection), .style(domID(of: id), .flexWrap)]
+            }
             addStructureInputs(domID(of: id), into: &inputs)
         }
         var leaves: [LayoutDOMView] = []
@@ -255,14 +258,18 @@ extension LayoutTree {
             inputs += Self.absoluteHeightProperties.map({ .style(domID(of: id), $0) })
             inputs += containingBoxKeys(of: id, along: [.height])
         }
-        let isGrid: Bool = isGridContainer(id)
-        if isGrid {
+        let itemProperties: [StyleProperty]
+        if isGridContainer(id) {
             inputs += Self.gridContainerProperties.map({ .style(domID(of: id), $0) })
+            itemProperties = Self.gridItemProperties
+        } else if isFlexContainer(id) {
+            inputs += Self.flexContainerProperties.map({ .style(domID(of: id), $0) })
+            itemProperties = Self.flexItemProperties
+        } else {
+            itemProperties = []
         }
         for child in childrenIDs(of: id) {
-            if isGrid {
-                inputs += Self.gridItemProperties.map({ .style(domID(of: child), $0) })
-            }
+            inputs += itemProperties.map({ .style(domID(of: child), $0) })
             inputs.append(.style(domID(of: child), .position))
             if isOutOfFlow(child) { continue }
             inputs.append(.layout(child, .height))
@@ -385,8 +392,19 @@ extension LayoutTree {
             leaveLines(in: &open)
         }
         guard !open.blocks.isEmpty else { return nil }
-        guard open.lastIsGrid else { return nextFlowChild(&open.blocks[open.blocks.count - 1]) }
-        return nextGridItem(&open.grids[open.grids.count - 1])
+        guard open.lastIsContainer else { return nextFlowChild(&open.blocks[open.blocks.count - 1]) }
+        return nextItem(&open.containers[open.containers.count - 1])
+    }
+
+    mutating private func nextItem(_ container: inout OpenContainer) -> LayoutID? {
+        switch container {
+        case .grid(var grid):
+            defer { container = .grid(grid) }
+            return nextGridItem(&grid)
+        case .flex(var flex):
+            defer { container = .flex(flex) }
+            return nextFlexItem(&flex)
+        }
     }
 
     // CSS 2.1 §10.6.4: the height of the containing block comes first, so Saka lays an absolutely
@@ -400,20 +418,33 @@ extension LayoutTree {
     }
 
     mutating private func leaveLastBlock(in open: inout OpenBlocks) {
-        let gridHeight: CGFloat? = open.lastIsGrid ? open.grids.removeLast().contentHeight : nil
+        let itemsHeight: CGFloat? = open.lastIsContainer ? contentHeight(of: open.containers.removeLast()) : nil
         let block: OpenBlock = open.blocks.removeLast()
-        leaveBlock(block, gridHeight: gridHeight)
+        leaveBlock(block, itemsHeight: itemsHeight)
         openAbsoluteBoxes(in: block.id, &open)
     }
 
+    private func contentHeight(of container: OpenContainer) -> CGFloat? {
+        switch container {
+        case .grid(let grid): return grid.contentHeight
+        case .flex(let flex): return flexContentHeight(flex.id)
+        }
+    }
+
+    private func openContainer(_ id: LayoutID) -> OpenContainer? {
+        guard placesOwnChildren(id) else { return nil }
+        let outOfFlow: [LayoutID] = childrenIDs(of: id).filter({ !isItem($0) })
+        return isFlexContainer(id) ? .flex(OpenFlex(id: id, outOfFlow: outOfFlow)) : .grid(OpenGrid(id: id, outOfFlow: outOfFlow))
+    }
+
     private func pushBlock(_ id: LayoutID, in open: inout OpenBlocks) {
-        let isGrid: Bool = isGridContainer(id)
+        let container: OpenContainer? = openContainer(id)
         open.blocks.append(OpenBlock(
             id: id,
-            children: isGrid ? [] : childrenIDs(of: id),
+            children: container == nil ? childrenIDs(of: id) : [],
             childrenSpan: profiler.begin("layout.visit.children")
         ))
-        if isGrid { open.grids.append(openGrid(id)) }
+        if let container: OpenContainer { open.containers.append(container) }
     }
 
     mutating private func enterBlock(_ id: LayoutID, in open: inout OpenBlocks) {
@@ -439,11 +470,11 @@ extension LayoutTree {
         pushBlock(id, in: &open)
     }
 
-    mutating private func leaveBlock(_ block: OpenBlock, gridHeight: CGFloat?) {
+    mutating private func leaveBlock(_ block: OpenBlock, itemsHeight: CGFloat?) {
         let id: LayoutID = block.id
         profiler.end(block.childrenSpan)
         setHeightInputs(id)
-        finishBlock(id, contentHeight: gridHeight ?? measuredFlowHeight(id))
+        finishBlock(id, contentHeight: itemsHeight ?? measuredFlowHeight(id))
         setDirtyDescendants(false, at: id)
     }
 

@@ -10,10 +10,6 @@ extension LayoutTree {
         return isBlock(id) && !hasExtraNodes(id) && inputs.isGridContainer(domID(of: id))
     }
 
-    func openGrid(_ id: LayoutID) -> OpenGrid {
-        return OpenGrid(id: id, outOfFlow: childrenIDs(of: id).filter({ !isItem($0) }))
-    }
-
     // CSS Grid 1 §11.1: the columns first, then the rows from the heights the items get in them.
     mutating func nextGridItem(_ grid: inout OpenGrid) -> LayoutID? {
         if case .outOfFlow(let boxes) = grid.step {
@@ -41,6 +37,7 @@ extension LayoutTree {
 
     private mutating func placeColumns(of id: LayoutID) -> GridPass {
         let items: [LayoutID] = childrenIDs(of: id).filter({ isItem($0) })
+        forgetChangedWidths(of: items)
         let style: ItemsStyle = domView(id).style.computed.layout.items
         let template: GridTemplate = GridTemplate(style, space: .definite(width(id)), zoom: zoom(id))
         let placement: GridPlacement = GridPlacement(items.map({ gridPlace(of: $0) }), explicitColumns: template.columns.count)
@@ -55,12 +52,9 @@ extension LayoutTree {
 
     // MARK: - Items
 
-    // CSS Grid 1 §9.2: a box out of the flow is not an item and starts at the content edge of the grid.
     private mutating func nextOutOfFlowBox(_ grid: inout OpenGrid, _ boxes: [LayoutID]) -> LayoutID? {
         while let index: Int = grid.popIndex(below: boxes.count) {
-            setItemCell(nil, for: boxes[index])
-            guard isOutOfFlow(boxes[index]) else { return boxes[index] }
-            noteAbsoluteBox(boxes[index])
+            if leavesFlow(boxes[index]) { return boxes[index] }
         }
         return nil
     }
@@ -107,11 +101,11 @@ extension LayoutTree {
         let isRightToLeft: Bool = domView(id).style.computed.text.direction == .rtl
         for (item, area): (LayoutID, GridArea) in zip(items, areas) {
             let areaWidth: CGFloat = columns.length(of: area.columns)
-            var cell: ItemCell = itemCell(item) ?? ItemCell(origin: Point(x: 0, y: 0), width: 0, areaWidth: 0, stretchedHeight: nil)
+            var cell: ItemCell = itemCell(item) ?? ItemCell(origin: Point(x: 0, y: 0), width: 0, room: .area(0), stretchedHeight: nil)
             let alignment: ItemAlignment = itemAlignment(item).justifySelf ?? domView(id).style.computed.layout.items.alignment.justifyItems
             let margins: AutoMarginPair = autoMargins(of: item).horizontal
             cell.width = usedItemWidth(item, areaWidth: areaWidth, fills: alignment.fills && margins == .none, in: id)
-            cell.areaWidth = areaWidth
+            cell.room = .area(areaWidth)
             let free: CGFloat = areaWidth - cell.width
             let offset: CGFloat = margins == .none ? alignment.offset(in: free, isRightToLeft: isRightToLeft) : margins.share(of: max(0, free), fromEnd: isRightToLeft)
             let start: CGFloat = columns.start(of: area.columns) + offset
@@ -252,11 +246,5 @@ private extension TrackSize {
     var needsContent: Bool {
         guard case .length = minimum, case .length = maximum else { return true }
         return false
-    }
-}
-
-private extension LayoutStyle.Overflow {
-    var scrolls: Bool {
-        return self == .hidden || self == .scroll || self == .auto
     }
 }

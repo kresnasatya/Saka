@@ -47,6 +47,32 @@ struct ButtonLayoutTests {
         #expect(boxWidth(page, button) == font.measure("Go") + 16)
     }
 
+    // CSS 2.1 §10.3.9 and §10.4
+    @Test(arguments: [
+        ("width: 200px", 216), ("width: 200px; box-sizing: border-box", 200), ("width: 50%", 316), ("min-width: 100px", 116), ("width: 200px; max-width: 80px", 96), ("width: 100px; zoom: 2", 216), ("display: block; width: 200px", 216), ("float: left; width: 200px", 216), ("position: absolute; width: 200px", 216),
+    ] as [(String, CGFloat)])
+    func aWrittenWidthCounts(css: String, width: CGFloat) throws {
+        let page: LayoutTestPage = page(#"<p><button style="\#(css)">Go</button> after</p>"#)
+        let button: LayoutID = try button(page)
+        #expect(boxWidth(page, button) == width)
+        let word: LayoutID = try word(page, "Go", in: button)
+        #expect(abs(page.tree.x(word) - page.tree.x(button) - max(0, (page.tree.width(button) - page.tree.font(word).measure("Go")) / 2)) < 0.01)
+        expectAllLayoutFieldsClean(page.tree)
+        expectIncrementalMatchesFull(page)
+    }
+
+    @Test func aWrittenWidthCanChange() throws {
+        let page: LayoutTestPage = page(#"<p><button>Go now</button> after</p>"#)
+        let element: ElementRef = try #require(page.firstElement(tag: "button"))
+        for (property, value): (String, String) in [("width", "200px"), ("width", "10%"), ("min-width", "90px"), ("max-width", "5px"), ("min-width", "auto"), ("width", "auto"), ("max-width", "none")] {
+            setInlineStyle(element, property: property, value: value)
+            page.frame.setNeedsStyle(element.ref)
+            page.frame.render()
+            expectAllLayoutFieldsClean(page.tree)
+            expectIncrementalMatchesFull(page)
+        }
+    }
+
     @Test func labelWithSeveralWordsStaysOnOneLine() throws {
         let page: LayoutTestPage = page(#"<p><button>Save all changes</button></p>"#)
         let button: LayoutID = try button(page)

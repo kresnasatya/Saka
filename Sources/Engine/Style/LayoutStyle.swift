@@ -18,6 +18,14 @@ struct LayoutStyle: Hashable {
         set { arrangement.items = newValue }
     }
 
+    var isFlexRow: Bool {
+        return display == .flex && items.flex.flow == FlexStyle.initial.flow
+    }
+
+    var placesOwnChildren: Bool {
+        return display == .grid || isFlexRow
+    }
+
     static let initial: LayoutStyle = LayoutStyle(
         arrangement: Arrangement(display: .inline, items: .initial),
         position: Positioning(kind: .staticFlow, insets: .auto, wasInline: false, floating: .none),
@@ -199,6 +207,11 @@ extension LayoutStyle {
         case scroll
         case auto
         case other(String)
+
+        // CSS Overflow 3 §2.3: these values make a scroll container.
+        var scrolls: Bool {
+            return self == .hidden || self == .scroll || self == .auto
+        }
 
         init(css: String?) {
             switch css {

@@ -4,7 +4,7 @@ import Foundation
 
 struct OpenBlocks {
     var blocks: [OpenBlock] = []
-    var grids: [OpenGrid] = []
+    var containers: [OpenContainer] = []
     var lines: [OpenLines] = []
     var absolutes: [OpenAbsolutes] = []
 
@@ -24,8 +24,8 @@ struct OpenBlocks {
         return !lines.isEmpty && lines[lines.count - 1].depth == blocks.count
     }
 
-    var lastIsGrid: Bool {
-        return !grids.isEmpty && grids[grids.count - 1].id == blocks[blocks.count - 1].id
+    var lastIsContainer: Bool {
+        return !containers.isEmpty && containers[containers.count - 1].id == blocks[blocks.count - 1].id
     }
 }
 
