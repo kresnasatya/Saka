@@ -104,7 +104,6 @@ struct ResponseCacheTests {
         try await check(address, server)
     }
 
-    // The system stores its answers a moment later.
     private func load(_ address: WebURL, isImage: Bool = false, by initiator: RequestInitiator) async throws {
         if isImage {
             _ = try await address.requestRawBytes(by: initiator)

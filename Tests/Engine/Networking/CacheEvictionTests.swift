@@ -7,7 +7,6 @@ import Testing
     private static let now: Date = Date(timeIntervalSince1970: 1_000)
     private static let later: Date = now + 600
 
-    // Every answer takes 100 bytes, so 8 fit, and 6 are left after making room.
     private let cache: ResponseCache = ResponseCache(budget: CacheBudget(maximum: 800))
 
     private func key(_ name: String) throws -> CacheKey {

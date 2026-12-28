@@ -6,12 +6,13 @@ import Testing
 @Suite struct DiskCacheTests {
     private static let now: Date = Date(timeIntervalSince1970: 1_000)
     private static let later: Date = now + 600
+    private static let budget: CacheBudget = CacheBudget(maximum: 1_000_000)
 
     private func open(_ check: (DiskCache, URL) async throws -> Void) async throws {
         let parent: URL = FileManager.default.temporaryDirectory.appendingPathComponent("disk-cache-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: parent) }
         let folder: URL = parent.appendingPathComponent("Responses")
-        try await check(DiskCache(folder: folder), folder)
+        try await check(DiskCache(folder: folder, budget: Self.budget), folder)
     }
 
     private func key(_ name: String, by initiator: RequestInitiator = .user) throws -> CacheKey {
@@ -37,7 +38,7 @@ import Testing
             #expect(try await text("a", in: cache) == nil)
             await cache.update(try key("a"), with: answer("one"), until: Self.later, now: Self.now)
 
-            let restarted: DiskCache = DiskCache(folder: folder)
+            let restarted: DiskCache = DiskCache(folder: folder, budget: Self.budget)
             #expect(try await text("a", in: restarted) == "one")
             #expect(try await text("b", in: restarted) == nil)
             #expect(await restarted.get(try key("a"), now: Self.now)?.lifetime.end == Self.later)
