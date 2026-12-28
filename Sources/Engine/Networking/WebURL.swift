@@ -192,18 +192,29 @@ public class WebURL: @unchecked Sendable {
             return (cached, nil, [self])
         }
 
+        guard let key: CacheKey else { return try await download(content, referrer: referrer, timer: timer) }
+        let ticket: RequestOrder.Ticket = await ResponseCache.shared.begin(key)
+        do {
+            let downloaded: Exchanged = try await download(content, referrer: referrer, timer: timer)
+            let now: Date = Date()
+            let isKept: Bool = downloaded.redirectedTo == nil && downloaded.answer.status == 200
+            let end: Date? = isKept ? CacheLifetime.end(for: downloaded.answer.headers, now: now) : nil
+            await ResponseCache.shared.finish(ticket, with: downloaded.answer, until: end, now: now)
+            return downloaded
+        } catch {
+            await ResponseCache.shared.cancel(ticket)
+            throw error
+        }
+    }
+
+    private func download(_ content: RequestContent, referrer: WebURL?, timer: ResourceTimer?) async throws -> Exchanged {
         let request: HTTPRequest = try await makeHTTPRequest(content, referrer: referrer)
         let response: HTTPResponse = try await HTTPExchange.send(request, for: content)
         timer?.arrived(response)
         let answer: CacheResponse = CacheResponse(status: response.status, headers: response.headers.lowercased, body: response.body)
-        let isDirect: Bool = response.url == request.url
-        if let key: CacheKey {
-            let now: Date = Date()
-            let end: Date? = isDirect && answer.status == 200 ? CacheLifetime.end(for: answer.headers, now: now) : nil
-            await ResponseCache.shared.update(key, with: answer, until: end, now: now)
-        }
         let visited: [URL] = (response.timing?.redirects ?? []).map(\.url) + [response.url]
-        return (answer, isDirect ? nil : response.url.absoluteString, [self] + visited.map({ WebURL($0.absoluteString) }))
+        let redirectedTo: String? = response.url == request.url ? nil : response.url.absoluteString
+        return (answer, redirectedTo, [self] + visited.map({ WebURL($0.absoluteString) }))
     }
 
     /// Fetch §2.2.6 (location URL) step 4: a redirect target without a fragment

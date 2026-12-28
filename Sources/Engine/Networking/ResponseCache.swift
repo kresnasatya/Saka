@@ -1,85 +1,72 @@
 import Foundation
 
-// MARK: - CacheResponse
-
-struct CacheResponse {
-    let status: Int
-    let headers: [String: String]
-    let body: Data
-
-    var size: Int {
-        return headers.reduce(body.count, { $0 + $1.key.utf8.count + $1.value.utf8.count })
-    }
-}
-
-// MARK: - CacheEntry
-
-private struct CacheEntry {
-    let response: CacheResponse
-    let end: Date
-    let size: Int
-    var lastUse: Int
-}
-
 // MARK: - ResponseCache
 
 actor ResponseCache {
-    static let shared: ResponseCache = ResponseCache(budget: .memory)
+    static let shared: ResponseCache = ResponseCache(memory: MemoryCache(budget: .memory))
 
-    private(set) var size: Int = 0
-    private var storage: [CacheKey: CacheEntry] = [:]
-    private var budget: CacheBudget
-    private var useCount: Int = 0
+    private typealias Write = (number: Int, task: Task<Void, Never>)
 
-    init(budget: CacheBudget) {
-        self.budget = budget
+    private var memory: MemoryCache
+    private var disk: DiskCache?
+    private var order: RequestOrder = RequestOrder()
+    private var writes: [CacheKey: Write] = [:]
+
+    init(memory: MemoryCache) {
+        self.memory = memory
     }
 
-    func get(_ key: CacheKey, now: Date = Date()) -> CacheResponse? {
-        guard let entry: CacheEntry = storage[key] else { return nil }
-        guard entry.end > now else {
-            remove(key)
-            return nil
-        }
-        useCount += 1
-        storage[key]?.lastUse = useCount
-        return entry.response
+    func use(_ disk: DiskCache) {
+        self.disk = disk
     }
 
-    // RFC 9111 §4: the newest answer replaces the old one, also when it has no lifetime and cannot be kept.
-    func update(_ key: CacheKey, with response: CacheResponse, until end: Date?, now: Date = Date()) {
-        remove(key)
-        let entrySize: Int = response.size + key.address.utf8.count
-        guard let end: Date, end > now, entrySize <= budget.largestAnswer else { return }
-        useCount += 1
-        storage[key] = CacheEntry(response: response, end: end, size: entrySize, lastUse: useCount)
-        size += entrySize
-        if size > budget.total { evict(downTo: budget.afterEviction, now: now) }
+    func get(_ key: CacheKey, now: Date = Date()) async -> CacheResponse? {
+        if let answer: CacheResponse = memory.get(key, now: now) { return answer }
+        guard let disk: DiskCache else { return nil }
+        let ticket: RequestOrder.Ticket = order.begin(key)
+        await writes[key]?.task.value
+        let file: DiskCacheFile? = await disk.get(key, now: now)
+        guard order.abandon(ticket) else { return memory.get(key, now: now) }
+        guard let file: DiskCacheFile else { return nil }
+        memory.update(key, with: file.response, until: file.lifetime.end, now: now)
+        return file.response
     }
 
     func adapt(to pressure: MemoryPressure, now: Date = Date()) {
-        budget.pressure = pressure
-        if pressure == .critical {
-            storage = [:]
-            size = 0
-        } else if size > budget.total {
-            evict(downTo: budget.total, now: now)
-        }
+        memory.adapt(to: pressure, now: now)
     }
 
-    // MARK: - Making room
+    // MARK: - Requests
 
-    private func evict(downTo limit: Int, now: Date) {
-        let oldestFirst: [(key: CacheKey, value: CacheEntry)] = storage.sorted(by: { $0.value.lastUse < $1.value.lastUse })
-        for (key, _) in oldestFirst.filter({ $0.value.end <= now }) { remove(key) }
-        for (key, _) in oldestFirst {
-            guard size > limit else { return }
-            remove(key)
-        }
+    func begin(_ key: CacheKey) -> RequestOrder.Ticket {
+        return order.begin(key)
     }
 
-    private func remove(_ key: CacheKey) {
-        guard let entry: CacheEntry = storage.removeValue(forKey: key) else { return }
-        size -= entry.size
+    func cancel(_ ticket: RequestOrder.Ticket) {
+        order.abandon(ticket)
+    }
+
+    // RFC 9111 §4: the newest answer replaces the old one, also when it has no lifetime and cannot be kept.
+    func finish(_ ticket: RequestOrder.Ticket, with response: CacheResponse, until end: Date?, now: Date = Date()) {
+        guard order.finish(ticket) else { return }
+        memory.update(ticket.key, with: response, until: end, now: now)
+        guard let disk: DiskCache else { return }
+        let stored: CacheResponse? = response.forDisk
+        let previous: Task<Void, Never>? = writes[ticket.key]?.task
+        writes[ticket.key] = (ticket.number, Task(priority: .utility, operation: {
+            await previous?.value
+            await disk.update(ticket.key, with: stored ?? response, until: stored == nil ? nil : end, now: now)
+            writeEnded(ticket)
+        }))
+    }
+
+    // MARK: - Writing
+
+    func finishWrites() async {
+        for write: Write in writes.values { await write.task.value }
+    }
+
+    private func writeEnded(_ ticket: RequestOrder.Ticket) {
+        if writes[ticket.key]?.number == ticket.number { writes[ticket.key] = nil }
     }
 }
