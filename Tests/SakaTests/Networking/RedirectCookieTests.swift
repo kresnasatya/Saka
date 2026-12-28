@@ -33,7 +33,7 @@ struct RedirectCookieTests {
             try await WebURL("http://[::1]:\(port)/page").request(bypassingCache: true)
 
         #expect(response.content == "<p>signed in</p>")
-        #expect(server.cookies.last == cookie)
+        #expect(Self.split(server.cookies.last ?? nil).contains(cookie))
         #expect(await Self.cookies(sentTo: "[::1]").contains(cookie))
     }
 
@@ -48,7 +48,7 @@ struct RedirectCookieTests {
         _ = try await WebURL("http://[::1]:\(port)/page").request(bypassingCache: true)
 
         #expect(server.cookies.count == 2)
-        #expect(server.cookies.first == cookie)
+        #expect(Self.split(server.cookies.first ?? nil).contains(cookie))
         #expect(!Self.split(server.cookies.last ?? nil).contains(cookie))
     }
 

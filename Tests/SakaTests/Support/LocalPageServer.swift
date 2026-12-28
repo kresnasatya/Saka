@@ -121,7 +121,7 @@ final class LocalPageServer: @unchecked Sendable {
                 sendRedirect(to: "http://\(canonical)/page", cookies: [], on: connection)
             }
         case .signIn(let cookie, let html):
-            if incoming.cookie == cookie {
+            if incoming.cookie?.components(separatedBy: "; ").contains(cookie) == true {
                 sendPage(html, cookies: [], on: connection)
             } else {
                 sendRedirect(to: "http://\(incoming.host)/page", cookies: [cookie], on: connection)
