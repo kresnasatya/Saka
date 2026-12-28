@@ -181,7 +181,7 @@ extension LayoutTree {
                 ? (segment.isEmpty ? [] : [Substring(segment)])
                 : segment.split(whereSeparator: { $0.separatesWords })
             for word in words {
-                line.addPiece(font.measure(String(word)) + font.spaceWidth, breaks: mode.wraps, textFont: font)
+                line.addWord(font.measure(String(word)), breaks: mode.wraps, textFont: font)
             }
         }
     }
@@ -213,8 +213,16 @@ private struct IntrinsicLine {
     var current: CGFloat = 0
     var widths: IntrinsicWidths = .zero
     var followsEmbed: Bool = false
+    var trailingSpace: CGFloat = 0
 
-    mutating func addPiece(_ width: CGFloat, breaks: Bool, textFont: BrowserFont) {
+    // CSS Text 3 §4.1.2: the space after the last word of a line takes no room.
+    mutating func addWord(_ width: CGFloat, breaks: Bool, textFont: BrowserFont) {
+        addPiece(width, breaks: breaks, textFont: textFont)
+        trailingSpace = textFont.spaceWidth
+        current += trailingSpace
+    }
+
+    mutating private func addPiece(_ width: CGFloat, breaks: Bool, textFont: BrowserFont) {
         if followsEmbed {
             current += textFont.spaceWidth
             followsEmbed = false
@@ -229,6 +237,7 @@ private struct IntrinsicLine {
         addPiece(embed.maxContent, breaks: true, textFont: textFont)
         widths.minContent = max(smallest, embed.minContent)
         followsEmbed = true
+        trailingSpace = 0
     }
 
     mutating func addEdge(_ width: CGFloat) {
@@ -236,8 +245,9 @@ private struct IntrinsicLine {
     }
 
     mutating func breakLine() {
-        widths.maxContent = max(widths.maxContent, current)
+        widths.maxContent = max(widths.maxContent, current - trailingSpace)
         current = 0
+        trailingSpace = 0
         followsEmbed = false
     }
 

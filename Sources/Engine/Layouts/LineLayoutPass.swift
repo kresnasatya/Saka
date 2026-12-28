@@ -253,12 +253,12 @@ extension LayoutTree {
         }
 
         if inputs.style(domID(of: id)).text.direction == .rtl {
-            let usedWidth: CGFloat = contentWidth(id, trimsEndSpace: false)
+            let usedWidth: CGFloat = contentWidth(id)
             shiftChildren(id, by: width(id) - usedWidth)
         }
 
         if self[line: id].content.centered {
-            shiftChildren(id, by: (width(id) - contentWidth(id, trimsEndSpace: true)) / 2)
+            shiftChildren(id, by: (width(id) - contentWidth(id)) / 2)
         }
 
         for child in children where !isText(child) && !childrenIDs(of: child).isEmpty {
@@ -382,13 +382,12 @@ extension LayoutTree {
         return isEmbed(child) ? embedEdges(child) : .zero
     }
 
-    /// With `trimsEndSpace`, CSS Text 3 §4.1.2 applies: the space after the
-    /// line's last word is removed, so it does not pull centered words left.
-    private func contentWidth(_ id: LayoutID, trimsEndSpace: Bool) -> CGFloat {
+    // CSS Text 3 §4.1.2: the space after the last word of a line takes no room.
+    private func contentWidth(_ id: LayoutID) -> CGFloat {
         let inline: [LayoutID] = childrenIDs(of: id).filter({ isText($0) || isEmbed($0) })
         guard let last: LayoutID = inline.last else { return 0 }
         var trailing: CGFloat = inlineWidth(id, index: inline.count - 1, child: last)
-        if trimsEndSpace, isText(last) {
+        if isText(last) {
             trailing -= font(last).spaceWidth
         }
         let childEnd: CGFloat = x(last) - inlineEdges(last).left + trailing - x(id)
@@ -416,6 +415,7 @@ extension LayoutTree {
         setField(.descent, maxDescent, for: id)
         let baseline: CGFloat = maxAscent
         let usedWidth: CGFloat = data.content.boxes.reduce(0) { $0 + $1.geometry.width }
+            - (data.content.boxes.last?.text.font.spaceWidth ?? 0)
         var cursorX: CGFloat = x(id)
         if inputs.style(domID(of: id)).text.direction == .rtl {
             cursorX += width(id) - usedWidth

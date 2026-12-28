@@ -96,7 +96,7 @@ struct EmbedSpacingTests {
         let font: BrowserFont = page.tree.font(after)
         let button: LayoutID = try #require(try buttons(page).first)
         let box: Rect = page.tree.selfRect(button)
-        let fit: CGFloat = (box.right - box.left) + font.spaceWidth + font.measure("after") + font.spaceWidth + 0.5
+        let fit: CGFloat = (box.right - box.left) + font.spaceWidth + font.measure("after")
         let paragraph: ElementRef = try #require(page.firstElement(id: "p"))
 
         setInlineStyle(paragraph, property: "width", value: "\(fit)px")

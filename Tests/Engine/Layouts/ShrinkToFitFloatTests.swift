@@ -25,7 +25,7 @@ struct ShrinkToFitFloatTests {
 
     @Test func autoWidthFloatHugsShortText() throws {
         let page: LayoutTestPage = page(#"<div id="f">Hello there</div>"#, "#f { float: left; }")
-        let expected: CGFloat = font.measure("Hello") + font.measure("there") + 2 * font.spaceWidth
+        let expected: CGFloat = font.measure("Hello") + font.measure("there") + font.spaceWidth
         #expect(abs(try floatWidth(page) - expected) < 0.001)
     }
 
@@ -34,8 +34,8 @@ struct ShrinkToFitFloatTests {
             #"<div id="f">one <span>two <span>three<br>four</span> five</span></div>"#,
             "#f { float: left; } span { padding: 0 20px 0 7px; }"
         )
-        let first: CGFloat = font.measure("one") + font.measure("two") + font.measure("three") + 3 * font.spaceWidth + 14
-        let second: CGFloat = font.measure("four") + font.measure("five") + 2 * font.spaceWidth + 40
+        let first: CGFloat = font.measure("one") + font.measure("two") + font.measure("three") + 2 * font.spaceWidth + 14
+        let second: CGFloat = font.measure("four") + font.measure("five") + font.spaceWidth + 40
         #expect(abs(try floatWidth(page) - max(first, second)) < 0.001)
     }
 
@@ -50,7 +50,7 @@ struct ShrinkToFitFloatTests {
             #"<div id="box"><div id="f">a Supercalifragilistic b</div></div>"#,
             "#box { width: 50px; } #f { float: left; }"
         )
-        let expected: CGFloat = font.measure("Supercalifragilistic") + font.spaceWidth
+        let expected: CGFloat = font.measure("Supercalifragilistic")
         #expect(abs(try floatWidth(page) - expected) < 0.001)
     }
 
@@ -64,7 +64,7 @@ struct ShrinkToFitFloatTests {
 
     @Test func lineBreakSplitsThePreferredWidth() throws {
         let page: LayoutTestPage = page(#"<div id="f">one two<br>three</div>"#, "#f { float: left; }")
-        let expected: CGFloat = font.measure("one") + font.measure("two") + 2 * font.spaceWidth
+        let expected: CGFloat = font.measure("one") + font.measure("two") + font.spaceWidth
         #expect(abs(try floatWidth(page) - expected) < 0.001)
     }
 

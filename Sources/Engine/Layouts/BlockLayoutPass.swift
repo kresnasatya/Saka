@@ -173,7 +173,7 @@ extension LayoutTree {
     // MARK: - Line plan
 
     mutating private func inlineTextLinePlan(_ id: LayoutID) -> InlineLinePlan? {
-        let availableWidth: CGFloat = width(id)
+        let availableWidth: CGFloat = width(id) + InlineLinePlan.rounding
         if let stored: InlineLinePlan = self[block: id].content.inlineLinePlan,
             stored.fits?.contains(availableWidth) == true
         {
@@ -211,7 +211,8 @@ extension LayoutTree {
                 }
                 let width: CGFloat = wordWidth + font.spaceWidth
                 if text.run.whiteSpace.wraps {
-                    let end: CGFloat = cursorX + width
+                    // CSS Text 3 §4.1.2: the space after the last word of a line takes no room.
+                    let end: CGFloat = cursorX + wordWidth
                     if end > availableWidth {
                         narrowestBreak = min(narrowestBreak, end)
                         plan.append(current)
@@ -1880,10 +1881,10 @@ extension LayoutTree {
         let wraps: Bool = item.run.whiteSpace.wraps
         let extent: InlineExtent = InlineExtent(ascent: font.ascent, descent: font.descent)
         if wraps {
-            placement.dropBelowFloats(toFit: w, extent: extent, blockWidth: width(id))
+            placement.dropBelowFloats(toFit: measured, extent: extent, blockWidth: width(id))
         }
         let brokeEarly: Bool = {
-            if !placement.fits(w, extent: extent, blockWidth: width(id)) && wraps {
+            if !placement.fits(measured, extent: extent, blockWidth: width(id)) && wraps {
                 if item.word.contains("\u{00AD}") {
                     let parts: [String] = item.word.components(separatedBy: "\u{00AD}")
                     var chunk: String = ""
@@ -1910,7 +1911,7 @@ extension LayoutTree {
                     }
                 }
                 placement.endLine(in: &self)
-                placement.dropBelowFloats(toFit: w, extent: extent, blockWidth: width(id))
+                placement.dropBelowFloats(toFit: measured, extent: extent, blockWidth: width(id))
             }
             return false
         }()
@@ -2575,14 +2576,14 @@ struct InlinePlacement {
     }
 
     func fits(_ width: CGFloat, extent: InlineExtent, blockWidth: CGFloat) -> Bool {
-        guard !state.cursor.floats.isEmpty else { return cursorX + width <= lineWidth(blockWidth) }
+        guard !state.cursor.floats.isEmpty else { return cursorX + width <= lineWidth(blockWidth) + InlineLinePlan.rounding }
         let band: LineBand = state.cursor.band
         let insets: LineFloatInsets = state.cursor.floats.insets(
             top: band.top,
             gap: band.insets.gap,
             height: band.extent.union(extent).height
         )
-        return cursorX + width <= blockWidth - insets.left - insets.right
+        return cursorX + width <= blockWidth - insets.left - insets.right + InlineLinePlan.rounding
     }
 
     mutating func grow(_ extent: InlineExtent) {

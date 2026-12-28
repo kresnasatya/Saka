@@ -58,7 +58,7 @@ struct GridAlignmentTests {
     @Test func anAlignedItemIsAsLargeAsItsContent() throws {
         let page: GridPage = GridPage("<p id=\"a\">short</p><p id=\"b\">a b c d e f g h i j k l m n o p q r s t u v w x y z</p>", css: "p { padding: 5px; }", box: "grid-template-columns: 150px 150px; place-items: center;")
         let font: BrowserFont = page.tree.fontFor(page.element("a").ref.id, zoom: 1)
-        #expect(abs(page.tree.width(page.box("a")) - font.measure("short") - font.spaceWidth) < 0.01)
+        #expect(abs(page.tree.width(page.box("a")) - font.measure("short")) < 0.01)
         #expect(page.page.lineIDs(in: page.element("a")).count == 1)
         #expect(page.tree.width(page.box("b")) == 140)
         #expect(page.tree.height(page.box("a")) < page.tree.height(page.box("b")))

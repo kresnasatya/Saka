@@ -107,7 +107,7 @@ struct GridLayoutTests {
     @Test func automaticColumnsFollowTheirText() throws {
         let page: GridPage = GridPage("<p id=\"a\">short</p><p id=\"b\">a much longer text</p>", css: "", box: "grid-template-columns: max-content auto;")
         let font: BrowserFont = page.tree.fontFor(page.element("a").ref.id, zoom: 1)
-        let width: CGFloat = font.measure("short") + font.spaceWidth
+        let width: CGFloat = font.measure("short")
         #expect(abs(page.tree.width(page.box("a")) - width) < 0.01)
         #expect(abs(page.tree.width(page.box("a")) + page.tree.width(page.box("b")) - 300) < 0.01)
         #expect(page.page.lineIDs(in: page.element("a")).count == 1)
