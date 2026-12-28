@@ -62,14 +62,14 @@ function __staying(node, moving) {
 
 // MARK: - Node
 
-Node.prototype.appendChild = function (child) {
+Node.prototype.appendChild = function appendChild(child) {
   var nodes = __insertedNodes(child);
   __checkInsertion(this, child instanceof DocumentFragment ? [child] : nodes, null);
   __insertNodes(this, nodes, null);
   return child;
 };
 
-Node.prototype.insertBefore = function (child, reference) {
+Node.prototype.insertBefore = function insertBefore(child, reference) {
   __needArguments(arguments, 2);
   if (reference === null || reference === undefined) return this.appendChild(child);
   var nodes = __insertedNodes(child);
@@ -79,7 +79,7 @@ Node.prototype.insertBefore = function (child, reference) {
   return child;
 };
 
-Node.prototype.removeChild = function (child) {
+Node.prototype.removeChild = function removeChild(child) {
   var handle = __handleOf(child);
   if (_getParent(handle) === __handleOf(this)) __noteLeaving(null, child);
   __checkEdit(_removeChild(__handleOf(this), handle));
@@ -87,7 +87,7 @@ Node.prototype.removeChild = function (child) {
 };
 
 // DOM §4.2.3 "replace"
-Node.prototype.replaceChild = function (child, old) {
+Node.prototype.replaceChild = function replaceChild(child, old) {
   var nodes = __insertedNodes(child);
   __handleOf(old);
   __checkInsertion(this, nodes, old);

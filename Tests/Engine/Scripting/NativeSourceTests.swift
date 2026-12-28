@@ -46,7 +46,7 @@ struct NativeSourceTests {
     }
 
     @Test(arguments: [
-        ("postMessage", "postMessage"), ("fetch", "fetch"), ("Node", "Node"), ("EventTarget", "EventTarget"), ("Element.prototype.append", "append"), ("Function.prototype.toString", "toString"),
+        ("postMessage", "postMessage"), ("fetch", "fetch"), ("Node", "Node"), ("EventTarget", "EventTarget"), ("Element.prototype.append", "append"), ("Node.prototype.appendChild", "appendChild"), ("XMLHttpRequest.prototype.send", "send"), ("Function.prototype.toString", "toString"),
         ("Headers.prototype[Symbol.iterator]", "entries"),
     ])
     func aFunctionShowsItsName(code: String, name: String) {

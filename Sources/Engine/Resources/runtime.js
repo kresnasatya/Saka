@@ -1,21 +1,21 @@
 // MARK: - Document members
 
-Document.prototype.querySelectorAll = function (s) {
+Document.prototype.querySelectorAll = function querySelectorAll(s) {
   __needDocument(this);
   return __nodeLists.fixed(__selectIn(this, s));
 };
 
-Document.prototype.querySelector = function (selectors) {
+Document.prototype.querySelector = function querySelector(selectors) {
   __needDocument(this);
   return __selectIn(this, selectors)[0] || null;
 };
 
-Document.prototype.getElementById = function (id) {
+Document.prototype.getElementById = function getElementById(id) {
   __needDocument(this);
   return __nodeOrNull(this === __document ? _elementByID(String(id)) : _elementByIDInside(__handleOf(this), String(id)));
 };
 
-Document.prototype.getElementsByTagName = function (name) {
+Document.prototype.getElementsByTagName = function getElementsByTagName(name) {
   __needDocument(this);
   return __elementsNamed(this, String(name));
 };
@@ -36,25 +36,25 @@ Document.prototype.getElementsByName = function getElementsByName(name) {
 };
 
 // DOM §4.5 "createElement": in an HTML document the element is always an HTML element.
-Document.prototype.createElement = function (tag) {
+Document.prototype.createElement = function createElement(tag) {
   __needDocument(this);
   tag = String(tag).toLowerCase();
   return __ownedBy(this, __nodes.add(_createElement(tag), tag));
 };
 
-Document.prototype.createTextNode = function (data) {
+Document.prototype.createTextNode = function createTextNode(data) {
   __needDocument(this);
   __needArguments(arguments, 1);
   return __ownedBy(this, new Text(String(data)));
 };
 
-Document.prototype.createComment = function (data) {
+Document.prototype.createComment = function createComment(data) {
   __needDocument(this);
   __needArguments(arguments, 1);
   return __ownedBy(this, new Comment(String(data)));
 };
 
-Document.prototype.createDocumentFragment = function () {
+Document.prototype.createDocumentFragment = function createDocumentFragment() {
   __needDocument(this);
   return __ownedBy(this, new DocumentFragment());
 };
@@ -140,7 +140,7 @@ var __namespaceKinds = {
 
 // DOM §4.5 "createElementNS": the prefix and namespace are checked and the namespace decides the class,
 // but Saka's elements only keep the local name.
-Document.prototype.createElementNS = function (namespace, qualifiedName) {
+Document.prototype.createElementNS = function createElementNS(namespace, qualifiedName) {
   __needDocument(this);
   __needArguments(arguments, 2);
   var name = String(qualifiedName);
@@ -168,23 +168,23 @@ function __attributeName(name) {
 }
 
 // DOM §4.9 "getAttribute": a missing attribute is null, an empty one is "".
-Element.prototype.getAttribute = function (attr) {
+Element.prototype.getAttribute = function getAttribute(attr) {
   var value = _getAttribute(__handleOf(this), __attributeName(attr));
   return value === undefined ? null : value;
 };
 
-Element.prototype.getElementsByTagName = function (name) {
+Element.prototype.getElementsByTagName = function getElementsByTagName(name) {
   var element = this;
   name = String(name);
   __handleOf(element);
   return __nodeLists.elements(function () { return _getElementsByTagName(__adoption.handleHere(element), name); });
 };
 
-Element.prototype.setAttribute = function (attr, value) {
+Element.prototype.setAttribute = function setAttribute(attr, value) {
   _setAttribute(__handleOf(this), __attributeName(attr), String(value));
 };
 
-Element.prototype.hasAttribute = function (attr) {
+Element.prototype.hasAttribute = function hasAttribute(attr) {
   return _hasAttribute(__handleOf(this), __attributeName(attr));
 };
 
@@ -618,27 +618,27 @@ Object.defineProperty(Storage.prototype, "length", {
   },
 });
 
-Storage.prototype.key = function (index) {
+Storage.prototype.key = function key(index) {
   __needArguments(arguments, 1);
   return __storageText(_storageKey(__kindOfStorage(this), index >>> 0));
 };
 
-Storage.prototype.getItem = function (key) {
+Storage.prototype.getItem = function getItem(key) {
   __needArguments(arguments, 1);
   return __storageRead(__kindOfStorage(this), key);
 };
 
-Storage.prototype.setItem = function (key, value) {
+Storage.prototype.setItem = function setItem(key, value) {
   __needArguments(arguments, 2);
   __storageWrite(__kindOfStorage(this), key, value);
 };
 
-Storage.prototype.removeItem = function (key) {
+Storage.prototype.removeItem = function removeItem(key) {
   __needArguments(arguments, 1);
   _storageRemove(__kindOfStorage(this), __storageEncode(key));
 };
 
-Storage.prototype.clear = function () {
+Storage.prototype.clear = function clear() {
   _storageClear(__kindOfStorage(this));
 };
 

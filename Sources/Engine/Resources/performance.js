@@ -7,7 +7,7 @@ function Performance() {
 __exposeClass(Performance);
 Object.setPrototypeOf(Performance.prototype, EventTarget.prototype);
 
-Performance.prototype.now = function () {
+Performance.prototype.now = function now() {
   return _performanceNow();
 };
 

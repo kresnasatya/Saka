@@ -9,7 +9,7 @@ __exposeClass(Crypto);
 var __typedArrayName = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), Symbol.toStringTag).get;
 
 // Web Cryptography Level 2 §10.1.1: only integer arrays of at most 65536 bytes are filled.
-Crypto.prototype.getRandomValues = function (array) {
+Crypto.prototype.getRandomValues = function getRandomValues(array) {
   if (!ArrayBuffer.isView(array)) throw new TypeError("getRandomValues needs a typed array");
   if (!/^(Big)?(Int|Uint)\d+(Clamped)?Array$/.test(__typedArrayName.call(array))) {
     throw __domException("TypeMismatchError", "The array must hold integers.");
@@ -22,7 +22,7 @@ Crypto.prototype.getRandomValues = function (array) {
 };
 
 // Web Cryptography Level 2 §10.1.2: byte 6 carries the version and byte 8 the variant.
-Crypto.prototype.randomUUID = function () {
+Crypto.prototype.randomUUID = function randomUUID() {
   var bytes = _randomBytes(16);
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;

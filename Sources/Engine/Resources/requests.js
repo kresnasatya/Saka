@@ -82,7 +82,7 @@ function __finishRequest(id, response) {
   });
 }
 
-XMLHttpRequest.prototype.open = function (method, url, is_async) {
+XMLHttpRequest.prototype.open = function open(method, url, is_async) {
   __needArguments(arguments, 2);
   var state = __requestState(this);
   var checked = _requestMethod(String(method));
@@ -100,7 +100,7 @@ XMLHttpRequest.prototype.open = function (method, url, is_async) {
   if (state.readyState !== 1) __setRequestState(this, 1);
 };
 
-XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+XMLHttpRequest.prototype.setRequestHeader = function setRequestHeader(name, value) {
   __needArguments(arguments, 2);
   var state = __requestState(this);
   if (state.readyState !== 1 || state.isSent) throw __domException("InvalidStateError", "The request is not open.");
@@ -129,7 +129,7 @@ function __addRequestBody(id, state, body) {
   else _requestText(id, body.text);
 }
 
-XMLHttpRequest.prototype.send = function (body) {
+XMLHttpRequest.prototype.send = function send(body) {
   var state = __requestState(this);
   if (state.readyState !== 1 || state.isSent) throw __domException("InvalidStateError", "The request is not open.");
   var isEmpty = body === undefined || body === null || state.method === "GET" || state.method === "HEAD";
@@ -161,7 +161,7 @@ XMLHttpRequest.prototype.send = function (body) {
   }
 };
 
-XMLHttpRequest.prototype.abort = function () {
+XMLHttpRequest.prototype.abort = function abort() {
   var state = __requestState(this);
   if (state.isSent) __failRequest(this, "abort");
   if (state.readyState === 4) {
@@ -170,12 +170,12 @@ XMLHttpRequest.prototype.abort = function () {
   }
 };
 
-XMLHttpRequest.prototype.getAllResponseHeaders = function () {
+XMLHttpRequest.prototype.getAllResponseHeaders = function getAllResponseHeaders() {
   var response = __requestState(this).response;
   return response ? response.headers : "";
 };
 
-XMLHttpRequest.prototype.getResponseHeader = function (name) {
+XMLHttpRequest.prototype.getResponseHeader = function getResponseHeader(name) {
   var start = String(name).toLowerCase() + ": ";
   var line = this.getAllResponseHeaders().split("\r\n").find(function (line) { return line.startsWith(start); });
   return line === undefined ? null : line.slice(start.length);
