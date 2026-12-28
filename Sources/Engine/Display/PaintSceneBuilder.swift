@@ -489,7 +489,7 @@ struct PaintSceneBuilder {
         let contentHeight: CGFloat = inner.bottom - inner.top
         guard let bar: DisplayOp = scrollbarBarRect(
             ScrollbarGeometry(
-                docHeight: doc.height(doc.rootID) + 2 * VSTEP,
+                docHeight: doc.height(doc.rootID) + 2 * frame.pageMargin.height,
                 contentHeight: contentHeight,
                 contentWidth: contentWidth,
                 scroll: frame.scroll

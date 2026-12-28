@@ -238,9 +238,12 @@ class Frame {
 
     var maxScroll: CGFloat {
         let documentHeight: CGFloat = document.map({ $0.heightIfUsed(at: $0.rootID) ?? 0 }) ?? 0
-        let padded: CGFloat = documentHeight + 2 * VSTEP
-        return max(max(padded, state.display.painted.bottom + VSTEP) - frameHeight, 0)
+        let padded: CGFloat = documentHeight + 2 * pageMargin.height
+        return max(max(padded, state.display.painted.bottom + pageMargin.height) - frameHeight, 0)
     }
+
+    var pageMargin: Size { links.parent == nil ? PageBox.windowMargin : .zero }
+    private var userAgentRules: [RuleIndex.Rule] { links.parent == nil ? defaultStyleSheet : framedStyleSheet }
 
     private var browser: Browser? { tab?.browser }
 
@@ -479,7 +482,7 @@ class Frame {
             }
             if !allowsStringCompilation(by: nil) { js.guardStringCompilation() }
 
-            setStyleRules(profiler.measure("load.defaultCss") { defaultStyleSheet })
+            setStyleRules(profiler.measure("load.defaultCss") { userAgentRules })
 
             let base: WebURL = baseURL
             let (styleURLs, scriptURLs, images): ([ResourceLoad], [ResourceLoad], [ImageLoad]) =
@@ -780,7 +783,7 @@ class Frame {
     }
 
     private func showBlankDocument() {
-        setStyleRules(defaultStyleSheet)
+        setStyleRules(userAgentRules)
         state.document.meta.loaded = true
         _ = openScripts()
         setNeedsRender()
@@ -918,7 +921,7 @@ class Frame {
         state.document.resources.network.sandbox = .origin
         setJSRuntime(JSRuntime(frame: self))
         state.document.meta.title = "Blocked"
-        setStyleRules(defaultStyleSheet)
+        setStyleRules(userAgentRules)
         return ResourceLoads(styleURLs: [], scriptURLs: [], images: [])
     }
 
@@ -1014,7 +1017,7 @@ class Frame {
     }
 
     func reloadStylesheets() {
-        setStyleRules(defaultStyleSheet)
+        setStyleRules(userAgentRules)
         appendPageStylesheets(textOf: { [self] (styleURL: WebURL) -> String? in stylesheetText(at: styleURL) })
         StyleInvalidation.markDocument(nodes)
         guard !stylesheetsToAnnounce().isEmpty else { return }
@@ -1345,6 +1348,7 @@ class Frame {
                         root: dom.root,
                         inputs: inputs
                     ))
+                    box.tree[document: box.tree.rootID].page.margin = pageMargin
                     state.layout.targets.invalidate()
                     state.display.caches = PaintCacheStore()
                 }
@@ -1676,6 +1680,7 @@ class Frame {
             box = existing
         } else {
             box = LayoutBox(LayoutTree(dom: dom, root: dom.root, inputs: resolved.inputs))
+            box.tree[document: box.tree.rootID].page.margin = pageMargin
             state.layout.targets.invalidate()
         }
         state.layout.tree.box = box
@@ -2081,7 +2086,7 @@ class Frame {
         guard let doc = document else { return [] }
         guard let bar = scrollbarBarRect(
             ScrollbarGeometry(
-                docHeight: doc.height(doc.rootID) + 2 * VSTEP,
+                docHeight: doc.height(doc.rootID) + 2 * pageMargin.height,
                 contentHeight: frameHeight,
                 contentWidth: frameWidth,
                 scroll: scroll
@@ -2753,3 +2758,6 @@ let defaultStyleSheet: [RuleIndex.Rule] = {
     else { return [] }
     return CSSParser(source, origin: .userAgent).parse().rules
 }()
+
+// HTML §15.3.2: the body of a page has a margin of 8 pixels. In a window, Saka's page margin takes its place.
+let framedStyleSheet: [RuleIndex.Rule] = defaultStyleSheet + CSSParser("body { margin: 8px; }", origin: .userAgent).parse().rules

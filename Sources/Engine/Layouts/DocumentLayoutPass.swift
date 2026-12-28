@@ -60,10 +60,10 @@ extension LayoutTree {
             }
             setChildrenField([child], of: root)
 
-            let rootZoom: CGFloat = zoom
-            setField(.width, viewport.width - 2 * HSTEP * rootZoom, for: root)
-            setField(.x, HSTEP * rootZoom, for: root)
-            setField(.y, VSTEP * rootZoom, for: root)
+            let margin: Size = self[document: root].page.margin
+            setField(.width, viewport.width - 2 * margin.width * zoom, for: root)
+            setField(.x, margin.width * zoom, for: root)
+            setField(.y, margin.height * zoom, for: root)
 
             profiler.measure("layout.document.child", {
                 layout(child)

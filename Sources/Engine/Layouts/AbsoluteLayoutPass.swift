@@ -56,8 +56,8 @@ extension LayoutTree {
     }
 
     mutating func setViewportHeight(_ height: CGFloat) {
-        guard self[document: rootID].viewportHeight != height else { return }
-        self[document: rootID].viewportHeight = height
+        guard self[document: rootID].page.viewportHeight != height else { return }
+        self[document: rootID].page.viewportHeight = height
         for box: LayoutID in self[document: rootID].absolutes.boxes(in: rootID) where contains(box) {
             markAgainstContainer(box)
         }
@@ -90,8 +90,7 @@ extension LayoutTree {
     // CSS 2.1 §10.1: the containing block is the padding box, or the window at the top of the page.
     func containingBox(of box: LayoutID) -> Rect {
         guard let container: LayoutID = absoluteContainer(of: box), container != rootID else {
-            let margin: CGFloat = HSTEP * zoom(rootID)
-            return Rect(left: x(rootID) - margin, top: 0, right: x(rootID) + width(rootID) + margin, bottom: self[document: rootID].viewportHeight)
+            return Rect(left: 0, top: 0, right: width(rootID) + 2 * x(rootID), bottom: self[document: rootID].page.viewportHeight)
         }
         return selfRect(container).inset(by: borderWidths(container))
     }

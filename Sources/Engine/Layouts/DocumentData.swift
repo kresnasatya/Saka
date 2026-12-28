@@ -4,7 +4,7 @@ import Foundation
 
 struct DocumentData {
     var pageZoom: CGFloat
-    var viewportHeight: CGFloat = 0
+    var page: PageBox = PageBox()
     var floats: FloatRegistry = FloatRegistry()
     var absolutes: AbsoluteRegistry = AbsoluteRegistry()
 }
