@@ -14,7 +14,7 @@ struct FormattingChangeTests {
     // CSS 2.1 §9.4.1 and §9.5
     @Test(arguments: [
         ("<div id=x><div id=f></div></div><p>text after the float</p>", "x", "overflow", ["hidden", "visible", "hidden"]), ("<div id=f></div><div id=x><p>text</p></div>", "x", "overflow", ["hidden", "visible", "scroll"]), ("<div id=x><div id=f></div></div><p>text</p>", "x", "display", ["grid", "block", "flex", "block"]),
-        ("<div id=f></div><div id=x><div id=k></div></div><div id=g>beside</div>", "f", "height", ["10px", "90px"]), ("<div id=f></div><p>one</p><div>two<b style=\"position: absolute\">x</b></div>", "f", "height", ["5px", "90px"]), ("<div id=f></div><p></p><div id=g>beside</div>", "f", "height", ["35px", "5px", "35px"]),
+        ("<div id=f></div><div id=x><div id=k></div></div><div id=g>beside</div>", "f", "height", ["10px", "90px"]), ("<div id=f></div><p>one</p><div>two<b style=\"position: absolute\">x</b></div>", "f", "height", ["5px", "90px"]), ("<div id=x>text<b id=k style=\"height: 50px\">x</b></div><div id=l style=\"float: right; clear: both\">beside</div><div id=f></div>", "k", "float", ["right", "none", "left"]), ("<div id=f></div><p></p><div id=g>beside</div>", "f", "height", ["35px", "5px", "35px"]),
     ])
     func floatsStayInsideOrComeOut(html: String, id: String, property: String, values: [String]) throws {
         let page: BoxPage = page(html, "#f { float: left; width: 60px; height: 50px; } #g { display: grid; margin-top: 30px; } div#x { max-height: 20px; }")

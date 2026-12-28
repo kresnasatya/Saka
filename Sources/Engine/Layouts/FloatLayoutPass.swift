@@ -104,7 +104,7 @@ extension LayoutTree {
         self[document: rootID].floats.boxes[id] = box
         let layer: LayoutID? = absoluteLayer(around: id)
         markMoved(floatReaders(where: { reader in
-            precedes(id, reader) && absoluteLayer(around: reader) == layer
+            branchesBefore(id, reader) && absoluteLayer(around: reader) == layer
         }))
         if let box {
             markBlocksBeside(box, after: id)
@@ -285,6 +285,15 @@ extension LayoutTree {
     }
 
     private func precedes(_ a: LayoutID, _ b: LayoutID) -> Bool {
+        var current: LayoutID = a
+        while let parent: LayoutID = parentID(of: current), !isInside(b, [parent]) {
+            guard childrenIDs(of: parent).contains(current) else { return false }
+            current = parent
+        }
+        return branchesBefore(a, b)
+    }
+
+    private func branchesBefore(_ a: LayoutID, _ b: LayoutID) -> Bool {
         let pathA: [LayoutID] = ancestorPath(a)
         let pathB: [LayoutID] = ancestorPath(b)
         var depth: Int = 0
@@ -292,9 +301,6 @@ extension LayoutTree {
             depth += 1
         }
         guard depth > 0, depth < pathA.count, depth < pathB.count else { return false }
-        for level in (depth + 1)..<pathA.count where !childrenIDs(of: pathA[level - 1]).contains(pathA[level]) {
-            return false
-        }
         let siblings: [LayoutID] = childrenIDs(of: pathA[depth - 1])
         guard let indexA: Int = siblings.firstIndex(of: pathA[depth]),
             let indexB: Int = siblings.firstIndex(of: pathB[depth])
