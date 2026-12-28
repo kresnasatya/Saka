@@ -36,7 +36,7 @@ struct BlockContent {
 
 struct BlockSizing {
     var contentHeight: CGFloat
-    var cell: GridCell?
+    var cell: ItemCell?
     var widths: MeasuredWidths?
 
     init() {

@@ -307,7 +307,7 @@ extension LayoutTree {
     // impact on later siblings, so a block is placed after the nearest earlier sibling that is
     // still in flow.
     func blockPrevious(_ id: LayoutID) -> LayoutID? {
-        if let parent: LayoutID = parentID(of: id), isGridContainer(parent) { return nil }
+        if let parent: LayoutID = parentID(of: id), placesOwnChildren(parent) { return nil }
         var previous: LayoutID? = previousID(of: id)
         while let candidate: LayoutID = previous, isOutOfFlow(candidate) {
             previous = previousID(of: candidate)
@@ -484,7 +484,7 @@ extension LayoutTree {
                 } else if !self[block: id].changes.childChanges.isEmpty {
                     let changes: [BlockChildChange] = self[block: id].changes.childChanges
                     self[block: id].changes.childChanges.removeAll()
-                    if !isGridContainer(id), let changed: [LayoutID] = applyBlockChanges(id, changes) {
+                    if !placesOwnChildren(id), let changed: [LayoutID] = applyBlockChanges(id, changes) {
                         countChildChanges(changes)
                         setChildrenField(changed, of: id)
                     } else {
@@ -495,7 +495,7 @@ extension LayoutTree {
                 if isDirty(.inlineContent, at: id) {
                     let revision: UInt64 = storedInlineContent(id) + 1
                     setInlineContentClean(revision, for: id)
-                    if !isGridContainer(id) { releaseGridCells(of: id) }
+                    if !placesOwnChildren(id) { releaseItemCells(of: id) }
                     self[block: id].content.inlineObjects.removeAll(keepingCapacity: true)
                     self[block: id].content.inlineLinePlan = nil
                 }
@@ -659,9 +659,9 @@ extension LayoutTree {
 
     mutating private func placeBlockFrame(_ id: LayoutID, style: BlockStyle) {
         let zoomValue: CGFloat = resolvedZoom(id)
-        if let cell: GridCell = gridCell(id) {
+        if let cell: ItemCell = itemCell(id) {
             notePositioned(id, false)
-            commitBlockFrame(gridItemFrame(id, style: style, cell: cell, zoom: zoomValue), for: id)
+            commitBlockFrame(itemFrame(id, style: style, cell: cell, zoom: zoomValue), for: id)
             return
         }
         if isOutOfFlow(id) {
@@ -802,7 +802,7 @@ extension LayoutTree {
         let node: NodeID = domID(of: id)
         let inputs: LayoutInputs = inputs
         if inputs.text(node) != nil { return .inline }
-        if inputs.hasBlockChild(node) || inputs.isGridContainer(node) { return .block }
+        if inputs.hasBlockChild(node) || inputs.placesOwnChildren(node) { return .block }
         guard let tag: String = inputs.tag(node) else { return .inline }
         let replaced: Bool = tag != "button" && LayoutInputs.replacedTags.contains(tag)
         return inputs.children(node).isEmpty && !replaced ? .block : .inline
@@ -1028,10 +1028,10 @@ extension LayoutTree {
             if child.style.computed.layout.display == .none {
                 continue
             }
-            let joinsRun: Bool = inputs.isOutOfFlow(child.id) && !state.inlineRun.isEmpty && !isGridContainer(id)
+            let joinsRun: Bool = inputs.isOutOfFlow(child.id) && !state.inlineRun.isEmpty && !placesOwnChildren(id)
             let isBlock: Bool = child.style.computed.layout.display.isBlockLevel && !joinsRun
             if isBlock {
-                if let el = child.element, el.tag == "h6", !isGridContainer(id) {
+                if let el = child.element, el.tag == "h6", !placesOwnChildren(id) {
                     flushInlineRun(id, &state, pool: &pool)
                     state.pendingRunIn = el
                 } else {
@@ -1065,7 +1065,7 @@ extension LayoutTree {
         pool: inout BlockPool
     ) {
         guard !state.inlineRun.isEmpty else { return }
-        if isGridContainer(id), isBlankRun(state.inlineRun) {
+        if placesOwnChildren(id), isBlankRun(state.inlineRun) {
             state.inlineRun = []
             return
         }

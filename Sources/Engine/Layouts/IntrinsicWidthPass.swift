@@ -28,7 +28,7 @@ extension LayoutTree {
     // MARK: - Contents of a box
 
     private func openWidthBox(_ node: LayoutDOMView, zoom: CGFloat) -> OpenWidthBox {
-        let contents: [[LayoutDOMView]] = inputs.isGridContainer(node.id) ? gridContents(of: node) : blockContents(of: node)
+        let contents: [[LayoutDOMView]] = inputs.placesOwnChildren(node.id) ? itemContents(of: node) : blockContents(of: node)
         return OpenWidthBox(node: node, zoom: zoom, contents: contents)
     }
 

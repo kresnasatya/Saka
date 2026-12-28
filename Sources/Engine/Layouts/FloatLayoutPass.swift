@@ -162,7 +162,7 @@ extension LayoutTree {
     func establishesFormattingContext(_ id: LayoutID) -> Bool {
         guard let parent: LayoutID = parentID(of: id), isBlock(parent) else { return true }
         // CSS Grid 1 §5.1 and §6.1: a grid and each of its items keep floats inside and outside apart.
-        if isGridContainer(parent) || isGridContainer(id) { return true }
+        if placesOwnChildren(parent) || placesOwnChildren(id) { return true }
         guard !hasExtraNodes(id) else { return false }
         let layout: LayoutStyle = domView(id).style.computed.layout
         return layout.position.floating.side != .none

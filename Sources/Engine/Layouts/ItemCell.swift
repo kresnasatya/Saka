@@ -1,8 +1,8 @@
 import Foundation
 
-// MARK: - GridCell
+// MARK: - ItemCell
 
-struct GridCell: Equatable {
+struct ItemCell: Equatable {
     var origin: Point
     var width: CGFloat
     var stretchedHeight: CGFloat?

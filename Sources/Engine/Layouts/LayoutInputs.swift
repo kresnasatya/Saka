@@ -119,6 +119,10 @@ struct LayoutInputs {
         return style(id).layout.display == .grid
     }
 
+    func placesOwnChildren(_ id: NodeID) -> Bool {
+        return isGridContainer(id)
+    }
+
     func isFloat(_ id: NodeID) -> Bool {
         let layout: LayoutStyle = style(id).layout
         return layout.display != .none && layout.position.floating.side != .none

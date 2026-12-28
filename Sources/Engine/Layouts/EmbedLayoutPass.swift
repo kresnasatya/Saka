@@ -397,7 +397,7 @@ extension LayoutTree {
     }
 
     func embedContainer(in block: LayoutID) -> LayoutID {
-        guard holdsReplacedElement(block), gridCell(block) == nil, let parent: LayoutID = parentID(of: block) else { return block }
+        guard holdsReplacedElement(block), itemCell(block) == nil, let parent: LayoutID = parentID(of: block) else { return block }
         return parent
     }
 
