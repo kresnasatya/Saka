@@ -168,6 +168,12 @@ class JSRuntime: @unchecked Sendable {
         return text
     }
 
+    func adoptedStylesheets(of tree: DOMRef) -> String {
+        var text: String = ""
+        report("stylesheet", { text = try engine.call("adoptedSheetText", [getHandle(tree).scriptValue]) })
+        return text
+    }
+
     func dispatchVisibilityChange() {
         call("dispatchVisibilityChange", for: "visibilitychange event")
     }

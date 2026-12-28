@@ -1037,6 +1037,17 @@ class Frame {
                 appendStylesheet(css, of: element)
             }
         }
+        appendAdoptedStylesheets()
+    }
+
+    // CSSOM §6.2.3: adopted sheets come after the sheets of the elements.
+    private func appendAdoptedStylesheets() {
+        var parsed: [String: ParsedRules] = [:]
+        for (tree, css): (NodeID, String) in state.document.resources.stylesheets.edits.adopted {
+            let rules: ParsedRules = parsed[css] ?? CSSParser(css).parse()
+            parsed[css] = rules
+            append(rules, to: tree == dom.root ? nil : tree)
+        }
     }
 
     var stylesheetVersion: String {
@@ -1070,6 +1081,10 @@ class Frame {
 
     private func applyStylesheetEdits() {
         for id: NodeID in state.document.resources.stylesheets.edits.takePending() {
+            if id == dom.root || dom.fragment(id) != nil {
+                state.document.resources.stylesheets.edits.adopt(js.adoptedStylesheets(of: dom.ref(id)), in: id)
+                continue
+            }
             guard let source: String = stylesheet(of: id)?.source else { continue }
             state.document.resources.stylesheets.edits.set(js.stylesheetText(of: dom.ref(id)) ?? source, insteadOf: source, for: id)
         }
@@ -1080,8 +1095,13 @@ class Frame {
         let css: String = state.document.resources.stylesheets.edits.text(of: element.id, source: source)
         let media: MediaQuery? = element.attributes["media"].map({ MediaQuery.parse($0) })
         guard media?.isNever != true else { return }
-        let parsed: (rules: [RuleIndex.Rule], keyframes: [String : [Keyframe]]) = CSSParser(css, media: media).parse()
-        guard let tree: NodeID = dom.shadowRoot(around: element.id) else {
+        append(CSSParser(css, media: media).parse(), to: dom.shadowRoot(around: element.id))
+    }
+
+    private typealias ParsedRules = (rules: [RuleIndex.Rule], keyframes: [String: [Keyframe]])
+
+    private func append(_ parsed: ParsedRules, to tree: NodeID?) {
+        guard let tree: NodeID else {
             appendStyleRules(parsed.rules)
             mergeKeyframes(parsed.keyframes)
             return
@@ -1801,6 +1821,7 @@ class Frame {
         guard !freed.isEmpty else { return }
         profiler.count("dom.nodes.freed", by: freed.count)
         box.tree.forgetInputs(of: freed)
+        state.document.resources.stylesheets.edits.forget(freed)
         styleSnapshotCache = nil
         if !state.document.sheets.index.relations.isEmpty { _ = cachedStyleSnapshot() }
         transformedNodes = transformedNodes.filter({ dom.contains($0) })

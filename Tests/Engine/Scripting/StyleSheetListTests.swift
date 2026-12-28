@@ -48,7 +48,7 @@ struct StyleSheetListTests {
 
     @Test(arguments: [
         ("s.insertRule('p { } i { }')", "SyntaxError"), ("s.insertRule('')", "SyntaxError"), ("s.insertRule('p {', 0), s.insertRule('nonsense')", "SyntaxError"), ("s.insertRule('p { }', 99)", "IndexSizeError"), ("s.deleteRule(99)", "IndexSizeError"),
-        ("new CSSStyleSheet()", "TypeError"), ("s.insertRule()", "TypeError"),
+        ("new StyleSheet()", "TypeError"), ("s.insertRule()", "TypeError"),
     ])
     func mistakesAreReported(code: String, expected: String) {
         #expect(Self.evaluate("var found = 'none'; try { \(code); } catch (error) { found = error.name; } [found]") == expected)

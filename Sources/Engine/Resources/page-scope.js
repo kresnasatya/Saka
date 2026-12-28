@@ -4,6 +4,7 @@ var __scope = {
   // MARK: - For the engine
 
   addResource: __resourceBuffer.add,
+  adoptedSheetText: __adoptedSheets.textOf,
   crossMouse: __mouse.cross,
   defineFrames: __defineFrames,
   defineIDs: __defineIDs,

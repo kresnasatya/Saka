@@ -287,12 +287,18 @@ var __cssRuleClasses = (function () {
 
 // CSSOM §6.1.1
 __exposeClass(class StyleSheet {
-  constructor() { throw new TypeError("Illegal constructor"); }
+  constructor() {
+    if (new.target === StyleSheet) throw new TypeError("Illegal constructor");
+  }
 
   get type() { return "text/css"; }
   get ownerNode() { return __sheets.state(this).owner(); }
   get parentStyleSheet() { return null; }
-  get title() { return __sheets.state(this).element.getAttribute("title") || null; }
+
+  get title() {
+    var element = __sheets.state(this).element;
+    return element && element.getAttribute("title") || null;
+  }
 
   get href() {
     var element = __sheets.state(this).element;
@@ -301,7 +307,11 @@ __exposeClass(class StyleSheet {
 
   get media() {
     var own = __sheets.state(this);
-    if (!own.media) own.media = __mediaList(function () { return own.element.getAttribute("media") || ""; }, function (text) { own.element.setAttribute("media", text); });
+    if (!own.media) {
+      own.media = own.element
+        ? __mediaList(function () { return own.element.getAttribute("media") || ""; }, function (text) { own.element.setAttribute("media", text); })
+        : __mediaList(function () { return own.mediaText; }, function (text) { own.mediaText = text; own.record.changed(); });
+    }
     return own.media;
   }
 
@@ -316,7 +326,25 @@ __exposeClass(class StyleSheet {
 
 // CSSOM §6.1.2
 __exposeClass(class CSSStyleSheet extends StyleSheet {
-  constructor() { super(); }
+  constructor(options) {
+    super();
+    __sheets.construct(this, Object(options));
+  }
+
+  // CSSOM §6.1.2 "replace(text)"
+  replace(text) {
+    var sheet = this, isGiven = arguments.length > 0;
+    return new Promise(function (resolve) {
+      if (!isGiven) throw new TypeError("Not enough arguments");
+      __sheets.replace(sheet, `${text}`);
+      resolve(sheet);
+    });
+  }
+
+  replaceSync(text) {
+    __needArguments(arguments, 1);
+    __sheets.replace(this, `${text}`);
+  }
 
   get ownerRule() { return null; }
   get rules() { return this.cssRules; }
@@ -329,7 +357,9 @@ __exposeClass(class CSSStyleSheet extends StyleSheet {
 
   insertRule(text, index) {
     __needArguments(arguments, 1);
-    return __cssRules.insert(__sheets.readable(this).record, text, index);
+    var own = __sheets.readable(this);
+    if (!own.element && /^\s*@import\b/i.test(text)) throw __domException("SyntaxError", "A sheet made by a script cannot import another one.");
+    return __cssRules.insert(own.record, text, index);
   }
 
   deleteRule(index) {
@@ -382,8 +412,47 @@ var __sheets = (function () {
     return known.sheet;
   }
 
+  // CSSOM §6.1.2: a sheet that a script made. Rules of a replaced record no longer change it.
+  function fill(sheet, text) {
+    var own = state(sheet);
+    if (own.record) own.record.object = null;
+    var record = __cssRules.sheet(text, function () { if (own.record === record) __adoptedSheets.changed(own); });
+    record.object = sheet;
+    own.record = record;
+    if (!/@import/i.test(text)) return;
+    record.rules = __cssRules.rulesOf(record).filter(function (rule) { return rule.kind !== "CSSImportRule"; });
+    record.source = null;
+  }
+
+  function constructed(sheet) {
+    var own = state(sheet);
+    if (own.element) throw __domException("NotAllowedError", "The sheet was not made by a script.");
+    return own;
+  }
+
   return {
     state: state,
+    constructed: constructed,
+
+    construct: function (sheet, options) {
+      var media = options.media === undefined ? "" : options.media instanceof MediaList ? options.media.mediaText : String(options.media);
+      if (options.baseURL !== undefined && !_parseURL(String(options.baseURL), _baseURL()).href) throw __domException("NotAllowedError", "The address is not valid.");
+      states.set(sheet, { element: null, isDisabled: !!options.disabled, isReadable: true, mediaText: media, trees: new Set(), owner: function () { return null; } });
+      fill(sheet, "");
+    },
+
+    replace: function (sheet, text) {
+      constructed(sheet);
+      fill(sheet, text);
+      state(sheet).record.changed();
+    },
+
+    textOfConstructed: function (own) {
+      if (own.isDisabled) return "";
+      var text = __cssRules.rulesOf(own.record).map(__cssRules.sourceOf).join("\n");
+      return own.mediaText ? "@media " + own.mediaText + " {\n" + text + "\n}" : text;
+    },
+
     of: of,
     // CSSOM §6.1.2: the rules of a sheet from another site stay secret.
     readable: function (sheet) {
@@ -404,6 +473,105 @@ var __sheets = (function () {
 
 function __sheetText(handle) {
   return __sheets.textOf(handle);
+}
+
+// MARK: - Adopted sheets
+
+// CSSOM §6.2.3 and Web IDL §3.10 "observable array"
+var __adoptedSheets = (function () {
+  var known = new WeakMap();
+
+  function treeOf(handle) { return handle === _documentElement() ? __document : __nodes.get(handle); }
+
+  function note(tree) {
+    if (tree === __document) _noteSheetEdit(_documentElement());
+    else if (tree instanceof ShadowRoot && __nodes.has(tree)) _noteSheetEdit(__handleOf(tree));
+  }
+
+  function follow(own, tree) {
+    var isKnown = false;
+    own.trees.forEach(function (reference) {
+      var other = reference.deref();
+      if (!other) own.trees.delete(reference);
+      else if (other === tree) isKnown = true;
+    });
+    if (!isKnown) own.trees.add(new WeakRef(tree));
+  }
+
+  function isIndex(name) { return typeof name === "string" && /^\d+$/.test(name); }
+
+  function make(tree) {
+    var sheets = [];
+    var list = new Proxy(sheets, {
+      set: function (target, name, value) {
+        if (isIndex(name)) {
+          if (Number(name) > target.length) return false;
+          follow(__sheets.constructed(value), tree);
+        } else if (name === "length" && value > target.length) {
+          return false;
+        }
+        target[name] = value;
+        note(tree);
+        return true;
+      },
+      deleteProperty: function (target, name) {
+        if (!isIndex(name)) return Reflect.deleteProperty(target, name);
+        if (Number(name) >= target.length) return true;
+        if (Number(name) !== target.length - 1) return false;
+        target.length -= 1;
+        note(tree);
+        return true;
+      },
+      defineProperty: function (target, name, property) { return !isIndex(name) && Reflect.defineProperty(target, name, property); },
+    });
+    return { sheets: sheets, list: list };
+  }
+
+  function of(tree) {
+    if (!known.has(tree)) known.set(tree, make(tree));
+    return known.get(tree);
+  }
+
+  return {
+    listOf: function (tree) { return of(tree).list; },
+
+    replace: function (tree, value) {
+      var sheets = Array.from(value), own = of(tree).sheets;
+      var states = sheets.map(__sheets.constructed);
+      states.forEach(function (state) { follow(state, tree); });
+      own.length = 0;
+      own.push(...sheets);
+      note(tree);
+    },
+
+    changed: function (own) {
+      own.trees.forEach(function (reference) {
+        var tree = reference.deref();
+        if (tree && of(tree).sheets.some(function (sheet) { return __sheets.state(sheet) === own; })) note(tree);
+        else own.trees.delete(reference);
+      });
+    },
+
+    textOf: function (handle) {
+      return of(treeOf(handle)).sheets.map(function (sheet) { return __sheets.textOfConstructed(__sheets.state(sheet)); }).join("\n");
+    },
+  };
+})();
+
+__defineOn([Document, ShadowRoot], "adoptedStyleSheets", {
+  get: function () {
+    __needTree(this);
+    return __adoptedSheets.listOf(this);
+  },
+  set: function (value) {
+    __needTree(this);
+    if (Object(value) !== value || typeof value[Symbol.iterator] !== "function") throw new TypeError("Not a list of sheets");
+    __adoptedSheets.replace(this, value);
+  },
+});
+
+function __needTree(tree) {
+  if (tree !== __document) __handleOf(tree);
 }
 
 // CSSOM §6.2 and §6.3.2

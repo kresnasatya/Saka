@@ -35,10 +35,21 @@ private struct StylesheetAddress {
 // CSSOM §6.1.2: rules that a script changed count instead of the source, until the source itself changes.
 struct StylesheetEdits {
     private var texts: [NodeID: (source: String, text: String)] = [:]
+    // CSSOM §6.2.3 "adoptedStyleSheets", by the root of the page or a shadow root.
+    private(set) var adopted: [NodeID: String] = [:]
     private(set) var pending: Set<NodeID> = []
 
     mutating func note(_ owner: NodeID) {
         pending.insert(owner)
+    }
+
+    mutating func adopt(_ text: String, in tree: NodeID) {
+        adopted[tree] = text.isEmpty ? nil : text
+    }
+
+    mutating func forget(_ freed: [NodeID]) {
+        guard !adopted.isEmpty else { return }
+        for id: NodeID in freed { adopted[id] = nil }
     }
 
     mutating func takePending() -> Set<NodeID> {
