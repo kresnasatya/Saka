@@ -22,13 +22,13 @@ actor CookieJar {
     /// neither create an HttpOnly cookie nor replace one.
     func receiveFromScript(_ cookieString: String, page url: WebURL) {
         guard let cookie: Cookie = Cookie(cookieString, from: url), !cookie.isHTTPOnly else { return }
-        if live(for: Self.site(of: url.host)).contains(where: { $0.isHTTPOnly && cookie.replaces($0) }) { return }
+        if live(for: Site.domain(of: url.host)).contains(where: { $0.isHTTPOnly && cookie.replaces($0) }) { return }
         store(cookie, from: url)
     }
 
     // draft-ietf-httpbis-rfc6265bis-22 §5.2: hosts of one registrable domain are the same site.
     func header(for url: WebURL, method: String, referrerHost: String?) -> String? {
-        let crossSiteWrite: Bool = method != "GET" && referrerHost.map({ Self.site(of: $0) != Self.site(of: url.host) }) ?? false
+        let crossSiteWrite: Bool = method != "GET" && referrerHost.map({ Site.domain(of: $0) != Site.domain(of: url.host) }) ?? false
         let sendable: [Cookie] = visible(at: url).filter({ !(crossSiteWrite && $0.params["samesite"] == "lax") })
         return sendable.isEmpty ? nil : sendable.map(\.pair).joined(separator: "; ")
     }
@@ -46,7 +46,7 @@ actor CookieJar {
     // Steps 20 and 21: a prefixed name must keep what its prefix promises.
     private func store(_ cookie: Cookie, from url: WebURL) {
         guard cookie.keepsNamePrefixPromise else { return }
-        let site: String = Self.site(of: url.host)
+        let site: String = Site.domain(of: url.host)
         var cookies: [Cookie] = live(for: site)
         if !Self.isSecure(url) {
             guard !cookie.isSecure else { return }
@@ -68,17 +68,13 @@ actor CookieJar {
     // `document.cookie` applies the same rules to the page's address.
     private func visible(at url: WebURL) -> [Cookie] {
         let isSecureScheme: Bool = Self.isSecure(url)
-        return live(for: Self.site(of: url.host))
+        return live(for: Site.domain(of: url.host))
             .filter({ (isSecureScheme || !$0.isSecure) && $0.domain.covers(url) && $0.path.covers(url) })
             .sorted(by: { $0.path.text.utf8.count > $1.path.text.utf8.count })
     }
 
     private static func isSecure(_ url: WebURL) -> Bool {
         url.scheme == "https"
-    }
-
-    private static func site(of host: String) -> String {
-        return PublicSuffixList.registrableDomain(of: host) ?? host.lowercased()
     }
 
     private func live(for site: String, now: Date = Date()) -> [Cookie] {

@@ -6,14 +6,12 @@ struct RequestContent: Sendable {
     let method: String
     var headers: HTTPHeaders
     let body: Data?
-    let modes: RequestModes
+    var modes: RequestModes
 
     var credentials: CredentialsMode { modes.credentials }
 
-    static let get: RequestContent = RequestContent(payload: nil)
-
-    init(method: String, headers: HTTPHeaders, body: Data?, credentials: CredentialsMode) {
-        self.init(method: method, headers: headers, body: body, modes: RequestModes(credentials: credentials))
+    static func get(by initiator: RequestInitiator) -> RequestContent {
+        return RequestContent(payload: nil, by: initiator)
     }
 
     init(method: String, headers: HTTPHeaders, body: Data?, modes: RequestModes) {
@@ -23,8 +21,17 @@ struct RequestContent: Sendable {
         self.modes = modes
     }
 
-    init(payload: String?) {
-        self.init(method: payload == nil ? "GET" : "POST", headers: HTTPHeaders(), body: payload.map({ Data($0.utf8) }), credentials: .include)
+    init(payload: String?, by initiator: RequestInitiator) {
+        self.init(
+            method: payload == nil ? "GET" : "POST", headers: HTTPHeaders(), body: payload.map({ Data($0.utf8) }),
+            modes: RequestModes(credentials: .include, initiator: initiator)
+        )
+    }
+
+    var openingTopPage: RequestContent {
+        var content: RequestContent = self
+        content.modes.initiator = modes.initiator.openingTopPage
+        return content
     }
 
     var isCacheable: Bool {

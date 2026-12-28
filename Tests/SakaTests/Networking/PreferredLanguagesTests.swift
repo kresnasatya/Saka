@@ -23,7 +23,7 @@ import Testing
     }
 
     @Test func aScriptCanAskForAnother() async throws {
-        let content: RequestContent = RequestContent(method: "GET", headers: HTTPHeaders(["Accept-Language": "fr"]), body: nil, credentials: .include)
+        let content: RequestContent = RequestContent(method: "GET", headers: HTTPHeaders(["Accept-Language": "fr"]), body: nil, modes: RequestModes(credentials: .include, initiator: .user))
         let request: HTTPRequest = try await WebURL("https://languages.test/").makeHTTPRequest(content, referrer: nil)
         #expect(request.headers["Accept-Language"] == "fr")
     }

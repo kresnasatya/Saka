@@ -111,7 +111,9 @@ final class WorkerRuntime: @unchecked Sendable {
 
 extension WorkerRuntime: ScriptRequestHost {
     var requestSettings: ScriptRequestSettings? {
-        return ScriptRequestSettings(address: settings.address, origin: settings.origin, policy: settings.policy, referrerPolicy: settings.referrerPolicy)
+        return ScriptRequestSettings(
+            address: settings.address, origin: settings.origin, policy: settings.policy, referrerPolicy: settings.referrerPolicy, initiator: settings.initiator
+        )
     }
 
     var resourceTimeline: JSRuntime? { nil }

@@ -15,10 +15,10 @@ extension Frame {
         guard !entries.isEmpty, dom.isConnected(form.id) else { return }
         let action: WebURL = page.resolve(form.attributes["action"].flatMap({ $0.isEmpty ? nil : $0 }) ?? url?.toString() ?? "")
         if method == "post" {
-            tab?.load(action, payload: String(entries.dropFirst()), in: self)
+            tab?.load(action, payload: String(entries.dropFirst()), in: self, by: initiator)
         } else {
             let address: Substring = action.toString().prefix(while: { $0 != "?" && $0 != "#" })
-            tab?.load(WebURL("\(address)\(entries)"), in: self)
+            tab?.load(WebURL("\(address)\(entries)"), in: self, by: initiator)
         }
     }
 

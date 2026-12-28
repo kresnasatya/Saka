@@ -129,7 +129,7 @@ public class WebURL: @unchecked Sendable {
     typealias Loaded = (url: WebURL, status: Int, headers: [String: String], body: Data)
 
     func request(
-        referrer: WebURL? = nil, content outgoing: RequestContent = .get, bypassingCache: Bool = false, timer: ResourceTimer? = nil
+        referrer: WebURL? = nil, content outgoing: RequestContent, bypassingCache: Bool = false, timer: ResourceTimer? = nil
     ) async throws -> (
         url: WebURL, status: Int, headers: [String: String], content: String
     ) {
@@ -141,7 +141,7 @@ public class WebURL: @unchecked Sendable {
     }
 
     func load(
-        referrer: WebURL? = nil, content outgoing: RequestContent = .get, bypassingCache: Bool = false, timer: ResourceTimer? = nil
+        referrer: WebURL? = nil, content outgoing: RequestContent, bypassingCache: Bool = false, timer: ResourceTimer? = nil
     ) async throws -> Loaded {
         if let source = BrowserTab.pageSource, let page = await source(scheme, path) {
             timer?.arrived(from: self, (page.status, page.headers, page.content.utf8.count), isCached: false)
@@ -166,7 +166,7 @@ public class WebURL: @unchecked Sendable {
 
         if scheme == "view-source" {
             let innerURL: WebURL = WebURL(path)
-            let content: String = try await innerURL.request(bypassingCache: bypassingCache).content
+            let content: String = try await innerURL.request(content: .get(by: outgoing.modes.initiator), bypassingCache: bypassingCache).content
             let highlighted: String = await MainActor.run {
                 HTMLSyntaxHighlighter(body: content).highlight()
             }
@@ -281,7 +281,9 @@ public class WebURL: @unchecked Sendable {
         return HTTPRequest(method: content.method, url: foundationURL, headers: headers, body: content.body)
     }
 
-    func requestRawBytes(referrer: WebURL? = nil, timer: ResourceTimer? = nil) async throws -> (status: Int, headers: [String: String], data: Data, addresses: [WebURL]) {
+    func requestRawBytes(
+        by initiator: RequestInitiator, referrer: WebURL? = nil, timer: ResourceTimer? = nil
+    ) async throws -> (status: Int, headers: [String: String], data: Data, addresses: [WebURL]) {
         if scheme == "file" {
             let data: Data = try Data(contentsOf: URL(fileURLWithPath: path))
             return (status: 200, headers: [:], data: data, addresses: [self])
@@ -298,11 +300,12 @@ public class WebURL: @unchecked Sendable {
 
         let secureURL: WebURL = await HSTSStore.shared.upgrade(self)
         if secureURL !== self {
-            return try await secureURL.requestRawBytes(referrer: referrer, timer: timer)
+            return try await secureURL.requestRawBytes(by: initiator, referrer: referrer, timer: timer)
         }
 
-        let request: HTTPRequest = try await makeHTTPRequest(.get, referrer: referrer)
-        let response: HTTPResponse = try await HTTPExchange.send(request)
+        let content: RequestContent = .get(by: initiator)
+        let request: HTTPRequest = try await makeHTTPRequest(content, referrer: referrer)
+        let response: HTTPResponse = try await HTTPExchange.send(request, for: content)
         timer?.arrived(response)
         let visited: [URL] = (response.timing?.redirects ?? []).map(\.url) + [response.url]
         return (response.status, response.headers.lowercased, response.body, [self] + visited.map({ WebURL($0.absoluteString) }))
@@ -314,8 +317,8 @@ public class WebURL: @unchecked Sendable {
         return blobEntry
     }
 
-    func requestSync(timer: ResourceTimer? = nil) -> (url: WebURL, status: Int, headers: [String: String], content: String)? {
-        return BlockingCall.run({ try await self.request(timer: timer) })
+    func requestSync(by initiator: RequestInitiator, timer: ResourceTimer? = nil) -> (url: WebURL, status: Int, headers: [String: String], content: String)? {
+        return BlockingCall.run({ try await self.request(content: .get(by: initiator), timer: timer) })
     }
 
     public func toString() -> String {

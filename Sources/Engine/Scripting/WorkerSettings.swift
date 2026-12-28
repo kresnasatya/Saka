@@ -7,4 +7,5 @@ struct WorkerSettings: Sendable {
     let origin: DocumentOrigin
     let policy: ContentSecurityPolicyList
     let referrerPolicy: ReferrerPolicy
+    let initiator: RequestInitiator
 }

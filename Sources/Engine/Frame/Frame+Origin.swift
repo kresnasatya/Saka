@@ -19,6 +19,18 @@ extension Frame {
         return parentFrame.baseURL
     }
 
+    // draft-ietf-httpbis-rfc6265bis-22 §5.2.1: the site of the address bar, if every page from there
+    // to this one is of that site.
+    var siteForCookies: Site? {
+        guard let top: Site = tab?.rootFrame.baseURL.map({ Site($0) }) else { return nil }
+        let isWithin: Bool = sequence(first: self, next: { $0.parentFrame }).allSatisfy({ (frame: Frame) -> Bool in
+            frame.baseURL.map({ Site($0) }) == top
+        })
+        return isWithin ? top : nil
+    }
+
+    var initiator: RequestInitiator { .page(siteForCookies) }
+
     // HTML §7.1.5: a frame inside a sandboxed frame has the same restrictions.
     var sandboxFromContainer: SandboxFlags {
         guard let parentFrame: Frame, let element: NodeID = links.element else { return [] }

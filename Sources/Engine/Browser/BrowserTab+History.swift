@@ -28,7 +28,7 @@ extension BrowserTab {
     }
 
     func pageShown(in frame: Frame) {
-        _ = history.commit(frame.links.id, at: frame.url!)
+        _ = history.commit(frame.links.id, at: frame.url!, by: .page(frame.parentFrame?.siteForCookies))
     }
 
     // MARK: - Same page
@@ -80,7 +80,7 @@ extension BrowserTab {
         guard shown?.document == entry.document else {
             if entry.payload != nil, isBack, !BrowserTab.confirmsResubmit() { return }
             history.beginAgain(frame.links.id, entry)
-            return frame.load(entry.url, payload: entry.payload, kind: .backForward)
+            return frame.load(entry.url, RequestContent(payload: entry.payload, by: entry.initiator), kind: .backForward)
         }
         frame.cancelPageLoad()
         history.show(entry, in: frame.links.id)

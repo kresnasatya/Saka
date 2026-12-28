@@ -5,7 +5,7 @@ import Foundation
 enum RedirectFollower {
     // Fetch §4.8: a preflight follows no redirect. A request that needed one would need another for
     // a new origin, and Saka refuses that redirect instead of asking again.
-    static func follow(_ redirect: HTTPRedirect, for content: RequestContent = .get) async -> HTTPRequest? {
+    static func follow(_ redirect: HTTPRedirect, for content: RequestContent) async -> HTTPRequest? {
         await RememberedHeaders.record(redirect.headers, from: redirect.source, credentials: content.credentials)
         if content.isPreflight || content.modes.redirect != .follow { return nil }
         if content.modes.access == .sameOrigin, !isSameOrigin(redirect.source, redirect.next.url) { return nil }

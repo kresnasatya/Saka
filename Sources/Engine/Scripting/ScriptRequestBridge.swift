@@ -134,7 +134,7 @@ final class ScriptRequestBridge: @unchecked Sendable {
             method: draft.method,
             headers: draft.headers,
             body: draft.method == "GET" || draft.method == "HEAD" ? nil : draft.body,
-            modes: draft.modes(on: page)
+            modes: draft.modes(on: page, by: settings.initiator)
         )
         return (ScriptRequest(url: draft.url, page: page, referrer: draft.referrer(from: settings), content: content, integrity: draft.integrity), settings.origin)
     }
@@ -207,9 +207,9 @@ private struct RequestDraft {
     var referrerPolicy: ReferrerPolicy? = nil
     var integrity: IntegrityMetadata = IntegrityMetadata("")
 
-    func modes(on page: WebURL) -> RequestModes {
+    func modes(on page: WebURL, by initiator: RequestInitiator) -> RequestModes {
         let allowed: CredentialsMode = credentials == "include" ? .include : credentials == "omit" ? .omit : .sameOrigin(as: page)
-        return RequestModes(credentials: allowed, access: mode, redirect: redirect)
+        return RequestModes(credentials: allowed, initiator: initiator, access: mode, redirect: redirect)
     }
 
     // Referrer Policy §8.3 "determine request's referrer"

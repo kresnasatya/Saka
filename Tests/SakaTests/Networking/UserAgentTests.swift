@@ -7,7 +7,7 @@ import Testing
     // RFC 9110 §10.1.5: products are listed in decreasing order of significance.
     @Test(arguments: ["GET", "POST"])
     func requestsNameSakaBeforeTheCompatibilityProducts(method: String) async throws {
-        let content: RequestContent = RequestContent(payload: method == "POST" ? "a=1" : nil)
+        let content: RequestContent = RequestContent(payload: method == "POST" ? "a=1" : nil, by: .user)
         let request: HTTPRequest = try await WebURL("https://user-agent.test/").makeHTTPRequest(content, referrer: nil)
         let products: [Substring] = try #require(request.headers["User-Agent"]).split(separator: " ")
 

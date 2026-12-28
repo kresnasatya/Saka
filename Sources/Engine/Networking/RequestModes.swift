@@ -3,6 +3,7 @@
 // Fetch §2.2.5
 struct RequestModes: Sendable {
     let credentials: CredentialsMode
+    var initiator: RequestInitiator
     var access: RequestMode = .cors
     var redirect: RedirectMode = .follow
 }

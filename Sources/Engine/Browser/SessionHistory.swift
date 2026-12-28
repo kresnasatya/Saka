@@ -43,18 +43,18 @@ struct SessionHistory {
 
     // MARK: - Loads
 
-    mutating func begin(_ frame: FrameID, at url: WebURL, payload: String?) {
+    mutating func begin(_ frame: FrameID, at url: WebURL, payload: String?, by initiator: RequestInitiator) {
         dropWaitingStep(of: frame)
-        let entry: SessionHistoryEntry = makeEntry(at: url, payload: payload)
+        let entry: SessionHistoryEntry = makeEntry(at: url, payload: payload, by: initiator)
         steps.removeSubrange((index + 1)...)
         append(frame, entry, at: steps.count)
         frames[frame, default: FrameHistory()].waiting = (entry, true)
     }
 
     // HTML §7.4.2.2 "navigate" with history handling "replace"
-    mutating func beginReplacing(_ frame: FrameID, with url: WebURL) {
+    mutating func beginReplacing(_ frame: FrameID, with url: WebURL, by initiator: RequestInitiator) {
         dropWaitingStep(of: frame)
-        let entry: SessionHistoryEntry = makeEntry(at: url)
+        let entry: SessionHistoryEntry = makeEntry(at: url, by: initiator)
         if let position: Int = steps.prefix(index + 1).lastIndex(where: { $0.frame == frame }) {
             steps[position].entry = entry
         } else {
@@ -77,8 +77,8 @@ struct SessionHistory {
         frames[frame]?.shown = entry
     }
 
-    mutating func commit(_ frame: FrameID, at url: WebURL) -> SessionHistoryEntry {
-        var entry: SessionHistoryEntry = frames[frame]?.waiting?.entry ?? makeEntry(at: url)
+    mutating func commit(_ frame: FrameID, at url: WebURL, by initiator: RequestInitiator) -> SessionHistoryEntry {
+        var entry: SessionHistoryEntry = frames[frame]?.waiting?.entry ?? makeEntry(at: url, by: initiator)
         entry.url = url
         if frames[frame]?.waiting == nil { frames[frame, default: FrameHistory()].first = entry }
         frames[frame, default: FrameHistory()].waiting = nil
@@ -90,10 +90,10 @@ struct SessionHistory {
 
     // HTML §7.4.4 "URL and history update steps". A page that is still loading stays the last step.
     mutating func push(_ frame: FrameID, at url: WebURL, state: String?) {
-        let old: SessionHistoryEntry = shown(in: frame) ?? commit(frame, at: url)
+        let old: SessionHistoryEntry = shown(in: frame) ?? commit(frame, at: url, by: .page(nil))
         lastID += 1
         let entry: SessionHistoryEntry = SessionHistoryEntry(
-            id: lastID, document: old.document, url: url, payload: old.payload, state: state, scrollRestoration: old.scrollRestoration
+            id: lastID, document: old.document, initiator: old.initiator, url: url, payload: old.payload, state: state, scrollRestoration: old.scrollRestoration
         )
         if frames[frame]?.waiting?.isNew == true, let position: Int = steps.lastIndex(where: { $0.entry.id == frames[frame]?.waiting?.entry.id }) {
             append(frame, entry, at: position)
@@ -126,9 +126,9 @@ struct SessionHistory {
 
     // MARK: - Helpers
 
-    private mutating func makeEntry(at url: WebURL, payload: String? = nil) -> SessionHistoryEntry {
+    private mutating func makeEntry(at url: WebURL, payload: String? = nil, by initiator: RequestInitiator) -> SessionHistoryEntry {
         lastID += 1
-        return SessionHistoryEntry(id: lastID, document: lastID, url: url, payload: payload)
+        return SessionHistoryEntry(id: lastID, document: lastID, initiator: initiator, url: url, payload: payload)
     }
 
     private mutating func append(_ frame: FrameID, _ entry: SessionHistoryEntry, at position: Int) {

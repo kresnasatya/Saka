@@ -216,7 +216,7 @@ struct WorkerRuntimeTests {
         let address: WebURL = WebURL("https://a.example/w.js")
         return WorkerSettings(
             address: address, name: "w", origin: DocumentOrigin(address: address, owner: FrameID(raw: 0)),
-            policy: ContentSecurityPolicyList(header: policy, page: address), referrerPolicy: ReferrerPolicy(header: "")
+            policy: ContentSecurityPolicyList(header: policy, page: address), referrerPolicy: ReferrerPolicy(header: ""), initiator: .user
         )
     }
 

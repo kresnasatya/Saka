@@ -27,7 +27,7 @@ extension Frame {
                 }
                 let timer: ResourceTimer? = ResourceTimer.make(for: url, initiator: "img")
                 group.addTask(operation: {
-                    return await (load, timer, self.decodeImage(url: url, referrer: load.referrer, timer: timer))
+                    return await (load, timer, self.decodeImage(url: url, by: load.initiator, referrer: load.referrer, timer: timer))
                 })
             }
             for await (load, timer, image) in group {
@@ -93,7 +93,7 @@ extension Frame {
         guard let element: ElementRef = dom.ref(id).element, ImageLoading(attributes: element.attributes) == .eager,
             let request: ImageRequest = state.document.resources.images.requests.pairs[id]?.latest, request.state == .waitingToBeNear
         else { return }
-        loadImage(ImageLoad(element: id, request: request, referrer: request.url.flatMap({ effectiveReferrer(for: $0) })))
+        loadImage(imageLoad(request, for: id))
     }
 
     func imageState(of id: NodeID) -> [Double] {
@@ -134,7 +134,7 @@ extension Frame {
                 remaining.append(id)
                 continue
             }
-            loadImage(ImageLoad(element: id, request: request, referrer: request.url.flatMap({ effectiveReferrer(for: $0) })))
+            loadImage(imageLoad(request, for: id))
         }
         state.document.resources.images.lazy = remaining
     }
@@ -142,9 +142,11 @@ extension Frame {
     private func beginImage(_ id: NodeID) -> ImageLoad? {
         guard let source: String = dom.attribute("src", of: id), let base: WebURL = baseURL else { return nil }
         let url: WebURL? = source.isEmpty ? nil : Self.imageAddress(source, on: base)
-        return state.document.resources.images.requests.begin(url, for: id).map({
-            ImageLoad(element: id, request: $0, referrer: url.flatMap({ effectiveReferrer(for: $0) }))
-        })
+        return state.document.resources.images.requests.begin(url, for: id).map({ imageLoad($0, for: id) })
+    }
+
+    private func imageLoad(_ request: ImageRequest, for id: NodeID) -> ImageLoad {
+        return ImageLoad(element: id, request: request, referrer: request.url.flatMap({ effectiveReferrer(for: $0) }), initiator: initiator)
     }
 
     private func waitsToBeNear(_ load: ImageLoad) -> Bool {
@@ -181,8 +183,8 @@ extension Frame {
         return WebURL("data:\(source.dropFirst(5))")
     }
 
-    nonisolated func decodeImage(url: WebURL, referrer: WebURL?, timer: ResourceTimer?) async -> FetchedImage? {
-        guard let (_, headers, data, addresses) = try? await url.requestRawBytes(referrer: referrer, timer: timer) else { return nil }
+    nonisolated func decodeImage(url: WebURL, by initiator: RequestInitiator, referrer: WebURL?, timer: ResourceTimer?) async -> FetchedImage? {
+        guard let (_, headers, data, addresses) = try? await url.requestRawBytes(by: initiator, referrer: referrer, timer: timer) else { return nil }
         return ImageFile.decode(data, contentType: headers["content-type"], path: url.path).map({ FetchedImage(image: $0, addresses: addresses) })
     }
 

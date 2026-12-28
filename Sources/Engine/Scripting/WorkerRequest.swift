@@ -11,13 +11,16 @@ struct WorkerRequest: Sendable {
     // blob has the policy of the page that made it, any other has the one it came with.
     func load(timer: ResourceTimer? = nil) async throws -> (settings: WorkerSettings, code: String) {
         let response: (url: WebURL, status: Int, headers: [String: String], content: String) =
-            try await settings.address.request(referrer: referrer, timer: timer)
+            try await settings.address.request(referrer: referrer, content: .get(by: settings.initiator), timer: timer)
         if response.url.scheme == "blob" { return (settings, response.content) }
         guard (200..<300).contains(response.status), settings.origin.isOrigin(of: response.url),
             MIMEType.isJavaScript(response.headers["content-type"])
         else { throw URLError(.cannotParseResponse) }
         let policy: ContentSecurityPolicyList = ContentSecurityPolicyList(header: response.headers["content-security-policy"], page: response.url)
         let referrerPolicy: ReferrerPolicy = ReferrerPolicy(header: response.headers["referrer-policy"] ?? "")
-        return (WorkerSettings(address: response.url, name: settings.name, origin: settings.origin, policy: policy, referrerPolicy: referrerPolicy), response.content)
+        let loaded: WorkerSettings = WorkerSettings(
+            address: response.url, name: settings.name, origin: settings.origin, policy: policy, referrerPolicy: referrerPolicy, initiator: settings.initiator
+        )
+        return (loaded, response.content)
     }
 }

@@ -100,7 +100,8 @@ struct ScriptRequest: Sendable {
         let names: [String] = content.unsafeHeaderNames
         if !names.isEmpty { headers["Access-Control-Request-Headers"] = names.joined(separator: ",") }
 
-        let question: RequestContent = RequestContent(method: "OPTIONS", headers: headers, body: nil, credentials: .omit)
+        let modes: RequestModes = RequestModes(credentials: .omit, initiator: content.modes.initiator)
+        let question: RequestContent = RequestContent(method: "OPTIONS", headers: headers, body: nil, modes: modes)
         let answer: (url: WebURL, status: Int, headers: [String: String], content: String) =
             try await url.request(referrer: referrer, content: question)
         guard (200..<300).contains(answer.status), check.allowsReading(answer.headers),

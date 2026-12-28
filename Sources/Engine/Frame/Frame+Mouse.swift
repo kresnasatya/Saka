@@ -125,7 +125,7 @@ extension Frame {
         if href.hasPrefix("#") {
             tab?.navigateToFragment(resolved, in: self)
         } else {
-            tab?.load(resolved, in: self)
+            tab?.load(resolved, in: self, by: initiator)
         }
     }
 

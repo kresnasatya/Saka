@@ -127,7 +127,7 @@ final class WindowBridge {
             MainActor.assumeIsolated({
                 guard let source: Frame = frame(), let target: Frame = window(id) else { return true }
                 guard let url: WebURL = URLParts.resolve(address, base: source.baseURL?.toString() ?? "") else { return false }
-                if source.mayNavigate(target) { target.navigate(to: url, replacing: replacing) }
+                if source.mayNavigate(target) { target.navigate(to: url, replacing: replacing, by: source.initiator) }
                 return true
             })
         })

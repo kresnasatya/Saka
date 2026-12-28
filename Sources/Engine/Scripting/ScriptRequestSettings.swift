@@ -6,6 +6,7 @@ struct ScriptRequestSettings {
     let origin: DocumentOrigin
     let policy: ContentSecurityPolicyList
     let referrerPolicy: ReferrerPolicy
+    let initiator: RequestInitiator
 
     // File API §8.3.2: a blob can only be fetched from the storage partition that made its address.
     // Saka uses the origin for that.
