@@ -7,11 +7,12 @@ struct Cookie {
     let name: String
     let value: String
     let params: [String: String]
+    let path: CookiePath
     let expires: Date?
 
     /// RFC 6265 §5.2 steps 2 and 5: a set-cookie-string without "=" or with
     /// an empty name is ignored.
-    init?(_ setCookie: String, now: Date = Date()) {
+    init?(_ setCookie: String, from url: WebURL, now: Date = Date()) {
         let parts: [Substring] = setCookie.split(separator: ";", omittingEmptySubsequences: false)
         guard let pair: Substring = parts.first, let equals: Substring.Index = pair.firstIndex(of: "=") else { return nil }
         let name: String = pair[pair.startIndex..<equals].trimmingCharacters(in: .whitespaces)
@@ -19,18 +20,21 @@ struct Cookie {
 
         var params: [String: String] = [:]
         var rawExpires: String? = nil
+        var rawPath: String? = nil
         for attribute in parts.dropFirst() {
             let nameAndValue: [Substring] = attribute.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
             let key: String = nameAndValue[0].trimmingCharacters(in: .whitespaces).lowercased()
             guard !key.isEmpty else { continue }
             let rawValue: String = nameAndValue.count == 2 ? nameAndValue[1].trimmingCharacters(in: .whitespaces) : ""
             if key == "expires" { rawExpires = rawValue }
+            if key == "path" { rawPath = rawValue }
             params[key] = rawValue.lowercased()
         }
 
         self.name = name
         self.value = pair[pair.index(after: equals)...].trimmingCharacters(in: .whitespaces)
         self.params = params
+        self.path = CookiePath(attribute: rawPath, from: url)
         self.expires = Self.expiry(maxAge: params["max-age"], expires: rawExpires, now: now)
     }
 

@@ -12,7 +12,7 @@ actor CookieJar {
 
     func receive(_ setCookie: String, from url: WebURL) {
         for part in Cookie.unfold(setCookie) {
-            guard let cookie: Cookie = Cookie(part) else { continue }
+            guard let cookie: Cookie = Cookie(part, from: url) else { continue }
             store(cookie, from: url)
         }
     }
@@ -21,8 +21,8 @@ actor CookieJar {
     /// touch HttpOnly ones. RFC 6265 §5.3 steps 10 and 11.2: a script can
     /// neither create an HttpOnly cookie nor replace one.
     func receiveFromScript(_ cookieString: String, page url: WebURL) {
-        guard let cookie: Cookie = Cookie(cookieString), !cookie.isHTTPOnly else { return }
-        if let old: Cookie = live(for: url.host).first(where: { $0.name == cookie.name }), old.isHTTPOnly {
+        guard let cookie: Cookie = Cookie(cookieString, from: url), !cookie.isHTTPOnly else { return }
+        if let old: Cookie = live(for: url.host).first(where: { $0.name == cookie.name && $0.path == cookie.path }), old.isHTTPOnly {
             return
         }
         store(cookie, from: url)
@@ -38,22 +38,21 @@ actor CookieJar {
         visible(at: url).filter({ !$0.isHTTPOnly }).map(\.pair).joined(separator: "; ")
     }
 
-    // RFC 6265 §5.3 step 11.3: a cookie that replaces one with the same name
-    // keeps the old one's creation time, so it keeps its place in the order.
+    // RFC 6265 §5.3 step 11: a cookie replaces the one with the same name and
+    // path and keeps its creation time, so it keeps its place in the order.
     // draft-ietf-httpbis-rfc6265bis-22 §5.7 steps 13 and 16: from an address
     // that is not secure, a cookie can neither be Secure nor take the place
-    // of a Secure one, so an http page cannot plant or overwrite (and so
-    // fix) a cookie the https site relies on. Steps 20 and 21: a prefixed
+    // of a Secure one on its path or below it, so an http page cannot plant or
+    // hide a cookie the https site relies on. Steps 20 and 21: a prefixed
     // name must keep what its prefix promises.
     private func store(_ cookie: Cookie, from url: WebURL) {
         guard cookie.keepsNamePrefixPromise else { return }
         var cookies: [Cookie] = live(for: url.host)
-        let index: Int? = cookies.firstIndex(where: { $0.name == cookie.name })
         if !Self.isSecure(url) {
             guard !cookie.isSecure else { return }
-            if let index: Int, cookies[index].isSecure { return }
+            if cookies.contains(where: { $0.isSecure && $0.name == cookie.name && $0.path.covers(cookie.path) }) { return }
         }
-        if let index: Int {
+        if let index: Int = cookies.firstIndex(where: { $0.name == cookie.name && $0.path == cookie.path }) {
             cookies[index] = cookie
         } else {
             cookies.append(cookie)
@@ -61,11 +60,14 @@ actor CookieJar {
         storage[url.host] = cookies
     }
 
-    // RFC 6265 §5.4 step 1: a Secure cookie is sent only when the request's scheme is
-    // secure. `document.cookie` applies the same rule to the page's scheme.
+    // RFC 6265 §5.4 steps 1 and 2: a cookie is sent only to addresses its path matches, and a
+    // Secure one only when the request's scheme is secure. Longer paths come first.
+    // `document.cookie` applies the same rules to the page's address.
     private func visible(at url: WebURL) -> [Cookie] {
         let isSecureScheme: Bool = Self.isSecure(url)
-        return live(for: url.host).filter({ isSecureScheme || !$0.isSecure })
+        return live(for: url.host)
+            .filter({ (isSecureScheme || !$0.isSecure) && $0.path.covers(url) })
+            .sorted(by: { $0.path.text.utf8.count > $1.path.text.utf8.count })
     }
 
     private static func isSecure(_ url: WebURL) -> Bool {
