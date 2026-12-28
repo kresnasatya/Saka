@@ -12,8 +12,18 @@ enum RuntimeScripts {
         "nodes", "node-interfaces", "node-lists", "page-events", "resource-timing", "navigator", "runtime", "dom-token-list", "history", "node-edits", "adoption", "mutations", "mutation-observer", "resize-observer", "intersection-observer", "shadow-root", "page-geometry", "media-queries", "screen", "css-style", "node-tree", "canvas", "character-data", "documents", "attributes", "image-element", "forms", "traversal", "ranges", "range-contents", "css-sheets", "mouse-events", "inner-text", "windows", "workers",
     ]
     static let worker: [String] = ["worker-scope"]
+    static let logs: [String] = ["rejection-log", "missing-api-log", "api-call-log"]
+
+    private static let sources: [String: String] = Dictionary(
+        uniqueKeysWithValues: (shared + page + worker + logs).map({ (name: String) -> (String, String) in (name, read(name)) })
+    )
 
     static func source(of name: String) -> String {
+        guard let source: String = sources[name] else { fatalError("\(name).js is not listed in RuntimeScripts") }
+        return source
+    }
+
+    private static func read(_ name: String) -> String {
         guard let url: URL = EngineResources.bundle.url(forResource: name, withExtension: "js"),
             let source: String = try? String(contentsOf: url, encoding: .utf8)
         else { fatalError("\(name).js not found in bundle") }
