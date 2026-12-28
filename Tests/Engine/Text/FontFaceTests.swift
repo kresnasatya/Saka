@@ -65,6 +65,10 @@ private final class FixedWidthFace: FontFace, @unchecked Sendable {
         return Rect(left: 0, top: -8, right: CGFloat(text.count) * 6, bottom: 2)
     }
 
+    func outline(of text: String) -> BrowserPath {
+        return BrowserPath()
+    }
+
     func isEqual(to other: any FontFace) -> Bool {
         return other is FixedWidthFace
     }

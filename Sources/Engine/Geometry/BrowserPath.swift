@@ -13,7 +13,7 @@ public struct BrowserPath: Equatable, Sendable {
     package private(set) var elements: [Element] = []
     package var fillRule: FillRule = .nonZero
 
-    init() {}
+    package init() {}
 
     init(rect: Rect) {
         elements = [
@@ -25,19 +25,19 @@ public struct BrowserPath: Equatable, Sendable {
         ]
     }
 
-    mutating func move(to point: Point) {
+    package mutating func move(to point: Point) {
         elements.append(.move(to: point))
     }
 
-    mutating func addLine(to point: Point) {
+    package mutating func addLine(to point: Point) {
         elements.append(.line(to: point))
     }
 
-    mutating func addCurve(to point: Point, control1: Point, control2: Point) {
+    package mutating func addCurve(to point: Point, control1: Point, control2: Point) {
         elements.append(.curve(to: point, control1: control1, control2: control2))
     }
 
-    mutating func closeSubpath() {
+    package mutating func closeSubpath() {
         elements.append(.close)
     }
 }

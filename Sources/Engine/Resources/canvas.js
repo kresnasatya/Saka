@@ -139,12 +139,8 @@ __exposeClass(class CanvasRenderingContext2D {
   // MARK: - Text
 
   // HTML §4.12.5.1.12
-  fillText(text, x, y) {
-    var handle = __canvasOf(this);
-    __needArguments(arguments, 3);
-    var place = [Number(x), Number(y)];
-    if (place.every(isFinite)) _canvasText(handle, __canvasText(text), place);
-  }
+  fillText(text, x, y) { __drawCanvasText(this, "fill", arguments); }
+  strokeText(text, x, y) { __drawCanvasText(this, "stroke", arguments); }
 
   measureText(text) {
     var handle = __canvasOf(this);
@@ -211,6 +207,13 @@ function __turnCanvas(context, name, values, count) {
 function __drawCanvasRect(context, name, values) {
   var handle = __canvasOf(context), numbers = __finiteNumbers(values, 4);
   if (numbers) _canvasRect(handle, name, numbers);
+}
+
+function __drawCanvasText(context, name, values) {
+  var handle = __canvasOf(context);
+  __needArguments(values, 3);
+  var place = [Number(values[1]), Number(values[2])];
+  if (place.every(isFinite)) _canvasText(handle, name, __canvasText(values[0]), place);
 }
 
 function __addToPath(context, name, values, count) {

@@ -88,6 +88,12 @@ final class CanvasRenderingContext2D {
         draw(.fillText(text, point, state.style.fillStyle, state.style.font.font))
     }
 
+    func strokeText(_ text: String, at point: Point) {
+        guard !text.isEmpty else { return }
+        let outline: BrowserPath = state.style.font.font.face.outline(of: text).transformed(by: AffineTransform(translationByX: point.x, byY: point.y))
+        draw(.strokePath(outline, state.style.strokeStyle, state.style.lineWidth))
+    }
+
     func measureText(_ text: String) -> CanvasTextMetrics {
         return CanvasTextMetrics(text, font: state.style.font.font)
     }

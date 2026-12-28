@@ -41,6 +41,24 @@ final class CTFontFace: FontFace, @unchecked Sendable {
         return Rect(left: bounds.minX, top: -bounds.maxY, right: bounds.maxX, bottom: -bounds.minY)
     }
 
+    func outline(of text: String) -> BrowserPath {
+        let whole: CGMutablePath = CGMutablePath()
+        for run: CTRun in CTLineGetGlyphRuns(line(text)) as? [CTRun] ?? [] {
+            let attributes: [String: Any] = CTRunGetAttributes(run) as? [String: Any] ?? [:]
+            let runFont: CTFont = attributes[kCTFontAttributeName as String].map({ $0 as! CTFont }) ?? ctFont
+            let count: Int = CTRunGetGlyphCount(run)
+            var glyphs: [CGGlyph] = Array(repeating: 0, count: count)
+            var positions: [CGPoint] = Array(repeating: .zero, count: count)
+            CTRunGetGlyphs(run, CFRange(location: 0, length: count), &glyphs)
+            CTRunGetPositions(run, CFRange(location: 0, length: count), &positions)
+            for (glyph, position): (CGGlyph, CGPoint) in zip(glyphs, positions) {
+                var placement: CGAffineTransform = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: position.x, ty: 0 - position.y)
+                if let path: CGPath = CTFontCreatePathForGlyph(runFont, glyph, &placement) { whole.addPath(path) }
+            }
+        }
+        return BrowserPath(whole)
+    }
+
     func isEqual(to other: any FontFace) -> Bool {
         guard let other: CTFontFace = other as? CTFontFace else { return false }
         return CFEqual(ctFont, other.ctFont)

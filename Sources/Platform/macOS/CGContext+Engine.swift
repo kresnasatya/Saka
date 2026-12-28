@@ -44,6 +44,43 @@ extension CGContext {
     }
 }
 
+extension BrowserPath {
+    init(_ path: CGPath) {
+        self.init()
+        var result: BrowserPath = BrowserPath()
+        var last: Point = Point(x: 0, y: 0)
+        path.applyWithBlock({ (element: UnsafePointer<CGPathElement>) -> Void in
+            let points: UnsafeMutablePointer<CGPoint> = element.pointee.points
+            func point(_ index: Int) -> Point { Point(x: points[index].x, y: points[index].y) }
+            switch element.pointee.type {
+            case .moveToPoint:
+                last = point(0)
+                result.move(to: last)
+            case .addLineToPoint:
+                last = point(0)
+                result.addLine(to: last)
+            case .addQuadCurveToPoint:
+                let control: Point = point(0)
+                let end: Point = point(1)
+                result.addCurve(to: end, control1: Self.twoThirds(from: last, to: control), control2: Self.twoThirds(from: end, to: control))
+                last = end
+            case .addCurveToPoint:
+                last = point(2)
+                result.addCurve(to: last, control1: point(0), control2: point(1))
+            case .closeSubpath:
+                result.closeSubpath()
+            @unknown default:
+                break
+            }
+        })
+        self = result
+    }
+
+    private static func twoThirds(from start: Point, to end: Point) -> Point {
+        return Point(x: start.x + (end.x - start.x) * 2 / 3, y: start.y + (end.y - start.y) * 2 / 3)
+    }
+}
+
 extension AffineTransform {
     var cgAffineTransform: CGAffineTransform {
         CGAffineTransform(a: m11, b: m12, c: m21, d: m22, tx: tX, ty: tY)

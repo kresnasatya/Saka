@@ -104,10 +104,11 @@ final class CanvasBridge {
         })
 
         functions.define("_canvasText", {
-            [elementForHandle, requestPaint] (handle: Int, text: String, nums: [Double]) -> Void in
+            [elementForHandle, requestPaint] (handle: Int, op: String, text: String, nums: [Double]) -> Void in
             MainActor.assumeIsolated({
                 guard let ctx = elementForHandle(handle)?.canvasContext else { return }
-                ctx.fillText(text, at: Point(x: CGFloat(nums[0]), y: CGFloat(nums[1])))
+                let point: Point = Point(x: CGFloat(nums[0]), y: CGFloat(nums[1]))
+                if op == "stroke" { ctx.strokeText(text, at: point) } else { ctx.fillText(text, at: point) }
                 requestPaint()
             })
         })
