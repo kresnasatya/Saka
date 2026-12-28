@@ -7,7 +7,7 @@ import Testing
     private static let container: AxisSpan = AxisSpan(start: 100, length: 200)
 
     private func place(_ start: CGFloat?, _ size: CGFloat?, _ end: CGFloat?, outside: CGFloat = 20, content: CGFloat = 50) -> [CGFloat] {
-        let axis: AbsoluteAxis = AbsoluteAxis(container: Self.container, start: start, end: end, staticStart: 130)
+        let axis: AbsoluteAxis = AbsoluteAxis(container: Self.container, start: start, end: end, staticPlace: StaticPlace(span: AxisSpan(start: 130, length: 0), share: 0))
         let found: AxisSpan = axis.placed(AbsoluteAxisBox(size: size, limits: .none, outside: outside, margins: .across(.none)), fitting: { min(content, $0) })
         return [found.start, found.length]
     }
@@ -26,6 +26,15 @@ import Testing
     ] as [(CGFloat?, CGFloat?, CGFloat?, [CGFloat])])
     func thereIsLittleRoom(start: CGFloat?, size: CGFloat?, end: CGFloat?, expected: [CGFloat]) {
         #expect(place(start, size, end, content: 1000) == expected)
+    }
+
+    // CSS Flexbox 1 §4.1
+    @Test(arguments: [(0, [130, 50]), (0.5, [165, 50]), (1, [200, 50])] as [(CGFloat, [CGFloat])])
+    func aStaticPlaceCanBeInTheMiddleOrAtTheEnd(share: CGFloat, expected: [CGFloat]) {
+        let axis: AbsoluteAxis = AbsoluteAxis(container: Self.container, start: nil, end: nil, staticPlace: StaticPlace(span: AxisSpan(start: 130, length: 140), share: share))
+        let box: AbsoluteAxisBox = AbsoluteAxisBox(size: 50, limits: .none, outside: 20, margins: .across(.none))
+        let found: AxisSpan = axis.placed(box, fitting: { $0 })
+        #expect([found.start, found.length] == expected)
     }
 
     @Test(arguments: [

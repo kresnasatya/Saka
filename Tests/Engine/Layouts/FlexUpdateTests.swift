@@ -72,9 +72,9 @@ struct FlexUpdateTests {
         let ids: [String] = ["a", "b", "c", "e", "f", "in", "q", "e1", "e2", "grid"]
         let changes: [(String, [String])] = [
             ("width", ["auto", "40px", "150px", "50%"]), ("height", ["auto", "10px", "70px"]), ("display", ["block", "flex", "flex", "grid", "none"]), ("flex", ["1", "none", "0 1 auto", "2 3 30px"]), ("flex-flow", ["row", "row", "column", "wrap"]), ("min-width", ["auto", "0", "60px"]), ("max-width", ["none", "50px"]),
-            ("gap", ["0", "7px"]), ("padding-left", ["0", "9px"]), ("margin", ["0", "9px"]), ("font-size", ["10px", "25px"]), ("overflow", ["visible", "hidden"]), ("float", ["none", "left"]),
+            ("gap", ["0", "7px"]), ("padding-left", ["0", "9px"]), ("margin", ["0", "9px"]), ("justify-content", ["normal", "center", "space-between"]), ("align-items", ["normal", "center", "end"]), ("align-self", ["auto", "stretch", "center"]), ("margin", ["auto", "0 auto", "0"]), ("font-size", ["10px", "25px"]), ("overflow", ["visible", "hidden"]),
         ]
-        for _ in 0..<150 {
+        for _ in 0..<200 {
             let change: (String, [String]) = changes[random(changes.count)]
             page.setStyle(ids[random(ids.count)], change.0, change.1[random(change.1.count)])
             expectSettled(page)

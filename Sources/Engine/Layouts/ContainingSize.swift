@@ -7,6 +7,7 @@ struct ContainingSize {
     let width: CGFloat
     let height: CGFloat?
     var rule: WidthRule = .written
+    var stretchedHeight: CGFloat? = nil
 
     enum WidthRule {
         case written

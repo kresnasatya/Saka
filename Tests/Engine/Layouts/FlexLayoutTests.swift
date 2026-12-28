@@ -67,7 +67,7 @@ struct FlexLayoutTests {
     ])
     func anItemIsNotNarrowerThanItsContent(css: String, width: String) {
         let page: GridPage = page("<div id=\"a\"><div id=\"in\"></div></div><div id=\"b\" class=\"s\"></div>", "#b { flex: 0 0 250px } #a { \(css) }")
-        #expect(page.rect("a") == "0 0 \(width) 10")
+        #expect(page.rect("a") == "0 0 \(width) 20")
         expectSettled(page)
     }
 

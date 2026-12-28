@@ -156,12 +156,27 @@ extension LayoutTree {
             layout(child)
         }
 
-        let contentHeight: CGFloat = childrenIDs(of: id).reduce(0) { $0 + height($1) }
-        setField(.height, contentHeight == 0 ? font(id).linespace : contentHeight, for: id)
+        let lines: CGFloat = childrenIDs(of: id).reduce(0) { $0 + height($1) }
+        let contentHeight: CGFloat = lines == 0 ? font(id).linespace : lines
+        let usedHeight: CGFloat = sizing.usedHeight(insteadOf: contentHeight)
+        let above: CGFloat = max(0, usedHeight - contentHeight) / 2
+        centerButtonLines(id, above: above)
+        setField(.height, usedHeight, for: id)
 
         let edges: EdgeInsets = embedEdges(id)
-        setField(.ascent, font(id).ascent + edges.top, for: id)
-        setField(.descent, font(id).descent + edges.bottom, for: id)
+        let ascent: CGFloat = font(id).ascent + edges.top + above
+        setField(.ascent, ascent, for: id)
+        setField(.descent, usedHeight == contentHeight ? font(id).descent + edges.bottom : usedHeight + edges.vertical - ascent, for: id)
+    }
+
+    // HTML §15.5.3: the contents of a button are centered between its top and bottom.
+    mutating private func centerButtonLines(_ id: LayoutID, above: CGFloat) {
+        guard above > 0, let first: LayoutID = childrenIDs(of: id).first else { return }
+        self[line: first].placement.floatInsets.gap = above
+        for line: LayoutID in childrenIDs(of: id) {
+            markField(.y, at: line)
+            layout(line)
+        }
     }
 
     private func buttonWidth(_ sizing: ReplacedSizing, _ pieces: [ButtonLabelPiece]) -> CGFloat {
@@ -402,8 +417,13 @@ extension LayoutTree {
             switch cell.room {
             case .area(let width): return ContainingSize(width: width, height: nil)
             case .flexed(let width):
-                let margin: CGFloat = inputs.style(domID(of: block)).box.spacing.margin.scaled(by: zoom(block)).horizontal
-                return ContainingSize(width: width, height: nil, rule: .fixed(cell.width - margin))
+                let margin: EdgeInsets = inputs.style(domID(of: block)).box.spacing.margin.scaled(by: zoom(block))
+                return ContainingSize(
+                    width: width,
+                    height: nil,
+                    rule: .fixed(cell.width - margin.horizontal),
+                    stretchedHeight: cell.stretchedHeight.map({ $0 - margin.vertical })
+                )
             }
         }
         guard holdsReplacedElement(block), isOutOfFlow(block) else {

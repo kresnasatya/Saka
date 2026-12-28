@@ -114,15 +114,6 @@ extension LayoutTree {
         }
     }
 
-    private func itemAlignment(_ id: LayoutID) -> ItemsStyle.Alignment {
-        return hasExtraNodes(id) ? ItemsStyle.initial.alignment : domView(id).style.computed.layout.items.alignment
-    }
-
-    // CSS Grid 1 §10.2: auto margins take the free space of the area before the item is aligned.
-    private func autoMargins(of item: LayoutID) -> AutoMargins {
-        return hasExtraNodes(item) ? [] : domView(item).style.computed.box.spacing.autoMargins
-    }
-
     // CSS Grid 1 §6.2: an item without a width fills its columns, or fits its content when it is aligned.
     private mutating func usedItemWidth(_ item: LayoutID, areaWidth: CGFloat, fills: Bool, in id: LayoutID) -> CGFloat {
         guard !hasExtraNodes(item) else { return fills ? areaWidth : fittedItemWidth(item, areaWidth: areaWidth, in: id) }
@@ -202,8 +193,7 @@ extension LayoutTree {
 
     private mutating func settleRowCell(_ item: LayoutID, _ area: GridArea, rows: GridTracks, in id: LayoutID) -> Bool {
         guard var cell: ItemCell = itemCell(item) else { return false }
-        let alignItems: ItemAlignment = domView(id).style.computed.layout.items.alignment.alignItems
-        let alignment: ItemAlignment = itemAlignment(item).alignSelf ?? alignItems
+        let alignment: ItemAlignment = usedAlignment(of: item, in: id)
         let areaHeight: CGFloat = rows.length(of: area.rows)
         let isReplaced: Bool = inputs.tag(domID(of: item)).map({ LayoutInputs.replacedTags.contains($0) }) ?? false
         let margins: AutoMarginPair = autoMargins(of: item).vertical

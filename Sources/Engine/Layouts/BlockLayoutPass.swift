@@ -427,7 +427,7 @@ extension LayoutTree {
     private func contentHeight(of container: OpenContainer) -> CGFloat? {
         switch container {
         case .grid(let grid): return grid.contentHeight
-        case .flex(let flex): return flexContentHeight(flex.id)
+        case .flex(let flex): return flex.contentHeight
         }
     }
 
@@ -512,7 +512,8 @@ extension LayoutTree {
             profiler.end(modeSpan)
             if mode == .block {
                 profiler.count("layout.mode.block")
-                if isDirty(.children, at: id) || changesFormatting(id) {
+                let reformats: Bool = changesFormatting(id)
+                if isDirty(.children, at: id) || reformats {
                     setChildrenField(rebuildBlockChildren(id), of: id)
                 } else if !self[block: id].changes.childChanges.isEmpty {
                     let changes: [BlockChildChange] = self[block: id].changes.childChanges
@@ -529,6 +530,7 @@ extension LayoutTree {
                     let revision: UInt64 = storedInlineContent(id) + 1
                     setInlineContentClean(revision, for: id)
                     if !placesOwnChildren(id) { releaseItemCells(of: id) }
+                    if reformats { markStaticPlaces(of: id) }
                     self[block: id].content.inlineObjects.removeAll(keepingCapacity: true)
                     self[block: id].content.inlineLinePlan = nil
                 }

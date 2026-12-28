@@ -61,10 +61,29 @@ struct ButtonLayoutTests {
         expectIncrementalMatchesFull(page)
     }
 
+    // CSS 2.1 §10.6.2 and §10.7, and HTML §15.5.3: the label stays in the middle of the button.
+    @Test(arguments: [
+        ("height: 60px", 66), ("height: 60px; box-sizing: border-box", 60), ("min-height: 50px", 56), ("height: 60px; max-height: 40px", 46), ("height: 30px; zoom: 2", 66), ("display: block; height: 60px", 66), ("float: left; height: 60px", 66), ("position: absolute; height: 60px", 66),
+    ] as [(String, CGFloat)])
+    func aWrittenHeightCounts(css: String, height: CGFloat) throws {
+        let page: LayoutTestPage = page(#"<p id="p">x <button style="\#(css)">Go</button> after</p><p id="n">next</p>"#)
+        let button: LayoutID = try button(page)
+        let box: Rect = page.tree.selfRect(button)
+        #expect(box.bottom - box.top == height)
+        let word: LayoutID = try word(page, "Go", in: button)
+        let line: LayoutID = try #require(page.tree.parentID(of: word))
+        #expect(abs((page.tree.y(line) + page.tree.height(line) / 2) - (box.top + box.bottom) / 2) < 0.01)
+        if !css.contains("float"), !css.contains("absolute") {
+            #expect(page.tree.y(try #require(page.firstElement(id: "n")?.ref.layoutID)) >= box.bottom)
+        }
+        expectAllLayoutFieldsClean(page.tree)
+        expectIncrementalMatchesFull(page)
+    }
+
     @Test func aWrittenWidthCanChange() throws {
         let page: LayoutTestPage = page(#"<p><button>Go now</button> after</p>"#)
         let element: ElementRef = try #require(page.firstElement(tag: "button"))
-        for (property, value): (String, String) in [("width", "200px"), ("width", "10%"), ("min-width", "90px"), ("max-width", "5px"), ("min-width", "auto"), ("width", "auto"), ("max-width", "none")] {
+        for (property, value): (String, String) in [("width", "200px"), ("width", "10%"), ("height", "70px"), ("min-height", "90px"), ("height", "auto"), ("min-height", "0"), ("min-width", "90px"), ("max-width", "5px"), ("min-width", "auto"), ("width", "auto"), ("max-width", "none")] {
             setInlineStyle(element, property: property, value: value)
             page.frame.setNeedsStyle(element.ref)
             page.frame.render()

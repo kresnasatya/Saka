@@ -52,7 +52,43 @@ extension LayoutTree {
         setItemCell(nil, for: box)
         guard isOutOfFlow(box) else { return true }
         noteAbsoluteBox(box)
+        markStaticPlace(of: box)
         return false
+    }
+
+    // CSS 2.1 §10.3.7 and §10.6.4: the place of an absolute box without edges depends on how the box around it is laid out.
+    private mutating func markStaticPlace(of box: LayoutID) {
+        let insets: Insets = inputs.style(domID(of: box)).layout.position.insets
+        if insets.left == nil, insets.right == nil { markField(.x, at: box) }
+        if insets.top == nil, insets.bottom == nil { markField(.y, at: box) }
+    }
+
+    mutating func markStaticPlaces(of id: LayoutID) {
+        for child: LayoutID in childrenIDs(of: id) where isOutOfFlow(child) {
+            reindexDependencies(child)
+            markStaticPlace(of: child)
+        }
+    }
+
+    // MARK: - Alignment
+
+    func itemAlignment(_ id: LayoutID) -> ItemsStyle.Alignment {
+        return hasExtraNodes(id) ? ItemsStyle.initial.alignment : domView(id).style.computed.layout.items.alignment
+    }
+
+    func usedAlignment(of item: LayoutID, in id: LayoutID) -> ItemAlignment {
+        return itemAlignment(item).alignSelf ?? domView(id).style.computed.layout.items.alignment.alignItems
+    }
+
+    // CSS Grid 1 §10.2 and CSS Flexbox 1 §8.1: auto margins take the free space before the item is aligned.
+    func autoMargins(of item: LayoutID) -> AutoMargins {
+        return hasExtraNodes(item) ? [] : domView(item).style.computed.box.spacing.autoMargins
+    }
+
+    // CSS Flexbox 1 §9.4: only an automatic height is stretched. A percentage counts as one here.
+    func hasAutomaticHeight(_ item: LayoutID) -> Bool {
+        guard holdsReplacedElement(item) else { return specifiedHeight(item) == nil }
+        return inputs.style(domID(of: item)).box.size.height?.fixed == nil
     }
 
     // MARK: - Cells
@@ -70,9 +106,12 @@ extension LayoutTree {
         if old?.origin.x != cell?.origin.x { markField(.x, at: id) }
         if old?.origin.y != cell?.origin.y { markField(.y, at: id) }
         if old?.width != cell?.width { markField(.width, at: id) }
-        if old?.room != cell?.room, !embedsInside(id).isEmpty {
+        if old?.room != cell?.room || old?.stretchedHeight != cell?.stretchedHeight, !embedsInside(id).isEmpty {
             markField(.inlineContent, at: id)
-            for embed: LayoutID in embedsInside(id) { markField(.width, at: embed) }
+            for embed: LayoutID in embedsInside(id) {
+                markField(.width, at: embed)
+                markField(.height, at: embed)
+            }
         }
         if old?.stretchedHeight != cell?.stretchedHeight { markField(.height, at: id) }
     }

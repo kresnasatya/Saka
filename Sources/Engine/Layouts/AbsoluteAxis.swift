@@ -6,7 +6,7 @@ struct AbsoluteAxis {
     let container: AxisSpan
     let start: CGFloat?
     let end: CGFloat?
-    let staticStart: CGFloat
+    let staticPlace: StaticPlace
 
     // CSS 2.1 §10.3.7: what is "auto" follows from the containing block and the rest, and the end
     // gives way when nothing is. The result has the margin edge as its start and the content as its length.
@@ -28,7 +28,9 @@ struct AbsoluteAxis {
             let length: CGFloat = size ?? fitting(max(0, room - end))
             return AxisSpan(start: container.end - end - box.outside - length, length: length)
         }
-        return AxisSpan(start: staticStart, length: size ?? fitting(max(0, container.end - staticStart - box.outside)))
+        let isAtStart: Bool = staticPlace.share == 0
+        let length: CGFloat = size ?? fitting(max(0, isAtStart ? container.end - staticPlace.span.start - box.outside : room))
+        return AxisSpan(start: staticPlace.start(of: length + box.outside), length: length)
     }
 }
 
@@ -52,6 +54,17 @@ struct AbsoluteAxisBox {
         case .across(let pair): return pair.startShare(of: pair.end ? max(0, space) : space)
         case .down(let pair): return pair.startShare(of: space)
         }
+    }
+}
+
+// MARK: - StaticPlace
+
+struct StaticPlace {
+    let span: AxisSpan
+    let share: CGFloat
+
+    func start(of length: CGFloat) -> CGFloat {
+        return span.start + (share == 0 ? 0 : (span.length - length) * share)
     }
 }
 

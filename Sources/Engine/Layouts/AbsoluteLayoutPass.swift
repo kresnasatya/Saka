@@ -103,12 +103,12 @@ extension LayoutTree {
         let insets: Insets = inputs.style(domID(of: id)).layout.position.insets
         let margin: EdgeInsets = style.box.margin.scaled(by: zoom)
         let edges: EdgeInsets = style.box.padding.scaled(by: zoom) + borderValues(id).scaled(by: zoom)
-        let origin: Point = staticPosition(of: id, zoom: zoom)
+        let place: (across: StaticPlace, down: StaticPlace) = staticPlaces(of: id, zoom: zoom)
         let across: AbsoluteAxis = AbsoluteAxis(
             container: AxisSpan(start: box.left, length: boxWidth),
             start: insets.left?.resolved(available: boxWidth, zoom: zoom),
             end: insets.right?.resolved(available: boxWidth, zoom: zoom),
-            staticStart: origin.x
+            staticPlace: place.across
         )
         let space: SizeSpace = widthSpace(style, border: borderValues(id), containing: boxWidth, zoom: zoom)
         let span: AxisSpan = across.placed(
@@ -123,7 +123,7 @@ extension LayoutTree {
                 return min(max(widths.minContent, available), widths.maxContent)
             }
         )
-        let down: AxisSpan = verticalSpan(of: id, staticStart: origin.y, zoom: zoom)
+        let down: AxisSpan = verticalSpan(of: id, place: place.down, zoom: zoom)
         let indent: CGFloat = domView(id).element?.tag == "li" ? liIndent : 0
         return (
             zoom: zoom,
@@ -135,7 +135,7 @@ extension LayoutTree {
 
     // CSS 2.1 §10.6.4 and §10.6.5: as for the width, but a box with an auto height is as tall as its
     // contents. Saka starts with the last known height.
-    private func verticalSpan(of id: LayoutID, staticStart: CGFloat, zoom: CGFloat) -> AxisSpan {
+    private func verticalSpan(of id: LayoutID, place: StaticPlace, zoom: CGFloat) -> AxisSpan {
         let box: Rect = containingBox(of: id)
         let insets: Insets = inputs.style(domID(of: id)).layout.position.insets
         let spacing: BoxStyle.Spacing = domView(id).style.computed.box.spacing
@@ -144,7 +144,7 @@ extension LayoutTree {
             container: AxisSpan(start: box.top, length: box.height),
             start: insets.top?.resolved(available: box.height, zoom: zoom),
             end: insets.bottom?.resolved(available: box.height, zoom: zoom),
-            staticStart: staticStart
+            staticPlace: place
         )
         return axis.placed(
             AbsoluteAxisBox(
@@ -160,7 +160,7 @@ extension LayoutTree {
     func heightBetweenEdges(_ id: LayoutID) -> CGFloat? {
         let insets: Insets = inputs.style(domID(of: id)).layout.position.insets
         guard insets.top != nil, insets.bottom != nil, !holdsReplacedElement(id) else { return nil }
-        return verticalSpan(of: id, staticStart: 0, zoom: zoom(id)).length
+        return verticalSpan(of: id, place: staticPlaces(of: id, zoom: zoom(id)).down, zoom: zoom(id)).length
     }
 
     func usedAbsoluteMargin(_ id: LayoutID, _ side: AutoMargins) -> CGFloat {
@@ -179,15 +179,16 @@ extension LayoutTree {
         }
     }
 
-    // CSS 2.1 §10.6.4: the bottom edge and auto margins need the height, which comes last.
+    // CSS 2.1 §10.6.4: the bottom edge, auto margins and the alignment in a flex box need the height, which comes last.
     mutating func movesAfterItsHeight(_ box: LayoutID) -> Bool {
         guard contains(box), isOutOfFlow(box) else { return false }
         let insets: Insets = inputs.style(domID(of: box)).layout.position.insets
         let hasAutoMargin: Bool = domView(box).style.computed.box.spacing.autoMargins.vertical.start
-        guard insets.top == nil || hasAutoMargin, insets.bottom != nil else { return false }
         let zoom: CGFloat = zoom(box)
+        let place: StaticPlace = staticPlaces(of: box, zoom: zoom).down
+        guard insets.bottom != nil ? insets.top == nil || hasAutoMargin : insets.top == nil && place.share != 0 else { return false }
         let margin: CGFloat = domView(box).style.computed.box.spacing.margin.top * zoom
-        let top: CGFloat = verticalSpan(of: box, staticStart: 0, zoom: zoom).start + margin + edgesInside(box, zoom: zoom).top
+        let top: CGFloat = verticalSpan(of: box, place: place, zoom: zoom).start + margin + edgesInside(box, zoom: zoom).top
         guard abs(top - y(box)) > 0.01 else { return false }
         markField(.y, at: box)
         return true
@@ -202,10 +203,21 @@ extension LayoutTree {
         return style.box.size.content(style.box.size.width, in: space)
     }
 
-    private func staticPosition(of id: LayoutID, zoom: CGFloat) -> Point {
-        if let anchor: Point = self[document: rootID].floats.anchors[id] { return anchor }
+    private func staticPlaces(of id: LayoutID, zoom: CGFloat) -> (across: StaticPlace, down: StaticPlace) {
         let parent: LayoutID = parentID(of: id)!
-        return Point(x: x(parent), y: blockPrevious(id).map({ flowBottom(of: $0, zoom: zoom) }) ?? y(parent))
+        if isFlexContainer(parent) {
+            let shares: (across: CGFloat, down: CGFloat) = staticShares(in: parent, of: id)
+            return (
+                across: StaticPlace(span: AxisSpan(start: x(parent), length: width(parent)), share: shares.across),
+                down: StaticPlace(span: AxisSpan(start: y(parent), length: height(parent)), share: shares.down)
+            )
+        }
+        let start: Point = self[document: rootID].floats.anchors[id]
+            ?? Point(x: x(parent), y: blockPrevious(id).map({ flowBottom(of: $0, zoom: zoom) }) ?? y(parent))
+        return (
+            across: StaticPlace(span: AxisSpan(start: start.x, length: 0), share: 0),
+            down: StaticPlace(span: AxisSpan(start: start.y, length: 0), share: 0)
+        )
     }
 
     // MARK: - Afterwards

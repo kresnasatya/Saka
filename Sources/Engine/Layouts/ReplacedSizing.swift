@@ -58,6 +58,11 @@ struct ReplacedSizing {
         return widthLimits.clamp(content(width: style.width) ?? own)
     }
 
+    // CSS 2.1 §10.6.2 and §10.7
+    func usedHeight(insteadOf own: CGFloat) -> CGFloat {
+        return heightLimits.clamp(content(height: style.height) ?? own)
+    }
+
     private var style: BoxStyle.Size { metrics.style.box.size }
 
     private var naturalWidth: CGFloat {
@@ -95,6 +100,7 @@ struct ReplacedSizing {
     }
 
     private func content(height: Length?) -> CGFloat? {
-        return style.content(height, in: down)
+        // CSS Flexbox 1 §9.4: a row stretches an automatic height.
+        return style.content(height, in: down) ?? containing.stretchedHeight.map({ max(0, $0 - edges.vertical) })
     }
 }

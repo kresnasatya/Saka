@@ -3,14 +3,15 @@ import Foundation
 // MARK: - FlexLayoutPass
 
 extension LayoutTree {
-    static let flexContainerProperties: [StyleProperty] = [.columnGap]
-    static let flexItemProperties: [StyleProperty] = [.flexGrow, .flexShrink, .flexBasis, .overflow]
+    static let flexContainerProperties: [StyleProperty] = [.columnGap, .justifyContent, .alignItems]
+    static let flexItemProperties: [StyleProperty] = [.flexGrow, .flexShrink, .flexBasis, .alignSelf, .overflow]
 
     func isFlexContainer(_ id: LayoutID) -> Bool {
         return isBlock(id) && !hasExtraNodes(id) && inputs.isFlexContainer(domID(of: id))
     }
 
-    // CSS Flexbox 1 §9.2 and §9.4: the widths of all items first, then each item in its width.
+    // CSS Flexbox 1 §9.2 to §9.6: the widths of all items first, then each item in its width, and the
+    // places across the row once the tallest item is known.
     mutating func nextFlexItem(_ flex: inout OpenFlex) -> LayoutID? {
         if case .outOfFlow = flex.step {
             while let box: LayoutID = flex.popNext() {
@@ -20,28 +21,78 @@ extension LayoutTree {
             placeFlexItems(items, in: flex.id)
             flex.start(.items(items))
         }
+        if case .items(let items) = flex.step {
+            if let item: LayoutID = flex.popNext() { return item }
+            let height: CGFloat = items.reduce(0, { max($0, itemHeight($1)) })
+            settleFlexItems(items, contentHeight: height, in: flex.id)
+            flex.start(.settling(items, contentHeight: height))
+        }
         return flex.popNext()
     }
 
-    // CSS Flexbox 1 §9.4: a line is as tall as its tallest item.
-    func flexContentHeight(_ id: LayoutID) -> CGFloat {
-        return childrenIDs(of: id).filter({ isItem($0) }).reduce(0, { max($0, itemHeight($1)) })
-    }
+    // MARK: - Along the row
 
     // CSS Flexbox 1 §5.1: a row follows the direction of the text.
     private mutating func placeFlexItems(_ items: [LayoutID], in id: LayoutID) {
         let space: CGFloat = width(id)
         let style: ComputedStyle = domView(id).style.computed
+        let isRightToLeft: Bool = style.text.direction == .rtl
         let gap: CGFloat = max(0, style.layout.items.gap.column?.resolved(available: space, zoom: zoom(id)) ?? 0)
         forgetChangedWidths(of: items)
         let line: [FlexLineItem] = items.map({ flexLineItem($0, in: id) })
-        var start: CGFloat = 0
-        for (index, width): (Int, CGFloat) in FlexLineSizer.widths(of: line, in: space, gap: gap).enumerated() {
-            let outer: CGFloat = width + line[index].outside
-            let left: CGFloat = style.text.direction == .rtl ? space - start - outer : start
-            setItemCell(ItemCell(origin: Point(x: left, y: 0), width: outer, room: .flexed(in: space), stretchedHeight: nil), for: items[index])
-            start += outer + gap
+        let widths: [CGFloat] = zip(FlexLineSizer.widths(of: line, in: space, gap: gap), line).map({ $0 + $1.outside })
+        let margins: [AutoMarginPair] = items.map({ (item: LayoutID) -> AutoMarginPair in
+            let pair: AutoMarginPair = autoMargins(of: item).horizontal
+            return isRightToLeft ? AutoMarginPair(start: pair.end, end: pair.start) : pair
+        })
+        let free: CGFloat = space - widths.reduce(gap * CGFloat(max(0, items.count - 1)), +)
+        let marginShare: CGFloat = autoMarginShare(of: free, margins)
+        let spacing: ContentSpacing = style.layout.items.flex.content.justify
+            .spacing(of: marginShare > 0 ? 0 : free, between: items.count, isRightToLeft: isRightToLeft)
+        var start: CGFloat = spacing.start
+        for (index, item): (Int, LayoutID) in items.enumerated() {
+            if margins[index].start { start += marginShare }
+            let left: CGFloat = isRightToLeft ? space - start - widths[index] : start
+            let old: ItemCell? = itemCell(item)
+            setItemCell(ItemCell(
+                origin: Point(x: left, y: old?.origin.y ?? 0),
+                width: widths[index],
+                room: .flexed(in: space),
+                stretchedHeight: holdsReplacedElement(item) ? nil : old?.stretchedHeight
+            ), for: item)
+            start += widths[index] + gap + spacing.between
+            if margins[index].end { start += marginShare }
         }
+    }
+
+    // CSS Flexbox 1 §9.5: auto margins share the free space equally.
+    private func autoMarginShare(of free: CGFloat, _ margins: [AutoMarginPair]) -> CGFloat {
+        let count: Int = margins.reduce(0, { $0 + ($1.start ? 1 : 0) + ($1.end ? 1 : 0) })
+        return count > 0 ? max(0, free) / CGFloat(count) : 0
+    }
+
+    // MARK: - Across the row
+
+    // CSS Flexbox 1 §9.4: a single line is as tall as its box, or as its tallest item within the limits of the box.
+    private mutating func settleFlexItems(_ items: [LayoutID], contentHeight: CGFloat, in id: LayoutID) {
+        let height: CGFloat = heightLimits(id, zoom: zoom(id)).clamp(specifiedHeight(id) ?? stretchedHeight(id) ?? contentHeight)
+        for item: LayoutID in items {
+            guard var cell: ItemCell = itemCell(item) else { continue }
+            let alignment: ItemAlignment = usedAlignment(of: item, in: id)
+            let margins: AutoMarginPair = autoMargins(of: item).vertical
+            let free: CGFloat = height - itemHeight(item)
+            cell.origin.y = margins == .none ? alignment.offset(in: free) : margins.startShare(of: max(0, free))
+            cell.stretchedHeight = alignment.fills && margins == .none && hasAutomaticHeight(item) ? height : nil
+            setItemCell(cell, for: item)
+        }
+    }
+
+    // CSS Flexbox 1 §4.1: an absolute child stands where it would as the only item.
+    func staticShares(in id: LayoutID, of box: LayoutID) -> (across: CGFloat, down: CGFloat) {
+        let style: ComputedStyle = domView(id).style.computed
+        let isRightToLeft: Bool = style.text.direction == .rtl
+        let across: CGFloat = style.layout.items.flex.content.justify.spacing(of: 1, between: 1, isRightToLeft: isRightToLeft).start
+        return (across: isRightToLeft ? 1 - across : across, down: usedAlignment(of: box, in: id).offset(in: 1))
     }
 
     // MARK: - Items

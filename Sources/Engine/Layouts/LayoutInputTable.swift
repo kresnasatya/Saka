@@ -258,7 +258,10 @@ enum LayoutInputTable {
             return embedWidthInputs(id, dom: dom, data: data) + containerWidths(of: id, data: data, in: tree)
         case .height:
             var keys: [FieldKey] = embedHeightInputs(id, dom: dom, data: data)
-            if case .input = data { keys += containerWidths(of: id, data: data, in: tree) }
+            switch data {
+            case .input, .button: keys += containerWidths(of: id, data: data, in: tree)
+            default: break
+            }
             if case .button = data {
                 keys += tree.children(of: id).map({ .layout($0, .height) })
             }
@@ -327,7 +330,7 @@ enum LayoutInputTable {
         case .input:
             return inputSizeKeys(id, dom)
         case .button:
-            return [.layout(id, .font)]
+            return inputSizeKeys(id, dom)
         case .iframe:
             return [.layout(id, .zoom), .style(dom, .aspectRatio)] + sizedByAttributeKeys(dom)
         case .canvas:

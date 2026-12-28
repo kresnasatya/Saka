@@ -123,10 +123,7 @@ extension LayoutTree {
     func sizeAround(_ node: NodeID) -> BoxStyle.Size {
         let box: BoxStyle = inputs.style(node).box
         guard let tag: String = inputs.tag(node), !LayoutInputs.styleSizedTags.contains(tag) else { return BoxStyle.initial.size }
-        // CSS 2.1 §10.3.9: a button finds its own width.
-        var size: BoxStyle.Size = box.outerSize
-        if tag == "button" { size.width = nil }
-        return size
+        return box.outerSize
     }
 
     @MainActor
