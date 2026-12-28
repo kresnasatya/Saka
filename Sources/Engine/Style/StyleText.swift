@@ -96,7 +96,7 @@ enum StyleText {
         case .backgroundColor, .backgroundImage, .backgroundSize, .imageRendering, .objectFit, .opacity, .mixBlendMode, .transform, .filter:
             return value(property, in: style.visual)
         case .gridTemplateColumns, .rowGap, .columnGap, .gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd, .alignItems, .justifyItems, .alignSelf, .justifySelf:
-            return value(property, in: style.layout.grid)
+            return value(property, in: style.layout.items)
         default: return value(property, in: style.box)
         }
     }
@@ -124,19 +124,19 @@ enum StyleText {
         }
     }
 
-    private static func value(_ property: StyleProperty, in grid: GridStyle) -> String? {
+    private static func value(_ property: StyleProperty, in items: ItemsStyle) -> String? {
         switch property {
-        case .gridTemplateColumns: return text(grid.columns)
-        case .rowGap: return grid.gap.row.map(length) ?? "normal"
-        case .columnGap: return grid.gap.column.map(length) ?? "normal"
-        case .gridColumnStart: return text(grid.place.columns.start)
-        case .gridColumnEnd: return text(grid.place.columns.end)
-        case .gridRowStart: return text(grid.place.rows.start)
-        case .gridRowEnd: return text(grid.place.rows.end)
-        case .alignItems: return grid.alignment.alignItems.rawValue
-        case .justifyItems: return grid.alignment.justifyItems.rawValue
-        case .alignSelf: return grid.alignment.alignSelf?.rawValue ?? "auto"
-        case .justifySelf: return grid.alignment.justifySelf?.rawValue ?? "auto"
+        case .gridTemplateColumns: return text(items.grid.columns)
+        case .rowGap: return items.gap.row.map(length) ?? "normal"
+        case .columnGap: return items.gap.column.map(length) ?? "normal"
+        case .gridColumnStart: return text(items.grid.place.columns.start)
+        case .gridColumnEnd: return text(items.grid.place.columns.end)
+        case .gridRowStart: return text(items.grid.place.rows.start)
+        case .gridRowEnd: return text(items.grid.place.rows.end)
+        case .alignItems: return items.alignment.alignItems.rawValue
+        case .justifyItems: return items.alignment.justifyItems.rawValue
+        case .alignSelf: return items.alignment.alignSelf?.rawValue ?? "auto"
+        case .justifySelf: return items.alignment.justifySelf?.rawValue ?? "auto"
         default: return nil
         }
     }

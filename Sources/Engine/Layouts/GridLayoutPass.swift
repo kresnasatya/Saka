@@ -40,7 +40,7 @@ extension LayoutTree {
 
     private mutating func placeColumns(of id: LayoutID) -> GridPass {
         let items: [LayoutID] = childrenIDs(of: id).filter({ isItem($0) })
-        let style: GridStyle = domView(id).style.computed.layout.grid
+        let style: ItemsStyle = domView(id).style.computed.layout.items
         let template: GridTemplate = GridTemplate(style, space: .definite(width(id)), zoom: zoom(id))
         let placement: GridPlacement = GridPlacement(items.map({ gridPlace(of: $0) }), explicitColumns: template.columns.count)
         let grid: GridColumns = template.columns(for: placement)
@@ -64,7 +64,7 @@ extension LayoutTree {
     }
 
     private func gridPlace(of id: LayoutID) -> GridStyle.Place {
-        return hasExtraNodes(id) ? GridStyle.initial.place : domView(id).style.computed.layout.grid.place
+        return hasExtraNodes(id) ? GridStyle.initial.place : domView(id).style.computed.layout.items.grid.place
     }
 
     // MARK: - Columns
@@ -102,7 +102,7 @@ extension LayoutTree {
         for (item, area): (LayoutID, GridArea) in zip(items, areas) {
             let areaWidth: CGFloat = columns.length(of: area.columns)
             var cell: ItemCell = itemCell(item) ?? ItemCell(origin: Point(x: 0, y: 0), width: 0, stretchedHeight: nil)
-            let alignment: ItemAlignment = itemAlignment(item).justifySelf ?? domView(id).style.computed.layout.grid.alignment.justifyItems
+            let alignment: ItemAlignment = itemAlignment(item).justifySelf ?? domView(id).style.computed.layout.items.alignment.justifyItems
             cell.width = usedItemWidth(item, areaWidth: areaWidth, fills: alignment.fills, in: id)
             let start: CGFloat = columns.start(of: area.columns) + alignment.offset(in: areaWidth - cell.width, isRightToLeft: isRightToLeft)
             cell.origin.x = isRightToLeft ? width(id) - start - cell.width : start
@@ -110,8 +110,8 @@ extension LayoutTree {
         }
     }
 
-    private func itemAlignment(_ id: LayoutID) -> GridStyle.Alignment {
-        return hasExtraNodes(id) ? GridStyle.initial.alignment : domView(id).style.computed.layout.grid.alignment
+    private func itemAlignment(_ id: LayoutID) -> ItemsStyle.Alignment {
+        return hasExtraNodes(id) ? ItemsStyle.initial.alignment : domView(id).style.computed.layout.items.alignment
     }
 
     // CSS Grid 1 §6.2: an item without a width fills its columns, or fits its content when it is aligned.
@@ -180,7 +180,7 @@ extension LayoutTree {
 
     private mutating func settleRowCell(_ item: LayoutID, _ area: GridArea, rows: GridTracks, in id: LayoutID) -> Bool {
         guard var cell: ItemCell = itemCell(item) else { return false }
-        let alignItems: ItemAlignment = domView(id).style.computed.layout.grid.alignment.alignItems
+        let alignItems: ItemAlignment = domView(id).style.computed.layout.items.alignment.alignItems
         let alignment: ItemAlignment = itemAlignment(item).alignSelf ?? alignItems
         let areaHeight: CGFloat = rows.length(of: area.rows)
         let isReplaced: Bool = inputs.tag(domID(of: item)).map({ LayoutInputs.replacedTags.contains($0) }) ?? false
@@ -199,8 +199,8 @@ extension LayoutTree {
         measured: [IntrinsicWidths],
         zoom: CGFloat
     ) -> IntrinsicWidths {
-        let style: GridStyle = node.style.computed.layout.grid
-        let places: [GridStyle.Place] = contents.map({ Self.isBox($0) ? $0[0].style.computed.layout.grid.place : GridStyle.initial.place })
+        let style: ItemsStyle = node.style.computed.layout.items
+        let places: [GridStyle.Place] = contents.map({ Self.isBox($0) ? $0[0].style.computed.layout.items.grid.place : GridStyle.initial.place })
         func total(_ space: GridSpace) -> CGFloat {
             let template: GridTemplate = GridTemplate(style, space: space, zoom: zoom)
             let grid: GridColumns = template.columns(for: GridPlacement(places, explicitColumns: template.columns.count))

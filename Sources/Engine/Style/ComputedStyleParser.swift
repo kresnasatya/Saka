@@ -91,7 +91,7 @@ enum ComputedStyleParser {
         style.layout.overflow = LayoutStyle.Overflow(css: take("overflow"))
         style.layout.zIndex = take("z-index").flatMap({ Int($0) })
         if css.keys.contains(where: { GridDeclaration.isGridName($0) }) {
-            style.layout.grid = gridStyle(take, units: units)
+            style.layout.items = itemsStyle(take, units: units)
         }
 
         // MARK: - Box
@@ -197,9 +197,9 @@ enum ComputedStyleParser {
         return text
     }
 
-    // MARK: - Grid
+    // MARK: - Grids and their items
 
-    private static func gridStyle(_ take: (String) -> String?, units: RelativeLengths) -> GridStyle {
+    private static func itemsStyle(_ take: (String) -> String?, units: RelativeLengths) -> ItemsStyle {
         func line(_ name: String) -> GridStyle.Line {
             return take(name).flatMap({ GridDeclaration.line($0) }) ?? .auto
         }
@@ -209,18 +209,20 @@ enum ComputedStyleParser {
         func alignment(_ name: String) -> ItemAlignment? {
             return take(name).flatMap({ GridDeclaration.alignment(GridValueScanner.normalized($0), for: name) })
         }
-        return GridStyle(
-            columns: take("grid-template-columns").flatMap({ TrackListParser(units: units).parse($0) }) ?? .none,
-            gap: GridStyle.Gap(row: gap("row-gap"), column: gap("column-gap")),
-            place: GridStyle.Place(
-                columns: GridStyle.Lines(start: line("grid-column-start"), end: line("grid-column-end")),
-                rows: GridStyle.Lines(start: line("grid-row-start"), end: line("grid-row-end"))
-            ),
-            alignment: GridStyle.Alignment(
+        return ItemsStyle(
+            gap: ItemsStyle.Gap(row: gap("row-gap"), column: gap("column-gap")),
+            alignment: ItemsStyle.Alignment(
                 alignItems: alignment("align-items") ?? .normal,
                 justifyItems: alignment("justify-items") ?? .normal,
                 alignSelf: alignment("align-self"),
                 justifySelf: alignment("justify-self")
+            ),
+            grid: GridStyle(
+                columns: take("grid-template-columns").flatMap({ TrackListParser(units: units).parse($0) }) ?? .none,
+                place: GridStyle.Place(
+                    columns: GridStyle.Lines(start: line("grid-column-start"), end: line("grid-column-end")),
+                    rows: GridStyle.Lines(start: line("grid-row-start"), end: line("grid-row-end"))
+                )
             )
         )
     }

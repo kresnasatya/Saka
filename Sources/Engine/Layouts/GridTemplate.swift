@@ -9,11 +9,11 @@ struct GridTemplate {
     private let droppable: Range<Int>
 
     // CSS Grid 1 §7.2.1: a percentage of a size that depends on the columns is "auto".
-    init(_ style: GridStyle, space: GridSpace, zoom: CGFloat) {
+    init(_ style: ItemsStyle, space: GridSpace, zoom: CGFloat) {
         let gap: CGFloat = max(0, style.gap.column?.resolved(available: space.length ?? 0, zoom: zoom) ?? 0)
-        var columns: [TrackSize] = style.columns.tracks.map({ $0.resolved(in: space, zoom: zoom) })
+        var columns: [TrackSize] = style.grid.columns.tracks.map({ $0.resolved(in: space, zoom: zoom) })
         var droppable: Range<Int> = 0..<0
-        if let repetition: TrackList.Repetition = style.columns.repetition {
+        if let repetition: TrackList.Repetition = style.grid.columns.repetition {
             let tracks: [TrackSize] = repetition.tracks.map({ $0.resolved(in: space, zoom: zoom) })
             let count: Int = Self.repetitions(of: tracks, beside: columns, width: space.length, gap: gap)
             let repeated: [TrackSize] = Array(repeatElement(tracks, count: count).joined())

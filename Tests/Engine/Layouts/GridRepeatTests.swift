@@ -59,7 +59,7 @@ struct GridRepeatTests {
     func anAbsurdCountStopsAtTheLimit(columns: String) {
         let page: GridPage = GridPage(Self.four, css: "p { height: 10px; }", box: "grid-template-columns: \(columns); width: 1000000px;")
         #expect(page.tree.height(page.box("grid")) == 10)
-        #expect(page.tree.inputs.style(page.element("grid").ref.id).layout.grid.columns.tracks.count <= GridStyle.trackLimit)
+        #expect(page.tree.inputs.style(page.element("grid").ref.id).layout.items.grid.columns.tracks.count <= GridStyle.trackLimit)
     }
 
     // MARK: - Changes

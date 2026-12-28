@@ -13,13 +13,13 @@ struct LayoutStyle: Hashable {
         set { arrangement.display = newValue }
     }
 
-    var grid: GridStyle {
-        get { return arrangement.grid }
-        set { arrangement.grid = newValue }
+    var items: ItemsStyle {
+        get { return arrangement.items }
+        set { arrangement.items = newValue }
     }
 
     static let initial: LayoutStyle = LayoutStyle(
-        arrangement: Arrangement(display: .inline, grid: .initial),
+        arrangement: Arrangement(display: .inline, items: .initial),
         position: Positioning(kind: .staticFlow, insets: .auto, wasInline: false, floating: .none),
         overflow: .visible,
         zIndex: nil
@@ -45,20 +45,20 @@ struct PaintLevel: Comparable {
 extension LayoutStyle {
     struct Arrangement: Hashable {
         var display: Display
-        private var sharedGrid: SharedGridStyle?
+        private var sharedItems: SharedItemsStyle?
 
-        init(display: Display, grid: GridStyle) {
+        init(display: Display, items: ItemsStyle) {
             self.display = display
-            self.grid = grid
+            self.items = items
         }
 
-        var grid: GridStyle {
-            get { return sharedGrid?.value ?? .initial }
-            set { sharedGrid = newValue == .initial ? nil : SharedGridStyle(newValue) }
+        var items: ItemsStyle {
+            get { return sharedItems?.value ?? .initial }
+            set { sharedItems = newValue == .initial ? nil : SharedItemsStyle(newValue) }
         }
 
-        func sharesGrid(with other: Arrangement) -> Bool {
-            return sharedGrid === other.sharedGrid
+        func sharesItems(with other: Arrangement) -> Bool {
+            return sharedItems === other.sharedItems
         }
     }
 }
