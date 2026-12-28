@@ -40,7 +40,7 @@ final class StyleFields {
 
     func markAll() {
         invalidation.needsRestyle = true
-        invalidation.dirtyKeys = Set(StyleProperty.allCases)
+        invalidation.dirtyKeys = StyleProperty.all
     }
 
     var hasDirtyDescendant: Bool {

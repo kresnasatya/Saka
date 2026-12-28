@@ -175,6 +175,8 @@ extension StyleProperty {
         .transform, .zIndex,
     ]
 
+    static let all: Set<StyleProperty> = Set(allCases)
+
     static let inherited: [StyleProperty] = [
         .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction,
     ]
