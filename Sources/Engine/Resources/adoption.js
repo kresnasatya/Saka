@@ -4,7 +4,7 @@ var __adoption = (function () {
   // Only pages of the same origin can hold each other's nodes.
   function ownerOf(node) {
     if (__nodes.has(node)) return __scope;
-    if (Object(node) !== node || !Object.prototype.hasOwnProperty.call(node, "handle")) return null;
+    if (Object(node) !== node) return null;
     return __otherPage(function (page) { return page.__nodes.has(node); });
   }
 
@@ -31,8 +31,8 @@ var __adoption = (function () {
     if (source === __scope) return node;
     source.__nodes.pin(node);
     source.__noteLeaving(null, [node]);
-    source.__mutations.willLeavePage(node.handle);
-    var moved = _adoptNode(source.__windows.ownID, node.handle);
+    source.__mutations.willLeavePage(source.__handleOf(node));
+    var moved = _adoptNode(source.__windows.ownID, source.__handleOf(node));
     if (moved.length === 0) throw __domException("NotSupportedError", "Saka cannot move the root element, or a frame into itself, yet.");
     for (var i = 0; i < moved.length; i += 2) {
       var object = source.__nodes.release(moved[i]);
@@ -45,8 +45,8 @@ var __adoption = (function () {
     ownerOf: ownerOf,
     neededOwner: neededOwner,
     adopt: adopt,
-    handleHere: function (node) { return __nodes.has(node) ? node.handle : -1; },
-    isShadowRoot: function (node, owner) { return owner._shadowHost(node.handle) !== -1; },
+    handleHere: function (node) { return __nodes.has(node) ? __handleOf(node) : -1; },
+    isShadowRoot: function (node, owner) { return owner._shadowHost(owner.__handleOf(node)) !== -1; },
   };
 })();
 
@@ -60,10 +60,10 @@ Document.prototype.adoptNode = function adoptNode(node) {
   var owner = __adoption.neededOwner(node);
   if (__adoption.isShadowRoot(node, owner)) throw __domException("HierarchyRequestError", "A shadow root cannot be moved.");
   if (owner !== __scope) return __ownedBy(this, __adoption.adopt(node));
-  if (node.handle === _documentElement()) throw __domException("NotSupportedError", "Saka cannot remove the root element yet.");
-  var parent = _getParent(node.handle);
+  if (__handleOf(node) === _documentElement()) throw __domException("NotSupportedError", "Saka cannot remove the root element yet.");
+  var parent = _getParent(__handleOf(node));
   if (parent !== -1) __nodes.get(parent).removeChild(node);
-  _setOwnerDocument(node.handle, this === __document ? -1 : this.handle);
+  _setOwnerDocument(__handleOf(node), this === __document ? -1 : __handleOf(this));
   return node;
 };
 
@@ -75,7 +75,7 @@ Document.prototype.importNode = function importNode(node, deep) {
   var owner = __adoption.neededOwner(node);
   if (node.nodeType === 9) throw __domException("NotSupportedError", "A document cannot be imported.");
   if (__adoption.isShadowRoot(node, owner)) throw __domException("NotSupportedError", "A shadow root cannot be copied.");
-  var copy = __adoption.adopt(owner.__nodes.get(owner._cloneNode(node.handle, isDeep)));
-  _setOwnerDocument(copy.handle, this === __document ? -1 : this.handle);
+  var copy = __adoption.adopt(owner.__nodes.get(owner._cloneNode(owner.__handleOf(node), isDeep)));
+  _setOwnerDocument(__handleOf(copy), this === __document ? -1 : __handleOf(this));
   return copy;
 };

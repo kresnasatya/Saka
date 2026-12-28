@@ -98,7 +98,7 @@ Document.prototype.createAttribute = function createAttribute(name) {
 };
 
 function __attributeNames(element) {
-  var owner = __adoption.ownerOf(element), text = owner && owner._attributeNameText(element.handle);
+  var owner = __adoption.ownerOf(element), text = owner && owner._attributeNameText(owner.__handleOf(element));
   return text ? text.split("\n") : [];
 }
 
@@ -180,7 +180,7 @@ Object.defineProperty(NamedNodeMap.prototype, Symbol.toStringTag, { configurable
 // DOM §4.9
 __defineOn([Element], "attributes", {
   get: function () {
-    this.handle;
+    __handleOf(this);
     return __attributeMaps.of(this);
   },
 });
@@ -227,7 +227,7 @@ Element.prototype.removeAttributeNode = function removeAttributeNode(attr) {
 Element.prototype.removeAttribute = function removeAttribute(name) {
   name = __attributeName(name);
   __attrs.detach(this, name);
-  _removeAttribute(this.handle, name);
+  _removeAttribute(__handleOf(this), name);
 };
 
 // MARK: - Reflected attributes

@@ -10,10 +10,10 @@ var __canvasContexts = new WeakMap();
 
 HTMLCanvasElement.prototype.getContext = function getContext(type) {
   __needArguments(arguments, 1);
-  if (String(type) !== "2d" || !_canvasContext(this.handle, "2d")) return null;
+  if (String(type) !== "2d" || !_canvasContext(__handleOf(this), "2d")) return null;
   if (!__canvasContexts.has(this)) {
     var context = Object.create(CanvasRenderingContext2D.prototype);
-    __canvasOwners.set(context, { canvas: this, handle: this.handle });
+    __canvasOwners.set(context, { canvas: this, handle: __handleOf(this) });
     __canvasContexts.set(this, context);
   }
   return __canvasContexts.get(this);
@@ -23,13 +23,13 @@ HTMLCanvasElement.prototype.getContext = function getContext(type) {
 [["width", 300], ["height", 150]].forEach(function (pair) {
   __defineOn([HTMLCanvasElement], pair[0], {
     get: function () {
-      var match = /^[\t\n\f\r ]*(?:\+?(\d+)|-0+(?!\d))/.exec(_getAttribute(this.handle, pair[0]) || "");
+      var match = /^[\t\n\f\r ]*(?:\+?(\d+)|-0+(?!\d))/.exec(_getAttribute(__handleOf(this), pair[0]) || "");
       var number = match ? Number(match[1] || 0) : pair[1];
       return number > 2147483647 ? pair[1] : number;
     },
     set: function (value) {
       value = value >>> 0;
-      _setAttribute(this.handle, pair[0], String(value > 2147483647 ? pair[1] : value));
+      _setAttribute(__handleOf(this), pair[0], String(value > 2147483647 ? pair[1] : value));
     },
   });
 });
@@ -37,8 +37,8 @@ HTMLCanvasElement.prototype.getContext = function getContext(type) {
 // HTML §4.12.5 "toDataURL()"
 HTMLCanvasElement.prototype.toDataURL = function toDataURL(type, quality) {
   __handleOf(this);
-  __needReadable(this.handle);
-  return _canvasDataURL(this.handle, type === undefined ? "" : String(type), typeof quality === "number" ? quality : -1);
+  __needReadable(__handleOf(this));
+  return _canvasDataURL(__handleOf(this), type === undefined ? "" : String(type), typeof quality === "number" ? quality : -1);
 };
 
 // HTML §4.12.5.6
@@ -158,8 +158,8 @@ __exposeClass(class CanvasRenderingContext2D {
 
   // HTML §4.12.5.1.15
   drawImage(image) {
-    var handle = __canvasOf(this), source = image && image.handle;
-    if (source === undefined || source === null) return;
+    var handle = __canvasOf(this), source = __adoption.handleHere(image);
+    if (source === -1) return;
     var numbers = Array.prototype.slice.call(arguments, 1).map(Number);
     var mode = { 2: "at", 4: "scale", 8: "crop" }[numbers.length];
     if (mode && numbers.every(isFinite)) _canvasDrawImage(handle, source, mode, numbers);

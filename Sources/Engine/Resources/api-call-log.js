@@ -29,9 +29,9 @@ var __startCallLog = (function () {
     if (Object(value) !== value) return String(value);
     if (Array.isArray(value)) return "Array(" + value.length + ")";
     if (value instanceof NodeList || value instanceof HTMLCollection) return listText(value);
-    if (value instanceof Node && Object.prototype.hasOwnProperty.call(value, "handle")) {
-      var tag = _tagName(value.handle);
-      return tag ? "<" + tag + ">" : _nodeKind(value.handle);
+    if (__nodes.has(value)) {
+      var tag = _tagName(__handleOf(value));
+      return tag ? "<" + tag + ">" : _nodeKind(__handleOf(value));
     }
     return "object";
   }

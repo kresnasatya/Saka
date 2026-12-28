@@ -49,7 +49,7 @@ function __takeSide(point, child, take, isMoving, isStart) {
 // DOM §5.6 "clone part of a CharacterData node"
 function __takeText(node, offset, count, isMoving) {
   var copy = node.cloneNode(false);
-  copy.data = _getData(node.handle).slice(offset, offset + count);
+  copy.data = _getData(__handleOf(node)).slice(offset, offset + count);
   if (isMoving) __replaceData(node, offset, count, "");
   return copy;
 }
@@ -115,12 +115,12 @@ function __takeText(node, offset, count, isMoving) {
       if (node === afterOuter) isInside = false;
       if (node instanceof Text) {
         var from = node === own.start.node ? own.start.offset : 0;
-        var to = node === own.end.node ? own.end.offset : _getData(node.handle).length;
-        if (from < to || isCollapsed) rects = rects.concat(__rectsFrom(_textRects(node.handle, from, to)));
+        var to = node === own.end.node ? own.end.offset : _getData(__handleOf(node)).length;
+        if (from < to || isCollapsed) rects = rects.concat(__rectsFrom(_textRects(__handleOf(node), from, to)));
       } else if (node instanceof Element && !holders.has(node) && !isInside) {
         isInside = true;
         afterOuter = __followingNode(node, root, true);
-        rects = rects.concat(__rectsFrom(_clientRects(node.handle)));
+        rects = rects.concat(__rectsFrom(_clientRects(__handleOf(node))));
       }
       return false;
     });
@@ -163,7 +163,7 @@ function __takeText(node, offset, count, isMoving) {
     createContextualFragment(markup) {
       var own = __ranges.stateOf(this);
       __needArguments(arguments, 1);
-      return __nodes.get(_parseMarkup(contextOf(own.start.node).handle, String(markup), true));
+      return __nodes.get(_parseMarkup(__handleOf(contextOf(own.start.node)), String(markup), true));
     },
 
     getClientRects() { return __rectLists.make(rectsOf(__ranges.stateOf(this))); },

@@ -2,7 +2,7 @@
 
 // CSSOM View §6
 Element.prototype.getBoundingClientRect = function getBoundingClientRect() {
-  var values = _boundingRect(this.handle);
+  var values = _boundingRect(__handleOf(this));
   return new __DOMRect(values[0], values[1], values[2], values[3]);
 };
 
@@ -45,7 +45,7 @@ var __rectLists = (function () {
 
 // CSSOM View §6
 Element.prototype.getClientRects = function getClientRects() {
-  return __rectLists.make(__rectsFrom(_clientRects(this.handle)));
+  return __rectLists.make(__rectsFrom(_clientRects(__handleOf(this))));
 };
 
 function __rectsFrom(values) {

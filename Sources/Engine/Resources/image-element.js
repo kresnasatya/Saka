@@ -9,11 +9,11 @@ __defineOn([HTMLImageElement], "loading", {
   set: function (value) { this.setAttribute("loading", value); },
 });
 
-__defineOn([HTMLImageElement], "complete", { get: function () { return _imageState(this.handle)[0] === 1; } });
+__defineOn([HTMLImageElement], "complete", { get: function () { return _imageState(__handleOf(this))[0] === 1; } });
 
 __defineOn([HTMLImageElement], "currentSrc", {
   get: function () {
-    var address = _imageAddress(this.handle);
+    var address = _imageAddress(__handleOf(this));
     return address && (_parseURL(address, "").href || address);
   },
 });
@@ -21,11 +21,11 @@ __defineOn([HTMLImageElement], "currentSrc", {
 [["width", "naturalWidth", 0], ["height", "naturalHeight", 1]].forEach(function (row) {
   var name = row[0], natural = row[1], index = row[2];
 
-  __defineOn([HTMLImageElement], natural, { get: function () { return _imageState(this.handle)[index + 1]; } });
+  __defineOn([HTMLImageElement], natural, { get: function () { return _imageState(__handleOf(this))[index + 1]; } });
 
   __defineOn([HTMLImageElement], name, {
     get: function () {
-      var box = _imageBox(this.handle);
+      var box = _imageBox(__handleOf(this));
       if (box.length) return box[index];
       // HTML §2.3.4.2 "rules for parsing non-negative integers"
       var written = /^[\t\n\f\r ]*\+?(\d+)/.exec(this.getAttribute(name) || "");

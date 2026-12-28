@@ -242,7 +242,7 @@ var __mutations = (function () {
 
     // DOM §4.2.3 "replace": taking the old child away and putting the new ones there is one change.
     willReplace: function (parent, child) {
-      replaced = active.count === 0 ? null : { parent: parent.handle, child: child.handle };
+      replaced = active.count === 0 ? null : { parent: __handleOf(parent), child: __handleOf(child) };
     },
 
     willLeavePage: function (handle) {

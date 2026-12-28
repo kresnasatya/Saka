@@ -2,9 +2,9 @@
 
 // DOM §4.10 "replace data"
 function __replaceData(node, offset, count, text) {
-  var data = _getData(node.handle);
+  var data = _getData(__handleOf(node));
   count = Math.min(count, data.length - offset);
-  _setData(node.handle, data.slice(0, offset) + text + data.slice(offset + count));
+  _setData(__handleOf(node), data.slice(0, offset) + text + data.slice(offset + count));
   __ranges.replacing(node, offset, count, text.length);
 }
 
@@ -12,7 +12,7 @@ function __replaceData(node, offset, count, text) {
 (function () {
   function dataOf(node) {
     if (!(node instanceof CharacterData)) throw new TypeError("Not a text or a comment");
-    return _getData(node.handle);
+    return _getData(__handleOf(node));
   }
 
   // DOM §4.10 "substring data"
@@ -44,7 +44,7 @@ function __replaceData(node, offset, count, text) {
     appendData(data) {
       __needArguments(arguments, 1);
       data = `${data}`;
-      _setData(this.handle, dataOf(this) + data);
+      _setData(__handleOf(this), dataOf(this) + data);
     },
 
     insertData(offset, data) {
@@ -95,7 +95,7 @@ function __replaceData(node, offset, count, text) {
       var first = this;
       while (first.previousSibling instanceof Text) first = first.previousSibling;
       var text = "";
-      for (var node = first; node instanceof Text; node = node.nextSibling) text += _getData(node.handle);
+      for (var node = first; node instanceof Text; node = node.nextSibling) text += _getData(__handleOf(node));
       return text;
     },
   });

@@ -50,7 +50,7 @@ var __entryListOf = (function () {
     if (building.has(form)) return null;
     building.add(form);
     try {
-      var found = _formEntries(form.handle, submitter ? submitter.handle : -1);
+      var found = _formEntries(__handleOf(form), submitter ? __handleOf(submitter) : -1);
       var data = __formData.make(Array.from({ length: found.count }, function (_, index) { return [found[index].name, valueOf(found[index])]; }));
       __fire(form, new FormDataEvent("formdata", { bubbles: true, formData: data }));
       return __formData.listOf(data).slice();
@@ -82,12 +82,12 @@ function __submittedEntries(form, submitter) {
 
 // HTML §4.10.3
 HTMLFormElement.prototype.submit = function submit() {
-  _submitForm(this.handle);
+  _submitForm(__handleOf(this));
 };
 
 HTMLFormElement.prototype.requestSubmit = function requestSubmit(submitter) {
   if (submitter !== undefined && submitter !== null) __needSubmitButton(this, submitter);
-  _requestSubmit(this.handle, submitter ? submitter.handle : -1);
+  _requestSubmit(__handleOf(this), submitter ? __handleOf(submitter) : -1);
 };
 
 function __needSubmitButton(form, submitter) {

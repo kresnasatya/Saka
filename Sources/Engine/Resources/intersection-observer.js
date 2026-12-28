@@ -53,8 +53,8 @@ var __intersectionObservers = (function () {
     var owner = __adoption.ownerOf(target), root = -1;
     if (!owner) return null;
     if (state.root === __document) root = owner === __scope ? -2 : null;
-    else if (state.root) root = __adoption.ownerOf(state.root) === owner ? state.root.handle : null;
-    return root === null ? null : owner._intersection(target.handle, root, marginValues(state.rootMargin), marginValues(state.scrollMargin));
+    else if (state.root) root = __adoption.ownerOf(state.root) === owner ? owner.__handleOf(state.root) : null;
+    return root === null ? null : owner._intersection(owner.__handleOf(target), root, marginValues(state.rootMargin), marginValues(state.scrollMargin));
   }
 
   function rect(values, start) {

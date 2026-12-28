@@ -3,12 +3,6 @@
 Object.setPrototypeOf(Node, EventTarget);
 Object.setPrototypeOf(Node.prototype, EventTarget.prototype);
 
-// Every node object has a handle of its own. Whatever else asks for one is not a node of this page.
-Object.defineProperty(Node.prototype, "handle", {
-  configurable: false,
-  get: function () { throw new TypeError("Not a node of this page"); },
-});
-
 var __nodeInterfaces = [Node];
 
 // DOM §4.4
@@ -80,7 +74,7 @@ __exposeNodeInterface(class DocumentFragment extends Node {
   }
 
   getElementById(id) {
-    return __nodeOrNull(_elementByIDInside(this.handle, String(id)));
+    return __nodeOrNull(_elementByIDInside(__handleOf(this), String(id)));
   }
 });
 
@@ -178,17 +172,17 @@ function __defineDocumentEdit(name, onPage) {
 function __nothing() { return null; }
 
 function __rootOf(other) {
-  var elements = _children(other.handle);
+  var elements = _children(__handleOf(other));
   return elements.length ? __nodes.get(elements[0]) : null;
 }
 
 function __childOfRoot(other, tags) {
   var root = __rootOf(other);
-  return root && __childNodesOf(root).find(function (node) { return node instanceof HTMLElement && tags.indexOf(_tagName(node.handle)) !== -1; }) || null;
+  return root && __childNodesOf(root).find(function (node) { return node instanceof HTMLElement && tags.indexOf(_tagName(__handleOf(node))) !== -1; }) || null;
 }
 
 function __ownedBy(owner, node) {
-  if (owner !== __document) _setOwnerDocument(node.handle, owner.handle);
+  if (owner !== __document) _setOwnerDocument(__handleOf(node), __handleOf(owner));
   return node;
 }
 
@@ -222,12 +216,12 @@ __defineDocumentEdit("replaceChildren", function () {
 
 __defineOnDocument("nodeType", function () { return 9; }, function () { return 9; });
 ["parentNode", "previousSibling", "nextSibling"].forEach(function (name) { __defineOnDocument(name, __nothing, __nothing); });
-__defineOnDocument("firstChild", function () { return __nodeOrNull(_documentElement()); }, function (other) { return __nodeOrNull(_firstChild(other.handle)); });
+__defineOnDocument("firstChild", function () { return __nodeOrNull(_documentElement()); }, function (other) { return __nodeOrNull(_firstChild(__handleOf(other))); });
 __defineOnDocument("firstElementChild", function () { return __nodeOrNull(_documentElement()); }, __rootOf);
 [["childNodes", "nodes", _childNodes], ["children", "elements", _children]].forEach(function (row) {
   function list(owner, read) { return __nodeLists.ownedBy(owner, row[0], function () { return __nodeLists[row[1]](read); }); }
   __defineOnDocument(row[0], function () { return list(__document, function () { return [_documentElement()]; }); }, function (other) {
-    return list(other, function () { return row[2](other.handle); });
+    return list(other, function () { return row[2](__handleOf(other)); });
   });
 });
 

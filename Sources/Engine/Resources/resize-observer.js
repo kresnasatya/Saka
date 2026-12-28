@@ -16,7 +16,7 @@ var __resizeObservers = (function () {
   // Resize Observer 1 §3.4.8 "calculate box size"
   function measure(target) {
     var owner = __adoption.ownerOf(target);
-    var values = owner ? owner._observedSizes(target.handle) : [0, 0, 0, 0, 0, 0, 0];
+    var values = owner ? owner._observedSizes(owner.__handleOf(target)) : [0, 0, 0, 0, 0, 0, 0];
     var ratio = devicePixelRatio;
     return {
       "border-box": [values[0], values[1]], "content-box": [values[2], values[3]], "device-pixel-content-box": [Math.round(values[2] * ratio), Math.round(values[3] * ratio)],
@@ -113,7 +113,7 @@ var __resizeObservers = (function () {
 
 function __neededElement(value) {
   var owner = __adoption.neededOwner(value);
-  if (owner._nodeType(value.handle) !== 1) throw new TypeError("Not an element");
+  if (owner._nodeType(owner.__handleOf(value)) !== 1) throw new TypeError("Not an element");
 }
 
 function __callObserver(name, state, list) {

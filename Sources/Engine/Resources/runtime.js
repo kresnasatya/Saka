@@ -12,7 +12,7 @@ Document.prototype.querySelector = function (selectors) {
 
 Document.prototype.getElementById = function (id) {
   __needDocument(this);
-  return __nodeOrNull(this === __document ? _elementByID(String(id)) : _elementByIDInside(this.handle, String(id)));
+  return __nodeOrNull(this === __document ? _elementByID(String(id)) : _elementByIDInside(__handleOf(this), String(id)));
 };
 
 Document.prototype.getElementsByTagName = function (name) {
@@ -21,7 +21,7 @@ Document.prototype.getElementsByTagName = function (name) {
 };
 
 function __elementsNamed(owner, name) {
-  return __nodeLists.elements(function () { return owner === __document ? _documentElementsByTagName(name) : _getElementsByTagName(owner.handle, name); });
+  return __nodeLists.elements(function () { return owner === __document ? _documentElementsByTagName(name) : _getElementsByTagName(__handleOf(owner), name); });
 }
 
 // HTML §3.1.7 "getElementsByName()"
@@ -31,7 +31,7 @@ Document.prototype.getElementsByName = function getElementsByName(name) {
   var owner = this;
   name = String(name);
   return __nodeLists.nodesByAttribute(function () {
-    return __handles(__selectIn(owner, "[name]").filter(function (node) { return _getAttribute(node.handle, "name") === name && node instanceof HTMLElement; }));
+    return __handles(__selectIn(owner, "[name]").filter(function (node) { return _getAttribute(__handleOf(node), "name") === name && node instanceof HTMLElement; }));
   });
 };
 
@@ -117,11 +117,11 @@ __defineOnDocument("documentElement", function () { return __nodeOrNull(_documen
 // HTML §3.1.7
 __defineOnDocument("title", function () { return _documentTitle(); }, function (other) {
   var root = __rootOf(other);
-  return root ? _titleIn(root.handle) : "";
+  return root ? _titleIn(__handleOf(root)) : "";
 }, function (value, owner) {
   if (owner === __document) return _setDocumentTitle(String(value));
   var root = __rootOf(owner);
-  if (root) _setTitleIn(root.handle, String(value));
+  if (root) _setTitleIn(__handleOf(root), String(value));
 });
 
 // HTML §3.1.7: the head and body are looked for only among the children of the html element.
@@ -169,15 +169,9 @@ function __attributeName(name) {
 
 // DOM §4.9 "getAttribute": a missing attribute is null, an empty one is "".
 Element.prototype.getAttribute = function (attr) {
-  var value = _getAttribute(this.handle, __attributeName(attr));
+  var value = _getAttribute(__handleOf(this), __attributeName(attr));
   return value === undefined ? null : value;
 };
-
-function __handleOf(node) {
-  if (node instanceof Node) return node.handle;
-  if (__adoption.ownerOf(node)) throw __domException("NotFoundError", "The node is in another document.");
-  throw new TypeError("The argument is not a Node");
-}
 
 Element.prototype.getElementsByTagName = function (name) {
   var element = this;
@@ -187,11 +181,11 @@ Element.prototype.getElementsByTagName = function (name) {
 };
 
 Element.prototype.setAttribute = function (attr, value) {
-  _setAttribute(this.handle, __attributeName(attr), String(value));
+  _setAttribute(__handleOf(this), __attributeName(attr), String(value));
 };
 
 Element.prototype.hasAttribute = function (attr) {
-  return _hasAttribute(this.handle, __attributeName(attr));
+  return _hasAttribute(__handleOf(this), __attributeName(attr));
 };
 
 function DOMStringMap() {
@@ -231,7 +225,7 @@ __defineOn(__pageElements, "dataset", {
       },
       names: function () {
         var owner = __adoption.ownerOf(element);
-        var attrs = Object.keys(owner ? owner._attributes(element.handle) : {}).filter(function (attr) {
+        var attrs = Object.keys(owner ? owner._attributes(owner.__handleOf(element)) : {}).filter(function (attr) {
           return /^data-[^A-Z]*$/.test(attr);
         });
         return attrs.map(function (attr) {
@@ -269,49 +263,49 @@ __defineOn([HTMLLinkElement, HTMLStyleElement, HTMLMetaElement, HTMLSourceElemen
 
 __defineOn([Element], "id", {
   get: function () {
-    return _getAttribute(this.handle, "id") || "";
+    return _getAttribute(__handleOf(this), "id") || "";
   },
   set: function (value) {
-    _setAttribute(this.handle, "id", value.toString());
+    _setAttribute(__handleOf(this), "id", value.toString());
   },
 });
 
 // DOM §4.9
 __defineOn([Element], "className", {
   get: function () {
-    return _getAttribute(this.handle, "class") || "";
+    return _getAttribute(__handleOf(this), "class") || "";
   },
   set: function (value) {
-    _setAttribute(this.handle, "class", String(value));
+    _setAttribute(__handleOf(this), "class", String(value));
   },
 });
 
 __defineOn([Element], "innerHTML", {
   get: function () {
-    return _serializeInner(this.handle);
+    return _serializeInner(__handleOf(this));
   },
   set: function (s) {
     __noteLeaving(this);
-    _innerHTML(this.handle, s.toString());
+    _innerHTML(__handleOf(this), s.toString());
     __defineIDs();
   },
 });
 
 __defineOn([Element], "outerHTML", {
   get: function () {
-    return _serializeOuter(this.handle);
+    return _serializeOuter(__handleOf(this));
   },
 });
 
 __defineOn([Node], "textContent", {
   get: function () {
-    return _getTextContent(this.handle);
+    return _getTextContent(__handleOf(this));
   },
   set: function (value) {
     var text = value === null || value === undefined ? "" : String(value);
     if (this instanceof CharacterData) return void __replaceData(this, 0, Infinity, text);
     __noteLeaving(this);
-    _setTextContent(this.handle, text);
+    _setTextContent(__handleOf(this), text);
   }
 });
 
@@ -353,9 +347,9 @@ __defineOn([Node], "childNodes", {
 
 __defineOn([Node], "parentNode", {
   get: function () {
-    var parent = _getParent(this.handle);
+    var parent = _getParent(__handleOf(this));
     if (parent !== -1) return __nodes.get(parent);
-    return this.handle === _documentElement() || this.handle === _pageDoctype() ? __document : null;
+    return __handleOf(this) === _documentElement() || __handleOf(this) === _pageDoctype() ? __document : null;
   },
 });
 
@@ -369,31 +363,31 @@ __defineOn([Node], "parentElement", {
 
 __defineOn([Node], "firstChild", {
   get: function () {
-    return __nodeOrNull(_firstChild(this.handle));
+    return __nodeOrNull(_firstChild(__handleOf(this)));
   },
 });
 
 __defineOn([Node], "previousSibling", {
   get: function () {
-    return __nodeOrNull(_previousSibling(this.handle));
+    return __nodeOrNull(_previousSibling(__handleOf(this)));
   },
 });
 
 __defineOn([Node], "nextSibling", {
   get: function () {
-    return __nodeOrNull(_nextSibling(this.handle));
+    return __nodeOrNull(_nextSibling(__handleOf(this)));
   },
 });
 
 __defineOn([Node], "nodeType", {
   get: function () {
-    return _nodeType(this.handle);
+    return _nodeType(__handleOf(this));
   },
 });
 
 // DOM §4.9 "HTML-uppercased qualified name"
 function __tagNameOf(element) {
-  var tag = _tagName(element.handle);
+  var tag = _tagName(__handleOf(element));
   return element instanceof HTMLElement ? tag.toUpperCase() : tag;
 }
 
@@ -407,7 +401,7 @@ __defineOn([Node], "nodeName", {
     if (this === __document) return "#document";
     if (this instanceof Element) return __tagNameOf(this);
     if (this instanceof DocumentType) return this.name;
-    return { 3: "#text", 8: "#comment", 9: "#document", 11: "#document-fragment" }[_nodeType(this.handle)];
+    return { 3: "#text", 8: "#comment", 9: "#document", 11: "#document-fragment" }[_nodeType(__handleOf(this))];
   },
 });
 
@@ -415,7 +409,7 @@ __defineOn([Node], "nodeName", {
 __defineOn([Node], "nodeValue", {
   get: function () {
     if (this === __document) return null;
-    var handle = this.handle;
+    var handle = __handleOf(this);
     return this instanceof CharacterData ? _getData(handle) : null;
   },
   set: function (value) {
@@ -425,7 +419,7 @@ __defineOn([Node], "nodeValue", {
 
 __defineOn([CharacterData], "data", {
   get: function () {
-    return _getData(this.handle);
+    return _getData(__handleOf(this));
   },
   set: function (value) {
     __replaceData(this, 0, Infinity, value === null ? "" : String(value));
@@ -455,10 +449,10 @@ __defineOn([CharacterData], "data", {
 // HTML §2.5.6: setting nonce leaves the content attribute alone.
 __defineOn(__pageElements, "nonce", {
   get: function () {
-    return _getNonce(this.handle);
+    return _getNonce(__handleOf(this));
   },
   set: function (value) {
-    _setNonce(this.handle, String(value));
+    _setNonce(__handleOf(this), String(value));
   },
 });
 
@@ -481,14 +475,14 @@ function __defineIDs() {
 
 __defineOn([Element], "scrollTop", {
   set: function (value) {
-    _setScrollTop(this.handle, value);
+    _setScrollTop(__handleOf(this), value);
   },
 });
 
 __defineOn(__pageElements, "focus", {
   writable: true,
   value: function focus() {
-    _focusElement(this.handle);
+    _focusElement(__handleOf(this));
   },
 });
 

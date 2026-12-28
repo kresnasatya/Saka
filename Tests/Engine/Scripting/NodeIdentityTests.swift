@@ -36,6 +36,53 @@ struct NodeIdentityTests {
         }
     }
 
+    @Test func aNodeDoesNotShowItsNumber() async throws {
+        try await open { js in
+            #expect(js.evaluate("""
+                var made = [document.body, document.createElement('p'), document.createTextNode('x'), document.createDocumentFragment(), document.implementation.createHTMLDocument('x')];
+                made.map(function (node) { return Reflect.ownKeys(node).length + typeof node.handle + ('handle' in node); }).join() + ('handle' in Node.prototype)
+            """) == Array(repeating: "0undefinedfalse", count: 5).joined(separator: ",") + "false")
+        }
+    }
+
+    @Test func aClosedShadowRootCannotBeGuessed() async throws {
+        try await open { js in
+            #expect(js.evaluate("""
+                document.body.attachShadow({ mode: 'closed' }).innerHTML = '<b>hidden</b>';
+                var found = 0, wrong = 0, text = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'innerHTML').get;
+                for (var i = 0; i < 200; i++) {
+                  try { if (text.call(Object.create(ShadowRoot.prototype, { handle: { value: i } })) === '<b>hidden</b>') found++; } catch (error) { if (error.name !== 'TypeError') wrong++; }
+                }
+                [found, wrong].join()
+            """) == "0,0")
+        }
+    }
+
+    @Test func aPageThatReplacesBuiltInsSeesNoNumbers() async throws {
+        try await open { js in
+            #expect(js.evaluate("""
+                var seen = 0, get = WeakMap.prototype.get, has = WeakMap.prototype.has, own = Object.prototype.hasOwnProperty;
+                WeakMap.prototype.get = function (key) { var value = get.call(this, key); if (typeof value === 'number') seen++; return value; };
+                Object.prototype.hasOwnProperty = function (name) { if (name === 'handle') seen++; return own.call(this, name); };
+                document.body.getAttribute('id'); document.body.append(document.createElement('i')); document.body.contains(document.body.lastChild);
+                WeakMap.prototype.get = get; Object.prototype.hasOwnProperty = own; seen
+            """) == 0)
+        }
+    }
+
+    @Test func aNodeThatMovedAwayNoLongerWorksWithTheOldPage() async throws {
+        try await IframePage.open(.sameOrigin) { page in
+            #expect(page.outer.evaluate("""
+                var other = document.getElementById('f').contentDocument, node = document.createElement('p'), name = 'none', get = Element.prototype.getAttribute;
+                node.setAttribute('title', 'mine'); other.body.append(node);
+                try { get.call(node, 'title'); } catch (error) { name = error.name; }
+                var moved = node.getAttribute('title');
+                document.body.append(node);
+                [name, moved, get.call(node, 'title')].join()
+            """) == "NotFoundError,mine,mine")
+        }
+    }
+
     @Test func removingANodeThatIsNotAChildIsRefused() async throws {
         try await open { js in
             #expect(js.evaluate("""

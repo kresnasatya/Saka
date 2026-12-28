@@ -43,6 +43,7 @@ var __scope = {
   __childNodesOf: __childNodesOf,
   __document: __document,
   __eventStates: __eventStates,
+  __handleOf: __handleOf,
   __inlineStyles: __inlineStyles,
   __mutations: __mutations,
   __nodeInterfaces: __nodeInterfaces,

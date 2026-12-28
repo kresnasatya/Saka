@@ -12,11 +12,11 @@ var __ranges = (function () {
   }
 
   function childHandles(parent) {
-    return parent === __document ? [_documentElement()] : _childNodes(parent.handle);
+    return parent === __document ? [_documentElement()] : _childNodes(__handleOf(parent));
   }
 
   function indexOf(node) {
-    var index = childHandles(node.parentNode).indexOf(node.handle);
+    var index = childHandles(node.parentNode).indexOf(__handleOf(node));
     if (index === -1) throw __domException("NotSupportedError", "Saka does not list the doctype of the page as a child yet.");
     return index;
   }
@@ -24,7 +24,7 @@ var __ranges = (function () {
   // DOM §4.2 "length"
   function lengthOf(node) {
     if (node instanceof DocumentType) return 0;
-    return node instanceof CharacterData ? _getData(node.handle).length : childHandles(node).length;
+    return node instanceof CharacterData ? _getData(__handleOf(node)).length : childHandles(node).length;
   }
 
   // DOM §5.6 "set the start or end"
@@ -89,7 +89,7 @@ var __ranges = (function () {
     nodes.forEach(function (node) {
       var parent = node.parentNode;
       if (!lists.has(parent)) lists.set(parent, childHandles(parent));
-      var list = lists.get(parent), index = list.indexOf(node.handle);
+      var list = lists.get(parent), index = list.indexOf(__handleOf(node));
       if (index === -1) return;
       points.forEach(function (point) {
         var place = point.own[point.side];
@@ -142,7 +142,7 @@ var __ranges = (function () {
     inserting: function (parent, nodes, reference) {
       if (live.size === 0 || !reference) return;
       var moving = new Set(__handles(nodes));
-      var index = childHandles(parent).filter(function (handle) { return !moving.has(handle); }).indexOf(reference.handle);
+      var index = childHandles(parent).filter(function (handle) { return !moving.has(handle); }).indexOf(__handleOf(reference));
       movePoints(function (point) {
         if (point.node === parent && point.offset > index) return { node: parent, offset: point.offset + nodes.length };
       });
@@ -296,7 +296,7 @@ __exposeClass(class Range extends AbstractRange {
   toString() {
     var own = __ranges.stateOf(this), text = "";
     __ranges.eachBetween(own, function (node) {
-      if (node instanceof Text) text += _getData(node.handle).slice(node === own.start.node ? own.start.offset : 0, node === own.end.node ? own.end.offset : undefined);
+      if (node instanceof Text) text += _getData(__handleOf(node)).slice(node === own.start.node ? own.start.offset : 0, node === own.end.node ? own.end.offset : undefined);
     });
     return text;
   }

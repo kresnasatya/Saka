@@ -309,14 +309,14 @@ function __defineFrames() {
 
 __defineOn([HTMLIFrameElement], "contentWindow", {
   get: function () {
-    var id = _iframeWindow(this.handle);
+    var id = _iframeWindow(__handleOf(this));
     return id === -2 ? undefined : __windows.get(id);
   },
 });
 
 __defineOn([HTMLIFrameElement], "contentDocument", {
   get: function () {
-    var id = _iframeWindow(this.handle);
+    var id = _iframeWindow(__handleOf(this));
     if (id === -2) return undefined;
     var page = _windowScope(id);
     return page ? page.__document : null;

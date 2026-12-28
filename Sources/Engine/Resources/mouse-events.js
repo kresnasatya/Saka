@@ -98,7 +98,7 @@ function __offsetInTarget(event, axis, edge, border) {
 
 function __offsetInLayer(event, axis, edge) {
   for (var node = __eventState(event).target; node; node = __parentForEvent(node, true)) {
-    if (node instanceof Element && !/^(static)?$/.test(_computedStyle(node.handle, "position"))) return event["client" + axis] - node.getBoundingClientRect()[edge];
+    if (node instanceof Element && !/^(static)?$/.test(_computedStyle(__handleOf(node), "position"))) return event["client" + axis] - node.getBoundingClientRect()[edge];
   }
   return event["page" + axis];
 }
@@ -113,7 +113,7 @@ function __retarget(node, other) {
   for (;;) {
     var root = node.getRootNode();
     if (!__isShadowRoot(root) || __isAround(root, other)) return node;
-    node = __nodes.get(_shadowHost(root.handle));
+    node = __nodes.get(_shadowHost(__handleOf(root)));
   }
 }
 
@@ -211,21 +211,21 @@ function __dispatchChange(handle) {
   HTMLElement.prototype.click = function click() {
     if (clicking.has(this)) return;
     clicking.add(this);
-    try { _clickElement(this.handle); } finally { clicking.delete(this); }
+    try { _clickElement(__handleOf(this)); } finally { clicking.delete(this); }
   };
 })();
 
 // HTML §4.10.5.4 "checked"
 __defineOn([HTMLInputElement], "checked", {
-  get: function () { return _isChecked(this.handle); },
-  set: function (value) { _setChecked(this.handle, !!value); },
+  get: function () { return _isChecked(__handleOf(this)); },
+  set: function (value) { _setChecked(__handleOf(this), !!value); },
 });
 
 // MARK: - Box sizes
 
 // CSSOM View §6 and §7
 [[HTMLElement, "offsetWidth", 0], [HTMLElement, "offsetHeight", 1], [Element, "clientWidth", 2], [Element, "clientHeight", 3], [Element, "clientLeft", 4], [Element, "clientTop", 5]].forEach(function (item) {
-  __defineOn([item[0]], item[1], { get: function () { return _boxSizes(this.handle)[item[2]]; } });
+  __defineOn([item[0]], item[1], { get: function () { return _boxSizes(__handleOf(this))[item[2]]; } });
 });
 
 // CSSOM View §4

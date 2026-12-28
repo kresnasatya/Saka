@@ -14,7 +14,7 @@ function __eventPath(target, state) {
       if (next !== target) path.push(next);
       border = border || __isShadowRoot(next) && next;
     }
-    if (path[path.length - 1].handle !== _documentElement()) return path;
+    if (__handleOf(path[path.length - 1]) !== _documentElement()) return path;
     path.push(document);
   } else if (target !== document) {
     return path;
@@ -24,8 +24,8 @@ function __eventPath(target, state) {
 }
 
 function __parentForEvent(node, crosses) {
-  var parent = _getParent(node.handle);
-  return __nodeOrNull(parent === -1 && crosses ? _shadowHost(node.handle) : parent);
+  var parent = _getParent(__handleOf(node));
+  return __nodeOrNull(parent === -1 && crosses ? _shadowHost(__handleOf(node)) : parent);
 }
 
 function __isShadowRoot(value) {
@@ -55,7 +55,7 @@ function __runHandlerAttribute(target, event) {
   if (state && event.type in state.handlers) return;
   var code = target.getAttribute("on" + event.type);
   // HTML §8.1.8.1: where scripting is disabled, such an attribute gives no handler.
-  if (code && _ownerDocument(target.handle) === -1 && __allowsEventHandler(target.handle, code)) return __compileEventHandler(code).call(target, event);
+  if (code && _ownerDocument(__handleOf(target)) === -1 && __allowsEventHandler(__handleOf(target), code)) return __compileEventHandler(code).call(target, event);
 }
 
 var __compileEventHandler = (function (compile) {

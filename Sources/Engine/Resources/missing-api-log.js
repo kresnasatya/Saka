@@ -9,8 +9,8 @@
 
   function noteElement(name, node) {
     if (typeof name !== "string") return;
-    if (!node || !Object.prototype.hasOwnProperty.call(node, "handle")) return note("element", name);
-    var tag = _tagName(node.handle);
+    if (!__nodes.has(node)) return note("element", name);
+    var tag = _tagName(__handleOf(node));
     var kind = "<" + tag + ">";
     if (known.element.has(name) || known[kind] && known[kind].has(name)) _noteMissingAPI(kind + "." + name);
   }

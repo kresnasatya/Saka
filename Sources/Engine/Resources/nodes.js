@@ -6,6 +6,41 @@ function Node() {
 
 __exposeClass(Node);
 
+// MARK: - Node numbers
+
+var __identity = (function () {
+  class Given {
+    constructor(object) { return object; }
+  }
+
+  return class Identity extends Given {
+    #handle;
+
+    constructor(node, handle) {
+      super(node);
+      this.#handle = handle;
+    }
+
+    static give(node, handle) {
+      if (#handle in node) node.#handle = handle;
+      else new Identity(node, handle);
+    }
+
+    static take(node) { node.#handle = undefined; }
+
+    static of(node) {
+      return typeof node === "object" && node !== null && #handle in node ? node.#handle : undefined;
+    }
+  };
+})();
+
+function __handleOf(node) {
+  var handle = __identity.of(node);
+  if (handle !== undefined) return handle;
+  if (__adoption.ownerOf(node)) throw __domException("NotFoundError", "The node is in another document.");
+  throw new TypeError("The argument is not a Node");
+}
+
 // MARK: - Node objects
 
 var __nodes = (function () {
@@ -21,7 +56,7 @@ var __nodes = (function () {
   }
 
   function hold(node, handle) {
-    Object.defineProperty(node, "handle", { value: handle, configurable: true });
+    __identity.give(node, handle);
     references.set(handle, new WeakRef(node));
     pinned.set(handle, node);
     if (references.size > limit && !isScheduled) {
@@ -54,16 +89,13 @@ var __nodes = (function () {
       return reference && reference.deref();
     },
 
-    has: function (node) {
-      if (Object(node) !== node || !Object.prototype.hasOwnProperty.call(node, "handle")) return false;
-      var reference = references.get(node.handle);
-      return reference !== undefined && reference.deref() === node;
-    },
+    has: function (node) { return __identity.of(node) !== undefined; },
 
     release: function (handle) {
       var reference = references.get(handle), node = reference && reference.deref();
       references.delete(handle);
       pinned.delete(handle);
+      if (node) __identity.take(node);
       return node;
     },
 
@@ -77,28 +109,28 @@ var __nodes = (function () {
       if (!tree) return;
       tree.forEach(function (member) {
         trees.delete(member);
-        pinned.set(member.handle, member);
+        pinned.set(__handleOf(member), member);
       });
     },
 
     sweep: function () {
       isScheduled = false;
       var nodes = living();
-      var roots = _treeRoots(nodes.map(function (node) { return node.handle; }));
+      var roots = _treeRoots(nodes.map(__handleOf));
       var page = _documentElement();
       var loading = new Set(_loadingImages());
       var removed = new Map();
       nodes.forEach(function (node, index) {
         if (roots[index] === page) {
           trees.delete(node);
-          pinned.set(node.handle, node);
+          pinned.set(__handleOf(node), node);
           return;
         }
         if (!removed.has(roots[index])) removed.set(roots[index], new Set());
         trees.set(node, removed.get(roots[index]).add(node));
         // HTML §4.8.4.3.5: the document holds an image that is loading.
-        if (loading.has(node.handle)) pinned.set(node.handle, node);
-        else pinned.delete(node.handle);
+        if (loading.has(__handleOf(node))) pinned.set(__handleOf(node), node);
+        else pinned.delete(__handleOf(node));
       });
       limit = Math.max(smallestLimit, nodes.length * 2);
       return Array.from(removed.keys());

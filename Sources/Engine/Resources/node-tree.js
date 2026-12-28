@@ -16,7 +16,7 @@ Node.prototype.contains = function contains(other) {
   }
   if (this === __document) return other.getRootNode() === __document;
   if (other === __document) return false;
-  for (var handle = other.handle; handle !== -1; handle = _getParent(handle)) if (handle === this.handle) return true;
+  for (var handle = __handleOf(other); handle !== -1; handle = _getParent(handle)) if (handle === __handleOf(this)) return true;
   return false;
 };
 
@@ -28,14 +28,14 @@ Node.prototype.compareDocumentPosition = function compareDocumentPosition(other)
     if (node.getRootNode() !== __document) return this === __document ? 37 : 35;
     return this === __document ? 20 : 10;
   }
-  return _comparePosition(this.handle, other.handle);
+  return _comparePosition(__handleOf(this), __handleOf(other));
 };
 
 __defineOn([Node], "ownerDocument", {
   get: function () {
     if (this instanceof Document) return null;
     var element = this instanceof Attr ? __attrs.state(this).element : this;
-    var owner = element ? _ownerDocument(element.handle) : -1;
+    var owner = element ? _ownerDocument(__handleOf(element)) : -1;
     return owner === -1 ? __document : __nodes.get(owner);
   },
 });
@@ -76,12 +76,12 @@ __defineOn([Element, DocumentFragment, Document], "childElementCount", {
 // DOM §4.9
 Element.prototype.closest = function closest(selectors) {
   __needArguments(arguments, 1);
-  return __nodeOrNull(_closest(this.handle, String(selectors), true));
+  return __nodeOrNull(_closest(__handleOf(this), String(selectors), true));
 };
 
 Element.prototype.matches = function matches(selectors) {
   __needArguments(arguments, 1);
-  return _closest(this.handle, String(selectors), false) !== -1;
+  return _closest(__handleOf(this), String(selectors), false) !== -1;
 };
 
 // MARK: - Copies
@@ -89,7 +89,7 @@ Element.prototype.matches = function matches(selectors) {
 Node.prototype.cloneNode = function cloneNode(deep) {
   if (this === __document) throw __domException("NotSupportedError", "Saka cannot copy the document of the page yet.");
   if (this instanceof ShadowRoot) throw __domException("NotSupportedError", "A shadow root cannot be copied.");
-  return __nodes.get(_cloneNode(this.handle, !!deep));
+  return __nodes.get(_cloneNode(__handleOf(this), !!deep));
 };
 
 // MARK: - Points and focus
@@ -117,7 +117,7 @@ function __shownIn(tree, handle) {
     var root = node.getRootNode();
     if (root === tree) return node;
     if (!(root instanceof ShadowRoot)) return null;
-    handle = _shadowHost(root.handle);
+    handle = _shadowHost(__handleOf(root));
   }
   return null;
 }
@@ -129,17 +129,17 @@ var __inputTypes = ("hidden text search tel url email password date month week t
 
 __defineOn([HTMLInputElement], "type", {
   get: function () {
-    var type = (_getAttribute(this.handle, "type") || "").toLowerCase();
+    var type = (_getAttribute(__handleOf(this), "type") || "").toLowerCase();
     return __inputTypes.indexOf(type) === -1 ? "text" : type;
   },
-  set: function (value) { _setAttribute(this.handle, "type", String(value)); },
+  set: function (value) { _setAttribute(__handleOf(this), "type", String(value)); },
 });
 
 ["name", "value"].forEach(function (name) {
   __defineOn([HTMLInputElement], name, {
-    get: function () { return _getAttribute(this.handle, name) || ""; },
+    get: function () { return _getAttribute(__handleOf(this), name) || ""; },
     set: function (value) {
-      var handle = this.handle, text = value === null && name === "value" ? "" : String(value);
+      var handle = __handleOf(this), text = value === null && name === "value" ? "" : String(value);
       if (name === "value") __mutations.silently(function () { _setAttribute(handle, name, text); });
       else _setAttribute(handle, name, text);
     },

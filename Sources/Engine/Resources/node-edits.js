@@ -12,7 +12,7 @@ function __nodesToInsert(items) {
 
 function __insertedNodes(node) {
   var owner = __adoption.neededOwner(node);
-  var type = owner._nodeType(node.handle);
+  var type = owner._nodeType(owner.__handleOf(node));
   if (type === 9) throw __domException("HierarchyRequestError", "A document cannot be put into another node.");
   if (type !== 11) return [node];
   if (__adoption.isShadowRoot(node, owner)) throw __domException("HierarchyRequestError", "A shadow root cannot be moved.");
@@ -46,12 +46,12 @@ function __insertNodes(parent, nodes, reference) {
   if (__ranges.hasLive()) __checkInsertion(parent, nodes, reference);
   __noteLeaving(null, nodes);
   __ranges.inserting(parent, nodes, reference);
-  __checkEdit(_insertNodes(parent.handle, __handles(nodes), reference ? reference.handle : -1));
+  __checkEdit(_insertNodes(__handleOf(parent), __handles(nodes), reference ? __handleOf(reference) : -1));
 }
 
 function __checkInsertion(parent, nodes, reference) {
   var own = nodes.filter(function (node) { return node instanceof Node; });
-  __checkEdit(_checkInsertion(parent.handle, __handles(own), reference ? reference.handle : -1));
+  __checkEdit(_checkInsertion(__handleOf(parent), __handles(own), reference ? __handleOf(reference) : -1));
 }
 
 // The first node from here on that is not going to move.
@@ -81,8 +81,8 @@ Node.prototype.insertBefore = function (child, reference) {
 
 Node.prototype.removeChild = function (child) {
   var handle = __handleOf(child);
-  if (_getParent(handle) === this.handle) __noteLeaving(null, child);
-  __checkEdit(_removeChild(this.handle, handle));
+  if (_getParent(handle) === __handleOf(this)) __noteLeaving(null, child);
+  __checkEdit(_removeChild(__handleOf(this), handle));
   return child;
 };
 
@@ -132,7 +132,7 @@ var __parentMembers = {
     __nodes.pin(this);
     nodes.forEach(function (node) { __nodes.pin(node); });
     __noteLeaving(this, nodes);
-    __checkEdit(_replaceChildren(this.handle, __handles(nodes), -1));
+    __checkEdit(_replaceChildren(__handleOf(this), __handles(nodes), -1));
   },
 };
 
@@ -152,7 +152,7 @@ Element.prototype.insertAdjacentHTML = function insertAdjacentHTML(position, mar
   var parent = isOutside ? this.parentNode : this;
   if (parent === null || parent === __document) throw __domException("NoModificationAllowedError", "There is no element around this one.");
   var context = parent instanceof Element ? parent : this;
-  var fragment = __nodes.get(_parseMarkup(context.handle, String(markup), false));
+  var fragment = __nodes.get(_parseMarkup(__handleOf(context), String(markup), false));
   parent.insertBefore(fragment, position === "beforebegin" ? this : position === "afterbegin" ? this.firstChild : position === "afterend" ? this.nextSibling : null);
   __defineIDs();
 };

@@ -98,7 +98,7 @@ var __nodeLists = (function () {
     var form = this;
     if (found.length < 2) return first(found);
     return make(RadioNodeList, withoutNames(live(_domRevision, function () {
-      return form.nodes().filter(function (element) { return namesOf(element).indexOf(name) !== -1; }).map(function (element) { return element.handle; });
+      return form.nodes().filter(function (element) { return namesOf(element).indexOf(name) !== -1; }).map(function (element) { return __handleOf(element); });
     })));
   }
 
@@ -199,10 +199,10 @@ var __nodeLists = (function () {
 // MARK: - Nodes for Saka's own scripts
 
 function __childNodesOf(node) {
-  return _childNodes(node.handle).map(__nodes.get);
+  return _childNodes(__handleOf(node)).map(__nodes.get);
 }
 
 function __selectIn(tree, selectors) {
   selectors = String(selectors);
-  return (tree === __document ? _querySelectorAll(selectors) : _querySelectorAllInside(tree.handle, selectors)).map(__nodes.get);
+  return (tree === __document ? _querySelectorAll(selectors) : _querySelectorAllInside(__handleOf(tree), selectors)).map(__nodes.get);
 }

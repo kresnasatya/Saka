@@ -11,7 +11,7 @@ var __isShadowHostName = (function () {
 
 // DOM §4.9 "attach a shadow root"
 Element.prototype.attachShadow = function attachShadow(init) {
-  var handle = this.handle;
+  var handle = __handleOf(this);
   var mode = String(Object(init).mode);
   if (mode !== "open" && mode !== "closed") throw new TypeError("The mode of a shadow root must be open or closed.");
   if (!__isShadowHostName(_nodeKind(handle))) throw __domException("NotSupportedError", "This element cannot have a shadow root.");
@@ -22,7 +22,7 @@ Element.prototype.attachShadow = function attachShadow(init) {
 
 __defineOn([Element], "shadowRoot", {
   get: function () {
-    var root = __nodeOrNull(_shadowRoot(this.handle));
+    var root = __nodeOrNull(_shadowRoot(__handleOf(this)));
     return root && root.mode === "open" ? root : null;
   },
 });
@@ -31,19 +31,19 @@ __defineOn([Element], "shadowRoot", {
 
 // DOM §4.8
 __defineOn([ShadowRoot], "host", {
-  get: function () { return __nodes.get(_shadowHost(this.handle)); },
+  get: function () { return __nodes.get(_shadowHost(__handleOf(this))); },
 });
 
 __defineOn([ShadowRoot], "mode", {
-  get: function () { return _shadowMode(this.handle); },
+  get: function () { return _shadowMode(__handleOf(this)); },
 });
 
 // HTML §8.5.4
 __defineOn([ShadowRoot], "innerHTML", {
-  get: function () { return _serializeInner(this.handle); },
+  get: function () { return _serializeInner(__handleOf(this)); },
   set: function (value) {
     __noteLeaving(this);
-    _innerHTML(this.handle, value === null ? "" : String(value));
+    _innerHTML(__handleOf(this), value === null ? "" : String(value));
   },
 });
 
@@ -53,7 +53,7 @@ __defineOn([ShadowRoot], "innerHTML", {
 Node.prototype.getRootNode = function getRootNode(options) {
   if (this === __document) return this;
   var composed = !!(options && options.composed);
-  var top = this.handle;
+  var top = __handleOf(this);
   for (var next = top; next !== -1; next = __parentAcross(next, composed)) top = next;
   return top === _documentElement() ? __document : __nodes.get(top);
 };

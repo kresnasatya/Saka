@@ -108,23 +108,24 @@ var __inlineStyles = new WeakMap();
 
 __defineOn(__pageElements, "style", {
   get: function () {
-    var element = this, handle = this.handle;
+    var element = this;
+    __handleOf(element);
     if (!__inlineStyles.has(element)) {
       __inlineStyles.set(element, __textStyle(function () {
         var owner = __adoption.ownerOf(element);
-        return owner && owner._getAttribute(element.handle, "style") || "";
+        return owner && owner._getAttribute(owner.__handleOf(element), "style") || "";
       }, function (text, name, value, priority) {
         var owner = __adoption.ownerOf(element);
         if (!owner) return;
         owner.__nodes.pin(element);
-        if (name === undefined) owner._setAttribute(element.handle, "style", text);
-        else owner._setInlineStyle(element.handle, name, value, priority === "important");
+        if (name === undefined) owner._setAttribute(owner.__handleOf(element), "style", text);
+        else owner._setInlineStyle(owner.__handleOf(element), name, value, priority === "important");
       }));
     }
-    return handle === undefined ? undefined : __inlineStyles.get(element);
+    return __inlineStyles.get(element);
   },
   set: function (value) {
-    _setAttribute(this.handle, "style", String(value));
+    _setAttribute(__handleOf(this), "style", String(value));
   },
 });
 
@@ -144,7 +145,7 @@ __exposeFunctions(getComputedStyle);
 function getComputedStyle(element, pseudo) {
   __needArguments(arguments, 1);
   if (!(element instanceof Element)) throw new TypeError("Not an element");
-  var handle = element.handle;
+  var handle = __handleOf(element);
   var isEmpty = pseudo !== undefined && pseudo !== null && String(pseudo)[0] === ":";
   return __styles.make({
     read: function (name) { return isEmpty ? "" : _computedStyle(__adoption.handleHere(element), name); },

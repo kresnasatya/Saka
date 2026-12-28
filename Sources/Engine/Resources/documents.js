@@ -2,7 +2,7 @@
 
 // DOM §4.6
 [["name", "name"], ["publicId", "publicId"], ["systemId", "systemId"]].forEach(function (pair) {
-  __defineOn([DocumentType], pair[0], { get: function () { return _doctype(this.handle)[pair[1]]; } });
+  __defineOn([DocumentType], pair[0], { get: function () { return _doctype(__handleOf(this))[pair[1]]; } });
 });
 __defineOn([DocumentType], "textContent", { get: function () { return null; }, set: function () {} });
 
@@ -53,7 +53,7 @@ __exposeClass(class DOMImplementation {
     __implementations.owner(this);
     title = title === undefined ? undefined : `${title}`;
     var made = __nodes.get(_parseDocument("<!DOCTYPE html><html><head></head><body></body></html>"));
-    if (title !== undefined) _setTitleIn(__rootOf(made).handle, title);
+    if (title !== undefined) _setTitleIn(__handleOf(__rootOf(made)), title);
     return made;
   }
 
