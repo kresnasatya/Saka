@@ -7,11 +7,12 @@ struct Cookie {
     let name: String
     let value: String
     let params: [String: String]
+    let domain: CookieDomain
     let path: CookiePath
     let expires: Date?
 
     /// RFC 6265 §5.2 steps 2 and 5: a set-cookie-string without "=" or with
-    /// an empty name is ignored.
+    /// an empty name is ignored. So is one for a domain it may not name (§5.3 steps 5 and 6).
     init?(_ setCookie: String, from url: WebURL, now: Date = Date()) {
         let parts: [Substring] = setCookie.split(separator: ";", omittingEmptySubsequences: false)
         guard let pair: Substring = parts.first, let equals: Substring.Index = pair.firstIndex(of: "=") else { return nil }
@@ -31,9 +32,11 @@ struct Cookie {
             params[key] = rawValue.lowercased()
         }
 
+        guard let domain: CookieDomain = CookieDomain(attribute: params["domain"], from: url) else { return nil }
         self.name = name
         self.value = pair[pair.index(after: equals)...].trimmingCharacters(in: .whitespaces)
         self.params = params
+        self.domain = domain
         self.path = CookiePath(attribute: rawPath, from: url)
         self.expires = Self.expiry(maxAge: params["max-age"], expires: rawExpires, now: now)
     }
@@ -44,6 +47,11 @@ struct Cookie {
 
     var isSecure: Bool { params["secure"] != nil }
 
+    // draft-ietf-httpbis-rfc6265bis-22 §5.7 step 23
+    func replaces(_ other: Cookie) -> Bool {
+        return name == other.name && domain == other.domain && path == other.path
+    }
+
     /// draft-ietf-httpbis-rfc6265bis-22 §5.7 steps 20 and 21, with the prefix
     /// matched case-insensitively (§5.4): a "__Secure-" cookie must be Secure,
     /// and a "__Host-" cookie must also stay on this one host (no Domain) and
@@ -52,17 +60,13 @@ struct Cookie {
     var keepsNamePrefixPromise: Bool {
         let lowercasedName: String = name.lowercased()
         if lowercasedName.hasPrefix("__host-") {
-            return isSecure && isHostOnly && params["path"] == "/"
+            return isSecure && domain.isHostOnly && params["path"] == "/"
         }
         if lowercasedName.hasPrefix("__secure-") {
             return isSecure
         }
         return true
     }
-
-    // draft-ietf-httpbis-rfc6265bis-22 §5.7 step 10: only a non-empty Domain
-    // attribute lets a cookie reach past the host that set it.
-    private var isHostOnly: Bool { (params["domain"] ?? "").isEmpty }
 
     func isExpired(at now: Date) -> Bool {
         guard let expires: Date else { return false }

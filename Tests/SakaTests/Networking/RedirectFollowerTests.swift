@@ -66,6 +66,17 @@ import Testing
         #expect(next.headers["Cookie"] == nil)
     }
 
+    @Test(arguments: [
+        ("s=1; Domain=sso-login.test", "https://login.sso-login.test/", "https://app.sso-login.test/", "s=1"),
+        ("s=1", "https://login.sso-host.test/", "https://app.sso-host.test/", nil),
+        ("s=1; Domain=sso-away.test", "https://login.sso-away.test/", "https://sso-elsewhere.test/", nil),
+    ] as [(String, String, String, String?)])
+    func aLoginOnOneSubdomainIsKnownWhereTheRedirectLeads(setCookie: String, source: String, target: String, expected: String?) async throws {
+        let next: HTTPRequest = await Self.follow(from: source, to: target, headers: ["Set-Cookie": setCookie])
+
+        #expect(next.headers["Cookie"] == expected)
+    }
+
     private static func follow(from source: String, to target: String, headers: [String: String]) async -> HTTPRequest {
         let next: HTTPRequest = HTTPRequest(method: "GET", url: URL(string: target)!, headers: HTTPHeaders(), body: nil)
         return await RedirectFollower.follow(
