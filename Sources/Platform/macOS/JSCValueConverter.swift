@@ -5,6 +5,7 @@ import JavaScriptCore
 
 struct JSCValueConverter {
     let context: JSContextRef
+    let family: JSCEngineFamily
 
     // MARK: - From JavaScript
 
@@ -121,7 +122,7 @@ struct JSCValueConverter {
             }
             return object
         case .global(let engine):
-            return (engine as? JSCScriptEngine)?.global(readableFrom: context) ?? JSValueMakeUndefined(context)
+            return (engine as? JSCScriptEngine)?.global(readableBy: family) ?? JSValueMakeUndefined(context)
         }
     }
 

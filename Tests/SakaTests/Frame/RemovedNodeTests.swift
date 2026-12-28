@@ -98,7 +98,8 @@ struct RemovedNodeTests {
             frame.state.document.resources.images.lazy = images
             frame.js.run(script: "test", code: "document.getElementsByTagName('img')[0].remove()")
             for _ in 0..<5 {
-                frame.js.run(script: "test", code: Self.replaceList + "for (var j = 0, junk = []; j < 30000; j++) junk.push({ j: j }); junk = null;")
+                frame.js.run(script: "test", code: Self.replaceList)
+                collectGarbage(frame.js)
                 frame.render()
                 frame.js.sweepNodes()
                 try? await Task.sleep(nanoseconds: 5_000_000)

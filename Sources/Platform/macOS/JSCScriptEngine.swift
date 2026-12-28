@@ -4,24 +4,33 @@ import JavaScriptCore
 // MARK: - JSCScriptEngine
 
 final class JSCScriptEngine: ScriptEngine {
-    private let context: JSGlobalContextRef
+    @MainActor private static let pageGroup: JSContextGroupRef = JSContextGroupCreate()
 
-    init(watching watch: GlobalWatch?) {
-        let group: JSContextGroupRef = JSContextGroupCreate()
+    private let context: JSGlobalContextRef
+    private let family: JSCEngineFamily
+
+    private init(in group: JSContextGroupRef, family: JSCEngineFamily, watching watch: GlobalWatch?) {
         self.context = JSCGlobalWatcher.makeContext(in: group, watching: watch)
+        self.family = family
+    }
+
+    convenience init(watching watch: GlobalWatch?) {
+        let group: JSContextGroupRef = JSContextGroupCreate()
+        self.init(in: group, family: JSCEngineFamily(), watching: watch)
         JSContextGroupRelease(group)
     }
 
-    private init(relatedTo other: JSCScriptEngine, watching watch: GlobalWatch?) {
-        self.context = JSCGlobalWatcher.makeContext(in: JSContextGetGroup(other.context), watching: watch)
+    @MainActor
+    convenience init(pageWatching watch: GlobalWatch?) {
+        self.init(in: Self.pageGroup, family: JSCEngineFamily(), watching: watch)
     }
 
     func makeRelated(watching watch: GlobalWatch?) -> any ScriptEngine {
-        return JSCScriptEngine(relatedTo: self, watching: watch)
+        return JSCScriptEngine(in: JSContextGetGroup(context), family: family, watching: watch)
     }
 
-    func global(readableFrom reader: JSContextRef) -> JSObjectRef? {
-        return JSContextGetGroup(context) == JSContextGetGroup(reader) ? JSContextGetGlobalObject(context) : nil
+    func global(readableBy reader: JSCEngineFamily) -> JSObjectRef? {
+        return family === reader ? JSContextGetGlobalObject(context) : nil
     }
 
     deinit {
@@ -29,7 +38,7 @@ final class JSCScriptEngine: ScriptEngine {
     }
 
     func evaluate(_ code: String, as type: ScriptValueType, source: String?) throws -> ScriptValue {
-        let values: JSCValueConverter = JSCValueConverter(context: context)
+        let values: JSCValueConverter = JSCValueConverter(context: context, family: family)
         var exception: JSValueRef? = nil
         let result: JSValueRef? = JSCValueConverter.withJSString(code, { (script: JSStringRef) -> JSValueRef? in
             guard let source: String else { return JSEvaluateScript(context, script, nil, nil, 1, &exception) }
@@ -44,11 +53,11 @@ final class JSCScriptEngine: ScriptEngine {
     }
 
     func setGlobal(_ name: String, _ value: ScriptValue) {
-        setGlobalProperty(name, JSCValueConverter(context: context).make(value))
+        setGlobalProperty(name, JSCValueConverter(context: context, family: family).make(value))
     }
 
     func setFunction(_ name: String, parameters: [ScriptValueType], _ body: @escaping ([ScriptValue]) -> ScriptValue) {
-        let function: JSCHostFunction = JSCHostFunction(parameters: parameters, body: body)
+        let function: JSCHostFunction = JSCHostFunction(parameters: parameters, family: family, body: body)
         setGlobalProperty(name, function.makeObject(in: context))
     }
 

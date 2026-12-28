@@ -156,12 +156,8 @@ struct NodeIdentityTests {
 
     private func collect(_ js: JSRuntime) async {
         for _ in 0..<4 {
-            js.run(script: "garbage", code: """
-                (function () {
-                    for (var i = 0; i < 600; i++) document.createElement('i');
-                    for (var j = 0, junk = []; j < 30000; j++) junk.push({ j: j });
-                })();
-            """)
+            js.run(script: "garbage", code: "for (var i = 0; i < 600; i++) document.createElement('i');")
+            collectGarbage(js)
             try? await Task.sleep(nanoseconds: 10_000_000)
         }
     }

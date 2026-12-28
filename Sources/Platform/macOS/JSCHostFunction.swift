@@ -5,10 +5,12 @@ import JavaScriptCore
 
 final class JSCHostFunction {
     private let parameters: [ScriptValueType]
+    private let family: JSCEngineFamily
     private let body: ([ScriptValue]) -> ScriptValue
 
-    init(parameters: [ScriptValueType], body: @escaping ([ScriptValue]) -> ScriptValue) {
+    init(parameters: [ScriptValueType], family: JSCEngineFamily, body: @escaping ([ScriptValue]) -> ScriptValue) {
         self.parameters = parameters
+        self.family = family
         self.body = body
     }
 
@@ -36,7 +38,7 @@ final class JSCHostFunction {
             let function: JSCHostFunction = Unmanaged<JSCHostFunction>.fromOpaque(pointer).takeUnretainedValue()
             return function.call(
                 UnsafeBufferPointer(start: arguments, count: count),
-                JSCValueConverter(context: context),
+                JSCValueConverter(context: context, family: function.family),
                 exception: exception
             )
         }

@@ -34,6 +34,11 @@ private struct MacOSBackend: PlatformBackend {
         return JSCScriptEngine(watching: watch)
     }
 
+    @MainActor
+    func makePageEngine(watching watch: GlobalWatch?) -> any ScriptEngine {
+        return JSCScriptEngine(pageWatching: watch)
+    }
+
     func digest(_ data: Data, using algorithm: DigestAlgorithm) -> Data {
         switch algorithm {
         case .sha256: return Data(SHA256.hash(data: data))

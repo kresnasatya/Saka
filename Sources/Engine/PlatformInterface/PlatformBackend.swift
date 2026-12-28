@@ -12,6 +12,7 @@ package protocol PlatformBackend: Sendable {
     func makeImage(pixels: [UInt32], width: Int, height: Int) -> (any BrowserImage)?
     func encode(_ image: any BrowserImage, as encoding: ImageEncoding) -> Data?
     func makeScriptEngine(watching: GlobalWatch?) -> any ScriptEngine
+    @MainActor func makePageEngine(watching: GlobalWatch?) -> any ScriptEngine
     func digest(_ data: Data, using algorithm: DigestAlgorithm) -> Data
     @MainActor func makeSpeechSynthesizer() -> any SpeechSynthesizer
 }
