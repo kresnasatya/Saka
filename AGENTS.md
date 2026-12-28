@@ -50,6 +50,13 @@ Example:
 
 9. After implementation finish, save it in markdown file in the `reports` directory.
 
+## Running Tests
+
+1. While working on a fix or feature, run only the suite you are changing: `swift test --disable-xctest --filter CookieJarTests`.
+2. Before finishing, run every domain the change touches: `scripts/test-domain.sh Networking Frame`.
+3. Run the whole suite (`swift test --disable-xctest`) once before a commit, not between edits.
+4. To run again without code changes, add `--skip-build` to `swift test`.
+
 ## Commit Style
 
 Write the message for someone who forgot this code, not for the compiler. Lead with the
