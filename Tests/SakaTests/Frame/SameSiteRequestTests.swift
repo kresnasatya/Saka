@@ -7,8 +7,9 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct SameSiteRequestTests {
-    nonisolated private static let kinds: [(name: String, attribute: String)] = [
-        ("strict", "; SameSite=Strict"), ("lax", "; SameSite=Lax"), ("plain", ""), ("none", "; SameSite=None"),
+    // The servers have no https, so a cookie with SameSite=None cannot be here.
+    nonisolated private static let kinds: [(name: String, attribute: String, age: Double)] = [
+        ("strict", "; SameSite=Strict", 0), ("lax", "; SameSite=Lax", 0), ("new", "", 0), ("old", "", 180),
     ]
     nonisolated private static let post: String = "var f = document.createElement('form'); f.method = 'post'; f.action = address; document.body.appendChild(f); f.innerHTML = '<button name=q>x</button>'; f.firstChild.click();"
     nonisolated private static let embeds: [String] = [
@@ -27,33 +28,34 @@ struct SameSiteRequestTests {
     @Test(arguments: ["", "no-referrer"])
     func aLinkFromAnotherSiteBringsAllButStrictCookies(policy: String) async throws {
         try await open(policy: policy) { tab, other in
-            #expect(await sent(by: "location.href = address;", in: tab, to: other) == "lax plain none")
+            #expect(await sent(by: "location.href = address;", in: tab, to: other) == "lax new old")
         }
     }
 
     @Test(arguments: ["", "no-referrer"])
     func aFormFromAnotherSiteCannotUseTheLogin(policy: String) async throws {
         try await open(policy: policy) { tab, other in
-            #expect(await sent(by: Self.post, in: tab, to: other) == "plain none")
+            #expect(await sent(by: Self.post, in: tab, to: other) == "new")
         }
     }
 
     @Test(arguments: embeds, ["", "no-referrer"])
     func whatAnotherSiteEmbedsCannotUseTheLogin(code: String, policy: String) async throws {
         try await open(policy: policy) { tab, other in
-            #expect(await sent(by: code, in: tab, to: other) == "plain none")
+            #expect(await sent(by: code, in: tab, to: other) == "")
+            #expect(!cookies(of: other, at: "/s/\(id)").isEmpty)
         }
     }
 
     @Test func aRedirectAndAReloadStillBelongToTheOtherSite() async throws {
         try await open { tab, other in
-            #expect(await sent(by: "location.href = address;", in: tab, to: other, path: "/hop/\(id)") == "lax plain none")
+            #expect(await sent(by: "location.href = address;", in: tab, to: other, path: "/hop/\(id)") == "lax new old")
             #expect(await ScriptedSite.wait({ tab.url.path == "/landed" && !tab.isLoading }))
-            #expect(kinds(in: cookies(of: other, at: "/landed").last) == "lax plain none")
+            #expect(kinds(in: cookies(of: other, at: "/landed").last) == "lax new old")
 
             tab.reload()
             #expect(await ScriptedSite.wait({ cookies(of: other, at: "/landed").count == 2 && !tab.isLoading }))
-            #expect(kinds(in: cookies(of: other, at: "/landed").last) == "lax plain none")
+            #expect(kinds(in: cookies(of: other, at: "/landed").last) == "lax new old")
         }
     }
 
@@ -63,7 +65,7 @@ struct SameSiteRequestTests {
     func aSiteBringsAllItsOwnCookies(code: String) async throws {
         try await open { tab, _ in
             await store(on: tab.url)
-            #expect(await sent(by: code, in: tab, to: server) == "strict lax plain none")
+            #expect(await sent(by: code, in: tab, to: server) == "strict lax new old")
         }
     }
 
@@ -72,7 +74,7 @@ struct SameSiteRequestTests {
             let address: String = try #require(tab.rootFrame.js.evaluate("other"))
             tab.load(WebURL("\(address)/typed/\(id)"))
             #expect(await ScriptedSite.wait({ !cookies(of: other, at: "/typed/\(id)").isEmpty && !tab.isLoading }))
-            #expect(kinds(in: cookies(of: other, at: "/typed/\(id)").last) == "strict lax plain none")
+            #expect(kinds(in: cookies(of: other, at: "/typed/\(id)").last) == "strict lax new old")
         }
     }
 
@@ -83,19 +85,21 @@ struct SameSiteRequestTests {
             _ = await sent(by: Self.embeds[2], in: tab, to: other)
             #expect(await ScriptedSite.wait({ tab.allFrames.count == 2 && !tab.isLoading }))
             let js: JSRuntime = try #require(tab.allFrames.first(where: { $0 !== tab.rootFrame })?.js)
-            #expect(kinds(in: js.evaluate("document.cookie")) == "plain none")
+            #expect(kinds(in: js.evaluate("document.cookie")) == "")
 
-            js.run(script: "test", code: "document.cookie = 'made\(id)=1; Path=/; SameSite=Lax'; document.cookie = 'free\(id)=1; Path=/; SameSite=None';")
+            js.run(script: "test", code: "document.cookie = 'made\(id)=1; Path=/; SameSite=Lax'; document.cookie = 'bare\(id)=1; Path=/';")
             let all: String? = await CookieJar.shared.header(for: WebURL("http://[::1]/"), method: "GET", by: .user)
-            #expect(all?.contains("made\(id)") == false && all?.contains("free\(id)") == true)
+            #expect(kinds(in: all) == "strict lax new old")
+            #expect(all?.contains("made\(id)") == false && all?.contains("bare\(id)") == false)
         }
     }
 
     // draft-ietf-httpbis-rfc6265bis-22 §5.7 step 18
-    @Test(arguments: [("new Image().src = address;", false), ("location.href = address;", true)])
-    func onlyAnOpenedPageOfAnotherSiteCanStoreThem(code: String, isStored: Bool) async throws {
+    @Test(arguments: [("new Image().src = address;", false), ("location.href = address;", true)], ["", "; SameSite=Lax"])
+    func onlyAnOpenedPageOfAnotherSiteCanStoreThem(step: (code: String, isStored: Bool), attribute: String) async throws {
+        let (code, isStored): (String, Bool) = step
         try await open { tab, other in
-            other.setReply(.answer(status: 200, headers: ["Set-Cookie": "made\(id)=1; Path=/; SameSite=Lax", "Content-Type": "text/html"], body: "<p>x</p>"))
+            other.setReply(.answer(status: 200, headers: ["Set-Cookie": "made\(id)=1; Path=/\(attribute)", "Content-Type": "text/html"], body: "<p>x</p>"))
             _ = await sent(by: code, in: tab, to: other)
             #expect(await ScriptedSite.wait({ !tab.isLoading }))
             try await Task.sleep(nanoseconds: 50_000_000)
@@ -109,7 +113,7 @@ struct SameSiteRequestTests {
         try await open { tab, other in
             let address: String = try #require(tab.rootFrame.js.evaluate("other"))
             let path: String = "/cached/\(id)"
-            #expect(await sent(by: Self.embeds[2], in: tab, to: other, path: path) == "plain none")
+            #expect(await sent(by: Self.embeds[2], in: tab, to: other, path: path) == "")
             #expect(await ScriptedSite.wait({ !tab.isLoading }))
 
             for _ in 0..<2 {
@@ -118,7 +122,7 @@ struct SameSiteRequestTests {
                 tab.load(WebURL("about:blank"))
                 #expect(await ScriptedSite.wait({ tab.url.scheme == "about" && !tab.isLoading }))
             }
-            #expect(cookies(of: other, at: path).map({ kinds(in: $0) }) == ["plain none", "strict lax plain none"])
+            #expect(cookies(of: other, at: path).map({ kinds(in: $0) }) == ["", "strict lax new old"])
         }
     }
 
@@ -146,8 +150,8 @@ struct SameSiteRequestTests {
     }
 
     private func store(on address: WebURL) async {
-        for (name, attribute) in Self.kinds {
-            await CookieJar.shared.receive("\(name)\(id)=1; Path=/\(attribute)", from: address, by: .user)
+        for (name, attribute, age) in Self.kinds {
+            await CookieJar.shared.receive("\(name)\(id)=1; Path=/\(attribute)", from: address, by: .user, now: Date() - age)
         }
     }
 

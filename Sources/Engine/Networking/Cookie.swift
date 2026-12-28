@@ -10,6 +10,7 @@ struct Cookie {
     let domain: CookieDomain
     let path: CookiePath
     let expires: Date?
+    var created: Date
 
     /// RFC 6265 §5.2 steps 2 and 5: a set-cookie-string without "=" or with
     /// an empty name is ignored. So is one for a domain it may not name (§5.3 steps 5 and 6).
@@ -39,6 +40,7 @@ struct Cookie {
         self.domain = domain
         self.path = CookiePath(attribute: rawPath, from: url)
         self.expires = Self.expiry(maxAge: params["max-age"], expires: rawExpires, now: now)
+        self.created = now
     }
 
     var pair: String { "\(name)=\(value)" }
@@ -68,6 +70,11 @@ struct Cookie {
             return isSecure
         }
         return true
+    }
+
+    // draft-ietf-httpbis-rfc6265bis-22 §5.6.7.2: "2 minutes or less".
+    func isNew(at now: Date) -> Bool {
+        return now.timeIntervalSince(created) <= 120
     }
 
     func isExpired(at now: Date) -> Bool {

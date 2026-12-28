@@ -40,7 +40,7 @@ struct CrossOriginRequestTests {
     // MARK: - Cookies
 
     @Test func cookiesAreOnlySentAndStoredWhenAsked() async throws {
-        try await open(otherHost: "[::1]") { tab, page, other in
+        try await open { tab, page, other in
             other.setReply(.answer(status: 200, headers: [
                 "Access-Control-Allow-Origin": page, "Access-Control-Allow-Credentials": "true", "Set-Cookie": "cors=1; Path=/cors",
             ], body: ""))
@@ -160,7 +160,7 @@ struct CrossOriginRequestTests {
         return tab.rootFrame.js.evaluate("ended")
     }
 
-    private func open(otherHost: String = "127.0.0.1", _ check: (BrowserTab, String, LocalPageServer) async throws -> Void) async throws {
+    private func open(_ check: (BrowserTab, String, LocalPageServer) async throws -> Void) async throws {
         let other: LocalPageServer = try LocalPageServer(reply: .page(""))
         defer {
             other.stop()
@@ -169,7 +169,7 @@ struct CrossOriginRequestTests {
         let otherPort: Int = WebURL(try await other.start()).port
         try await ServedPage.open(pageServer) { tab in
             let page: String = "http://127.0.0.1:\(tab.url.port)"
-            tab.rootFrame.js.run(script: "test", code: "var other = 'http://\(otherHost):\(otherPort)'")
+            tab.rootFrame.js.run(script: "test", code: "var other = 'http://127.0.0.1:\(otherPort)'")
             try await check(tab, page, other)
         }
     }

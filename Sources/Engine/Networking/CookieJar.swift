@@ -10,10 +10,10 @@ actor CookieJar {
 
     private var storage: [String: [Cookie]] = [:]
 
-    func receive(_ setCookie: String, from url: WebURL, by initiator: RequestInitiator) {
+    func receive(_ setCookie: String, from url: WebURL, by initiator: RequestInitiator, now: Date = Date()) {
         let status: SameSiteStatus = initiator.status(of: url)
         for part in Cookie.unfold(setCookie) {
-            guard let cookie: Cookie = Cookie(part, from: url), cookie.sameSite.allowsStoring(status) else { continue }
+            guard let cookie: Cookie = Cookie(part, from: url, now: now), cookie.sameSite.allowsStoring(status) else { continue }
             store(cookie, from: url)
         }
     }
@@ -27,29 +27,31 @@ actor CookieJar {
         store(cookie, from: url)
     }
 
-    func header(for url: WebURL, method: String, by initiator: RequestInitiator) -> String? {
+    func header(for url: WebURL, method: String, by initiator: RequestInitiator, now: Date = Date()) -> String? {
         let status: SameSiteStatus = initiator.status(of: url)
-        let sendable: [Cookie] = visible(at: url).filter({ $0.sameSite.allowsSending(status, method: method) })
+        let sendable: [Cookie] = visible(at: url).filter({ $0.sameSite.allowsSending(status, method: method, isNew: $0.isNew(at: now)) })
         return sendable.isEmpty ? nil : sendable.map(\.pair).joined(separator: "; ")
     }
 
     func scriptCookies(for url: WebURL, by initiator: RequestInitiator) -> String {
         let status: SameSiteStatus = initiator.status(of: url)
         return visible(at: url)
-            .filter({ !$0.isHTTPOnly && $0.sameSite.allowsSending(status, method: "GET") })
+            .filter({ !$0.isHTTPOnly && $0.sameSite.allowsSending(status, method: "GET", isNew: false) })
             .map(\.pair)
             .joined(separator: "; ")
     }
 
     // RFC 6265 §5.3 step 11: a cookie replaces the one with the same name, domain
-    // and path and keeps its creation time, so it keeps its place in the order.
+    // and path and keeps its place in the order. Saka keeps its creation time only
+    // for the same value, so that a login that starts again counts as new.
     // draft-ietf-httpbis-rfc6265bis-22 §5.7 steps 13 and 16: from an address
     // that is not secure, a cookie can neither be Secure nor take the place
     // of a Secure one on its path or below it, also from another subdomain, so
     // an http page cannot plant or hide a cookie the https site relies on.
-    // Steps 20 and 21: a prefixed name must keep what its prefix promises.
+    // Step 19: a cookie for other sites has to be Secure. Steps 20 and 21: a
+    // prefixed name must keep what its prefix promises.
     private func store(_ cookie: Cookie, from url: WebURL) {
-        guard cookie.keepsNamePrefixPromise else { return }
+        guard cookie.keepsNamePrefixPromise, cookie.sameSite != .none || cookie.isSecure else { return }
         let site: String = Site.domain(of: url.host)
         var cookies: [Cookie] = live(for: site)
         if !Self.isSecure(url) {
@@ -60,7 +62,9 @@ actor CookieJar {
             if hidesSecureOne { return }
         }
         if let index: Int = cookies.firstIndex(where: { cookie.replaces($0) }) {
+            let old: Cookie = cookies[index]
             cookies[index] = cookie
+            if old.value == cookie.value { cookies[index].created = old.created }
         } else {
             cookies.append(cookie)
         }

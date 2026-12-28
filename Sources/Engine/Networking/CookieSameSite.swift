@@ -16,17 +16,19 @@ enum CookieSameSite {
         }
     }
 
-    // draft-ietf-httpbis-rfc6265bis-22 §5.8.3
-    func allowsSending(_ status: SameSiteStatus, method: String) -> Bool {
-        switch self {
-        case .none, .unspecified: return true
-        case .lax: return status == .sameSite || (status == .crossSiteNavigation && HTTPMethod.isSafe(method))
-        case .strict: return status == .sameSite
+    // draft-ietf-httpbis-rfc6265bis-22 §5.8.3, and §5.6.7.2 "Lax-allowing-unsafe": a new cookie without
+    // the attribute also goes along with a form that opens the page.
+    func allowsSending(_ status: SameSiteStatus, method: String, isNew: Bool) -> Bool {
+        switch (self, status) {
+        case (.none, _), (_, .sameSite): return true
+        case (.lax, .crossSiteNavigation): return HTTPMethod.isSafe(method)
+        case (.unspecified, .crossSiteNavigation): return HTTPMethod.isSafe(method) || isNew
+        case (.strict, .crossSiteNavigation), (_, .crossSite): return false
         }
     }
 
     // draft-ietf-httpbis-rfc6265bis-22 §5.7 step 18
     func allowsStoring(_ status: SameSiteStatus) -> Bool {
-        return self == .none || self == .unspecified || status != .crossSite
+        return self == .none || status != .crossSite
     }
 }
