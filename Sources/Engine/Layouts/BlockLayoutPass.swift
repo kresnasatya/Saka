@@ -1763,7 +1763,7 @@ extension LayoutTree {
     private func hasInlineBoxEdges(_ node: NodeID) -> Bool {
         let style: ComputedStyle = inputs.style(node)
         guard style.layout.display == .inline else { return false }
-        return style.box.paddingAndBorder != .zero
+        return style.box.hasInlineEdges
     }
 
     /// CSS 2.1 §8.6: an element's start edge is its left one in
@@ -1784,7 +1784,7 @@ extension LayoutTree {
 
     func boxEdgeWidth(_ edge: InlineBoxEdge, zoom: CGFloat) -> CGFloat {
         let style: ComputedStyle = inputs.style(edge.dom)
-        let edges: EdgeInsets = edge.isCut ? .zero : style.box.paddingAndBorder.scaled(by: zoom)
+        let edges: EdgeInsets = edge.isCut ? .zero : style.box.inlineEdges.scaled(by: zoom)
         let isLeft: Bool = (edge.side == .start) != (style.text.direction == .rtl)
         return isLeft ? edges.left : edges.right
     }

@@ -340,6 +340,7 @@ enum LayoutInputTable {
     // MARK: - Shared
 
     private static let boxEdgeProperties: [StyleProperty] = [
+        .marginRight, .marginLeft,
         .paddingTop, .paddingRight, .paddingBottom, .paddingLeft, .borderWidth, .borderStyle,
     ]
 

@@ -216,21 +216,24 @@ extension LayoutTree {
                     trailingSpace = spaceAfter(childAt: index, in: id)
                     index += 1
                 case .open(let dom, let width, let opens):
-                    let end: CGFloat = closingWidth(of: dom, after: position, in: events)
+                    let end: (width: CGFloat, closes: Bool) = closing(of: dom, after: position, in: events)
                     let rightToLeft: Bool = inputs.style(dom).text.direction == .rtl
+                    let hasLeft: Bool = rightToLeft ? end.closes : opens
                     open.append(OpenInlineBox(
                         dom: dom,
-                        left: nextX,
-                        rightEdge: rightToLeft ? width : end,
+                        left: nextX + (hasLeft ? inlineMargin(dom, on: id).left : 0),
+                        rightEdge: rightToLeft ? width : end.width,
                         opens: opens
                     ))
-                    nextX += rightToLeft ? end : width
+                    nextX += rightToLeft ? end.width : width
                     trailingSpace = 0
                 case .close(let dom, _, let closes):
                     guard let start: Int = open.lastIndex(where: { $0.dom == dom }) else { continue }
                     let box: OpenInlineBox = open.remove(at: start)
                     nextX += box.rightEdge
-                    let right: CGFloat = max(box.left, nextX - trailingSpace)
+                    let hasRight: Bool = inputs.style(dom).text.direction == .rtl ? box.opens : closes
+                    let margin: CGFloat = hasRight ? inlineMargin(dom, on: id).right : 0
+                    let right: CGFloat = max(box.left, nextX - margin - trailingSpace)
                     fragments.append(inlineBoxFragment(id, box, right: right, closes: closes))
                 }
             }
@@ -367,13 +370,17 @@ extension LayoutTree {
         )
     }
 
-    private func closingWidth(of dom: NodeID, after position: Int, in events: [InlineFlowEvent]) -> CGFloat {
+    private func inlineMargin(_ dom: NodeID, on line: LayoutID) -> EdgeInsets {
+        return inputs.style(dom).box.spacing.margin.scaled(by: zoom(line))
+    }
+
+    private func closing(of dom: NodeID, after position: Int, in events: [InlineFlowEvent]) -> (width: CGFloat, closes: Bool) {
         for event in events[(position + 1)...] {
-            if case .close(let closing, let width, _) = event, closing == dom {
-                return width
+            if case .close(let closing, let width, let closes) = event, closing == dom {
+                return (width, closes)
             }
         }
-        return 0
+        return (0, false)
     }
 
     private func inlineWidth(_ id: LayoutID, index: Int, child: LayoutID) -> CGFloat {

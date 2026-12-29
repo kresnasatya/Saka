@@ -25,6 +25,15 @@ struct BoxStyle: Hashable {
         return spacing.padding + decoration.border.usedWidths
     }
 
+    // CSS 2.1 §8.3: the top and bottom margins of an inline box have no effect.
+    var hasInlineEdges: Bool {
+        return paddingAndBorder != .zero || spacing.margin.left != 0 || spacing.margin.right != 0
+    }
+
+    var inlineEdges: EdgeInsets {
+        return spacing.margin + paddingAndBorder
+    }
+
     static let initial: BoxStyle = BoxStyle(
         size: Size(
             width: nil,

@@ -99,6 +99,21 @@ struct InlineBoxPaintTests {
         #expect(fills(page, "red") == [Rect(left: last.left, top: last.top, right: last.left + 3, bottom: last.bottom)])
     }
 
+    // CSS 2.1 §8.1: a margin is always transparent.
+    @Test func theBackgroundOfASpanStopsAtItsMargins() throws {
+        let page: LayoutTestPage = LayoutTestPage(
+            html: #"<p>a<span id="s">b</span>c</p>"#,
+            rules: Self.baseRules + "#s { background-color: gold; margin: 0 5px 0 9px; }"
+        )
+        paint(page)
+        let line: LayoutID = try #require(try lines(page).first)
+        let texts: [LayoutID] = page.tree.childrenIDs(of: line)
+        #expect(texts.count == 3)
+        #expect(page.tree.x(texts[1]) == page.tree.selfRect(texts[0]).right + 9)
+        #expect(page.tree.x(texts[2]) == page.tree.selfRect(texts[1]).right + 5)
+        #expect(fills(page, "gold") == [page.tree.selfRect(texts[1])])
+    }
+
     @Test func backgroundOnlySpanEndsBeforeTheSpaceAfterIt() throws {
         let page: LayoutTestPage = LayoutTestPage(
             html: #"<p>a <span id="s">b c</span> d</p>"#,

@@ -178,7 +178,7 @@ extension LayoutTree {
                     continue
                 }
                 if element.tag == "wbr" { line.allowBreak() }
-                let edges: EdgeInsets = element.style.computed.box.paddingAndBorder.scaled(by: zoom)
+                let edges: EdgeInsets = element.style.computed.box.inlineEdges.scaled(by: zoom)
                 line.addEdge(edges.left)
                 pending.append(.leave(edge: edges.right))
                 for child in node.children.reversed() { pending.append(.enter(child)) }

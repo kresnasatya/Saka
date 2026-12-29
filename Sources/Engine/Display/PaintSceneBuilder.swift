@@ -461,7 +461,7 @@ struct PaintSceneBuilder {
         while let ancestor = current, ancestor.id != block {
             let style: ComputedStyle = ancestor.style.computed
             guard style.layout.display == .inline else { return }
-            if style.visual.background.color != nil, style.box.paddingAndBorder == .zero {
+            if style.visual.background.color != nil, !style.box.hasInlineEdges {
                 if let area: InlineArea = areas[ancestor.id] {
                     areas[ancestor.id] = InlineArea(rect: area.rect.union(rect), depth: area.depth, fragment: nil)
                 } else {
