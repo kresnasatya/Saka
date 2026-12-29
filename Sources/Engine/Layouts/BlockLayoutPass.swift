@@ -70,7 +70,7 @@ extension LayoutTree {
             .style(lineStyleOwner(of: id), .textAlign),
         ]
         if extraNodes.isEmpty {
-            if domView(id).style.computed.layout.display == .flex {
+            if domView(id).style.computed.layout.display.inner == .flex {
                 inputs += [.style(domID(of: id), .flexDirection), .style(domID(of: id), .flexWrap)]
             }
             addStructureInputs(domID(of: id), into: &inputs)

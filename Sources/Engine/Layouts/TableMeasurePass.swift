@@ -28,7 +28,7 @@ extension LayoutTree {
 
     // CSS 2.1 §17.5.2: a table is as wide as its content, or as written, but never narrower than its columns.
     mutating func usedTableWidth(_ id: LayoutID, style: BlockStyle, zoom: CGFloat) -> CGFloat {
-        let containing: CGFloat = width(parentID(of: id)!)
+        let containing: CGFloat = width(blockAround(id)!)
         let space: SizeSpace = widthSpace(style, border: borderValues(id), containing: containing, zoom: zoom)
         let measure: TableMeasure = measureTable(id, zoom: zoom, available: containing)
         let limits: SizeLimits = style.box.size.widthLimits(in: space)
@@ -209,9 +209,9 @@ private struct SharedLines {
 private extension LayoutStyle.Display {
     func fits(in parent: LayoutStyle.Display) -> Bool {
         guard case .tablePart(let part) = self else { return false }
-        if part.isGroup { return parent == .table }
+        if part.isGroup { return parent.inner == .table }
         guard part == .row else { return false }
         if case .tablePart(let outer) = parent { return outer.isGroup }
-        return parent == .table
+        return parent.inner == .table
     }
 }

@@ -115,7 +115,8 @@ struct LayoutInputs {
 
     // CSS 2.1 §9.2.4: a block box that is placed in a line. A replaced element is one already.
     func isInlineBox(_ id: NodeID) -> Bool {
-        return style(id).layout.display == .inlineBlock && holdsBoxes(id)
+        guard case .inlineBox = style(id).layout.display else { return false }
+        return holdsBoxes(id)
     }
 
     func isInFlowBlock(_ id: NodeID) -> Bool {
@@ -125,11 +126,11 @@ struct LayoutInputs {
 
     // CSS Grid 1 §6.1: a replaced element does not generate a grid container box.
     func isGridContainer(_ id: NodeID) -> Bool {
-        return style(id).layout.display == .grid && holdsBoxes(id)
+        return style(id).layout.display.inner == .grid && holdsBoxes(id)
     }
 
     func placesOwnChildren(_ id: NodeID) -> Bool {
-        let display: LayoutStyle.Display = style(id).layout.display
+        let display: LayoutStyle.Display = style(id).layout.display.inner
         guard display == .flex || display == .grid || display.isTableBox else { return false }
         return holdsBoxes(id)
     }
@@ -144,7 +145,7 @@ struct LayoutInputs {
 
     // CSS Flexbox 1 §3: Saka treats a replaced element with "display: flex" as a block.
     func isFlexContainer(_ id: NodeID) -> Bool {
-        return style(id).layout.display == .flex && holdsBoxes(id)
+        return style(id).layout.display.inner == .flex && holdsBoxes(id)
     }
 
     func isFlexColumn(_ id: NodeID) -> Bool {

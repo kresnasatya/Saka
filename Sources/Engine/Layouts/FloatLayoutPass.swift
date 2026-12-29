@@ -191,7 +191,7 @@ extension LayoutTree {
             || layout.position.kind == .absolute
             || layout.position.kind == .fixed
             || layout.overflow != .visible
-            || layout.display == .inlineBlock
+            || inputs.isInlineBox(domID(of: id))
     }
 
     // MARK: - Helpers

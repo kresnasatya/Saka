@@ -31,7 +31,7 @@ enum DeclarationSupport {
 
     private static func accepts(_ value: String, for property: StyleProperty, named name: String) -> Bool {
         switch property {
-        case .display: return ["inline", "inline-block", "block", "list-item", "flex", "grid", "table", "none"].contains(value) || LayoutStyle.TablePart(rawValue: value) != nil
+        case .display: return ["inline", "block", "list-item", "flex", "grid", "table", "none"].contains(value) || LayoutStyle.TablePart(rawValue: value) != nil || LayoutStyle.Inside(rawValue: value) != nil
         case .position: return ["static", "relative", "absolute"].contains(value)
         case .overflow: return ["visible", "hidden", "clip", "scroll", "auto"].contains(value)
         case .borderStyle, .outlineStyle: return lineStyles.contains(value)

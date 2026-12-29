@@ -24,7 +24,7 @@ struct OuterDisplayTests {
     }
 
     @Test func inlineLevelDisplaysStayOffTheBlockPath() throws {
-        for value in ["inline-flex", "inline-block", "inline-grid"] {
+        for value in ["inline-flex", "inline-block", "inline-grid", "inline-table"] {
             #expect(try !display(value).isBlockLevel, "display: \(value)")
         }
     }

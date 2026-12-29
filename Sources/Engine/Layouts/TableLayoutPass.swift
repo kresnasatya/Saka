@@ -240,14 +240,18 @@ extension LayoutTree {
 
     // CSS 2.1 §17.5.3 and HTML §15.3.8: the cells of an HTML table are centered. Saka puts a baseline at the top.
     private func tableAlignment(_ cell: TableStructure.Cell, _ row: TableStructure.Row) -> CGFloat {
-        let nodes: [NodeID] = [cell.nodes.count == 1 ? cell.nodes[0] : nil, row.node, row.group].compactMap({ $0 })
-        let written: TableStyle.VerticalAlign? = nodes.lazy.compactMap({ inputs.style($0).layout.items.table.verticalAlign }).first
-        let isHTML: Bool = cell.nodes.count == 1 && ["td", "th"].contains(inputs.tag(cell.nodes[0]) ?? "")
-        switch written ?? (isHTML ? .middle : .baseline) {
+        switch tableVerticalAlign(cell, row) {
         case .baseline, .top: return 0
         case .middle: return 0.5
         case .bottom: return 1
         }
+    }
+
+    func tableVerticalAlign(_ cell: TableStructure.Cell, _ row: TableStructure.Row) -> TableStyle.VerticalAlign {
+        let nodes: [NodeID] = [cell.nodes.count == 1 ? cell.nodes[0] : nil, row.node, row.group].compactMap({ $0 })
+        let written: TableStyle.VerticalAlign? = nodes.lazy.compactMap({ inputs.style($0).layout.items.table.verticalAlign }).first
+        let isHTML: Bool = cell.nodes.count == 1 && ["td", "th"].contains(inputs.tag(cell.nodes[0]) ?? "")
+        return written ?? (isHTML ? .middle : .baseline)
     }
 
     // MARK: - Boxes

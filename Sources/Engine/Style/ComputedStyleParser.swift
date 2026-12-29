@@ -94,8 +94,9 @@ enum ComputedStyleParser {
         // floated box is block-level whatever its display said.
         if positionKind == .absolute || positionKind == .fixed {
             style.layout.position.floating.side = .none
-        } else if style.layout.position.floating.side != .none, style.layout.display != .none, style.layout.display != .grid, style.layout.display != .flex, style.layout.display != .table {
-            style.layout.display = .block
+        } else if style.layout.position.floating.side != .none, style.layout.display != .none {
+            let inner: LayoutStyle.Display = style.layout.display.inner
+            style.layout.display = [.grid, .flex, .table].contains(inner) ? inner : .block
         }
         style.layout.overflow = LayoutStyle.Overflow(css: take("overflow"))
         style.layout.zIndex = take("z-index").flatMap({ Int($0) })

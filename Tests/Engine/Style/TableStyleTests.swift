@@ -40,7 +40,7 @@ struct TableStyleTests {
     }
 
     @Test(arguments: [
-        ("display: table", true), ("display: table-cell", true), ("display: inline-table", false), ("border-collapse: collapse", true), ("border-spacing: 1px 2px", true), ("table-layout: fixed", true), ("vertical-align: middle", false),
+        ("display: table", true), ("display: table-cell", true), ("display: inline-table", true), ("border-collapse: collapse", true), ("border-spacing: 1px 2px", true), ("table-layout: fixed", true), ("vertical-align: middle", false),
     ])
     func supportsTellsWhatWorks(condition: String, expected: Bool) {
         #expect(SupportsCondition.evaluate("(\(condition))") == expected)

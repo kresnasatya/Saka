@@ -45,7 +45,7 @@ extension Frame {
         let value: String = StyleText.value(name, in: dom.style(of: node).computed) ?? ""
         guard value == "auto" else { return value }
         let parent: LayoutStyle.Display? = dom.flatParent(of: node).map({ dom.style(of: $0).computed.layout.display })
-        return parent == .grid || parent == .flex ? value : StyleText.px(0)
+        return parent?.inner == .grid || parent?.inner == .flex ? value : StyleText.px(0)
     }
 
     private func usedMargin(_ name: String, of node: NodeID) -> String? {

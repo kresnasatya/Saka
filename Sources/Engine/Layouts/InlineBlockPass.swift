@@ -147,11 +147,11 @@ extension LayoutTree {
         )
     }
 
-    // CSS 2.1 §10.8.1: the margin box stands with the baseline of its last line on the baseline of the line around it.
-    // Without lines, or when it cuts off its contents, it stands there with its bottom margin edge.
+    // CSS 2.1 §10.8.1: the margin box stands with its baseline on the baseline of the line around it. A box without one
+    // stands there with its bottom margin edge.
     private func inlineBoxExtent(_ box: LayoutID) -> InlineExtent {
         let total: CGFloat = height(box) + outsideHeight(box)
-        guard let baseline: CGFloat = lastBaseline(of: box) else { return InlineExtent(ascent: total, descent: 0) }
+        guard let baseline: CGFloat = placesOwnChildren(box) ? firstBaseline(of: box) : lastBaseline(of: box) else { return InlineExtent(ascent: total, descent: 0) }
         let edges: EdgeInsets = domView(box).style.computed.box.outerEdges.scaled(by: zoom(box))
         let ascent: CGFloat = baseline - y(box) + edges.top
         return InlineExtent(ascent: ascent, descent: total - ascent)

@@ -19,7 +19,7 @@ struct LayoutStyle: Hashable {
     }
 
     var placesOwnChildren: Bool {
-        return display == .grid || display == .flex
+        return display.inner == .grid || display.inner == .flex
     }
 
     // CSS Grid 1 §6.1, CSS Flexbox 1 §4 and CSS 2.1 §17.2: items are blocks that do not float, and the parts of a table do not float.
@@ -84,7 +84,7 @@ extension LayoutStyle {
 extension LayoutStyle {
     enum Display: Hashable {
         case inline
-        case inlineBlock
+        case inlineBox(Inside)
         case block
         case listItem
         case grid
@@ -98,14 +98,25 @@ extension LayoutStyle {
             switch self {
             case .block, .listItem, .grid, .flex, .table: return true
             case .tablePart(let part): return !part.isColumn
-            case .inline, .inlineBlock, .none, .other: return false
+            case .inline, .inlineBox, .none, .other: return false
+            }
+        }
+
+        // CSS Display 3 §2.6 and §2.7: the block-level box with the same inside.
+        var inner: Display {
+            guard case .inlineBox(let inside) = self else { return self }
+            switch inside {
+            case .flow: return .block
+            case .flex: return .flex
+            case .grid: return .grid
+            case .table: return .table
             }
         }
 
         // CSS 2.1 §17.2: a table, or a part of one that holds other parts.
         var isTableBox: Bool {
             switch self {
-            case .table, .tablePart(.row): return true
+            case .table, .tablePart(.row), .inlineBox(.table): return true
             case .tablePart(let part): return part.isGroup
             default: return false
             }
@@ -135,11 +146,19 @@ extension LayoutStyle {
             case "flex": self = .flex
             case "none": self = .none
             case "inline": self = .inline
-            case "inline-block": self = .inlineBlock
+            case let value? where Inside(rawValue: value) != nil: self = .inlineBox(Inside(rawValue: value)!)
             case let value?: self = TablePart(rawValue: value).map({ .tablePart($0) }) ?? .other(value)
             case nil: self = .inline
             }
         }
+    }
+
+    // CSS Display 3 §2.6
+    enum Inside: String {
+        case flow = "inline-block"
+        case flex = "inline-flex"
+        case grid = "inline-grid"
+        case table = "inline-table"
     }
 
     // CSS 2.1 §17.2

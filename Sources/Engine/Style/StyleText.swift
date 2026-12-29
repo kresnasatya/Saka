@@ -308,7 +308,7 @@ enum StyleText {
         if case .tablePart(let part) = display { return part.rawValue }
         switch display {
         case .listItem: return "list-item"
-        case .inlineBlock: return "inline-block"
+        case .inlineBox(let inside): return inside.rawValue
         default: return String(describing: display)
         }
     }
