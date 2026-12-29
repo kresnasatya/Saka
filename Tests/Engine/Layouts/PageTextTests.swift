@@ -131,6 +131,16 @@ struct PageTextTests {
         #expect(try string(page, covering: [paragraph]) == "alpha beta gamma delta epsilon")
     }
 
+    // CSS Text 3 §3
+    @Test func onlyRealLineBreaksOfWrappedTextAreCopied() throws {
+        let source: String = "aaaa bbbb  cccc \n\ndd eeeeeeeee"
+        let page: LayoutTestPage = LayoutTestPage(html: "<p style='white-space: pre-wrap; width: 90px'>\(source)</p>", rules: Self.rules)
+        let first: TextRange = try range(page, .character, at: page.textPoint("aaaa ", offset: 0))
+        let last: TextRange = try range(page, .character, at: page.textPoint("eeeeeeeee", offset: 9))
+        #expect(page.lineIDs(in: try #require(page.firstElement(tag: "p"))).count > 3)
+        #expect(try string(page, covering: [first, last]) == "aaaa bbbb  cccc \ndd eeeeeeeee")
+    }
+
     @Test func preformattedLinesKeepTheirNewlines() throws {
         let page: LayoutTestPage = LayoutTestPage(
             html: "<pre>let a = 1\nlet b = 2</pre>",

@@ -236,10 +236,19 @@ extension LayoutTree {
                 line.breakLine()
             }
             let words: [Substring] = mode.keepSpaces
-                ? (segment.isEmpty ? [] : [Substring(segment)])
+                ? mode.pieces(of: segment)
                 : segment.split(whereSeparator: { $0.separatesWords })
             if mode.keepSpaces {
-                for word: Substring in words { line.addWord(font.measure(String(word))) }
+                for piece: Substring in words {
+                    let width: CGFloat = font.measure(String(piece))
+                    guard mode.endsInBreak(piece), let last: String.Index = piece.lastIndex(where: { !$0.separatesWords }) else {
+                        line.addWord(width)
+                        continue
+                    }
+                    let word: CGFloat = font.measure(String(piece[...last]))
+                    line.addWord(word)
+                    line.addSpace(width - word, breaks: true)
+                }
                 continue
             }
             if segment.first?.separatesWords == true { line.addSpace(font.spaceWidth, breaks: mode.wraps) }

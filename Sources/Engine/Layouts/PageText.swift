@@ -161,11 +161,9 @@ struct PageText {
         guard let (earlier, later): (LinePlace, LinePlace) = meetingPlaces(previous.line, current.line) else { return "\n" }
         if earlier.line == later.line { return current.text.hasSpaceBefore ? " " : "" }
         guard let block: LayoutID = tree.parentID(of: later.line) else { return "\n" }
-        let breaks: Bool = isForcedBreak(
-            from: previous.node,
-            to: current.node,
-            within: tree.domID(of: block)
-        )
+        let breaks: Bool = previous.node == current.node
+            ? isForcedBreak(from: previous, to: current)
+            : isForcedBreak(from: previous.node, to: current.node, within: tree.domID(of: block))
         if breaks { return "\n" }
         return tree[line: earlier.line].content.spaces.last == 0 ? "" : " "
     }
@@ -193,11 +191,15 @@ struct PageText {
         return places
     }
 
+    private func isForcedBreak(from earlier: TextPiece, to later: TextPiece) -> Bool {
+        let mode: WhiteSpaceMode = tree.inputs.style(tree.inputs.inheritedStyleOwner(earlier.node)).text.whiteSpace
+        return !mode.wraps || mode.keepSpaces && later.text.start > earlier.text.start + earlier.text.string.count
+    }
+
     private func isForcedBreak(from earlier: NodeID, to later: NodeID, within block: NodeID) -> Bool {
         let inputs: LayoutInputs = tree.inputs
         let mode: WhiteSpaceMode = inputs.style(inputs.inheritedStyleOwner(earlier)).text.whiteSpace
         if !mode.wraps { return true }
-        if earlier == later { return mode.keepSpaces }
         var current: NodeID? = nextInDocument(after: earlier, within: block)
         while let node = current, node != later {
             if inputs.tag(node) == "br" { return true }
@@ -306,7 +308,7 @@ private struct TextPieceCollector {
     let tree: LayoutTree
     var pieces: [TextPiece] = []
     var piecesByNode: [NodeID: [Int]] = [:]
-    var nextStart: [NodeID: Int] = [:]
+    var starts: PieceStarts = PieceStarts()
     var hasOpenSpace: Bool = false
 
     mutating func collect(from root: LayoutID) {
@@ -334,7 +336,7 @@ private struct TextPieceCollector {
             append(TextPiece(
                 line: line,
                 node: node,
-                text: TextPieceText(string: tree.textString(id), font: tree.font(id), start: nextStart[node, default: 0], hasSpaceBefore: hasOpenSpace || hasSpace(before: id, on: line)),
+                text: TextPieceText(string: tree.textString(id), font: tree.font(id), start: starts.next(in: node, of: tree), hasSpaceBefore: hasOpenSpace || hasSpace(before: id, on: line)),
                 bounds: TextPieceBounds(layout: rect, shown: rect.translated(dx: shift.x, dy: shift.y))
             ))
             return nil
@@ -361,7 +363,7 @@ private struct TextPieceCollector {
         append(TextPiece(
             line: line,
             node: box.dom,
-            text: TextPieceText(string: tree.inlineText(box), font: box.text.font, start: nextStart[box.dom, default: 0], hasSpaceBefore: hasOpenSpace || index > 0 && tree.spaceAfter(childAt: index - 1, in: line) > 0),
+            text: TextPieceText(string: tree.inlineText(box), font: box.text.font, start: starts.next(in: box.dom, of: tree), hasSpaceBefore: hasOpenSpace || index > 0 && tree.spaceAfter(childAt: index - 1, in: line) > 0),
             bounds: TextPieceBounds(layout: rect, shown: rect.translated(dx: shift.x, dy: shift.y))
         ))
     }
@@ -380,9 +382,35 @@ private struct TextPieceCollector {
     private mutating func append(_ piece: TextPiece) {
         guard !piece.text.string.isEmpty else { return }
         hasOpenSpace = false
-        nextStart[piece.node] = piece.text.start + piece.text.string.count + 1
+        starts.pass(piece)
         piecesByNode[piece.node, default: []].append(pieces.count)
         pieces.append(piece)
+    }
+}
+
+// MARK: - PieceStarts
+
+private struct PieceStarts {
+    private var offsets: [NodeID: Int] = [:]
+    private var preserved: [NodeID: Substring] = [:]
+
+    mutating func next(in node: NodeID, of tree: LayoutTree) -> Int {
+        guard tree.inputs.style(tree.inputs.inheritedStyleOwner(node)).text.whiteSpace == .preWrap else { return offsets[node, default: 0] }
+        let rest: Substring = preserved[node] ?? Substring(tree.inputs.text(node) ?? "")
+        let line: Substring = rest.drop(while: { $0.isNewline })
+        preserved[node] = line
+        offsets[node, default: 0] += rest.distance(from: rest.startIndex, to: line.startIndex)
+        return offsets[node, default: 0]
+    }
+
+    mutating func pass(_ piece: TextPiece) {
+        let count: Int = piece.text.string.count
+        if let rest: Substring = preserved[piece.node] {
+            preserved[piece.node] = rest.dropFirst(count)
+            offsets[piece.node] = piece.text.start + count
+        } else {
+            offsets[piece.node] = piece.text.start + count + 1
+        }
     }
 }
 

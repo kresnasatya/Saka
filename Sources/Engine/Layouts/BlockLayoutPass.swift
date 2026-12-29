@@ -1897,7 +1897,7 @@ extension LayoutTree {
         into items: inout [InlineItem]
     ) {
         if run.whiteSpace.keepSpaces {
-            if !text.isEmpty { addWord(id, text, run: run, into: &items) }
+            for piece: Substring in run.whiteSpace.pieces(of: text) { addWord(id, String(piece), run: run, into: &items) }
         } else {
             if text.first?.separatesWords == true { noteSpace(before: run, in: &items) }
             for word in text.split(whereSeparator: { $0.separatesWords }) {
@@ -1956,7 +1956,7 @@ extension LayoutTree {
         let advance: InlineAdvance = InlineAdvance(width: measured, space: spaceWidth(after: item, zoom: zoom))
         let wraps: Bool = item.spacing.breaksBefore
         let needed: CGFloat = wraps && index != nil
-            ? unbreakableWidth(from: index!, measured: measured, in: self[block: id].content.inlineItems, zoom: zoom)
+            ? unbreakableWidth(from: index!, measured: widthInLine(of: item, measured: measured), in: self[block: id].content.inlineItems, zoom: zoom)
             : measured
         let extent: InlineExtent = item.run.lineFont.extent
         if wraps {

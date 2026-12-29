@@ -69,7 +69,7 @@ extension LayoutTree {
         case .own: return previousWraps
         case .of(let node): return self.wraps(around: node)
         case .none:
-            if case .text = items[index], !beforeEmbed { return false }
+            if case .text(let item) = items[index], !beforeEmbed { return item.run.whiteSpace.endsInBreak(item.word) }
             return previousWraps || wraps
         }
     }
@@ -92,6 +92,13 @@ extension LayoutTree {
         return spaceWidth(item.spacing.space, font: item.font, zoom: zoom)
     }
 
+    // CSS Text 3 §4.1.2: preserved spaces at the end of a line hang, so they need no room in it.
+    func widthInLine(of item: InlineTextItem, measured: CGFloat) -> CGFloat {
+        guard item.run.whiteSpace.endsInBreak(item.word) else { return measured }
+        let end: String.Index = item.word.lastIndex(where: { !$0.separatesWords }).map({ item.word.index(after: $0) }) ?? item.word.startIndex
+        return end == item.word.startIndex ? 0 : item.font.measure(String(item.word[..<end]))
+    }
+
     func unbreakableWidth(from index: Int, measured: CGFloat, in items: [InlineItem], zoom: CGFloat) -> CGFloat {
         var width: CGFloat = measured
         var opened: CGFloat = 0
@@ -100,7 +107,7 @@ extension LayoutTree {
             switch items[next] {
             case .text(let item):
                 guard !item.spacing.breaksBefore else { return width }
-                width += opened + spaceWidth(after: items[last], zoom: zoom) + (item.measuredWidth ?? item.font.measure(item.display ?? item.word))
+                width += opened + spaceWidth(after: items[last], zoom: zoom) + widthInLine(of: item, measured: item.measuredWidth ?? item.font.measure(item.display ?? item.word))
                 opened = 0
                 last = next
             case .embed(let element, let spacing):

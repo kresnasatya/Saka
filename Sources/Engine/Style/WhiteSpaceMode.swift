@@ -30,6 +30,32 @@ enum WhiteSpaceMode: Hashable {
     }
 }
 
+// MARK: - Preserved spaces
+
+extension WhiteSpaceMode {
+    // CSS Text 3 §4.1.1: a line may break behind a run of preserved spaces, so every piece keeps the run after it.
+    func pieces(of line: String) -> [Substring] {
+        guard self == .preWrap else { return line.isEmpty ? [] : [Substring(line)] }
+        var pieces: [Substring] = []
+        var start: String.Index = line.startIndex
+        var afterSpace: Bool = false
+        for index: String.Index in line.indices {
+            let isSpace: Bool = line[index].separatesWords
+            if afterSpace, !isSpace {
+                pieces.append(line[start..<index])
+                start = index
+            }
+            afterSpace = isSpace
+        }
+        if start < line.endIndex { pieces.append(line[start...]) }
+        return pieces
+    }
+
+    func endsInBreak(_ piece: some StringProtocol) -> Bool {
+        return self == .preWrap && piece.last?.separatesWords == true
+    }
+}
+
 // MARK: - Spaces
 
 extension Character {
