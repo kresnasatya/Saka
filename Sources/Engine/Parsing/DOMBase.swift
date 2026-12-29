@@ -38,11 +38,13 @@ extension DOMState {
 struct DOMFlags {
     var interaction: InteractionFlags
     var satisfiedHas: Set<Int>
+    var isValid: Bool?
 }
 
 extension DOMFlags {
     init() {
         self.interaction = InteractionFlags()
         self.satisfiedHas = []
+        self.isValid = nil
     }
 }

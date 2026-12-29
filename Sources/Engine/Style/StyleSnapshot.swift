@@ -83,4 +83,5 @@ struct StyleState: Equatable {
     var interaction: InteractionFlags
     var isChecked: Bool
     var satisfiedHas: Set<Int>
+    var isValid: Bool?
 }

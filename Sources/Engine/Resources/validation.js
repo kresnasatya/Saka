@@ -26,7 +26,6 @@ var __validation = (function () {
     return _isValidated(__handleOf(element)) && _fieldProblems(__handleOf(element)) !== 0;
   }
 
-  // Gives back whether the page leaves the report to the browser.
   function announce(element) {
     return __fire(element, new Event("invalid", { cancelable: true }));
   }

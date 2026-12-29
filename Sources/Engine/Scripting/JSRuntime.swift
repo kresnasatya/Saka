@@ -309,6 +309,7 @@ class JSRuntime: @unchecked Sendable {
         let list: [any CSSSelector] = (try? CSSParser(selectorText).selectorList()) ?? []
         var snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: dom)
         let pageRoot: Int = snapshot.root
+        if list.contains(where: { $0.readsValidity }) { fillValidity(&snapshot, from: dom) }
         let hasSelectors: [HasSelector] = list.flatMap({ $0.hasSelectors })
         if !hasSelectors.isEmpty, let top: Int = snapshot.index(of: dom.treeRoot(of: scope)) {
             snapshot.root = top

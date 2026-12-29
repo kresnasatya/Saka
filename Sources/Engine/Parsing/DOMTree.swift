@@ -535,6 +535,10 @@ final class DOMTree {
         mutate(id) { $0.base.state.flags.interaction[keyPath: keyPath] = value }
     }
 
+    func setValidity(_ isValid: Bool?, of id: NodeID) {
+        mutate(id) { $0.base.state.flags.isValid = isValid }
+    }
+
     func setSatisfiedHas(_ satisfied: Set<Int>, of id: NodeID) {
         mutate(id) { $0.base.state.flags.satisfiedHas = satisfied }
     }

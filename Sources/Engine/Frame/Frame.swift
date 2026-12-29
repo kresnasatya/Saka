@@ -1196,6 +1196,7 @@ class Frame {
 
             browser?.measure.start("BrowserTab.style.has")
             if state.document.sheets.pending.needsHasPrecompute {
+                if state.document.sheets.index.relations.readValidity { precomputeValidity(in: dom) }
                 precomputeHas(node: nodes, selectors: allStyleRules.flatMap({ $0.1.hasSelectors }))
                 state.document.sheets.pending.needsHasPrecompute = false
             }

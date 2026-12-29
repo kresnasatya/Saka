@@ -11,6 +11,12 @@ extension StyleSnapshot {
         }
     }
 
+    // HTML §4.16.3 ":required" and ":optional": nil is for elements that are neither.
+    func isRequired(_ index: Int) -> Bool? {
+        let content: StyleContent = node(index).content
+        return FieldValidity.appliesRequired(to: content.tag, type: content.attributes["type"]) ? has("required", index) : nil
+    }
+
     // HTML §4.16.3 ":disabled" and ":enabled"
     func canBeDisabled(_ index: Int) -> Bool {
         return ["button", "input", "select", "textarea", "optgroup", "option", "fieldset"].contains(node(index).content.tag)

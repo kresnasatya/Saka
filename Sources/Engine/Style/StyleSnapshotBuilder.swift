@@ -65,7 +65,8 @@ enum StyleSnapshotBuilder {
             state: StyleState(
                 interaction: dom.flags(of: id).interaction,
                 isChecked: element?.isChecked ?? false,
-                satisfiedHas: node.satisfiedHas
+                satisfiedHas: node.satisfiedHas,
+                isValid: dom.flags(of: id).isValid
             )
         )
     }

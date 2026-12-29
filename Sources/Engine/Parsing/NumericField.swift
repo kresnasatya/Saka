@@ -17,7 +17,7 @@ enum NumericField: String {
         return self == .number ? HTMLNumber.isValidFloatingPoint(value) : number(from: value) != nil
     }
 
-    // The "algorithm to convert a string to a number" of each type.
+    // HTML §4.10.5.1.7 to §4.10.5.1.12 "convert a string to a number"
     func number(from text: String) -> Double? {
         var scanner: DateScanner = DateScanner(text)
         let number: Double?

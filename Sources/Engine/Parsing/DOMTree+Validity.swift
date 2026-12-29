@@ -6,7 +6,6 @@ import Foundation
 extension DOMTree {
     // HTML §4.10.2 "submittable"
     static let submittableTags: Set<String> = ["button", "input", "select", "textarea"]
-    private static let typesWithoutRequired: Set<String> = ["button", "color", "hidden", "image", "range", "reset", "submit"]
 
     func validity(of id: NodeID) -> FieldValidity {
         let problems: FieldValidity
@@ -41,15 +40,26 @@ extension DOMTree {
 
     // HTML §4.10.5.3.4, §4.10.7 and §4.10.11
     func isRequired(_ id: NodeID) -> Bool {
-        return canBeRequired(id) && attribute("required", of: id) != nil
+        return attribute("required", of: id) != nil && FieldValidity.appliesRequired(to: tag(of: id), type: attribute("type", of: id))
     }
 
-    func canBeRequired(_ id: NodeID) -> Bool {
-        switch tag(of: id) {
-        case "select", "textarea": return true
-        case "input": return !Self.typesWithoutRequired.contains(attribute("type", of: id)?.lowercased() ?? "text")
-        default: return false
+    // HTML §4.16.3 ":valid" and ":invalid": a form and a fieldset are as valid as the fields that belong to them.
+    func shownValidity() -> [NodeID: Bool] {
+        var found: [NodeID: Bool] = [:]
+        var invalid: [NodeID] = []
+        forEachNode({ (id: NodeID) -> Void in
+            if tag(of: id) == "form" || tag(of: id) == "fieldset" {
+                found[id] = true
+            } else if isValidated(id) {
+                found[id] = validity(of: id).isEmpty
+                if found[id] == false { invalid.append(id) }
+            }
+        })
+        for field: NodeID in invalid {
+            if let form: NodeID = form(of: field) { found[form] = false }
+            for around: NodeID in sequence(first: field, next: { self.parent(of: $0) }) where tag(of: around) == "fieldset" { found[around] = false }
         }
+        return found
     }
 
     // MARK: - Values
@@ -140,7 +150,7 @@ extension DOMTree {
         return problems
     }
 
-    // Numbers such as 0.1 are not exact, so a distance that is off by a rounding error still counts as a whole step.
+    // HTML §4.10.5.3.8 "step mismatch": a distance that is off by a rounding error still counts as a whole step.
     private static func isOffStep(_ distance: Double, _ step: Double) -> Bool {
         let steps: Double = (distance / step).rounded()
         return abs(distance - steps * step) > max(step * 0x1p-24, distance * 0x1p-50)

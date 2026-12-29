@@ -5,10 +5,12 @@ struct RelationRules {
     private var anchors: [any CSSSelector] = []
     private var reach: Int = 0
     private var holders: [any CSSSelector] = []
+    let readValidity: Bool
 
     var isEmpty: Bool { reach == 0 && holders.isEmpty }
 
     init(_ selectors: [any CSSSelector]) {
+        readValidity = selectors.contains(where: { $0.readsValidity })
         for selector: any CSSSelector in selectors {
             reach = max(reach, collect(selector))
         }
