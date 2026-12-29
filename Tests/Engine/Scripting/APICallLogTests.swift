@@ -7,7 +7,7 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct APICallLogTests {
-    @Test(arguments: [
+    private nonisolated static let calls: [(String, [String])] = [
         ("document.createElement('p')", [#"document.createElement("p") → <p>"#]),
         ("document.readyState", [#"document.readyState → "loading""#]),
         ("document.getElementById('p').id = 'x'", [#"document.getElementById("p") → <p>"#, #"<p>.id = "x""#]),
@@ -32,7 +32,9 @@ struct APICallLogTests {
         ("btoa('" + String(repeating: "a", count: 200) + "').length", [
             "btoa(\"" + String(repeating: "a", count: 80) + "…\" 200) → \"" + String(repeating: "YWFh", count: 20) + "…\" 268",
         ]),
-    ])
+    ]
+
+    @Test(arguments: calls)
     func eachCallIsOneLine(code: String, expected: [String]) {
         #expect(lines(code) == expected)
     }
