@@ -30,7 +30,7 @@ var __scope = {
   historyMoved: __historyMoved,
   openBlankDocument: __openBlankDocument,
   rememberPages: __windows.rememberPages,
-  runAnimationFrame: __runRAFHandlers,
+  runAnimationFrame: __runFrameCallbacks,
   runInterval: __runSetInterval,
   runTimeout: __runSetTimeout,
   sendMouse: __mouse.send,

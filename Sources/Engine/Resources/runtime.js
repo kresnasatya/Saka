@@ -488,16 +488,6 @@ __defineOn(__pageElements, "focus", {
   },
 });
 
-var __RAFHandlers = [];
-
-function __runRAFHandlers() {
-  var handlers = __RAFHandlers;
-  __RAFHandlers = [];
-  for (var i = 0; i < handlers.length; i++) {
-    handlers[i]();
-  }
-}
-
 var __location = {};
 
 Object.defineProperty(__location, "href", {
@@ -749,9 +739,42 @@ function __dispatchStorage(change, kind) {
   }));
 }
 
-__exposeFunctions(requestAnimationFrame);
+// MARK: - Animation frames
 
+var __frameCallbacks = { __proto__: null };
+var __frameCallbackCounter = 0;
+
+__exposeFunctions(requestAnimationFrame, cancelAnimationFrame);
+
+// HTML §8.12
 function requestAnimationFrame(callback) {
-  __RAFHandlers.push(callback);
+  __needArguments(arguments, 1);
+  if (typeof callback !== "function") throw new TypeError("The callback is not a function");
+  var handle = ++__frameCallbackCounter;
+  __frameCallbacks[handle] = callback;
   _requestAnimationFrame();
+  return handle;
+}
+
+// HTML §8.12
+function cancelAnimationFrame(handle) {
+  __needArguments(arguments, 1);
+  delete __frameCallbacks[handle >>> 0];
+}
+
+// HTML §8.12 "run the animation frame callbacks": one added meanwhile waits for the next frame, and
+// one that is canceled meanwhile does not run.
+function __runFrameCallbacks() {
+  var now = _performanceNow();
+  var last = __frameCallbackCounter;
+  for (var handle in __frameCallbacks) {
+    if (handle > last) break;
+    var callback = __frameCallbacks[handle];
+    delete __frameCallbacks[handle];
+    try {
+      callback(now);
+    } catch (error) {
+      _reportException("animation frame", __consoleText(error), __stackText(error));
+    }
+  }
 }

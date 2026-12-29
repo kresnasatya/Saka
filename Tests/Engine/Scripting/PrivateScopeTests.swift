@@ -59,7 +59,7 @@ struct PrivateScopeTests {
     // MARK: - What stays public
 
     // Web IDL §3.7.6: an operation of the window can be listed, replaced and deleted.
-    @Test(arguments: ["fetch", "setTimeout", "clearTimeout", "getComputedStyle", "matchMedia", "queueMicrotask", "structuredClone", "requestAnimationFrame", "postMessage", "close", "blur", "focus", "atob", "btoa"])
+    @Test(arguments: ["fetch", "setTimeout", "clearTimeout", "getComputedStyle", "matchMedia", "queueMicrotask", "structuredClone", "requestAnimationFrame", "cancelAnimationFrame", "postMessage", "close", "blur", "focus", "atob", "btoa"])
     func functionsOfTheWindowArePublic(name: String) {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
         #expect(JSRuntime(frame: page.frame).evaluate("""
