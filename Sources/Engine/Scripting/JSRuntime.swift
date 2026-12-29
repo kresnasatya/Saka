@@ -990,6 +990,12 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
+        functions.define("_scrollIntoView", {
+            [weak self] (handle: Int, alignment: String, isSmooth: Bool, stopsAtNearest: Bool) -> Void in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle), let alignment: ScrollAlignment = ScrollAlignment(rawValue: alignment) else { return }
+            MainActor.assumeIsolated({ frame.scrollIntoView(id, Frame.ScrollIntoView(alignment: alignment, isSmooth: isSmooth, stopsAtNearest: stopsAtNearest)) })
+        })
+
         functions.define("_clientRects", {
             [weak self] (handle: Int) -> [Double] in
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [] }

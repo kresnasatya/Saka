@@ -107,13 +107,13 @@ extension Frame {
         return [.scroll, .auto, .hidden].contains(dom.ref(node).style.computed.layout.overflow)
     }
 
-    private func paddingRect(of node: NodeID) -> Rect? {
+    func paddingRect(of node: NodeID) -> Rect? {
         guard let rect: Rect = boundingRect(of: node), let tree: LayoutTree = document, let id: LayoutID = tree.primaryLayout(for: node), !tree.isText(id) else { return nil }
         let border: EdgeInsets = tree.borderWidths(id)
         return Rect(left: rect.left + border.left, top: rect.top + border.top, right: rect.right - border.right, bottom: rect.bottom - border.bottom)
     }
 
-    private func contentOrigin(of iframe: NodeID) -> Point? {
+    func contentOrigin(of iframe: NodeID) -> Point? {
         guard let rect: Rect = boundingRect(of: iframe), let tree: LayoutTree = document, let id: LayoutID = tree.primaryLayout(for: iframe) else { return nil }
         let outer: Rect = tree.selfRect(id)
         return Point(x: rect.left + tree.x(id) - outer.left, y: rect.top + tree.y(id) - outer.top)

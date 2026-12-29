@@ -54,6 +54,27 @@ function __rectsFrom(values) {
   return rects;
 }
 
+// CSSOM View §6.1
+(function () {
+  var words = { behavior: ["auto", "instant", "smooth"], block: ["start", "center", "end", "nearest"], inline: ["start", "center", "end", "nearest"], container: ["all", "nearest"] };
+
+  function wordOf(options, name, usual) {
+    if (options[name] === undefined) return usual;
+    var word = `${options[name]}`;
+    if (words[name].indexOf(word) === -1) throw new TypeError("'" + word + "' is not a value of " + name);
+    return word;
+  }
+
+  Element.prototype.scrollIntoView = function scrollIntoView(options) {
+    var handle = __handleOf(this);
+    var given = Object(options) === options ? options : {};
+    var behavior = wordOf(given, "behavior", "auto"), block = wordOf(given, "block", options === false ? "end" : "start");
+    var container = wordOf(given, "container", "all");
+    wordOf(given, "inline", "nearest");
+    _scrollIntoView(handle, block, behavior === "smooth", container === "nearest");
+  };
+})();
+
 // MARK: - Window geometry
 
 // CSSOM View §4
