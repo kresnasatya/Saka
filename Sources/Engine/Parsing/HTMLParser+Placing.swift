@@ -4,7 +4,7 @@
 extension HTMLParser {
     func place(_ node: NodeID, at index: Int) {
         let parent: OpenElements.Entry = open.entries[index]
-        guard TagCategory.tableStructure.contains(parent.tag), !staysInTable(node) else {
+        guard TagCategory.tableStructure.contains(parent.tag), !open.isForeign(at: index), !staysInTable(node) else {
             return dom.append(node, to: dom.holder(of: parent.id))
         }
         placeBesideTable(node, under: index)

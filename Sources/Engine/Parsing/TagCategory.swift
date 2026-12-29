@@ -37,6 +37,15 @@ enum TagCategory {
         "a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u",
     ]
 
+    // HTML §13.2.4.3: formatting outside of these does not go on inside, nor the other way round.
+    static let boundsFormatting: Set<String> = ["applet", "object", "marquee", "template", "td", "th", "caption"]
+
+    // HTML §13.2.6.4.4, §13.2.6.4.7 and §13.2.6.4.9: before these, formatting that has ended does not start again.
+    static let leavesFormatting: Set<String> = closesParagraph.subtracting(["xmp"]).union(closedInTable).union([
+        "base", "basefont", "bgsound", "body", "col", "frame", "frameset", "head", "iframe", "link", "meta", "noembed", "noframes",
+        "noscript", "param", "rb", "rp", "rt", "rtc", "script", "source", "style", "template", "textarea", "title", "track",
+    ])
+
     // HTML §13.2.6.4.7: the start tags that close a p.
     static let closesParagraph: Set<String> = headings.union([
         "address", "article", "aside", "blockquote", "center", "details", "dialog", "dir", "div", "dl", "fieldset",

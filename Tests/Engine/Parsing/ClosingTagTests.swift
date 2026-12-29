@@ -119,6 +119,8 @@ struct ClosingTagTests {
         ("<div><svg><g><path></g></svg>a</div>b", "<div><svg><g><path></path></g></svg>a</div>b"),
         ("<svg>a<div>b</div>c", "<svg>a</svg><div>b</div>c"),
         ("<p>a<svg><g><li>b", "<p>a<svg><g></g></svg></p><li>b</li>"),
+        ("<svg>a<font color=red>b", "<svg>a</svg><font color=\"red\">b</font>"), ("<svg><font>a</font></svg>b", "<svg><font>a</font></svg>b"),
+        ("<svg><tr>a</tr></svg>b", "<svg><tr>a</tr></svg>b"),
         ("<svg><g></p>a", "<svg><g></g></svg><p></p>a"),
         ("<svg><foreignObject><div>a</div></foreignObject><g></g></svg>b", "<svg><foreignobject><div>a</div></foreignobject><g></g></svg>b"),
         ("<div><svg><g></div>a", "<div><svg><g></g></svg></div>a"),

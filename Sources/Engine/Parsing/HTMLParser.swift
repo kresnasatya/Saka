@@ -160,9 +160,16 @@ class HTMLParser {
     }
 
     private func appendText(_ text: String) {
+        if takesFormatting(text) { resumeFormatting() }
         let isRaw: Bool = holdsRawText(open.last.tag)
         let node: NodeID = dom.createText(isRaw ? text : CharacterReferences.decode(text, inAttribute: false))
         place(node, at: open.count - 1)
+    }
+
+    private func takesFormatting(_ text: String) -> Bool {
+        guard open.formatting.isResumable, !HTMLParser.textOnlyTags.contains(open.last.tag), !open.isInForeignContent else { return false }
+        let isInParts: Bool = open.last.tag == "colgroup" || TagCategory.tableStructure.contains(open.last.tag)
+        return !isInParts || !text.allSatisfy({ $0.isWhitespace })
     }
 
     private func holdsRawText(_ tag: String) -> Bool {
@@ -189,7 +196,11 @@ class HTMLParser {
         implicitTags(tagName)
         leaveColumnGroup(for: tagName)
         if tagName.hasPrefix("/") { return closeElement(String(tagName.dropFirst())) }
+        // HTML §13.2.6.5: a font ends SVG and MathML only with one of these attributes.
+        if tagName == "font", ["color", "face", "size"].contains(where: { attributes.values[$0] != nil }) { closeForeignContent() }
         guard makeRoom(for: tagName) else { return }
+        let isForeign: Bool = open.isInForeignContent
+        if !isForeign, !TagCategory.leavesFormatting.contains(tagName) { resumeFormatting() }
 
         let node: NodeID = dom.createElement(tag: tagName, list: attributes)
         noteForm(of: node, tagName)
@@ -198,7 +209,9 @@ class HTMLParser {
         if staysEmpty || HTMLParser.selfClosingTags.contains(tagName) || closesItself(tag, tagName: tagName) {
             place(node, at: open.count - 1)
         } else {
-            open.push(OpenElements.Entry(id: node, tag: tagName))
+            let entry: OpenElements.Entry = OpenElements.Entry(id: node, tag: tagName)
+            open.push(entry)
+            if !isForeign, TagCategory.formatting.contains(tagName) { noteFormatting(entry) }
         }
     }
 

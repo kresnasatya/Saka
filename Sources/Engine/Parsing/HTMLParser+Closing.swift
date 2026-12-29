@@ -14,7 +14,7 @@ extension HTMLParser {
         }
     }
 
-    private func closeForeignContent() {
+    func closeForeignContent() {
         while open.isInForeignContent { close(from: open.count - 1) }
     }
 
@@ -39,7 +39,7 @@ extension HTMLParser {
         }
     }
 
-    private func close(_ index: Int?) {
+    func close(_ index: Int?) {
         if let index: Int, index >= base { close(from: index) }
     }
 
@@ -62,47 +62,7 @@ extension HTMLParser {
         guard !open.contains("template") else { return close(from: index) }
         open.form = nil
         closeImplied()
-        guard index < open.count - 1 else { return close(from: index) }
-        attach(open.entries[index], at: index - 1)
-        attach(open.entries[index + 1], at: index)
-        open.replace(index..<(index + 1), with: [])
-    }
-
-    // MARK: - Formatting
-
-    // HTML §13.2.6.4.7 "The adoption agency algorithm"
-    private func closeFormatting(_ name: String) {
-        for _ in 0..<8 {
-            guard let index: Int = open.index(of: name, in: .any) else { return }
-            let inside: ArraySlice<OpenElements.Entry> = open.entries[(index + 1)...]
-            guard let block: Int = inside.firstIndex(where: { TagCategory.special.contains($0.tag) }) else {
-                let kept: [OpenElements.Entry] = inside.filter({ TagCategory.formatting.contains($0.tag) })
-                close(from: index)
-                for entry: OpenElements.Entry in kept { open.push(copy(of: entry)) }
-                return
-            }
-            moveFormatting(at: index, into: block)
-        }
-    }
-
-    private func moveFormatting(at index: Int, into block: Int) {
-        let formatting: OpenElements.Entry = open.entries[index]
-        let target: OpenElements.Entry = open.entries[block]
-        for position: Int in index..<block {
-            attach(open.entries[position], at: position - 1)
-        }
-        let between: [OpenElements.Entry] = open.entries[(index + 1)..<block].filter({ TagCategory.formatting.contains($0.tag) })
-        let inner: OpenElements.Entry = copy(of: formatting)
-        let holder: NodeID = dom.holder(of: target.id)
-        let children: [NodeID] = dom.children(of: holder)
-        dom.setChildren([], of: holder)
-        for child: NodeID in children { dom.append(child, to: inner.id) }
-        open.replace(index..<(block + 1), with: between.suffix(3).map({ copy(of: $0) }) + [target, inner])
-    }
-
-    private func copy(of entry: OpenElements.Entry) -> OpenElements.Entry {
-        let list: AttributeList = dom.element(entry.id)?.list ?? AttributeList([:])
-        return OpenElements.Entry(id: dom.createElement(tag: entry.tag, list: list), tag: entry.tag)
+        takeOut(index)
     }
 
     // MARK: - Start tags
@@ -128,7 +88,10 @@ extension HTMLParser {
         switch tag {
         case _ where TagCategory.headings.contains(tag):
             if TagCategory.headings.contains(open.last.tag) { close(from: open.count - 1) }
-        case "a", "nobr": closeFormatting(tag)
+        case "a": closeLink()
+        case "nobr":
+            resumeFormatting()
+            if open.index(of: tag, in: .any) != nil { closeFormatting(tag) }
         case "button": close(open.index(of: tag, in: .any))
         case "rb", "rtc": if open.index(of: "ruby", in: .any) != nil { closeImplied() }
         case "rt", "rp": if open.index(of: "ruby", in: .any) != nil { closeImplied(except: ["rtc"]) }

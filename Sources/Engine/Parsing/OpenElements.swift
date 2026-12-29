@@ -17,11 +17,13 @@ struct OpenElements {
     private(set) var entries: [Entry]
     private var counts: [String: Int]
     var form: NodeID?
+    var formatting: FormattingList
 
     init(root: NodeID) {
         self.entries = [Entry(id: root, tag: "html")]
         self.counts = ["html": 1]
         self.form = nil
+        self.formatting = FormattingList()
     }
 
     var count: Int { entries.count }
@@ -36,11 +38,14 @@ struct OpenElements {
     mutating func push(_ entry: Entry) {
         entries.append(entry)
         counts[entry.tag, default: 0] += 1
+        if TagCategory.boundsFormatting.contains(entry.tag) { formatting.addMarker() }
     }
 
     mutating func pop() -> Entry {
         let entry: Entry = entries.removeLast()
         counts[entry.tag, default: 1] -= 1
+        if TagCategory.boundsFormatting.contains(entry.tag) { formatting.clearToMarker() }
+        if TagCategory.formatting.contains(entry.tag) { formatting.noteEnd(of: entry.id) }
         return entry
     }
 
@@ -128,7 +133,11 @@ struct OpenElements {
 
     // HTML §13.2.6: the integration point itself is still an SVG or MathML element.
     var isLastForeign: Bool {
-        return TagCategory.foreignRoots.contains(last.tag) || hasForeignRoot(above: entries.count - 1)
+        return isForeign(at: entries.count - 1)
+    }
+
+    func isForeign(at index: Int) -> Bool {
+        return TagCategory.foreignRoots.contains(entries[index].tag) || hasForeignRoot(above: index)
     }
 
     private func hasForeignRoot(above end: Int) -> Bool {
