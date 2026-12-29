@@ -4,13 +4,8 @@ extension HTMLParser {
     func close(from index: Int) {
         while open.count > max(index, base) {
             let entry: OpenElements.Entry = open.pop()
-            attach(entry, to: open.last)
+            attach(entry, at: open.count - 1)
         }
-    }
-
-    private func attach(_ entry: OpenElements.Entry, to parent: OpenElements.Entry) {
-        guard dom.parent(of: entry.id) == nil else { return }
-        dom.append(entry.id, to: dom.holder(of: parent.id))
     }
 
     private func closeImplied(except kept: Set<String> = []) {
@@ -50,7 +45,7 @@ extension HTMLParser {
 
     private func closeParagraph() {
         if let index: Int = open.index(of: "p", in: .button) { return close(from: index) }
-        attach(OpenElements.Entry(id: dom.createElement(tag: "p", attributes: [:]), tag: "p"), to: open.last)
+        attach(OpenElements.Entry(id: dom.createElement(tag: "p", attributes: [:]), tag: "p"), at: open.count - 1)
     }
 
     // HTML §13.2.6.4.4: the end tag of a template also closes everything that is still open in it.
@@ -68,8 +63,8 @@ extension HTMLParser {
         open.form = nil
         closeImplied()
         guard index < open.count - 1 else { return close(from: index) }
-        attach(open.entries[index], to: open.entries[index - 1])
-        attach(open.entries[index + 1], to: open.entries[index])
+        attach(open.entries[index], at: index - 1)
+        attach(open.entries[index + 1], at: index)
         open.replace(index..<(index + 1), with: [])
     }
 
@@ -94,7 +89,7 @@ extension HTMLParser {
         let formatting: OpenElements.Entry = open.entries[index]
         let target: OpenElements.Entry = open.entries[block]
         for position: Int in index..<block {
-            attach(open.entries[position], to: open.entries[position - 1])
+            attach(open.entries[position], at: position - 1)
         }
         let between: [OpenElements.Entry] = open.entries[(index + 1)..<block].filter({ TagCategory.formatting.contains($0.tag) })
         let inner: OpenElements.Entry = copy(of: formatting)
@@ -121,6 +116,7 @@ extension HTMLParser {
         if tag == "li" { close(open.indexOfItem(["li"])) }
         if tag == "dd" || tag == "dt" { close(open.indexOfItem(["dd", "dt"])) }
         if tag == "form", open.form != nil, !open.contains("template") { return false }
+        if tag == "form", open.isInTable { return true }
         if TagCategory.closesParagraph.contains(tag) || (tag == "table" && dom.links.documents.pageDoctype != nil) {
             close(open.index(of: "p", in: .button))
         }
@@ -144,7 +140,8 @@ extension HTMLParser {
     // HTML §13.2.6.4.9 to §13.2.6.4.15: a part of a table closes the parts before it, and adds the ones
     // around it that the page leaves out. Outside of a table it is ignored.
     private func makeRoomInTable(for tag: String, closing parts: Set<String>) -> Bool {
-        if let index: Int = open.outermost(of: parts) { close(from: index) }
+        if let index: Int = open.outermost(of: parts, from: base) { close(from: index) }
+        guard fitsFragment(tag) else { return false }
         if tag == "col", open.last.tag == "colgroup" { return true }
         guard let context: Int = open.tableContext else { return false }
         if open.entries[context].tag == "template" { return context == open.count - 1 }
@@ -156,13 +153,26 @@ extension HTMLParser {
         return holders.contains(open.last.tag)
     }
 
+    // HTML §13.4: in a fragment without a table of its own, only what its context element can hold counts.
+    private func fitsFragment(_ tag: String) -> Bool {
+        let holder: Int = open.entries.lastIndex(where: { $0.tag == "table" || $0.tag == "template" }) ?? 0
+        guard base > 1, holder < base else { return true }
+        switch open.entries[base - 1].tag {
+        case "table", "template": return true
+        case "tbody", "tfoot", "thead": return ["tr", "td", "th"].contains(tag)
+        case "tr": return ["td", "th"].contains(tag)
+        case "colgroup": return tag == "col"
+        default: return false
+        }
+    }
+
     private func add(_ tag: String) {
         open.push(OpenElements.Entry(id: dom.createElement(tag: tag, attributes: [:]), tag: tag))
     }
 
     // HTML §13.2.6.4.12: anything but a col ends a colgroup.
     func leaveColumnGroup(for tag: String?) {
-        guard open.last.tag == "colgroup", tag != "col", tag != "template", tag?.hasPrefix("/") != true else { return }
+        guard open.last.tag == "colgroup", !["col", "/col", "/colgroup", "template", "/template"].contains(tag) else { return }
         close(from: open.count - 1)
     }
 

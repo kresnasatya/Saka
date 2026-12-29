@@ -138,12 +138,12 @@ class HTMLParser {
         let isWhiteSpace: Bool = text.allSatisfy({ $0.isWhitespace })
         if isWhiteSpace {
             if open.count == 1, !sawTag { return }
-            appendText(text, to: open.last.id)
+            appendText(text)
             return
         }
         implicitTags(nil)
         leaveColumnGroup(for: nil)
-        appendText(text, to: open.last.id)
+        appendText(text)
     }
 
     func addComment(_ data: String, source: Substring) {
@@ -159,10 +159,10 @@ class HTMLParser {
         dom.append(dom.createText(data), to: dom.holder(of: open.last.id))
     }
 
-    private func appendText(_ text: String, to parent: NodeID) {
-        let isRaw: Bool = holdsRawText(dom.tag(of: parent) ?? "")
+    private func appendText(_ text: String) {
+        let isRaw: Bool = holdsRawText(open.last.tag)
         let node: NodeID = dom.createText(isRaw ? text : CharacterReferences.decode(text, inAttribute: false))
-        dom.append(node, to: dom.holder(of: parent))
+        place(node, at: open.count - 1)
     }
 
     private func holdsRawText(_ tag: String) -> Bool {
@@ -187,8 +187,8 @@ class HTMLParser {
         }
         if isIgnoredBeforeBody(tagName) { return }
         implicitTags(tagName)
-        if tagName.hasPrefix("/") { return closeElement(String(tagName.dropFirst())) }
         leaveColumnGroup(for: tagName)
+        if tagName.hasPrefix("/") { return closeElement(String(tagName.dropFirst())) }
         guard makeRoom(for: tagName) else { return }
 
         let node: NodeID = dom.createElement(tag: tagName, list: attributes)
@@ -196,7 +196,7 @@ class HTMLParser {
         // HTML §13.2.6.4.9 "form": a form directly in a table stays empty.
         let staysEmpty: Bool = tagName == "form" && open.isInTable
         if staysEmpty || HTMLParser.selfClosingTags.contains(tagName) || closesItself(tag, tagName: tagName) {
-            dom.append(node, to: dom.holder(of: open.last.id))
+            place(node, at: open.count - 1)
         } else {
             open.push(OpenElements.Entry(id: node, tag: tagName))
         }

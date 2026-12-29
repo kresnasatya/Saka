@@ -58,6 +58,9 @@ enum TagCategory {
 
     static let sections: Set<String> = ["tbody", "tfoot", "thead"]
 
+    // HTML §13.2.6.1 "foster parenting"
+    static let tableStructure: Set<String> = sections.union(["table", "tr"])
+
     // HTML §13.2.6.4.9 to §13.2.6.4.14: the elements that may hold a part of a table.
     static func holders(of part: String) -> Set<String> {
         switch part {

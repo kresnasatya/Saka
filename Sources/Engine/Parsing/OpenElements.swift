@@ -90,9 +90,9 @@ struct OpenElements {
         return nil
     }
 
-    func outermost(of tags: Set<String>) -> Int? {
+    func outermost(of tags: Set<String>, from base: Int) -> Int? {
         var found: Int? = nil
-        for index: Int in entries.indices.reversed() {
+        for index: Int in (base..<max(base, entries.count)).reversed() {
             let tag: String = entries[index].tag
             if tag == "body" || OpenElements.bounds(tag, .table) { return found }
             if tags.contains(tag) { found = index }
