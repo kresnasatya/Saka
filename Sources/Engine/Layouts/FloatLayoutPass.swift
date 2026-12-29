@@ -63,7 +63,7 @@ extension LayoutTree {
         })
         // CSS 2.1 §10.8.1: every line is at least as tall as the block's strut,
         // so no band a line is checked against is shorter than that.
-        let strut: CGFloat = fontFor(id, zoom: zoom(id)).linespace
+        let strut: CGFloat = lineExtent(of: lineStyleOwner(of: id), zoom: zoom(id)).height
         return FloatExclusions(boxes: boxes, left: left, right: right, strut: strut)
     }
 

@@ -21,10 +21,12 @@ struct LineData {
 struct LineInlineBoxes {
     var events: [InlineFlowEvent]
     var fragments: [InlineBoxFragment]
+    var text: InlineExtent
 
     init() {
         self.events = []
         self.fragments = []
+        self.text = .none
     }
 }
 

@@ -22,7 +22,15 @@ extension LayoutTree {
     }
 
     func lineInk(_ line: LayoutID) -> InkExtent {
-        return inlineBoxes(in: line).reduce(InkExtent(selfRect(line)), { $0.union(childInk($1)) })
+        return inlineBoxes(in: line).reduce(InkExtent(selfRect(line)).union(textInk(line)), { $0.union(childInk($1)) })
+    }
+
+    // CSS 2.1 §10.8.1: text taller than its "line-height" reaches out of the line.
+    private func textInk(_ line: LayoutID) -> InkExtent {
+        let text: InlineExtent = self[line: line].inlineBoxes.text
+        guard !text.isNone else { return .none }
+        let baseline: CGFloat = y(line) + ascent(line)
+        return InkExtent(top: baseline - text.ascent, bottom: baseline + text.descent)
     }
 
     private func clipsContent(_ id: LayoutID) -> Bool {

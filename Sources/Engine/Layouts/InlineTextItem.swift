@@ -31,7 +31,7 @@ struct InlineTextItem {
         set { measure.width = newValue }
     }
 
-    func withFont(_ font: BrowserFont, measuredWidthScale: CGFloat? = nil) -> InlineTextItem {
+    func withFont(_ font: LineFont, measuredWidthScale: CGFloat? = nil) -> InlineTextItem {
         var item: InlineTextItem = InlineTextItem(run: run.withFont(font), payload: payload, spacing: spacing)
         if let measuredWidthScale: CGFloat, let measuredWidth: CGFloat {
             item.measuredWidth = measuredWidth * measuredWidthScale

@@ -79,10 +79,13 @@ extension LayoutTree {
         var hidden: [NodeID] = []
         collectInline(id, leaves: &leaves, hidden: &hidden)
         var boxed: Set<NodeID> = []
+        var owners: Set<NodeID> = []
         for leaf in leaves {
             let owner: LayoutDOMView = leaf.inheritedStyleOwner
-            inputs.append(.style(owner.id, .whiteSpace))
-            inputs.append(contentsOf: fontInputs(for: leaf.id, in: self.inputs))
+            if owners.insert(owner.id).inserted {
+                inputs.append(.style(owner.id, .whiteSpace))
+                inputs.append(contentsOf: fontInputs(for: owner.id, in: self.inputs))
+            }
             if let el = leaf.element {
                 inputs.append(contentsOf: LayoutInputTable.embedSizeKeys(el.ref.id))
                 inputs.append(.style(el.ref.id, .display))
@@ -99,6 +102,7 @@ extension LayoutTree {
                     inputs.append(.style(node.id, .float))
                     inputs.append(.style(node.id, .direction))
                     inputs.append(contentsOf: LayoutInputTable.boxEdgeKeys(node.id))
+                    if owners.insert(node.id).inserted { inputs.append(contentsOf: fontInputs(for: node.id, in: self.inputs)) }
                 }
                 ancestor = node.parent
             }
@@ -1430,7 +1434,7 @@ extension LayoutTree {
         let blockWidth: CGFloat = width(id)
         guard let box: FloatBox = self[document: rootID].floats.boxes[float] else { return }
         let base: FloatExclusions = placement.floats.isEmpty
-            ? FloatExclusions(boxes: [], left: x(id), right: x(id) + blockWidth, strut: fontFor(id, zoom: zoom(id)).linespace)
+            ? FloatExclusions(boxes: [], left: x(id), right: x(id) + blockWidth, strut: lineExtent(of: lineStyleOwner(of: id), zoom: zoom(id)).height)
             : placement.floats
         placement.avoid(base.adding(box))
     }
@@ -1457,6 +1461,7 @@ extension LayoutTree {
                     ?? item.font.measure(item.display ?? item.word)
                 spaces[index] = spaceWidth(after: item, zoom: zoom)
                 width += measured + spaces[index]
+                self[text: child].metrics.extent = item.run.lineFont.extent
             }
             widths[index] = width
             self[text: child].metrics.width = width
@@ -1553,7 +1558,7 @@ extension LayoutTree {
     }
 
     private static let inlineFontProperties: Set<StyleProperty> = [
-        .fontSize, .fontFamily, .fontWeight, .fontStyle,
+        .fontSize, .fontFamily, .fontWeight, .fontStyle, .lineHeight,
     ]
 
     private func canRefreshFontsOnly(_ id: LayoutID) -> Bool {
@@ -1604,27 +1609,28 @@ extension LayoutTree {
     mutating private func refreshInlineItems(_ id: LayoutID, preservingObjects: Bool) -> Bool {
         var data: BlockData = self[block: id]
         if preservingObjects, !data.content.inlineItems.isEmpty {
-            let zoom: CGFloat = zoom(id)
             let scaleWidths: Bool = canScaleMeasuredWidths(id)
             var items: [InlineItem] = data.content.inlineItems
-            var fonts: [NodeID: BrowserFont] = [:]
+            var fonts: [NodeID: LineFont] = [:]
             var scales: [NodeID: CGFloat] = [:]
             for index in items.indices {
                 guard case .text(let item) = items[index] else { continue }
                 let node: NodeID = item.run.node.id
-                let font: BrowserFont
-                if let cached: BrowserFont = fonts[node] {
+                let font: LineFont
+                if let cached: LineFont = fonts[node] {
                     font = cached
                 } else {
-                    font = fontFor(node, zoom: zoom)
+                    font = lineFont(of: node, in: id)
                     fonts[node] = font
                 }
                 let scale: CGFloat?
                 if scaleWidths {
                     if let cached: CGFloat = scales[node] {
                         scale = cached
+                    } else if item.run.font.size == 0 {
+                        scale = nil
                     } else {
-                        let next: CGFloat = font.size / item.run.font.size
+                        let next: CGFloat = font.font.size / item.run.font.size
                         scales[node] = next
                         scale = next
                     }
@@ -1841,11 +1847,9 @@ extension LayoutTree {
     ) {
         let owner: NodeID = inputs.inheritedStyleOwner(textNode.ref.id)
         let mode: WhiteSpaceMode = inputs.style(owner).text.whiteSpace
-        let zoom: CGFloat = zoom(id)
-        let font: BrowserFont = fontFor(textNode.ref.id, zoom: zoom)
         let run: InlineTextRun = InlineTextRun(
             node: textNode.ref,
-            font: font,
+            lineFont: lineFont(of: textNode.ref.id, in: id),
             whiteSpace: mode,
             isAbbr: isInsideAbbr(textNode.ref),
         )
@@ -1928,7 +1932,7 @@ extension LayoutTree {
         let needed: CGFloat = wraps && index != nil
             ? unbreakableWidth(from: index!, measured: measured, in: self[block: id].content.inlineItems, zoom: zoom)
             : measured
-        let extent: InlineExtent = InlineExtent(ascent: font.ascent, descent: font.descent)
+        let extent: InlineExtent = item.run.lineFont.extent
         if wraps {
             placement.dropBelowFloats(toFit: needed, extent: extent, blockWidth: width(id))
         }
@@ -2027,6 +2031,7 @@ extension LayoutTree {
                 placement.setObject(text, at: index)
             }
         }
+        setTextExtent(item.run.lineFont.extent, for: text)
         let measured: CGFloat = item.measuredWidth ?? font.measure(item.display ?? item.word)
         placement.append(text, InlineAdvance(width: measured, space: spaceWidth(after: item, zoom: zoom(id))))
     }
@@ -2511,6 +2516,7 @@ private struct InlineBoxPlacement {
 private struct PendingTextStyle {
     let node: NodeID
     let font: BrowserFont
+    let extent: InlineExtent
 }
 
 private struct PendingText {
@@ -2553,7 +2559,7 @@ private struct LineCursor {
 private struct LineBand {
     var top: CGFloat = 0
     var insets: LineFloatInsets = .zero
-    var extent: InlineExtent = .zero
+    var extent: InlineExtent = .none
 }
 
 private struct LinePool {
@@ -2630,7 +2636,7 @@ struct InlinePlacement {
 
     mutating func avoid(_ floats: FloatExclusions) {
         state.cursor.floats = floats
-        grow(.zero)
+        grow(.none)
     }
 
     func fits(_ width: CGFloat, extent: InlineExtent, blockWidth: CGFloat) -> Bool {
@@ -2694,7 +2700,7 @@ struct InlinePlacement {
 
     private mutating func startCursor() {
         state.cursor.x = context.boxes.pendingWidth
-        state.cursor.band.extent = .zero
+        state.cursor.band.extent = .none
         state.cursor.band.insets = state.cursor.floats.insets(top: state.cursor.band.top, gap: 0, height: 0)
     }
 
@@ -2750,7 +2756,7 @@ struct InlinePlacement {
 
     mutating func appendText(_ item: InlineTextItem, _ advance: InlineAdvance, index: Int, in tree: inout LayoutTree) {
         let font: BrowserFont = item.font
-        let style: PendingTextStyle = PendingTextStyle(node: item.run.node.id, font: font)
+        let style: PendingTextStyle = PendingTextStyle(node: item.run.node.id, font: font, extent: item.run.lineFont.extent)
         if var pending: PendingText = state.content.pending,
             pending.style.node == style.node,
             pending.style.font == style.font,
@@ -2790,8 +2796,8 @@ struct InlinePlacement {
                     text: InlineBoxText(
                         payload: TextPayload(word: "", display: nil, fontOverride: nil),
                         font: pending.style.font,
-                        ascent: pending.style.font.ascent,
-                        descent: pending.style.font.descent
+                        ascent: pending.style.extent.ascent,
+                        descent: pending.style.extent.descent
                     )
                 )
             )
@@ -2826,6 +2832,7 @@ struct InlinePlacement {
             measuredWidth: nil,
             for: text
         )
+        tree.setTextExtent(pending.style.extent, for: text)
         context.boxes.noteChild()
         state.content.children.append(text)
         state.content.advances.append(pending.advance)

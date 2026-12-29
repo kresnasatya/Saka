@@ -20,4 +20,5 @@ struct TextMetrics {
     var width: CGFloat
     var whiteSpace: WhiteSpaceMode
     var measured: Bool = false
+    var extent: InlineExtent? = nil
 }

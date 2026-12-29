@@ -72,8 +72,7 @@ struct LineHeightStyleTests {
         #expect(Self.evaluate("<div id=o>\(html)", Self.outer, "get('x')") == "normal")
     }
 
-    // CSS Conditional 3 §6.1: Saka does not lay out lines with a line height yet.
-    @Test(arguments: [("line-height: 1.5", false), ("line-height: 20px", false), ("line-height: -1", false), ("line-height: normal", true), ("font: 12px Arial", true), ("font: 12px/1.5 Arial", false)])
+    @Test(arguments: [("line-height: 1.5", true), ("line-height: 20px", true), ("line-height: -1", false), ("line-height: normal", true), ("font: 12px Arial", true), ("font: 12px/1.5 Arial", true), ("font: 12px/-1 Arial", false)])
     func supportsTellsWhatWorks(condition: String, expected: Bool) {
         #expect(SupportsCondition.evaluate("(\(condition))") == expected)
     }

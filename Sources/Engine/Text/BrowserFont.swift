@@ -74,5 +74,6 @@ func fontInputs(for id: NodeID, in inputs: LayoutInputs) -> [FieldKey] {
         .style(owner, .fontStyle),
         .style(owner, .fontSize),
         .style(owner, .fontFamily),
+        .style(owner, .lineHeight),
     ]
 }

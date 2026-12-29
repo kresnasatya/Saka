@@ -10,6 +10,7 @@ struct InkExtent: Equatable {
     var bottom: CGFloat
 
     static let unbounded: InkExtent = InkExtent(top: -.infinity, bottom: .infinity)
+    static let none: InkExtent = InkExtent(top: .infinity, bottom: -.infinity)
 
     init(top: CGFloat, bottom: CGFloat) {
         self.top = top

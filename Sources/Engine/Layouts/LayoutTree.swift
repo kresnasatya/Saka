@@ -659,6 +659,13 @@ struct LayoutTree: @unchecked Sendable {
         markDependents(of: .layout(id, .font))
     }
 
+    mutating func setTextExtent(_ extent: InlineExtent, for id: LayoutID) {
+        guard self[text: id].metrics.extent != extent else { return }
+        self[text: id].metrics.extent = extent
+        markField(.ascent, at: id)
+        markField(.descent, at: id)
+    }
+
     mutating func setFontClean(_ font: BrowserFont, for id: LayoutID) {
         writeFont(font, for: id)
         markUsed(.font, at: id)

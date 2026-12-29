@@ -179,14 +179,15 @@ extension LayoutTree {
             return
         }
 
-        var maxAscent: CGFloat = 0
-        var maxDescent: CGFloat = 0
+        var extent: InlineExtent = .none
+        var text: InlineExtent = .none
         for child in inlineChildren {
-            maxAscent = max(maxAscent, ascent(child))
-            maxDescent = max(maxDescent, descent(child))
+            extent = extent.union(InlineExtent(ascent: ascent(child), descent: descent(child)))
+            if isText(child) { text = text.union(InlineExtent(font(child))) }
         }
-        setField(.ascent, maxAscent, for: id)
-        setField(.descent, maxDescent, for: id)
+        self[line: id].inlineBoxes.text = text
+        setField(.ascent, extent.orZero.ascent, for: id)
+        setField(.descent, extent.orZero.descent, for: id)
 
         var nextX: CGFloat = x(id)
         let baseline: CGFloat = y(id) + ascent(id)
@@ -198,9 +199,7 @@ extension LayoutTree {
                 return
             }
             let edges: EdgeInsets = inlineEdges(child)
-            let boxTop: CGFloat = inputs.tag(domID(of: child)) == "sup"
-                ? baseline - maxAscent
-                : baseline - ascent(child)
+            let boxTop: CGFloat = baseline - (isText(child) ? font(child).ascent : ascent(child))
             setPosition(x: nextX + edges.left, y: boxTop + edges.top, for: child)
             nextX += inlineWidth(id, index: index, child: child)
         }
@@ -430,11 +429,16 @@ extension LayoutTree {
     mutating private func layoutLineBoxes(_ id: LayoutID) {
         let data: LineData = self[line: id]
         guard !data.content.boxes.isEmpty else { return }
-        let maxAscent: CGFloat = data.content.boxes.map({ $0.text.ascent }).max() ?? 0
-        let maxDescent: CGFloat = data.content.boxes.map({ $0.text.descent }).max() ?? 0
-        setField(.ascent, maxAscent, for: id)
-        setField(.descent, maxDescent, for: id)
-        let baseline: CGFloat = maxAscent
+        var extent: InlineExtent = .none
+        var text: InlineExtent = .none
+        for box in data.content.boxes {
+            extent = extent.union(InlineExtent(ascent: box.text.ascent, descent: box.text.descent))
+            text = text.union(InlineExtent(box.text.font))
+        }
+        self[line: id].inlineBoxes.text = text
+        setField(.ascent, extent.ascent, for: id)
+        setField(.descent, extent.descent, for: id)
+        let baseline: CGFloat = extent.ascent
         let usedWidth: CGFloat = data.content.boxes.reduce(0) { $0 + $1.geometry.width }
             - (data.content.spaces.last ?? 0)
         var cursorX: CGFloat = x(id) + lineShift(id, contentWidth: usedWidth)
@@ -446,7 +450,7 @@ extension LayoutTree {
                 fragment: box.fragment,
                 geometry: InlineBoxGeometry(
                     x: cursorX,
-                    y: baseline - box.text.ascent,
+                    y: baseline - box.text.font.ascent,
                     width: box.geometry.width
                 ),
                 text: box.text
@@ -463,7 +467,7 @@ extension LayoutTree {
         self[line: id].paint.generation += 1
         self[line: id].placement.childOriginY = originY
         self[line: id].placement.inlineYOffset = 0
-        setField(.height, maxAscent + maxDescent, for: id)
+        setField(.height, extent.height, for: id)
     }
 
     func currentInlineBoxes(_ id: LayoutID) -> [InlineBox]? {

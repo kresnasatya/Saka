@@ -29,11 +29,6 @@ enum FontDeclaration {
         return LineHeight(css: raw, units: units) == nil ? nil : [name: raw]
     }
 
-    // CSS Conditional 3 §6.1: Saka reads a line height, but does not lay out lines with it.
-    static func supports(_ name: String, _ value: String) -> Bool {
-        return LineHeight(css: value, units: units) == .normal
-    }
-
     private static func font(_ raw: String) -> [String: String]? {
         var rest: Substring = raw[...]
         // CSS Fonts 4 §2.7: every part that is left out is set to its initial value.

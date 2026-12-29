@@ -89,13 +89,14 @@ extension LayoutTree {
                     self[text: id].metrics.width = measured
                     self[text: id].metrics.measured = true
                 }
+                let extent: InlineExtent = self[text: id].metrics.extent ?? InlineExtent(measuredFont)
                 setTextMetrics(
                     id,
                     width: measured + measuredFont.spaceWidth,
                     vertical: (
                         height: measuredFont.linespace,
-                        ascent: measuredFont.ascent,
-                        descent: measuredFont.descent
+                        ascent: extent.ascent,
+                        descent: extent.descent
                     )
                 )
             }

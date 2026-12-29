@@ -4,14 +4,16 @@ import Foundation
 
 struct InlineTextRun {
     let node: LayoutDOMView
-    let font: BrowserFont
+    let lineFont: LineFont
     let whiteSpace: WhiteSpaceMode
     let isAbbr: Bool
 
-    func withFont(_ font: BrowserFont) -> InlineTextRun {
+    var font: BrowserFont { lineFont.font }
+
+    func withFont(_ lineFont: LineFont) -> InlineTextRun {
         return InlineTextRun(
             node: node,
-            font: font,
+            lineFont: lineFont,
             whiteSpace: whiteSpace,
             isAbbr: isAbbr
         )

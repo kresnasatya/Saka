@@ -38,7 +38,7 @@ extension LayoutTree {
         let box: LayoutID = inlineBox(id, element, index: index, in: &placement)
         measureInlineBox(box)
         placement.flushText(in: &self)
-        makeRoom(for: LinePiece(index: index, width: outerInlineWidth(box), extent: .zero), of: id, in: &placement)
+        makeRoom(for: LinePiece(index: index, width: outerInlineWidth(box), extent: .none), of: id, in: &placement)
         let origin: Point = Point(x: x(id) + placement.lineLeft + placement.cursorX, y: placement.lineTop)
         if self[document: rootID].floats.anchors[box]?.x != origin.x { moveInlineBox(box, to: origin) }
         return box
