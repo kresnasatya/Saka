@@ -11,7 +11,7 @@ struct WindowEdgePressTests {
             contentRect: NSRect(x: 0, y: 0, width: 600, height: 400),
             styleMask: styleMask,
             backing: .buffered,
-            defer: true
+            defer: false
         )
         window.isReleasedWhenClosed = false
         window.contentView = NSView()
