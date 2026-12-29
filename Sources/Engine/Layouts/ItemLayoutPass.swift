@@ -43,7 +43,7 @@ extension LayoutTree {
             if Self.isItem(layout) { contents.append([child]) }
         }
         endRun()
-        guard contents.contains(where: { Self.itemOrder($0) != 0 }) else { return contents }
+        guard !inputs.isTableBox(node.id), contents.contains(where: { Self.itemOrder($0) != 0 }) else { return contents }
         return contents.enumerated()
             .sorted(by: { (Self.itemOrder($0.element), $0.offset) < (Self.itemOrder($1.element), $1.offset) })
             .map({ $0.element })
@@ -53,7 +53,7 @@ extension LayoutTree {
     // value keep the order of the document.
     func orderedChildren(of id: LayoutID) -> [LayoutID] {
         let children: [LayoutID] = childrenIDs(of: id)
-        guard children.count > 1, placesOwnChildren(id), children.contains(where: { itemOrder($0) != 0 }) else { return children }
+        guard children.count > 1, placesOwnChildren(id), !isTableBox(id), children.contains(where: { itemOrder($0) != 0 }) else { return children }
         return children.enumerated()
             .sorted(by: { (itemOrder($0.element), $0.offset) < (itemOrder($1.element), $1.offset) })
             .map({ $0.element })

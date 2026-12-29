@@ -18,7 +18,7 @@ struct TableUpdateTests {
         "$('t').style.borderSpacing = '9px'", "$('t').style.borderCollapse = 'collapse'; $('d').style.border = '2px solid'", "$('d').style.padding = '12px'", "$('e').style.verticalAlign = 'bottom'; $('d').innerHTML = 'a<br>b<br>c'",
         "$('r2').style.display = 'none'", "$('d').style.display = 'none'", "$('t').style.display = 'block'", "$('t').style.display = 'none'", "$('after').style.display = 'table-cell'", "$('cap').textContent = 'A longer caption for it'", "$('cap').remove()",
         "$('k').textContent = 'the inner table grows a lot now'", "$('n').style.width = '300px'", "$('t').style.float = 'right'", "$('t').style.margin = '0 auto'", "$('t').style.tableLayout = 'fixed'; $('t').style.width = '300px'", "$('h').remove()",
-        "$('f').setAttribute('rowspan', '1')", "$('d').setAttribute('colspan', '2')", "$('d').style.fontSize = '30px'", "$('t').style.direction = 'rtl'", "$('d').innerHTML = '<div style=\"position: absolute\">off</div>on'", "document.body.style.width = '120px'",
+        "$('f').setAttribute('rowspan', '1')", "$('d').setAttribute('colspan', '2')", "$('d').style.fontSize = '30px'", "$('t').style.direction = 'rtl'", "$('d').innerHTML = '<div style=\"position: absolute\">off</div>on'", "document.body.style.width = '120px'", "$('d').style.order = '2'",
     ])
     func aChangeGivesTheSameAsANewLayout(code: String) {
         let page: LayoutTestPage = LayoutTestPage(html: Self.html, rules: "")
