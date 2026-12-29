@@ -122,6 +122,7 @@ public final class CGRenderer: Renderer {
     }
 
     public func drawText(_ text: String, font: BrowserFont, color: BrowserColor, at point: Point) {
+        guard font.size > 0 else { return }
         let attrs: NSAttributedString = NSAttributedString(string: text, attributes: [
             NSAttributedString.Key(kCTFontAttributeName as String): font.ctFont,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): color.cgColor,

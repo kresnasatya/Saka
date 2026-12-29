@@ -17,7 +17,7 @@ public struct BrowserFont: Sendable {
     package var ascent: CGFloat { metrics.ascent }
     var descent: CGFloat { metrics.descent }
     public var linespace: CGFloat { metrics.ascent + metrics.descent + metrics.leading }
-    var size: CGFloat { face.size }
+    package var size: CGFloat { face.size }
     var xHeight: CGFloat { face.xHeight }
 
     public func measure(_ text: String) -> CGFloat {
@@ -55,7 +55,7 @@ public func getFont(size: Int, weight: String, style: String, family: String = "
         }
         fontCacheLock.unlock()
 
-        let font: BrowserFont = BrowserFont(face: PlatformServices.backend.fontProvider.face(for: key))
+        let font: BrowserFont = BrowserFont(face: size > 0 ? PlatformServices.backend.fontProvider.face(for: key) : EmptyFontFace())
         fontCacheLock.lock()
         if let existing: BrowserFont = fontCache[key] {
             fontCacheLock.unlock()
