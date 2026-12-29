@@ -40,6 +40,7 @@ extension Frame {
         let old: String = dom.fieldText(of: field)
         let new: String = Self.edited(old, edit)
         guard new != old else { return }
+        if case .insert = edit, let limit: Int = dom.maximumLength(of: field), new.utf16.count > limit { return }
         if dom.isTextArea(field) {
             setTextAreaValue(new, of: field)
             dom.side.scrollOffsets[field] = .greatestFiniteMagnitude

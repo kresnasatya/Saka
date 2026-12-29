@@ -6,6 +6,9 @@ extension DOMTree {
         "button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit",
     ]
 
+    // HTML §4.10.5.1.7 to §4.10.5.1.13
+    static let typesWithNumbers: Set<String> = ["date", "datetime-local", "month", "number", "range", "time", "week"]
+
     func isTextArea(_ id: NodeID) -> Bool {
         return tag(of: id) == "textarea"
     }
@@ -17,6 +20,17 @@ extension DOMTree {
 
     func fieldText(of id: NodeID) -> String {
         return isTextArea(id) ? textAreaValue(of: id) : attribute("value", of: id) ?? ""
+    }
+
+    // HTML §4.10.19.3 and §4.10.5.3.1: the length counts UTF-16 units.
+    func maximumLength(of id: NodeID) -> Int? {
+        return takesLengthLimits(id) ? HTMLNumber.nonNegativeInteger(attribute("maxlength", of: id)) : nil
+    }
+
+    private func takesLengthLimits(_ id: NodeID) -> Bool {
+        if isTextArea(id) { return true }
+        guard tag(of: id) == "input" else { return false }
+        return !Self.typesWithoutText.union(Self.typesWithNumbers).contains(attribute("type", of: id)?.lowercased() ?? "text")
     }
 
     // MARK: - Text areas
