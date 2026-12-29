@@ -475,6 +475,17 @@ public class BrowserTab: Identifiable {
         return browser.isWindowVisible && browser.activeTab === self
     }
 
+    // HTML §6.6.4 "has focus steps"
+    func hasFocus(_ frame: Frame) -> Bool {
+        guard let browser: Browser, browser.hasSystemFocus, browser.activeTab === self else { return false }
+        var current: Frame? = focusedFrame
+        while let candidate: Frame = current {
+            if candidate === frame { return true }
+            current = candidate.parentFrame
+        }
+        return false
+    }
+
     func visibilityChanged() {
         for frame: Frame in allFrames where frame.js != nil {
             frame.js.dispatchVisibilityChange()

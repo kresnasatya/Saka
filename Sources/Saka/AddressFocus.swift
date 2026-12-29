@@ -4,6 +4,8 @@ import AppKit
 final class AddressFocus {
     weak var field: NSTextField?
 
+    var isEditing: Bool { field?.currentEditor() != nil }
+
     func focus() {
         guard let field: NSTextField = field else { return }
         field.window?.makeFirstResponder(field)

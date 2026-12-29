@@ -1036,6 +1036,11 @@ class JSRuntime: @unchecked Sendable {
             MainActor.assumeIsolated({ self?.frame?.setDocumentTitle(title) })
         })
 
+        functions.define("_hasFocus", {
+            [weak self] () -> Bool in
+            return MainActor.assumeIsolated({ self?.frame.map({ $0.tab?.hasFocus($0) ?? false }) ?? false })
+        })
+
         functions.define("_isPageVisible", {
             [weak self] () -> Bool in
             return MainActor.assumeIsolated({ self?.frame?.tab?.isVisible ?? false })

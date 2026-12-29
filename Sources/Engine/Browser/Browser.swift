@@ -12,6 +12,7 @@ public class Browser {
             activeTab?.visibilityChanged()
         }
     }
+    public var hasSystemFocus: Bool = true
     public private(set) var activeTab: BrowserTab? {
         willSet { onWillChange?() }
         didSet {

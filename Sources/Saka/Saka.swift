@@ -93,6 +93,15 @@ public struct BrowserView: View {
         self.bookmarks = bookmarks
     }
 
+    private func noteFocus(from notification: Notification) {
+        guard let window: NSWindow = notification.object as? NSWindow, window === browserWindow else { return }
+        noteFocus(of: window)
+    }
+
+    private func noteFocus(of window: NSWindow) {
+        app.hasSystemFocus = window.isKeyWindow && !addressFocus.isEditing
+    }
+
     public var body: some View {
         ChromeView(model: model, bookmarks: bookmarks, addressFocus: addressFocus) {
             BrowserContentView(browser: app)
@@ -108,12 +117,15 @@ public struct BrowserView: View {
                 browserWindow = window
                 window.styleMask.insert(.resizable)
                 window.contentMinSize = NSSize(width: 320, height: 240)
+                noteFocus(of: window)
             }
         )
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { (notification: Notification) in
             guard let window: NSWindow = notification.object as? NSWindow, window === browserWindow else { return }
             app.isWindowVisible = window.occlusionState.contains(.visible)
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { noteFocus(from: $0) }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { noteFocus(from: $0) }
         .onAppear {
             NSEvent.addLocalMonitorForEvents(
                 matching: .keyDown,

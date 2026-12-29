@@ -19,6 +19,7 @@ struct AddressBar: NSViewRepresentable {
         let coordinator: Coordinator = context.coordinator
         field.onFocus = { [weak browser, weak field] in
             browser?.activeTab?.blur()
+            browser?.hasSystemFocus = false
             field?.showWhileEditing(coordinator.fullAddress)
         }
         focus.field = field
@@ -58,6 +59,7 @@ struct AddressBar: NSViewRepresentable {
         func controlTextDidEndEditing(_ notification: Notification) {
             guard let field: NSTextField = notification.object as? NSTextField else { return }
             field.stringValue = shownAddress
+            browser?.hasSystemFocus = field.window?.isKeyWindow ?? false
         }
     }
 }

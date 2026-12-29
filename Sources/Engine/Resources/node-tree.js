@@ -124,6 +124,12 @@ __defineOn([Document, ShadowRoot], "activeElement", {
   },
 });
 
+// HTML §6.6.6
+Document.prototype.hasFocus = function hasFocus() {
+  __needDocument(this);
+  return this === __document && _hasFocus();
+};
+
 function __shownIn(tree, handle) {
   while (handle !== -1) {
     var node = __nodes.get(handle);
