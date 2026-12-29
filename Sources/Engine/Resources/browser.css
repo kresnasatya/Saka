@@ -78,7 +78,7 @@ menu {
     display: block;
 }
 li {
-    display: block;
+    display: list-item;
 }
 dl {
     display: block;
@@ -128,6 +128,8 @@ h5 { margin-top: 22px; margin-bottom: 22px; }
 h6 { margin-top: 25px; margin-bottom: 25px; }
 ul { margin-top: 16px; margin-bottom: 16px; }
 ol { margin-top: 16px; margin-bottom: 16px; }
+menu { margin-top: 16px; margin-bottom: 16px; }
+:is(ul, ol, menu) :is(ul, ol, menu) { margin-top: 0; margin-bottom: 0; }
 pre { margin-top: 16px; margin-bottom: 16px; }
 blockquote { margin-top: 16px; margin-bottom: 16px; }
 h1 {

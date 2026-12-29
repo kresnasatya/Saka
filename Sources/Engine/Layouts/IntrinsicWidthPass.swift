@@ -78,8 +78,7 @@ extension LayoutTree {
     func outsideWidth(_ node: LayoutDOMView, zoom: CGFloat) -> CGFloat {
         let box: BoxStyle = node.style.computed.box
         let ownZoom: CGFloat = zoom * (box.zoom ?? 1)
-        let outside: CGFloat = box.spacing.margin.scaled(by: ownZoom).horizontal + box.paddingAndBorder.scaled(by: ownZoom).horizontal
-        return node.element?.tag == "li" ? outside + liIndent : outside
+        return box.spacing.margin.scaled(by: ownZoom).horizontal + box.paddingAndBorder.scaled(by: ownZoom).horizontal
     }
 
     func runWidths(_ nodes: [LayoutDOMView], zoom: CGFloat, available: CGFloat) -> IntrinsicWidths {

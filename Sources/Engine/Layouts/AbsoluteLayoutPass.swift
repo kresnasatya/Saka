@@ -123,12 +123,11 @@ extension LayoutTree {
             }
         )
         let down: AxisSpan = verticalSpan(of: id, place: place.down, zoom: zoom)
-        let indent: CGFloat = domView(id).element?.tag == "li" ? liIndent : 0
         return (
             zoom: zoom,
-            x: span.start + margin.left + edges.left + indent,
+            x: span.start + margin.left + edges.left,
             y: down.start + margin.top + edges.top,
-            width: max(0, span.length - indent)
+            width: max(0, span.length)
         )
     }
 

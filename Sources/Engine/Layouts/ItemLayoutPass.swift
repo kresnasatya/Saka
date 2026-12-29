@@ -164,12 +164,11 @@ extension LayoutTree {
         let border: EdgeInsets = borderValues(id)
         let left: CGFloat = isAnonymous ? 0 : (style.box.margin.left + border.left + style.box.padding.left) * zoom
         let top: CGFloat = isAnonymous ? 0 : (style.box.margin.top + border.top + style.box.padding.top) * zoom
-        let indent: CGFloat = !isAnonymous && domView(id).element?.tag == "li" ? liIndent : 0
         return (
             zoom: zoom,
-            x: x(parent) + cell.origin.x + left + indent,
+            x: x(parent) + cell.origin.x + left,
             y: y(parent) + cell.origin.y + top,
-            width: max(0, cell.width - blockOutsideWidth(id, style: style, zoom: zoom) - indent)
+            width: max(0, cell.width - blockOutsideWidth(id, style: style, zoom: zoom))
         )
     }
 

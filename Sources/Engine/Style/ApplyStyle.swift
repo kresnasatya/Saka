@@ -175,6 +175,9 @@ private func applyNodeStyle(
         if let direction = TextDirectionResolver.resolve(snapshot, index) {
             newStyle["direction"] = direction.rawValue
         }
+        if ListHints.apply(to: element.tag) {
+            newStyle.merge(ListHints.declarations(for: node, direction: newStyle["direction"].map({ TextDirection(cssValue: $0) })), uniquingKeysWith: { $1 })
+        }
 
         let subject: StyleSubject = StyleSubject(index: index, tree: cascade.tree, shadowRoot: node.dom.shadowRoot(of: node.id))
         if subject.tree == nil, subject.shadowRoot == nil {
@@ -245,7 +248,7 @@ private func applyNodeStyle(
             textDeclarations: textDeclarations,
             document: cascade.document
         )
-        if takesFromParent { node.style.noteParentDependency() }
+        if takesFromParent || ListHints.isList(node.element?.tag) { node.style.noteParentDependency() }
     })
 }
 

@@ -97,7 +97,7 @@ class CSSParser {
         }
         let name: String = prop.lowercased()
         if name == "font-family" || GridDeclaration.names.contains(name) || FlexDeclaration.names.contains(name) || InsetDeclaration.names.contains(name)
-            || SizeLimitDeclaration.names.contains(name)
+            || SizeLimitDeclaration.names.contains(name) || ListDeclaration.names.contains(name)
         {
             let list: String = rawValue()
             guard !list.isEmpty else { throw CSSParseError.parseError }
@@ -292,6 +292,7 @@ class CSSParser {
         case "outline": return edges.map({ "outline-\($0)" })
         case "margin", "padding": return boxSides.map({ "\(shorthand)-\($0)" })
         case InsetDeclaration.shorthand: return InsetDeclaration.edges
+        case ListDeclaration.shorthand: return ListDeclaration.longhandNames
         case _ where FlexDeclaration.shorthands.contains(shorthand): return FlexDeclaration.longhandNames(of: shorthand)
         default: return GridDeclaration.longhandNames(of: shorthand)
         }
@@ -300,6 +301,7 @@ class CSSParser {
     static func longhands(of shorthand: String, value: String) -> [String: String]? {
         if GridDeclaration.shorthands.contains(shorthand) { return GridDeclaration.longhands(of: shorthand, value: value) }
         if FlexDeclaration.shorthands.contains(shorthand) { return FlexDeclaration.longhands(of: shorthand, value: value) }
+        if shorthand == ListDeclaration.shorthand { return ListDeclaration.longhands(of: shorthand, value: value) }
         if shorthand == InsetDeclaration.shorthand { return InsetDeclaration.longhands(of: shorthand, value: value) }
         let parser: CSSParser = CSSParser(value)
         let tokens: [String] = parser.shorthandTokens()
@@ -367,6 +369,10 @@ class CSSParser {
                     }
                 } else if InsetDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
                     for (k, v) in InsetDeclaration.longhands(of: prop, value: val) ?? [:] {
+                        isImportant ? (important[k] = v) : (normal[k] = v)
+                    }
+                } else if ListDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
+                    for (k, v) in ListDeclaration.longhands(of: prop, value: val) ?? [:] {
                         isImportant ? (important[k] = v) : (normal[k] = v)
                     }
                 } else if SizeLimitDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {

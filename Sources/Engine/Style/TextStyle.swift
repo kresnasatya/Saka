@@ -5,14 +5,14 @@ import Foundation
 struct TextStyle: Hashable {
     var ink: Ink
     var font: Font
-    var whiteSpace: WhiteSpaceMode
-    var direction: TextDirection
+    var flow: Flow
+    var list: ListStyle
 
     static let initial: TextStyle = TextStyle(
         ink: Ink(color: BrowserColor(red: 0, green: 0, blue: 0), visibility: .visible),
         font: Font(family: "serif", size: 16, style: .normal, weight: .normal),
-        whiteSpace: .normal,
-        direction: .ltr
+        flow: Flow(whiteSpace: .normal, direction: .ltr),
+        list: .initial
     )
 }
 
@@ -39,6 +39,25 @@ extension TextStyle {
     var isVisible: Bool { ink.visibility == .visible }
 }
 
+// MARK: - Flow
+
+extension TextStyle {
+    struct Flow: Hashable {
+        var whiteSpace: WhiteSpaceMode
+        var direction: TextDirection
+    }
+
+    var whiteSpace: WhiteSpaceMode {
+        get { return flow.whiteSpace }
+        set { flow.whiteSpace = newValue }
+    }
+
+    var direction: TextDirection {
+        get { return flow.direction }
+        set { flow.direction = newValue }
+    }
+}
+
 // MARK: - Property comparison
 
 extension TextStyle {
@@ -60,6 +79,10 @@ extension TextStyle {
             return whiteSpace == other.whiteSpace
         case .direction:
             return direction == other.direction
+        case .listStyleType:
+            return list.marker == other.list.marker
+        case .listStylePosition:
+            return list.position == other.list.position
         default:
             return true
         }

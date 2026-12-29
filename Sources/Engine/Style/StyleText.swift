@@ -14,7 +14,7 @@ enum StyleText {
     ).sorted()
 
     static let shorthands: Set<String> = Set(
-        [InsetDeclaration.shorthand, "margin", "padding", "border", "border-width", "border-style", "border-color", "border-radius", "outline"] + sides.map({ "border-\($0)" })
+        [InsetDeclaration.shorthand, ListDeclaration.shorthand, "margin", "padding", "border", "border-width", "border-style", "border-color", "border-radius", "outline"] + sides.map({ "border-\($0)" })
     ).union(GridDeclaration.shorthands).union(FlexDeclaration.shorthands)
 
     static let writeOnly: Set<String> = ["animation", "background", "font", "transition"]
@@ -33,6 +33,7 @@ enum StyleText {
             let all: [String?] = sides.map({ shorthand("border-\($0)", read) })
             return all.allSatisfy({ $0 == all[0] }) ? all[0] : nil
         case "outline": return joined(["color", "style", "width"].map({ read("outline-\($0)") }))
+        case ListDeclaration.shorthand: return joined(ListDeclaration.longhandNames.map(read))
         case "flex": return joined(FlexDeclaration.longhandNames(of: name).map(read))
         case "flex-flow": return flow(FlexDeclaration.longhandNames(of: name).compactMap(read))
         case "gap", "place-items", "place-self", "place-content":
@@ -101,7 +102,7 @@ enum StyleText {
         case .right: return style.layout.position.insets.right.map(length) ?? "auto"
         case .bottom: return style.layout.position.insets.bottom.map(length) ?? "auto"
         case .left: return style.layout.position.insets.left.map(length) ?? "auto"
-        case .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction: return value(property, in: style.text)
+        case .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction, .listStyleType, .listStylePosition: return value(property, in: style.text)
         case .backgroundColor, .backgroundImage, .backgroundSize, .imageRendering, .objectFit, .opacity, .mixBlendMode, .transform, .filter:
             return value(property, in: style.visual)
         case .gridTemplateColumns, .rowGap, .columnGap, .gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd, .alignItems, .justifyItems, .alignSelf, .justifySelf,
@@ -167,6 +168,8 @@ enum StyleText {
         case .color: return color(style.color)
         case .visibility: return style.ink.visibility.rawValue
         case .fontFamily: return style.font.family
+        case .listStyleType: return style.list.marker.rawValue
+        case .listStylePosition: return style.list.position.rawValue
         case .fontSize: return px(style.font.size)
         case .fontStyle: return String(describing: style.font.style)
         case .fontWeight:
@@ -296,7 +299,7 @@ enum StyleText {
 
     private static func text(_ display: LayoutStyle.Display) -> String {
         if case .other(let value) = display { return value }
-        return String(describing: display)
+        return display == .listItem ? "list-item" : String(describing: display)
     }
 
     private static func text(_ position: LayoutStyle.Position) -> String {

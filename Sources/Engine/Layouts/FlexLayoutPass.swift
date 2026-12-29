@@ -206,8 +206,7 @@ extension LayoutTree {
             let content: CGFloat = max(0, outer - element.style.computed.box.paddingAndBorder.scaled(by: zoom).horizontal)
             widths = IntrinsicWidths(minContent: content, maxContent: content)
         } else {
-            let indent: CGFloat = domView(item).element?.tag == "li" ? liIndent : 0
-            widths = intrinsicWidths(of: domView(item), zoom: zoom, available: available).widened(by: indent)
+            widths = intrinsicWidths(of: domView(item), zoom: zoom, available: available)
         }
         self[block: item].sizing.widths = MeasuredWidths(kind: .content, zoom: zoom, available: available, widths: widths)
         return widths

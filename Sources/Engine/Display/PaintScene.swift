@@ -60,7 +60,6 @@ enum PaintContent {
 
 struct PaintBlock {
     var shouldPaint: Bool
-    var isListItem: Bool
     var scrollOffset: CGFloat
     var extras: PaintBlockExtras
 }

@@ -14,7 +14,7 @@ enum StyleProperty: CaseIterable, Hashable {
     case top, right, bottom, left, zoom
     case borderWidth, borderStyle, borderColor, borderRadius
     case outlineWidth, outlineStyle, outlineColor
-    case color, visibility, fontFamily, fontSize, fontStyle, fontWeight, whiteSpace, direction
+    case color, visibility, fontFamily, fontSize, fontStyle, fontWeight, whiteSpace, direction, listStyleType, listStylePosition
     case backgroundColor, backgroundImage, backgroundSize, imageRendering, objectFit
     case opacity, mixBlendMode, transform, filter
 
@@ -89,6 +89,8 @@ enum StyleProperty: CaseIterable, Hashable {
         case "font-weight": self = .fontWeight
         case "white-space": self = .whiteSpace
         case "direction": self = .direction
+        case "list-style-type": self = .listStyleType
+        case "list-style-position": self = .listStylePosition
         case "background-color": self = .backgroundColor
         case "background-image": self = .backgroundImage
         case "background-size": self = .backgroundSize
@@ -165,6 +167,8 @@ enum StyleProperty: CaseIterable, Hashable {
         case .fontWeight: return "font-weight"
         case .whiteSpace: return "white-space"
         case .direction: return "direction"
+        case .listStyleType: return "list-style-type"
+        case .listStylePosition: return "list-style-position"
         case .backgroundColor: return "background-color"
         case .backgroundImage: return "background-image"
         case .backgroundSize: return "background-size"
@@ -186,7 +190,7 @@ extension StyleProperty {
         .borderColor, .borderRadius,
         .outlineColor, .outlineStyle, .outlineWidth,
         .filter, .mixBlendMode, .opacity, .transform, .zIndex,
-        .imageRendering, .objectFit,
+        .imageRendering, .objectFit, .listStyleType, .listStylePosition,
     ]
 
     static let paintStyle: Set<StyleProperty> = [
@@ -195,13 +199,13 @@ extension StyleProperty {
         .color, .visibility, .filter, .imageRendering, .mixBlendMode,
         .objectFit, .opacity,
         .outlineColor, .outlineStyle, .outlineWidth,
-        .transform, .zIndex,
+        .transform, .zIndex, .listStyleType, .listStylePosition,
     ]
 
     static let all: Set<StyleProperty> = Set(allCases)
 
     static let inherited: [StyleProperty] = [
-        .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction,
+        .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction, .listStyleType, .listStylePosition,
     ]
 
     var affectsLayout: Bool {

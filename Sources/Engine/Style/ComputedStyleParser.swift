@@ -55,6 +55,12 @@ enum ComputedStyleParser {
         if let raw = take("direction") {
             style.text.direction = TextDirection(cssValue: raw)
         }
+        if let marker: ListStyle.Marker = take("list-style-type").flatMap({ ListStyle.Marker(rawValue: $0) }) {
+            style.text.list.marker = marker
+        }
+        if let position: ListStyle.Position = take("list-style-position").flatMap({ ListStyle.Position(rawValue: $0) }) {
+            style.text.list.position = position
+        }
         var lengthDocument: DocumentMetrics = document
         if parent == nil {
             lengthDocument.rootFontSize = style.text.font.size
@@ -202,6 +208,12 @@ enum ComputedStyleParser {
         }
         if let raw = css["direction"] {
             text.direction = TextDirection(cssValue: raw)
+        }
+        if let marker: ListStyle.Marker = css["list-style-type"].flatMap({ ListStyle.Marker(rawValue: $0) }) {
+            text.list.marker = marker
+        }
+        if let position: ListStyle.Position = css["list-style-position"].flatMap({ ListStyle.Position(rawValue: $0) }) {
+            text.list.position = position
         }
         return text
     }

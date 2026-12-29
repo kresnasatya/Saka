@@ -749,12 +749,6 @@ extension LayoutTree {
         let usedWidth: CGFloat = usedBlockWidth(id, style: style, zoom: zoomValue)
         var frameWidth: CGFloat = usedWidth
 
-        let element = domView(id).element
-        if element?.tag == "li" {
-            frameX += liIndent
-            frameWidth -= liIndent
-        }
-
         if floating.side == .none, !hasExtraNodes(id) {
             let free: CGFloat = width(parent) - blockOutsideWidth(id, style: style, zoom: zoomValue) - usedWidth
             frameX += style.box.autoMargins.horizontal.startShare(of: max(0, free))
@@ -810,7 +804,7 @@ extension LayoutTree {
         let readsFloats: Bool = floating.side != .none ? anchor == nil : floating.clear != .none || besideFloats
         notePositioned(id, readsFloats)
 
-        if element?.attributes["id"] == "toc" {
+        if domView(id).element?.attributes["id"] == "toc" {
             frameY += VSTEP
         }
 

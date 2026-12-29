@@ -77,6 +77,8 @@ extension ComputedStyle {
         case .fontWeight: return text.font.weight == other.text.font.weight
         case .whiteSpace: return text.whiteSpace == other.text.whiteSpace
         case .direction: return text.direction == other.text.direction
+        case .listStyleType: return text.list.marker == other.text.list.marker
+        case .listStylePosition: return text.list.position == other.text.list.position
         case .backgroundColor: return visual.background.color == other.visual.background.color
         case .backgroundImage: return visual.background.image == other.visual.background.image
         case .backgroundSize: return visual.background.size == other.visual.background.size

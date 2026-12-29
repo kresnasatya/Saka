@@ -15,6 +15,7 @@ struct PaintSceneBuilder {
     private var window: PaintWindow = .full
     private var highlights: [LayoutID: [Rect]] = [:]
     private var keptByTransforms: Set<NodeID>? = nil
+    private var numbering: ListNumbering = ListNumbering()
 
     mutating func build(
         root: LayoutID,
@@ -32,11 +33,14 @@ struct PaintSceneBuilder {
         scene.revisions.reserveCapacity(64)
         let parentHighlights: [LayoutID: [Rect]] = highlights
         let parentKept: Set<NodeID>? = keptByTransforms
+        let parentNumbering: ListNumbering = numbering
+        numbering = ListNumbering()
         highlights = frame.selectionHighlights(in: tree)
         keptByTransforms = frame.nodesKeptByTransforms()
         appendNodes(tree, root, into: &scene)
         highlights = parentHighlights
         keptByTransforms = parentKept
+        numbering = parentNumbering
         sink.scenes[index] = scene
         return index
     }
@@ -225,9 +229,11 @@ struct PaintSceneBuilder {
             tree.blockPaintCaret(id, into: &trailing)
             let node: DOMRef = tree.domRef(id)
             let isVisible: Bool = node.style.computed.text.isVisible
+            if isVisible, case .listItem = node.style.computed.layout.display, !tree.hasExtraNodes(id) {
+                addMarker(of: id, node, in: tree, to: &trailing)
+            }
             return .block(PaintBlock(
                 shouldPaint: isVisible && tree.blockShouldPaint(id),
-                isListItem: node.element?.tag == "li",
                 scrollOffset: tree.blockScrollOffset(id),
                 extras: PaintBlockExtras(
                     backgroundImage: tree.isAnonymousRun(id) ? nil : node.element?.backgroundImage,
@@ -253,6 +259,14 @@ struct PaintSceneBuilder {
         case .embed(let data):
             return .embed(makeEmbed(tree, id, data))
         }
+    }
+
+    private mutating func addMarker(of id: LayoutID, _ node: DOMRef, in tree: LayoutTree, to items: inout [DisplayOp]) {
+        let style: ComputedStyle = node.style.computed
+        guard ListMarkerPainter.hasMarker(style) else { return }
+        let color: BrowserColor = usesForcedColors(node) ? BrowserColor(cssName: ForcedColor.canvasText) : style.text.color
+        let number: Int = style.text.list.marker.text(for: 1) == nil ? 1 : numbering.number(of: node)
+        ListMarkerPainter(tree: tree, item: id, color: color).emit(number: number, into: &items)
     }
 
     // Selectors 4 §8.2: a page must not learn which links were visited, so the color is not in the computed style.

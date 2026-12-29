@@ -61,22 +61,6 @@ func emitBlock(_ node: PaintNode, block: PaintBlock, into items: inout [DisplayO
         items.append(.outline(rect: box, color: BrowserColor(cssName: ring.inner), width: 2))
     }
     if let outline { items.append(outline) }
-
-    if block.isListItem {
-        let bulletX: CGFloat = node.geometry.frame.left - liIndent
-        let bulletY: CGFloat = node.geometry.frame.top + (VSTEP - bulletSize) / 2
-        items.append(.rect(
-            rect: Rect(
-                left: bulletX,
-                top: bulletY,
-                right: bulletX + bulletSize,
-                bottom: bulletY + bulletSize
-            ),
-            color: BrowserColor(
-                cssName: node.surface.state.forcedColors ? ForcedColor.canvasText : "black"
-            )
-        ))
-    }
 }
 
 func emitText(_ node: PaintNode, text: PaintText, into items: inout [DisplayOp]) {

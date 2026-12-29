@@ -97,9 +97,9 @@ struct GridLayoutTests {
         #expect(page.rect("c").hasPrefix("100 0 100 "))
     }
 
-    @Test func listItemsKeepTheirIndent() {
+    @Test func listItemsFillTheirColumns() {
         let page: GridPage = GridPage("<li id=\"a\">x</li><li id=\"b\">x</li>", css: "", box: "grid-template-columns: 100px 100px;")
-        #expect(page.rect("b").hasPrefix("\(Int(100 + liIndent)) 0 \(Int(100 - liIndent)) "))
+        #expect(page.rect("b").hasPrefix("100 0 100 "))
     }
 
     // MARK: - Content
