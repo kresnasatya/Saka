@@ -52,6 +52,7 @@ let package = Package(
                 .process("Resources/globals.js"),
                 .process("Resources/native-source.js"),
                 .process("Resources/error-stacks.js"),
+                .process("Resources/dom-exception.js"),
                 .process("Resources/events.js"),
                 .process("Resources/console.js"),
                 .process("Resources/base64.js"),

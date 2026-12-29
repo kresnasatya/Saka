@@ -25,6 +25,7 @@ var __printed = (function () {
   var isError = Error.isError || function (value) { return value instanceof Error; };
   var sourceOf = Function.prototype.toString;
   var apply = Reflect.apply;
+  var exceptionOf = __domExceptions.stateOf;
 
   function stored(object, name, type) {
     for (; object !== null; object = parentOf(object)) {
@@ -40,7 +41,9 @@ var __printed = (function () {
   }
 
   function errorText(error) {
-    return [stored(error, "name", "string"), stored(error, "message", "string")].filter(Boolean).join(": ");
+    var exception = exceptionOf(error);
+    var parts = exception ? [exception.name, exception.message] : [stored(error, "name", "string"), stored(error, "message", "string")];
+    return parts.filter(Boolean).join(": ");
   }
 
   function arrayText(list, open) {

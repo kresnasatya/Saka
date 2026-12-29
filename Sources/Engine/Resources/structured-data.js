@@ -44,6 +44,7 @@ var __structured = (function () {
   }
 
   function kindOf(value) {
+    if (__domExceptions.stateOf(value)) return "DOMException";
     if (__files.has(value)) return "File";
     if (__blobs.has(value)) return "Blob";
     if (Array.isArray(value)) return "Array";
@@ -99,6 +100,10 @@ var __structured = (function () {
       var name = String(error.name);
       var message = Object.getOwnPropertyDescriptor(error, "message");
       return ["Error", errorNames.indexOf(name) === -1 ? "Error" : name, token(message && "value" in message ? String(message.value) : undefined)];
+    },
+    DOMException: function (error) {
+      var state = __domExceptions.stateOf(error);
+      return ["DOMException", state.name, state.message];
     },
     ArrayBuffer: function (buffer) { return ["ArrayBuffer", bytesText(buffer)]; },
     Blob: function (blob) {
@@ -181,6 +186,7 @@ var __structured = (function () {
     RegExp: function (record) { return new RegExp(record[1], record[2]); },
     Boxed: function (record, value) { return Object(value(record[1])); },
     Error: function (record, value) { return new (construct(errorNames, record[1]))(value(record[2])); },
+    DOMException: function (record) { return __domException(String(record[1]), String(record[2])); },
     ArrayBuffer: function (record) { return buffer(record[1]); },
     Blob: function (record) { return __blobs.make(new Uint8Array(buffer(record[1])), __blobs.normalizedType(String(record[2]))); },
     File: function (record) {
