@@ -9,7 +9,7 @@ enum RuntimeScripts {
         "performance-entries", "performance-observer", "browser-facts", "requests", "headers", "body", "request", "response", "fetch",
     ]
     static let page: [String] = [
-        "nodes", "node-interfaces", "node-lists", "page-events", "resource-timing", "navigator", "runtime", "dom-token-list", "history", "node-edits", "adoption", "mutations", "mutation-observer", "resize-observer", "intersection-observer", "shadow-root", "page-geometry", "media-queries", "screen", "css-style", "node-tree", "canvas", "character-data", "documents", "attributes", "image-element", "forms", "select", "traversal", "ranges", "range-contents", "css-sheets", "mouse-events", "inner-text", "windows", "workers", "page-scope",
+        "nodes", "node-interfaces", "node-lists", "page-events", "resource-timing", "navigator", "runtime", "dom-token-list", "history", "node-edits", "adoption", "mutations", "mutation-observer", "resize-observer", "intersection-observer", "shadow-root", "page-geometry", "media-queries", "screen", "css-style", "node-tree", "canvas", "character-data", "documents", "attributes", "image-element", "forms", "select", "traversal", "ranges", "range-contents", "css-sheets", "mouse-events", "create-event", "inner-text", "windows", "workers", "page-scope",
     ]
     static let worker: [String] = ["worker-scope", "worker-calls"]
     static let logs: [String] = ["api-call-log", "rejection-log", "missing-api-log", "api-call-log-start"]

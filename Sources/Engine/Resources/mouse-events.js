@@ -5,12 +5,23 @@ __exposeClass(class UIEvent extends Event {
   constructor(type, init) {
     super(...arguments);
     init = init || {};
-    if (init.view !== undefined && init.view !== null && init.view !== __globalThis) throw new TypeError("The view must be a window");
     var state = __eventState(this);
-    state.view = init.view || null;
+    state.view = __checkedView(init.view);
     state.detail = init.detail | 0;
   }
+
+  // UI Events §6.1.1
+  initUIEvent(type, bubbles = false, cancelable = false, view = null, detail = 0) {
+    __needArguments(arguments, 1);
+    view = __checkedView(view);
+    if (__initializeEvent(this, type, bubbles, cancelable)) Object.assign(__eventState(this), { view: view, detail: detail | 0 });
+  }
 });
+
+function __checkedView(view) {
+  if (view !== undefined && view !== null && view !== __globalThis) throw new TypeError("The view must be a window");
+  return view || null;
+}
 
 // MARK: - MouseEvent
 
@@ -42,6 +53,21 @@ __exposeClass(class MouseEvent extends UIEvent {
   get offsetY() { return __wholeIn(this, __offsetInTarget(this, "Y", "top", "clientTop")); }
   get layerX() { return __wholeIn(this, __offsetInLayer(this, "X", "left")); }
   get layerY() { return __wholeIn(this, __offsetInLayer(this, "Y", "top")); }
+
+  // Pointer Events 4 §16.1
+  initMouseEvent(type, bubbles = false, cancelable = false, ...rest) {
+    __needArguments(arguments, 1);
+    var [view, detail, screenX, screenY, clientX, clientY, ctrlKey, altKey, shiftKey, metaKey, button, relatedTarget] = rest;
+    view = __checkedView(view);
+    if (!__initializeEvent(this, type, bubbles, cancelable)) return;
+    Object.assign(__eventState(this), {
+      view: view, detail: detail | 0, related: relatedTarget || null,
+      mouse: {
+        clientX: clientX | 0, clientY: clientY | 0, screenX: screenX | 0, screenY: screenY | 0, movementX: 0, movementY: 0, button: button << 16 >> 16, buttons: 0,
+        ctrlKey: !!ctrlKey, shiftKey: !!shiftKey, altKey: !!altKey, metaKey: !!metaKey,
+      },
+    });
+  }
 
   // UI Events §3.5.3
   getModifierState(key) {

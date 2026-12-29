@@ -23,8 +23,13 @@ __exposeClass(class Event {
     __eventStates.set(this, {
       type: String(type), bubbles: !!init.bubbles, cancelable: !!init.cancelable, composed: !!init.composed,
       target: null, currentTarget: null, eventPhase: 0, path: [], timeStamp: _performanceNow(),
-      isTrusted: false, isDispatching: false, isPassive: false, isStopped: false, isStoppedNow: false, isCanceled: false,
+      isTrusted: false, isDispatching: false, isPassive: false, isStopped: false, isStoppedNow: false, isCanceled: false, isInitialized: true,
     });
+  }
+
+  initEvent(type, bubbles = false, cancelable = false) {
+    __needArguments(arguments, 1);
+    __initializeEvent(this, type, bubbles, cancelable);
   }
 
   get defaultPrevented() {
@@ -68,11 +73,30 @@ Object.defineProperty(Event.prototype, "srcElement", { configurable: true, enume
   Object.defineProperty(Event.prototype, name, { value: value, enumerable: true });
 });
 
+// DOM §2.2 "initialize": an event on its way stays as it is, and the answer is false.
+function __initializeEvent(event, type, bubbles, cancelable) {
+  var state = __eventState(event);
+  type = `${type}`;
+  if (state.isDispatching) return false;
+  state.type = type;
+  state.bubbles = !!bubbles;
+  state.cancelable = !!cancelable;
+  state.isInitialized = true;
+  state.isStopped = state.isStoppedNow = state.isCanceled = state.isTrusted = false;
+  state.target = null;
+  return true;
+}
+
 // DOM §2.4
 __exposeClass(class CustomEvent extends Event {
   constructor(type, init) {
     super(...arguments);
     this.detail = init && init.detail !== undefined ? init.detail : null;
+  }
+
+  initCustomEvent(type, bubbles = false, cancelable = false, detail = null) {
+    __needArguments(arguments, 1);
+    if (__initializeEvent(this, type, bubbles, cancelable)) this.detail = detail;
   }
 });
 
@@ -195,6 +219,7 @@ EventTarget.prototype.removeEventListener = function removeEventListener(type, c
 EventTarget.prototype.dispatchEvent = function dispatchEvent(event) {
   var state = __eventState(event);
   if (state.isDispatching) throw __domException("InvalidStateError", "The event is already being dispatched.");
+  if (!state.isInitialized) throw __domException("InvalidStateError", "The event has no type yet.");
   state.isTrusted = false;
   return __dispatch(this, event);
 };
