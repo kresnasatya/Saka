@@ -14,8 +14,28 @@ __exposeClass(class SubmitEvent extends Event {
   }
 });
 
+// HTML §4.10.22.3: whether the form may be sent. One that is already on its way does not start again.
+var __mayBeSent = (function () {
+  var firing = new WeakSet();
+  return function (form, submitter) {
+    if (firing.has(form)) return false;
+    firing.add(form);
+    try {
+      if (!skipsValidation(form, submitter) && !__validation.checkForm(form, true)) return false;
+      return __fire(form, new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: submitter }));
+    } finally {
+      firing.delete(form);
+    }
+  };
+
+  // HTML §4.10.19.6 "no-validate state"
+  function skipsValidation(form, submitter) {
+    return form.hasAttribute("novalidate") || submitter !== null && __isSubmitButton(submitter) && submitter.hasAttribute("formnovalidate");
+  }
+})();
+
 function __dispatchSubmit(form, submitter) {
-  return __fire(__nodes.get(form), new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: __nodeOrNull(submitter) }));
+  return __mayBeSent(__nodes.get(form), __nodeOrNull(submitter));
 }
 
 // MARK: - FormDataEvent

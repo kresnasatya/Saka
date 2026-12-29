@@ -21,8 +21,9 @@ extension Frame {
         guard let focus: NodeID else { return }
         if dom.isTextArea(focus) { return type(.insert("\n")) }
         guard let form: ElementRef = form(around: dom.ref(focus)) else { return }
-        if let button: ElementRef = defaultButton(of: form), dom.isDisabledField(button.id) { return }
-        requestSubmit(form, by: nil)
+        let button: ElementRef? = defaultButton(of: form)
+        if let button: ElementRef, dom.isDisabledField(button.id) { return }
+        requestSubmit(form, by: button)
     }
 
     private func type(_ edit: TextEdit) {
