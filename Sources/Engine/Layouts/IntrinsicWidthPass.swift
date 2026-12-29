@@ -174,9 +174,10 @@ extension LayoutTree {
                     continue
                 }
                 if let widths: IntrinsicWidths = embedWidths(element, available: available, zoom: zoom) {
-                    line.addEmbed(widths, textFont: surroundingTextFont(of: element.id, zoom: zoom))
+                    line.addEmbed(widths, breaks: wraps(around: element.id))
                     continue
                 }
+                if element.tag == "wbr" { line.allowBreak() }
                 let edges: EdgeInsets = element.style.computed.box.paddingAndBorder.scaled(by: zoom)
                 line.addEdge(edges.left)
                 pending.append(.leave(edge: edges.right))
@@ -199,11 +200,16 @@ extension LayoutTree {
             let words: [Substring] = mode.keepSpaces
                 ? (segment.isEmpty ? [] : [Substring(segment)])
                 : segment.split(whereSeparator: { $0.separatesWords })
-            if mode.wraps, segment.first?.separatesWords == true { line.allowBreak() }
-            for word in words {
-                line.addWord(font.measure(String(word)), breaks: mode.wraps, textFont: font)
+            if mode.keepSpaces {
+                for word: Substring in words { line.addWord(font.measure(String(word))) }
+                continue
             }
-            if mode.wraps, segment.last?.separatesWords == true { line.allowBreak() }
+            if segment.first?.separatesWords == true { line.addSpace(font.spaceWidth, breaks: mode.wraps) }
+            for (position, word): (Int, Substring) in words.enumerated() {
+                if position > 0 { line.addSpace(font.spaceWidth, breaks: mode.wraps) }
+                line.addWord(font.measure(String(word)))
+            }
+            if segment.last?.separatesWords == true { line.addSpace(font.spaceWidth, breaks: mode.wraps) }
         }
     }
 }
@@ -231,54 +237,57 @@ private struct OpenWidthBox {
 // MARK: - IntrinsicLine
 
 private struct IntrinsicLine {
-    var widths: IntrinsicWidths = .zero
-    var followsEmbed: Bool = false
-    var trailingSpace: CGFloat = 0
+    private var widths: IntrinsicWidths = .zero
+    private var trailingSpace: CGFloat = 0
+    private var takesSpace: Bool = false
     private var cursor: (position: CGFloat, pieceStart: CGFloat) = (0, 0)
 
-    private var current: CGFloat {
-        get { return cursor.position }
-        set { cursor.position = newValue }
+    mutating func addWord(_ width: CGFloat) {
+        addPiece(width)
+        trailingSpace = 0
+        takesSpace = true
     }
 
-    // CSS Text 3 §4.1.2: the space after the last word of a line takes no room.
-    mutating func addWord(_ width: CGFloat, breaks: Bool, textFont: BrowserFont) {
-        addPiece(width, breaks: breaks, textFont: textFont)
-        trailingSpace = textFont.spaceWidth
-        current += trailingSpace
+    // CSS Text 3 §4.1.1 and §4.1.2: a space after another space, or at the start of a line, is dropped.
+    mutating func addSpace(_ width: CGFloat, breaks: Bool) {
+        guard takesSpace else {
+            if breaks { allowBreak() }
+            return
+        }
+        takesSpace = false
+        trailingSpace = width
+        cursor.position += width
+        if breaks { allowBreak() }
     }
 
     mutating func allowBreak() {
-        cursor.pieceStart = current
+        cursor.pieceStart = cursor.position
     }
 
-    mutating private func addPiece(_ width: CGFloat, breaks: Bool, textFont: BrowserFont) {
-        if followsEmbed {
-            current += textFont.spaceWidth
-            followsEmbed = false
-        }
-        if breaks { cursor.pieceStart = current }
-        current += width
-        widths.minContent = max(widths.minContent, current - cursor.pieceStart)
+    mutating private func addPiece(_ width: CGFloat) {
+        cursor.position += width
+        widths.minContent = max(widths.minContent, cursor.position - cursor.pieceStart)
     }
 
-    mutating func addEmbed(_ embed: IntrinsicWidths, textFont: BrowserFont) {
-        let smallest: CGFloat = widths.minContent
-        addPiece(embed.maxContent, breaks: true, textFont: textFont)
-        widths.minContent = max(smallest, embed.minContent)
-        followsEmbed = true
+    mutating func addEmbed(_ embed: IntrinsicWidths, breaks: Bool) {
+        if breaks { allowBreak() }
+        widths.minContent = max(widths.minContent, cursor.position - cursor.pieceStart + embed.minContent)
+        cursor.position += embed.maxContent
+        if breaks { allowBreak() }
         trailingSpace = 0
+        takesSpace = true
     }
 
     mutating func addEdge(_ width: CGFloat) {
-        current += width
+        if width != 0 { addPiece(width) }
     }
 
+    // CSS Text 3 §4.1.2: the space after the last word of a line takes no room.
     mutating func breakLine() {
-        widths.maxContent = max(widths.maxContent, current - trailingSpace)
+        widths.maxContent = max(widths.maxContent, cursor.position - trailingSpace)
         cursor = (0, 0)
         trailingSpace = 0
-        followsEmbed = false
+        takesSpace = false
     }
 
     mutating func finish() -> IntrinsicWidths {

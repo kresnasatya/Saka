@@ -100,10 +100,12 @@ private extension LayoutTree {
     private func textRects(in line: LayoutID, of nodes: Set<NodeID>) -> [Rect] {
         guard let boxes: [InlineBox] = currentInlineBoxes(line) else {
             return childrenIDs(of: line)
-                .filter({ isText($0) && nodes.contains(domID(of: $0)) })
-                .map({ withoutTrailingSpace(selfRect($0), font: font($0)) })
+                .filter({ isText($0) || isEmbed($0) })
+                .enumerated()
+                .filter({ isText($0.element) && nodes.contains(domID(of: $0.element)) })
+                .map({ withoutTrailingSpace(selfRect($0.element), spaceAfter(childAt: $0.offset, in: line)) })
         }
-        return boxes.filter({ nodes.contains($0.dom) }).map({ (box: InlineBox) -> Rect in
+        return boxes.enumerated().filter({ nodes.contains($0.element.dom) }).map({ (index: Int, box: InlineBox) -> Rect in
             let top: CGFloat = y(line) + box.geometry.y
             let rect: Rect = Rect(
                 left: box.geometry.x,
@@ -111,12 +113,12 @@ private extension LayoutTree {
                 right: box.geometry.x + box.geometry.width,
                 bottom: top + box.text.font.linespace
             )
-            return withoutTrailingSpace(rect, font: box.text.font)
+            return withoutTrailingSpace(rect, spaceAfter(childAt: index, in: line))
         })
     }
 
-    private func withoutTrailingSpace(_ rect: Rect, font: BrowserFont) -> Rect {
-        return Rect(left: rect.left, top: rect.top, right: max(rect.left, rect.right - font.spaceWidth), bottom: rect.bottom)
+    private func withoutTrailingSpace(_ rect: Rect, _ space: CGFloat) -> Rect {
+        return Rect(left: rect.left, top: rect.top, right: max(rect.left, rect.right - space), bottom: rect.bottom)
     }
 }
 

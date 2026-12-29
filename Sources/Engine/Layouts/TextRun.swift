@@ -11,15 +11,18 @@ final class TextRun {
         var ends: [Int] = []
         starts.reserveCapacity(items.count)
         ends.reserveCapacity(items.count)
+        var hasSpace: Bool = false
         for item in items {
             if case .text(let data) = item {
-                if !text.isEmpty {
+                if !text.isEmpty, hasSpace {
                     text += " "
                 }
+                if case .none = data.spacing.space { hasSpace = false } else { hasSpace = true }
                 starts.append(text.utf16.count)
                 text += data.display ?? data.word
             } else {
                 starts.append(text.utf16.count)
+                hasSpace = true
             }
             ends.append(text.utf16.count)
         }

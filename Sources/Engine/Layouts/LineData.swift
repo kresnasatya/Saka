@@ -33,11 +33,13 @@ struct LineInlineBoxes {
 struct LineContent {
     var hasEmbed: Bool
     var inlineWidths: [CGFloat]
+    var spaces: [CGFloat]
     var boxes: [InlineBox]
 
     init() {
         self.hasEmbed = false
         self.inlineWidths = []
+        self.spaces = []
         self.boxes = []
     }
 }

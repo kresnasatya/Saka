@@ -1,33 +1,38 @@
 import Foundation
 
+// MARK: - InlineTextItem
+
 struct InlineTextItem {
     let run: InlineTextRun
-    let word: String
-    let display: String?
-    let fontOverride: BrowserFont?
-    var measuredWidth: CGFloat? = nil
-    let hasSoftHypen: Bool
+    let payload: TextPayload
+    var spacing: InlineSpacing
+    private var measure: Measure
 
-    init(
-        run: InlineTextRun,
-        word: String,
-        display: String?,
-        fontOverride: BrowserFont? = nil
-    ) {
+    private struct Measure {
+        var width: CGFloat?
+        let hasSoftHypen: Bool
+    }
+
+    init(run: InlineTextRun, payload: TextPayload, spacing: InlineSpacing) {
         self.run = run
-        self.word = word
-        self.display = display
-        self.fontOverride = fontOverride
-        self.hasSoftHypen = inlineTextItemHasSoftHypen(word)
+        self.payload = payload
+        self.spacing = spacing
+        self.measure = Measure(width: nil, hasSoftHypen: inlineTextItemHasSoftHypen(payload.word))
+    }
+
+    var word: String { payload.word }
+    var display: String? { payload.display }
+    var fontOverride: BrowserFont? { payload.fontOverride }
+    var font: BrowserFont { payload.fontOverride ?? run.font }
+    var hasSoftHypen: Bool { measure.hasSoftHypen }
+
+    var measuredWidth: CGFloat? {
+        get { return measure.width }
+        set { measure.width = newValue }
     }
 
     func withFont(_ font: BrowserFont, measuredWidthScale: CGFloat? = nil) -> InlineTextItem {
-        var item: InlineTextItem = InlineTextItem(
-            run: run.withFont(font),
-            word: word,
-            display: display,
-            fontOverride: fontOverride
-        )
+        var item: InlineTextItem = InlineTextItem(run: run.withFont(font), payload: payload, spacing: spacing)
         if let measuredWidthScale: CGFloat, let measuredWidth: CGFloat {
             item.measuredWidth = measuredWidth * measuredWidthScale
         }

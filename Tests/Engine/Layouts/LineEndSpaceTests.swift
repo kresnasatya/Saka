@@ -20,8 +20,7 @@ struct LineEndSpaceTests {
     func aWordFitsWithoutRoomForItsSpace(html: String) throws {
         let page: BoxPage = BoxPage("<p id=x>\(html)</p>", "b { font-weight: normal; } #x { width: 500px; }")
         let font: BrowserFont = try font(page)
-        let lead: CGFloat = html.hasPrefix("<img") ? font.spaceWidth : 0
-        let width: CGFloat = lead + font.measure("one") + font.spaceWidth + font.measure("two")
+        let width: CGFloat = font.measure("one") + font.spaceWidth + font.measure("two")
         try page.set("x", "width", "\(width)px")
         page.expectSettled()
         #expect(try lineCount(page) == 1)

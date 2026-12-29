@@ -410,20 +410,21 @@ struct PaintSceneBuilder {
             coverBackgrounds(rect, from: node.flatParent, line: (id, tree), into: &areas)
         }
         if let boxes {
-            for box in boxes {
+            for (index, box) in boxes.enumerated() {
                 let rect: Rect = Rect(
                     left: box.geometry.x,
                     top: tree.y(id) + box.geometry.y,
-                    right: max(box.geometry.x, box.geometry.x + box.geometry.width - box.text.font.spaceWidth),
+                    right: max(box.geometry.x, box.geometry.x + box.geometry.width - tree.spaceAfter(childAt: index, in: id)),
                     bottom: tree.y(id) + box.geometry.y + box.text.font.linespace
                 )
                 coverBackgrounds(rect, from: DOMRef(id: box.dom, dom: tree.dom).flatParent, line: (id, tree), into: &areas)
             }
         } else {
-            for child in tree.childrenIDs(of: id) where tree.isText(child) || tree.isEmbed(child) {
+            let pieces: [LayoutID] = tree.childrenIDs(of: id).filter({ tree.isText($0) || tree.isEmbed($0) })
+            for (index, child) in pieces.enumerated() {
                 var rect: Rect = tree.selfRect(child)
                 if tree.isText(child) {
-                    rect.right = max(rect.left, rect.right - tree.font(child).spaceWidth)
+                    rect.right = max(rect.left, rect.right - tree.spaceAfter(childAt: index, in: id))
                 }
                 coverBackgrounds(rect, from: tree.domRef(child).flatParent, line: (id, tree), into: &areas)
             }

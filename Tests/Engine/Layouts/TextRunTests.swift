@@ -43,6 +43,6 @@ import Testing
         let dom: DOMTree = HTMLParser(body: "<p>x</p>").parse()
         let node: LayoutDOMView = LayoutDOMView(inputs: LayoutInputsBuilder.build(dom: dom), id: dom.root)
         let run: InlineTextRun = InlineTextRun(node: node, font: inlineDefaultFont, whiteSpace: .normal, isAbbr: false)
-        return .text(InlineTextItem(run: run, word: word, display: nil))
+        return .text(InlineTextItem(run: run, payload: TextPayload(word: word, display: nil, fontOverride: nil), spacing: InlineSpacing(space: .own, breaksBefore: true)))
     }
 }

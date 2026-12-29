@@ -189,6 +189,7 @@ extension LayoutTree {
         var measuredNewWord: Bool = false
         var widestKept: CGFloat = 0
         var narrowestBreak: CGFloat = .infinity
+        let zoom: CGFloat = zoom(id)
 
         for index in updated.indices {
             switch updated[index] {
@@ -200,23 +201,22 @@ extension LayoutTree {
                 return nil
             case .text(var text):
                 if text.hasSoftHypen { return nil }
-                let font: BrowserFont = text.fontOverride ?? text.run.font
                 let wordWidth: CGFloat
                 if let cached: CGFloat = text.measuredWidth {
                     wordWidth = cached
                 } else {
-                    wordWidth = font.measure(text.display ?? text.word)
+                    wordWidth = text.font.measure(text.display ?? text.word)
                     text.measuredWidth = wordWidth
                     updated[index] = .text(text)
                     measuredNewWord = true
                 }
-                let width: CGFloat = wordWidth + font.spaceWidth
-                if text.run.whiteSpace.wraps {
+                let width: CGFloat = wordWidth + spaceWidth(after: text, zoom: zoom)
+                if text.spacing.breaksBefore {
                     // CSS Text 3 §4.1.2: the space after the last word of a line takes no room.
-                    let end: CGFloat = cursorX + wordWidth
+                    let end: CGFloat = cursorX + unbreakableWidth(from: index, measured: wordWidth, in: updated, zoom: zoom)
                     if end > availableWidth {
                         narrowestBreak = min(narrowestBreak, end)
-                        plan.append(current)
+                        if !current.isEmpty { plan.append(current) }
                         current = []
                         cursorX = 0
                     } else {
@@ -1303,7 +1303,7 @@ extension LayoutTree {
             placement.endLine(in: &self)
         case .text(let text):
             placeText(id, text, index: index, into: &placement)
-        case .embed(let element):
+        case .embed(let element, _):
             placeEmbed(id, element, index: index, into: &placement)
         case .boxEdge(let edge):
             placeBoxEdge(id, edge, into: &placement)
@@ -1423,6 +1423,8 @@ extension LayoutTree {
         let children: [LayoutID] = childrenIDs(of: line)
         guard self[line: line].content.inlineWidths.count == children.count else { return }
         var widths: [CGFloat] = self[line: line].content.inlineWidths
+        var spaces: [CGFloat] = self[line: line].content.spaces
+        let zoom: CGFloat = zoom(parentID(of: line)!)
         for (index, child) in children.enumerated() where isText(child) {
             let textFragment: TextFragment? = self[text: child].fragment
             guard let fragment: TextFragment = textFragment,
@@ -1432,10 +1434,10 @@ extension LayoutTree {
             var width: CGFloat = 0
             for itemIndex in fragment.start..<(fragment.start + fragment.count) {
                 guard case .text(let item) = items[itemIndex] else { continue }
-                let font: BrowserFont = item.fontOverride ?? item.run.font
                 let measured: CGFloat = item.measuredWidth
-                    ?? font.measure(item.display ?? item.word)
-                width += measured + font.spaceWidth
+                    ?? item.font.measure(item.display ?? item.word)
+                spaces[index] = spaceWidth(after: item, zoom: zoom)
+                width += measured + spaces[index]
             }
             widths[index] = width
             self[text: child].metrics.width = width
@@ -1444,6 +1446,7 @@ extension LayoutTree {
             markField(.width, at: child)
         }
         self[line: line].content.inlineWidths = widths
+        self[line: line].content.spaces = spaces
     }
 
     mutating private func placeInlineItems(
@@ -1488,6 +1491,7 @@ extension LayoutTree {
         )
         var lines: [LayoutID] = []
         var previous: LayoutID? = nil
+        let zoom: CGFloat = zoom(id)
         for (index, range) in plan.enumerated() {
             if let line: LayoutID = reusable[index] {
                 if refreshMetrics {
@@ -1513,10 +1517,9 @@ extension LayoutTree {
             placement.start(at: line, previous: previous, in: &self)
             for itemIndex in range {
                 guard case .text(let text) = items[itemIndex] else { continue }
-                let font: BrowserFont = text.fontOverride ?? text.run.font
-                let measured: CGFloat = text.measuredWidth ?? font.measure(text.display ?? text.word)
-                let w: CGFloat = measured + font.spaceWidth
-                placement.appendText(text, width: w, index: itemIndex, in: &self)
+                let measured: CGFloat = text.measuredWidth ?? text.font.measure(text.display ?? text.word)
+                let advance: InlineAdvance = InlineAdvance(width: measured, space: spaceWidth(after: text, zoom: zoom))
+                placement.appendText(text, advance, index: itemIndex, in: &self)
             }
             placement.finish(in: &self)
             lines.append(line)
@@ -1744,9 +1747,10 @@ extension LayoutTree {
                     continue
                 }
                 guard let el = node.element, el.tag != "br", !isEmbed(el) else {
-                    items.append(contentsOf: makeItems(id, for: node))
+                    addItems(id, for: node, into: &items)
                     continue
                 }
+                if el.tag == "wbr" { noteBreak(in: &items) }
                 if isBoxed, hasInlineBoxEdges(el.id) {
                     items.append(.boxEdge(InlineBoxEdge(dom: el.id, side: .start, isCut: false)))
                     pending.append(.leave(el.id))
@@ -1771,33 +1775,37 @@ extension LayoutTree {
         _ edge: InlineBoxEdge,
         into placement: inout InlinePlacement
     ) {
-        let style: ComputedStyle = inputs.style(edge.dom)
-        let edges: EdgeInsets = edge.isCut ? .zero : style.box.paddingAndBorder.scaled(by: zoom(id))
-        let rightToLeft: Bool = style.text.direction == .rtl
+        let width: CGFloat = boxEdgeWidth(edge, zoom: zoom(id))
         switch edge.side {
-        case .start:
-            placement.openBox(edge, width: rightToLeft ? edges.right : edges.left, in: &self)
-        case .end:
-            placement.closeBox(edge, width: rightToLeft ? edges.left : edges.right, in: &self)
+        case .start: placement.openBox(edge, width: width, in: &self)
+        case .end: placement.closeBox(edge, width: width, in: &self)
         }
+    }
+
+    func boxEdgeWidth(_ edge: InlineBoxEdge, zoom: CGFloat) -> CGFloat {
+        let style: ComputedStyle = inputs.style(edge.dom)
+        let edges: EdgeInsets = edge.isCut ? .zero : style.box.paddingAndBorder.scaled(by: zoom)
+        let isLeft: Bool = (edge.side == .start) != (style.text.direction == .rtl)
+        return isLeft ? edges.left : edges.right
     }
 
     private func isEmbed(_ el: LayoutElementView) -> Bool {
         return LayoutInputs.replacedTags.contains(el.tag)
     }
 
-    private func makeItems(_ id: LayoutID, for leaf: LayoutDOMView) -> [InlineItem] {
-        var items: [InlineItem] = []
+    private func addItems(_ id: LayoutID, for leaf: LayoutDOMView, into items: inout [InlineItem]) {
         if let text = leaf.text {
             addTextNode(id, text, into: &items)
         } else if let el = leaf.element {
             if el.tag == "br" {
                 items.append(.lineBreak)
             } else {
-                items.append(.embed(el))
+                items.append(.embed(el, InlineSpacing(
+                    space: .none,
+                    breaksBefore: canBreak(after: items, beforeEmbed: true, wraps: wraps(around: el.id))
+                )))
             }
         }
-        return items
     }
 
     private func addTextNode(
@@ -1835,9 +1843,12 @@ extension LayoutTree {
         if run.whiteSpace.keepSpaces {
             if !text.isEmpty { addWord(id, text, run: run, into: &items) }
         } else {
+            if text.first?.separatesWords == true { noteSpace(before: run, in: &items) }
             for word in text.split(whereSeparator: { $0.separatesWords }) {
+                noteSpace(betweenWordsOf: run, in: &items)
                 addWord(id, String(word), run: run, into: &items)
             }
+            if text.last?.separatesWords == true { noteSpace(betweenWordsOf: run, in: &items) }
         }
     }
 
@@ -1853,7 +1864,11 @@ extension LayoutTree {
             addAbbrWord(id, run: run, word: word, into: &items)
             return
         }
-        items.append(.text(InlineTextItem(run: run, word: word, display: nil)))
+        items.append(.text(InlineTextItem(
+            run: run,
+            payload: TextPayload(word: word, display: nil, fontOverride: nil),
+            spacing: InlineSpacing(space: .none, breaksBefore: canBreak(after: items, beforeEmbed: false, wraps: run.whiteSpace.wraps))
+        )))
     }
 
     mutating private func placeEmbed(
@@ -1862,9 +1877,6 @@ extension LayoutTree {
         index: Int,
         into placement: inout InlinePlacement
     ) {
-        if placement.currentLine != nil {
-            self[line: placement.currentLine!].content.hasEmbed = true
-        }
         placement.flushText(in: &self)
         switch element.tag {
         case "input": addInput(id, element, index: index, into: &placement)
@@ -1882,17 +1894,21 @@ extension LayoutTree {
         index: Int?,
         into placement: inout InlinePlacement
     ) {
-        let font: BrowserFont = item.fontOverride ?? item.run.font
+        let font: BrowserFont = item.font
         let measured: CGFloat = item.measuredWidth ?? font.measure(item.display ?? item.word)
-        let w: CGFloat = measured + font.spaceWidth
-        let wraps: Bool = item.run.whiteSpace.wraps
+        let zoom: CGFloat = zoom(id)
+        let advance: InlineAdvance = InlineAdvance(width: measured, space: spaceWidth(after: item, zoom: zoom))
+        let wraps: Bool = item.spacing.breaksBefore
+        let needed: CGFloat = wraps && index != nil
+            ? unbreakableWidth(from: index!, measured: measured, in: self[block: id].content.inlineItems, zoom: zoom)
+            : measured
         let extent: InlineExtent = InlineExtent(ascent: font.ascent, descent: font.descent)
         if wraps {
-            placement.dropBelowFloats(toFit: measured, extent: extent, blockWidth: width(id))
+            placement.dropBelowFloats(toFit: needed, extent: extent, blockWidth: width(id))
         }
         let brokeEarly: Bool = {
-            if !placement.fits(measured, extent: extent, blockWidth: width(id)) && wraps {
-                if item.word.contains("\u{00AD}") {
+            if !placement.fits(needed, extent: extent, blockWidth: width(id)) && (wraps || item.hasSoftHypen) {
+                if item.hasSoftHypen, item.run.whiteSpace.wraps {
                     let parts: [String] = item.word.components(separatedBy: "\u{00AD}")
                     var chunk: String = ""
                     var breakIdx: Int = -1
@@ -1906,19 +1922,19 @@ extension LayoutTree {
                     if breakIdx >= 0 {
                         placement.flushText(in: &self)
                         placement.grow(extent)
-                        appendToLine(id, clone(item, word: chunk + "-"), index: nil, into: &placement)
+                        appendToLine(id, clone(item, word: chunk + "-", spacing: .none), index: nil, into: &placement)
                         placement.endLine(in: &self)
                         placeText(
                             id,
-                            clone(item, word: parts[(breakIdx + 1)...].joined(separator: "\u{00AD}")),
+                            clone(item, word: parts[(breakIdx + 1)...].joined(separator: "\u{00AD}"), spacing: InlineSpacing(space: item.spacing.space, breaksBefore: true)),
                             index: nil,
                             into: &placement
                         )
                         return true
                     }
                 }
-                placement.endLine(in: &self)
-                placement.dropBelowFloats(toFit: measured, extent: extent, blockWidth: width(id))
+                if wraps, !placement.lineIsEmpty { placement.endLine(in: &self) }
+                placement.dropBelowFloats(toFit: needed, extent: extent, blockWidth: width(id))
             }
             return false
         }()
@@ -1929,8 +1945,8 @@ extension LayoutTree {
             measuredItem.measuredWidth = measured
         }
         placement.grow(extent)
-        placement.appendText(measuredItem, width: w, index: index ?? 0, in: &self)
-        placement.cursorX += w
+        placement.appendText(measuredItem, advance, index: index ?? 0, in: &self)
+        placement.cursorX += advance.total
     }
 
     mutating private func appendToLine(
@@ -1939,7 +1955,7 @@ extension LayoutTree {
         index: Int?,
         into placement: inout InlinePlacement
     ) {
-        let font: BrowserFont = item.fontOverride ?? item.run.font
+        let font: BrowserFont = item.font
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
         let text: LayoutID
@@ -1985,15 +2001,15 @@ extension LayoutTree {
                 placement.setObject(text, at: index)
             }
         }
-        placement.append(text, width: item.measuredWidth ?? font.measure(item.display ?? item.word) + font.spaceWidth)
+        let measured: CGFloat = item.measuredWidth ?? font.measure(item.display ?? item.word)
+        placement.append(text, InlineAdvance(width: measured, space: spaceWidth(after: item, zoom: zoom(id))))
     }
 
-    private func clone(_ item: InlineTextItem, word: String) -> InlineTextItem {
-        InlineTextItem(
+    private func clone(_ item: InlineTextItem, word: String, spacing: InlineSpacing) -> InlineTextItem {
+        return InlineTextItem(
             run: item.run,
-            word: word,
-            display: nil,
-            fontOverride: item.fontOverride
+            payload: TextPayload(word: word, display: nil, fontOverride: item.fontOverride),
+            spacing: spacing
         )
     }
 
@@ -2005,10 +2021,9 @@ extension LayoutTree {
     ) {
         if node.attributes["type"] == "hidden" { return }
 
-        let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
         let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
-        placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
+        makeRoom(for: w, at: index, of: id, in: &placement)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
         let input: LayoutID
@@ -2021,9 +2036,9 @@ extension LayoutTree {
             input = makeEmbed(dom: node.ref.id, data: .input, parent: lineID, previous: previous)
             placement.setObject(input, at: index)
         }
-        placement.append(input, width: w)
-
-        placement.cursorX += w + spaceAfterEmbed(id, at: index)
+        let advance: InlineAdvance = InlineAdvance(width: w, space: spaceAfterEmbed(id, at: index))
+        placement.append(input, advance)
+        placement.cursorX += advance.total
     }
 
     mutating private func addButton(
@@ -2032,10 +2047,9 @@ extension LayoutTree {
         index: Int,
         into placement: inout InlinePlacement
     ) {
-        let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
         let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
-        placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
+        makeRoom(for: w, at: index, of: id, in: &placement)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
         let button: LayoutID
@@ -2053,8 +2067,9 @@ extension LayoutTree {
             )
             placement.setObject(button, at: index)
         }
-        placement.append(button, width: w)
-        placement.cursorX += w + spaceAfterEmbed(id, at: index)
+        let advance: InlineAdvance = InlineAdvance(width: w, space: spaceAfterEmbed(id, at: index))
+        placement.append(button, advance)
+        placement.cursorX += advance.total
     }
 
     mutating private func addImage(
@@ -2063,10 +2078,9 @@ extension LayoutTree {
         index: Int,
         into placement: inout InlinePlacement
     ) {
-        let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
         let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
-        placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
+        makeRoom(for: w, at: index, of: id, in: &placement)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
         let image: LayoutID
@@ -2084,8 +2098,9 @@ extension LayoutTree {
             )
             placement.setObject(image, at: index)
         }
-        placement.append(image, width: w)
-        placement.cursorX += w + spaceAfterEmbed(id, at: index)
+        let advance: InlineAdvance = InlineAdvance(width: w, space: spaceAfterEmbed(id, at: index))
+        placement.append(image, advance)
+        placement.cursorX += advance.total
     }
 
     mutating private func addIframe(
@@ -2094,10 +2109,9 @@ extension LayoutTree {
         index: Int,
         into placement: inout InlinePlacement
     ) {
-        let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
         let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
-        placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
+        makeRoom(for: w, at: index, of: id, in: &placement)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
         let iframe: LayoutID
@@ -2115,8 +2129,9 @@ extension LayoutTree {
             )
             placement.setObject(iframe, at: index)
         }
-        placement.append(iframe, width: w)
-        placement.cursorX += w + spaceAfterEmbed(id, at: index)
+        let advance: InlineAdvance = InlineAdvance(width: w, space: spaceAfterEmbed(id, at: index))
+        placement.append(iframe, advance)
+        placement.cursorX += advance.total
     }
 
     mutating private func addCanvas(
@@ -2125,10 +2140,9 @@ extension LayoutTree {
         index: Int,
         into placement: inout InlinePlacement
     ) {
-        let available: CGFloat = width(id)
         let zoom: CGFloat = zoom(id)
         let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
-        placement.makeRoom(for: w, extent: embedExtent(node, in: id), blockWidth: available, in: &self)
+        makeRoom(for: w, at: index, of: id, in: &placement)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
         let canvas: LayoutID
@@ -2146,26 +2160,25 @@ extension LayoutTree {
             )
             placement.setObject(canvas, at: index)
         }
-        placement.append(canvas, width: w)
-        placement.cursorX += w + spaceAfterEmbed(id, at: index)
+        let advance: InlineAdvance = InlineAdvance(width: w, space: spaceAfterEmbed(id, at: index))
+        placement.append(canvas, advance)
+        placement.cursorX += advance.total
+    }
+
+    mutating private func makeRoom(for width: CGFloat, at index: Int, of id: LayoutID, in placement: inout InlinePlacement) {
+        let items: [InlineItem] = self[block: id].content.inlineItems
+        guard case .embed(let element, let spacing) = items[index] else { return }
+        guard spacing.breaksBefore else {
+            placement.grow(embedExtent(element, in: id))
+            return
+        }
+        let needed: CGFloat = unbreakableWidth(from: index, measured: width, in: items, zoom: zoom(id))
+        placement.makeRoom(for: needed, extent: embedExtent(element, in: id), blockWidth: self.width(id), in: &self)
     }
 
     private func spaceAfterEmbed(_ id: LayoutID, at index: Int) -> CGFloat {
-        let items: [InlineItem] = self[block: id].content.inlineItems
-        for item in items[(index + 1)...] {
-            switch item {
-            case .text(let text):
-                return (text.fontOverride ?? text.run.font).spaceWidth
-            case .embed(let element):
-                if element.tag == "input", element.attributes["type"] == "hidden" { continue }
-                return surroundingTextFont(of: element.id, zoom: zoom(id)).spaceWidth
-            case .boxEdge, .float, .absolute:
-                continue
-            case .lineBreak:
-                return 0
-            }
-        }
-        return 0
+        guard case .embed(let element, let spacing) = self[block: id].content.inlineItems[index] else { return 0 }
+        return spaceWidth(spacing.space, font: surroundingTextFont(of: element.id, zoom: zoom(id)), zoom: zoom(id))
     }
 
     private func isInsideAbbr(_ node: LayoutDOMView) -> Bool {
@@ -2208,7 +2221,11 @@ extension LayoutTree {
                 isLower
                 ? getFont(size: smallSize, weight: "bold", style: styleStr, family: family)
                 : getFont(size: sizeInt, weight: weight, style: styleStr, family: family)
-            items.append(.text(InlineTextItem(run: run, word: text, display: displayText, fontOverride: font)))
+            items.append(.text(InlineTextItem(
+                run: run,
+                payload: TextPayload(word: text, display: displayText, fontOverride: font),
+                spacing: InlineSpacing(space: .none, breaksBefore: canBreak(after: items, beforeEmbed: false, wraps: run.whiteSpace.wraps))
+            )))
         }
     }
 
@@ -2475,14 +2492,23 @@ private struct PendingText {
     let style: PendingTextStyle
     let start: Int
     var count: Int
+    var advance: InlineAdvance
+}
+
+// MARK: - InlineAdvance
+
+struct InlineAdvance {
     var width: CGFloat
+    var space: CGFloat
+
+    var total: CGFloat { width + space }
 }
 
 private struct InlineLineContent {
     var children: [LayoutID] = []
     var pending: PendingText? = nil
     var reuseText: [LayoutID] = []
-    var widths: [CGFloat] = []
+    var advances: [InlineAdvance] = []
     var boxes: [InlineBox] = []
 }
 
@@ -2697,8 +2723,8 @@ struct InlinePlacement {
         state.content = InlineLineContent()
     }
 
-    mutating func appendText(_ item: InlineTextItem, width: CGFloat, index: Int, in tree: inout LayoutTree) {
-        let font: BrowserFont = item.fontOverride ?? item.run.font
+    mutating func appendText(_ item: InlineTextItem, _ advance: InlineAdvance, index: Int, in tree: inout LayoutTree) {
+        let font: BrowserFont = item.font
         let style: PendingTextStyle = PendingTextStyle(node: item.run.node.id, font: font)
         if var pending: PendingText = state.content.pending,
             pending.style.node == style.node,
@@ -2707,7 +2733,7 @@ struct InlinePlacement {
             !item.hasSoftHypen
         {
             pending.count += 1
-            pending.width += width
+            pending.advance = InlineAdvance(width: pending.advance.total + advance.width, space: advance.space)
             state.content.pending = pending
             return
         }
@@ -2716,7 +2742,7 @@ struct InlinePlacement {
             style: style,
             start: index,
             count: 1,
-            width: width
+            advance: advance
         )
     }
 
@@ -2735,7 +2761,7 @@ struct InlinePlacement {
                 InlineBox(
                     dom: pending.style.node,
                     fragment: fragment,
-                    geometry: InlineBoxGeometry(x: 0, y: 0, width: pending.width),
+                    geometry: InlineBoxGeometry(x: 0, y: 0, width: pending.advance.total),
                     text: InlineBoxText(
                         payload: TextPayload(word: "", display: nil, fontOverride: nil),
                         font: pending.style.font,
@@ -2745,7 +2771,7 @@ struct InlinePlacement {
                 )
             )
             context.boxes.noteChild()
-            state.content.widths.append(pending.width)
+            state.content.advances.append(pending.advance)
             state.content.pending = nil
             return
         }
@@ -2755,7 +2781,7 @@ struct InlinePlacement {
                 TextData(
                     payload: TextPayload(word: "", display: nil, fontOverride: nil),
                     fragment: fragment,
-                    metrics: TextMetrics(width: pending.width, whiteSpace: .normal, measured: true)
+                    metrics: TextMetrics(width: pending.advance.total, whiteSpace: .normal, measured: true)
                 ),
                 dom: pending.style.node,
                 parent: line,
@@ -2766,7 +2792,7 @@ struct InlinePlacement {
             tree[text: text].fragment = fragment
             tree[text: text].payload.word = ""
             tree[text: text].payload.display = nil
-            tree[text: text].metrics.width = pending.width
+            tree[text: text].metrics.width = pending.advance.total
             tree[text: text].metrics.measured = true
         }
         tree.setFontAndPrevious(
@@ -2777,14 +2803,14 @@ struct InlinePlacement {
         )
         context.boxes.noteChild()
         state.content.children.append(text)
-        state.content.widths.append(pending.width)
+        state.content.advances.append(pending.advance)
         state.content.pending = nil
     }
 
-    mutating func append(_ child: LayoutID, width: CGFloat) {
+    mutating func append(_ child: LayoutID, _ advance: InlineAdvance) {
         context.boxes.noteChild()
         state.content.children.append(child)
-        state.content.widths.append(width)
+        state.content.advances.append(advance)
     }
 
     mutating func openBox(_ edge: InlineBoxEdge, width: CGFloat, in tree: inout LayoutTree) {
@@ -2800,8 +2826,10 @@ struct InlinePlacement {
     }
 
     private mutating func commitLine(_ line: LayoutID, in tree: inout LayoutTree) {
-        tree[line: line].content.inlineWidths = state.content.widths
+        tree[line: line].content.inlineWidths = state.content.advances.map({ $0.total })
+        tree[line: line].content.spaces = state.content.advances.map({ $0.space })
         tree[line: line].content.boxes = state.content.boxes
+        tree[line: line].content.hasEmbed = state.content.children.contains(where: { tree.isEmbed($0) })
         let band: LineBand = state.cursor.band
         if tree[line: line].placement.floatInsets != band.insets {
             tree[line: line].placement.floatInsets = band.insets

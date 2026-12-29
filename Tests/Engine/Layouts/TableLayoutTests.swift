@@ -124,6 +124,7 @@ struct TableLayoutTests {
     @Test(arguments: [
         ("<b>aaa</b> <b>bbb</b> <b>ccc</b>", "<b>aaa</b><br><b>bbb</b><br><b>ccc</b>"), ("<b>aaa, </b><b>bbb</b>", "<b>aaa, bbb</b>"),
         ("one <b>aaa bbb</b> two", "<b>aaa bbb</b>"), ("<b>aaa bbb</b>", "<b>aaa bbb</b>"),
+        ("<b>aaa</b><b>bbb</b>", "<b>aaabbb</b>"),
     ])
     func aNarrowColumnFitsTheLongestPiece(html: String, same: String) {
         let widths: [String] = [html, same].map({ (content: String) -> String in

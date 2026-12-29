@@ -38,7 +38,7 @@ struct EmbedBoxModelTests {
         ))
         #expect(box.left == page.tree.x(line))
         #expect(box.top == page.tree.y(line))
-        #expect(page.tree.x(b) == box.right + page.tree.font(a).spaceWidth)
+        #expect(page.tree.x(b) == box.right)
         #expect(page.tree.height(line) == 54)
         #expect(page.tree.selfRect(b).bottom == box.bottom)
     }
@@ -115,7 +115,7 @@ struct EmbedBoxModelTests {
         let a: LayoutID = try embed(page, id: "a")
         let b: LayoutID = try embed(page, id: "b")
         let line: LayoutID = try #require(page.tree.parentID(of: a))
-        #expect(page.tree.x(b) == page.tree.selfRect(a).right + page.tree.font(a).spaceWidth)
+        #expect(page.tree.x(b) == page.tree.selfRect(a).right)
         #expect(page.tree.height(line) == 63)
         expectAllLayoutFieldsClean(try #require(page.frame.document))
         expectIncrementalMatchesFull(page)

@@ -190,14 +190,6 @@ extension LayoutTree {
 
         var nextX: CGFloat = x(id)
         let baseline: CGFloat = y(id) + ascent(id)
-        func spaceAfter(_ index: Int) -> CGFloat {
-            let child: LayoutID = inlineChildren[index]
-            if isText(child) { return font(child).spaceWidth }
-            guard index + 1 < inlineChildren.count else { return 0 }
-            let next: LayoutID = inlineChildren[index + 1]
-            if isText(next) { return font(next).spaceWidth }
-            return surroundingTextFont(of: domID(of: next), zoom: zoom(id)).spaceWidth
-        }
         func place(_ index: Int) {
             let child: LayoutID = inlineChildren[index]
             let edges: EdgeInsets = inlineEdges(child)
@@ -206,9 +198,6 @@ extension LayoutTree {
                 : baseline - ascent(child)
             setPosition(x: nextX + edges.left, y: boxTop + edges.top, for: child)
             nextX += inlineWidth(id, index: index, child: child)
-            if isEmbed(child) {
-                nextX += spaceAfter(index)
-            }
         }
 
         let events: [InlineFlowEvent] = self[line: id].inlineBoxes.events
@@ -224,7 +213,7 @@ extension LayoutTree {
                 case .child:
                     guard index < inlineChildren.count else { continue }
                     place(index)
-                    trailingSpace = spaceAfter(index)
+                    trailingSpace = spaceAfter(childAt: index, in: id)
                     index += 1
                 case .open(let dom, let width, let opens):
                     let end: CGFloat = closingWidth(of: dom, after: position, in: events)
@@ -392,7 +381,8 @@ extension LayoutTree {
         if index < widths.count {
             return widths[index]
         }
-        return width(child) + inlineEdges(child).horizontal
+        let space: CGFloat = isEmbed(child) ? spaceAfter(childAt: index, in: id) : 0
+        return width(child) + inlineEdges(child).horizontal + space
     }
 
     private func inlineEdges(_ child: LayoutID) -> EdgeInsets {
@@ -403,10 +393,8 @@ extension LayoutTree {
     private func contentWidth(_ id: LayoutID) -> CGFloat {
         let inline: [LayoutID] = childrenIDs(of: id).filter({ isText($0) || isEmbed($0) })
         guard let last: LayoutID = inline.last else { return 0 }
-        var trailing: CGFloat = inlineWidth(id, index: inline.count - 1, child: last)
-        if isText(last) {
-            trailing -= font(last).spaceWidth
-        }
+        let index: Int = inline.count - 1
+        let trailing: CGFloat = inlineWidth(id, index: index, child: last) - spaceAfter(childAt: index, in: id)
         let childEnd: CGFloat = x(last) - inlineEdges(last).left + trailing - x(id)
         let boxEnd: CGFloat = self[line: id].inlineBoxes.fragments.map(\.rect.right).max() ?? 0
         return max(childEnd, boxEnd)
@@ -432,7 +420,7 @@ extension LayoutTree {
         setField(.descent, maxDescent, for: id)
         let baseline: CGFloat = maxAscent
         let usedWidth: CGFloat = data.content.boxes.reduce(0) { $0 + $1.geometry.width }
-            - (data.content.boxes.last?.text.font.spaceWidth ?? 0)
+            - (data.content.spaces.last ?? 0)
         var cursorX: CGFloat = x(id) + lineShift(id, contentWidth: usedWidth)
         var boxes: [InlineBox] = data.content.boxes
         for index in boxes.indices {
