@@ -98,12 +98,7 @@ extension Frame {
             if let form: ElementRef = form(around: node) { requestSubmit(form, by: element) }
         } else if element.toggle != nil {
             return true
-        } else if element.tag == "input" {
-            dom.noteValueChange(of: element.id, isByUser: true)
-            element.attributes["value"] = ""
-            focusElement(element, showRing: true)
-            setNeedsStyle(node)
-        } else if element.tag == "textarea" || element.attributes["contenteditable"] != nil {
+        } else if element.tag == "input" || element.tag == "textarea" || element.attributes["contenteditable"] != nil {
             focusElement(element, showRing: true)
         } else if element.tag == "button" {
             focusElement(element, showRing: false)
