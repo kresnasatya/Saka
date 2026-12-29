@@ -397,6 +397,11 @@ __defineOn([Element], "tagName", {
   get: function () { return __tagNameOf(this); },
 });
 
+// DOM §4.9
+__defineOn([Element], "localName", {
+  get: function () { return _tagName(__handleOf(this)); },
+});
+
 // DOM §4.4 "nodeName"
 __defineOn([Node], "nodeName", {
   get: function () {
