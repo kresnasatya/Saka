@@ -5,13 +5,13 @@ import Foundation
 struct OpenFlex {
     enum Step {
         case outOfFlow([LayoutID])
-        case items([LayoutID])
+        case items(FlexLines)
         case settling([LayoutID], contentHeight: CGFloat)
     }
 
     let id: LayoutID
     private(set) var step: Step
-    private var next: Int = 0
+    private(set) var next: Int = 0
 
     init(id: LayoutID, outOfFlow: [LayoutID]) {
         self.id = id
@@ -23,18 +23,12 @@ struct OpenFlex {
         return height
     }
 
-    private var boxes: [LayoutID] {
-        switch step {
-        case .outOfFlow(let boxes), .items(let boxes), .settling(let boxes, _): return boxes
-        }
-    }
-
-    var last: LayoutID? {
-        return next > 0 ? boxes[next - 1] : nil
-    }
-
     mutating func popNext() -> LayoutID? {
-        let boxes: [LayoutID] = boxes
+        let boxes: [LayoutID]
+        switch step {
+        case .outOfFlow(let found), .settling(let found, _): boxes = found
+        case .items(let lines): boxes = lines.items
+        }
         guard next < boxes.count else { return nil }
         defer { next += 1 }
         return boxes[next]

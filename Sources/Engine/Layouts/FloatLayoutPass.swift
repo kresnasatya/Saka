@@ -137,7 +137,7 @@ extension LayoutTree {
         markMoved(inner + readers)
     }
 
-    static let formattingContextProperties: Set<StyleProperty> = [.overflow, .display, .flexDirection, .flexWrap]
+    static let formattingContextProperties: Set<StyleProperty> = [.overflow, .display]
 
     // CSS 2.1 §9.4.1: a box whose overflow becomes "visible", or stops being so, lets floats out or keeps them in.
     // CSS Grid 1 §5.1: so does a box that starts or stops being a grid.

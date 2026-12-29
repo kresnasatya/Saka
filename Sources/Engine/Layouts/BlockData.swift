@@ -38,11 +38,13 @@ struct BlockSizing {
     var contentHeight: CGFloat
     var cell: ItemCell?
     var widths: MeasuredWidths?
+    var height: MeasuredHeight?
 
     init() {
         self.contentHeight = 0
         self.cell = nil
         self.widths = nil
+        self.height = nil
     }
 }
 

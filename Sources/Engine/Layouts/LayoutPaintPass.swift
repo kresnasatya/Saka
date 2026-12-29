@@ -63,7 +63,7 @@ extension LayoutTree {
     }
 
     private func hitChildren(of box: OpenHitBox) -> [LayoutID] {
-        let children: [LayoutID] = childrenIDs(of: box.id)
+        let children: [LayoutID] = orderedChildren(of: box.id)
         return box.inlineBoxes == nil ? children : children.filter({ !isText($0) })
     }
 

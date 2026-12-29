@@ -74,7 +74,7 @@ struct PaintSceneBuilder {
         let index: Int = scene.nodes.count
         scene.nodes.append(placeholder(id: id, dom: tree.domID(of: id)))
         scene.revisions.append(0)
-        var childIDs: [LayoutID] = tree.childrenIDs(of: id)
+        var childIDs: [LayoutID] = tree.orderedChildren(of: id)
         if boxes != nil {
             childIDs.removeAll(where: { tree.isText($0) })
         }

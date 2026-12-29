@@ -30,6 +30,14 @@ extension FlexStyle {
         case rowReverse = "row-reverse"
         case column
         case columnReverse = "column-reverse"
+
+        var isColumn: Bool {
+            return self == .column || self == .columnReverse
+        }
+
+        var isReversed: Bool {
+            return self == .rowReverse || self == .columnReverse
+        }
     }
 
     enum Wrap: String {

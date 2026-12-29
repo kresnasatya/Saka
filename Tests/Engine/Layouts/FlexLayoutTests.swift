@@ -106,16 +106,6 @@ struct FlexLayoutTests {
         expectSettled(page)
     }
 
-    @Test func wrappingAndReverseAreNotSwitchedOn() {
-        for box: String in ["flex-direction: column-reverse", "flex-wrap: wrap", "flex-direction: row-reverse"] {
-            let page: GridPage = page("<div id=\"a\" class=\"s\"></div><div id=\"b\" class=\"s\"></div>", box: box)
-            #expect(page.rects("a b") == ["0 0 50 20", "0 20 50 20"])
-            page.setStyle("grid", "flex-flow", "row nowrap")
-            #expect(page.rects("a b") == ["0 0 50 20", "50 0 50 20"])
-            expectSettled(page)
-        }
-    }
-
     // MARK: - Boxes in boxes
 
     @Test func aRowInARowAndInAGrid() {

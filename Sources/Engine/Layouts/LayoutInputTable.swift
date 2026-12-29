@@ -3,7 +3,6 @@ import Foundation
 enum LayoutInputTable {
     static let structuralStyleProperties: Set<StyleProperty> = [
         .display, .position, .float, .clear, .direction, .whiteSpace, .aspectRatio, .minWidth, .minHeight, .maxWidth, .maxHeight,
-        .flexDirection, .flexWrap,
     ]
 
     static func inputs(

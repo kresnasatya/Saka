@@ -105,7 +105,10 @@ extension LayoutTree {
 
     mutating func setItemCell(_ cell: ItemCell?, for id: LayoutID) {
         let old: ItemCell? = itemCell(id)
-        if cell == nil { self[block: id].sizing.widths = nil }
+        if cell == nil {
+            self[block: id].sizing.widths = nil
+            self[block: id].sizing.height = nil
+        }
         guard old != cell else { return }
         self[block: id].sizing.cell = cell
         if old == nil, isUsed(.height, at: id) { reindexDependencies(id) }
@@ -178,10 +181,13 @@ extension LayoutTree {
     private func changedWidths(of item: LayoutID, _ kind: MeasuredWidths.Kind) -> Bool {
         switch kind {
         case .outer: return blockLayoutNeeded(item)
-        case .content:
-            return hasDirtyDescendants(at: item) || isDirty(.inlineContent, at: item) || isDirty(.children, at: item) || isDirty(.height, at: item)
-                || !self[block: item].changes.childChanges.isEmpty
+        case .content: return changedContents(of: item)
         }
+    }
+
+    func changedContents(of item: LayoutID) -> Bool {
+        return hasDirtyDescendants(at: item) || isDirty(.inlineContent, at: item) || isDirty(.children, at: item) || isDirty(.height, at: item)
+            || !self[block: item].changes.childChanges.isEmpty
     }
 
     // CSS Grid 1 §6.2: an item without a width fills its columns, or fits its content when it is aligned.

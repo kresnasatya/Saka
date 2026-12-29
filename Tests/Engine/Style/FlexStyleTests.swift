@@ -82,16 +82,6 @@ struct FlexStyleTests {
         #expect(CSSParser("@supports \(condition) { p { color: red } }").parse().rules.isEmpty)
     }
 
-    @Test func aFlexBoxIsStillLaidOutAsABlock() throws {
-        let html: String = "<div id=\"x\"><div>a</div><div>b</div><span>c</span><span>d</span></div>"
-        let block: LayoutTestPage = Self.page(html, rules: "div { display: block }")
-        let flex: LayoutTestPage = Self.page(html, rules: "div { display: block } #x { display: flex; flex-flow: column wrap; justify-content: center; align-content: end } #x > * { flex: 1; order: 1 }")
-        let boxes: String = "Array.from(document.querySelectorAll('div, span'), function (e) { var r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(' '); }).join()"
-        let found: String = try #require(flex.frame.js.evaluate(boxes))
-        #expect(found == block.frame.js.evaluate(boxes))
-        #expect(found.split(separator: ",").count == 5)
-    }
-
     @Test func onlyBoxesThatUseTheValuesCarryThem() throws {
         let page: LayoutTestPage = Self.page("<i id=\"x\"></i><b id=\"y\"></b>", rules: "#x { flex: 1 } #y { flex: 0 1 auto; order: 0 }")
         #expect(try #require(page.firstElement(id: "x")).style.computed.layout.items != .initial)
