@@ -78,6 +78,18 @@ struct DeepNestingLayoutTests {
         }
     }
 
+    @Test func backgroundLayoutFinishesThreeHundredNestedInlineBlocks() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.layOutInBackground(.inlineBoxes, depth: 300)
+        }
+    }
+
+    @Test func intrinsicWidthsFinishAThousandNestedInlineBlocks() async {
+        await #expect(processExitsWith: .success) {
+            try await Self.measureInBackground(.inlineBoxes, depth: 1000)
+        }
+    }
+
     @Test func backgroundLayoutFinishesAThousandElementsInAButton() async {
         await #expect(processExitsWith: .success) {
             try await Self.layOutInBackground(Self.buttonPage(depth: 1000))
@@ -166,6 +178,7 @@ struct DeepNestingLayoutTests {
         case grids = "<div class=\"grid\">"
         case rows = "<div class=\"row\">"
         case floats = "text <div class=\"float\">"
+        case inlineBoxes = "text <div class=\"inline\">"
     }
 
     @MainActor
@@ -174,7 +187,7 @@ struct DeepNestingLayoutTests {
         let closing: String = String(repeating: "</div>", count: depth)
         let page: LayoutTestPage = LayoutTestPage(
             html: "<html><body>\(opening)<div id=\"innermost\">text</div>\(closing)</body></html>",
-            rules: "html, body, div { display: block; } .grid { display: grid; } .row { display: flex; } .float { float: left; }"
+            rules: "html, body, div { display: block; } .grid { display: grid; } .row { display: flex; } .float { float: left; } .inline { display: inline-block; }"
         )
         var ancestors: Int = 0
         var current: LayoutID? = page.tree.parentID(of: try innermostBox(page))

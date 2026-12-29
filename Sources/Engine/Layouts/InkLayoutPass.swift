@@ -16,8 +16,13 @@ extension LayoutTree {
     }
 
     private func childInk(_ child: LayoutID) -> InkExtent {
+        if isLine(child) { return lineInk(child) }
         guard isBlock(child) else { return InkExtent(selfRect(child)) }
         return self[block: child].paint.ink ?? .unbounded
+    }
+
+    func lineInk(_ line: LayoutID) -> InkExtent {
+        return inlineBoxes(in: line).reduce(InkExtent(selfRect(line)), { $0.union(childInk($1)) })
     }
 
     private func clipsContent(_ id: LayoutID) -> Bool {

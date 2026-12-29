@@ -14,8 +14,8 @@ struct OpenLines {
         self.placement = placement
     }
 
-    var lastFloat: LayoutID? {
-        return next > 0 ? placement.object(at: next - 1) : nil
+    var last: Int? {
+        return next > 0 ? next - 1 : nil
     }
 
     mutating func popIndex(below count: Int) -> Int? {

@@ -100,7 +100,6 @@ private extension LayoutTree {
     private func textRects(in line: LayoutID, of nodes: Set<NodeID>) -> [Rect] {
         guard let boxes: [InlineBox] = currentInlineBoxes(line) else {
             return childrenIDs(of: line)
-                .filter({ isText($0) || isEmbed($0) })
                 .enumerated()
                 .filter({ isText($0.element) && nodes.contains(domID(of: $0.element)) })
                 .map({ withoutTrailingSpace(selfRect($0.element), spaceAfter(childAt: $0.offset, in: line)) })

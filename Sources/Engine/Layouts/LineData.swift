@@ -31,13 +31,13 @@ struct LineInlineBoxes {
 // MARK: - LineContent
 
 struct LineContent {
-    var hasEmbed: Bool
+    var holdsBoxes: Bool
     var inlineWidths: [CGFloat]
     var spaces: [CGFloat]
     var boxes: [InlineBox]
 
     init() {
-        self.hasEmbed = false
+        self.holdsBoxes = false
         self.inlineWidths = []
         self.spaces = []
         self.boxes = []

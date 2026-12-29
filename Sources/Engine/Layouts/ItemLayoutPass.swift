@@ -201,7 +201,7 @@ extension LayoutTree {
     private func changedWidths(of item: LayoutID, _ kind: MeasuredWidths.Kind) -> Bool {
         switch kind {
         case .outer: return blockLayoutNeeded(item)
-        case .content: return changedContents(of: item)
+        case .content, .used: return changedContents(of: item)
         }
     }
 

@@ -933,7 +933,7 @@ extension LayoutTree {
     }
 
     func resolvedZoom(_ id: LayoutID) -> CGFloat {
-        let parentZoom: CGFloat = parentID(of: id).map({ zoom($0) }) ?? 1.0
+        let parentZoom: CGFloat = blockAround(id).map({ zoom($0) }) ?? 1.0
         guard let factor: CGFloat = inputs.style(domID(of: id)).box.zoom, !isAnonymousBox(id) else {
             return parentZoom
         }

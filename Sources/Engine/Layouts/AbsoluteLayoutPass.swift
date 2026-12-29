@@ -15,9 +15,9 @@ extension LayoutTree {
     private func containingBlock(of box: LayoutID) -> LayoutID {
         var node: NodeID? = inputs.parent(domID(of: box))
         var current: LayoutID? = parentID(of: box)
-        while let block: LayoutID = current, isBlock(block) {
+        while let block: LayoutID = current, !isDocument(block) {
             current = parentID(of: block)
-            guard !hasExtraNodes(block) else { continue }
+            guard isBlock(block), !hasExtraNodes(block) else { continue }
             let own: NodeID = domID(of: block)
             while let inner: NodeID = node, inner != own {
                 if inputs.isPositioned(inner) { return block }

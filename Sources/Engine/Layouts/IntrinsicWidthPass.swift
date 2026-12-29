@@ -7,22 +7,59 @@ extension LayoutTree {
         if let element: LayoutElementView = node.element, let widths: IntrinsicWidths = embedWidths(element, available: available, zoom: zoom) {
             return widths
         }
-        var open: [OpenWidthBox] = [openWidthBox(node, zoom: zoom)]
+        return combinedWidths(measured(openWidthBox(node, zoom: zoom), available: available))
+    }
+
+    func runWidths(_ nodes: [LayoutDOMView], zoom: CGFloat, available: CGFloat) -> IntrinsicWidths {
+        return measured(OpenWidthBox(node: nodes[0], zoom: zoom, contents: [nodes]), available: available).measured[0]
+    }
+
+    private func measured(_ root: OpenWidthBox, available: CGFloat) -> OpenWidthBox {
+        var open: [OpenWidthBox] = [root]
+        var inlineBoxes: [NodeID: IntrinsicWidths] = [:]
         while true {
             let last: Int = open.count - 1
             if let content: [LayoutDOMView] = open[last].nextContent {
-                if let widths: IntrinsicWidths = contentWidths(content, in: open[last], available: available) {
+                if !Self.isBox(content) {
+                    let space: RunSpace = RunSpace(zoom: open[last].zoom, available: available, boxes: inlineBoxes)
+                    let boxes: [LayoutDOMView] = unmeasuredBoxes(in: content, space)
+                    for box: LayoutDOMView in boxes {
+                        inlineBoxes[box.id] = widthsWithoutContents(box, zoom: space.zoom, available: available)
+                        if inlineBoxes[box.id] == nil { open.append(openWidthBox(box, zoom: ownZoom(box, in: space.zoom))) }
+                    }
+                    if boxes.isEmpty { open[last].measured.append(lineWidths(content, space)) }
+                } else if let widths: IntrinsicWidths = contentWidths(content, in: open[last], available: available) {
                     open[last].measured.append(widths)
                 } else {
                     open.append(openWidthBox(content[0], zoom: ownZoom(content[0], in: open[last].zoom)))
                 }
                 continue
             }
+            guard last > 0 else { return open[last] }
             let done: OpenWidthBox = open.removeLast()
-            let widths: IntrinsicWidths = combinedWidths(done)
-            guard let parent: Int = open.indices.last else { return widths }
-            open[parent].measured.append(limited(widths, of: done.node, zoom: done.zoom).widened(by: outsideWidth(done.node, zoom: open[parent].zoom)))
+            let box: BoxStyle = done.node.style.computed.box
+            let outside: CGFloat = box.outerEdges.scaled(by: done.zoom).horizontal
+            let widths: IntrinsicWidths = limited(combinedWidths(done), of: done.node, zoom: done.zoom).widened(by: outside)
+            if inputs.isInlineBox(done.node.id) {
+                inlineBoxes[done.node.id] = widths
+            } else {
+                open[last - 1].measured.append(widths)
+            }
         }
+    }
+
+    private func unmeasuredBoxes(in run: [LayoutDOMView], _ space: RunSpace) -> [LayoutDOMView] {
+        var found: [LayoutDOMView] = []
+        var pending: [LayoutDOMView] = run
+        while let node: LayoutDOMView = pending.popLast() {
+            guard let element: LayoutElementView = node.element, !inputs.isAbsolute(element.id), !LayoutInputs.replacedTags.contains(element.tag) else { continue }
+            if inputs.isInlineBox(element.id) {
+                if space.boxes[element.id] == nil { found.append(node) }
+            } else {
+                pending.append(contentsOf: node.children)
+            }
+        }
+        return found
     }
 
     // MARK: - Contents of a box
@@ -56,7 +93,6 @@ extension LayoutTree {
     }
 
     private func contentWidths(_ content: [LayoutDOMView], in box: OpenWidthBox, available: CGFloat) -> IntrinsicWidths? {
-        guard Self.isBox(content) else { return runWidths(content, zoom: box.zoom, available: available) }
         // CSS 2.1 §17.5.2.2: the written width of a cell counts for its column.
         if inputs.isTableBox(box.node.id), case .tablePart = content[0].style.computed.layout.display { return nil }
         return widthsWithoutContents(content[0], zoom: box.zoom, available: available)
@@ -100,11 +136,9 @@ extension LayoutTree {
         return box.spacing.margin.scaled(by: ownZoom).horizontal + box.paddingAndBorder.scaled(by: ownZoom).horizontal
     }
 
-    func runWidths(_ nodes: [LayoutDOMView], zoom: CGFloat, available: CGFloat) -> IntrinsicWidths {
+    private func lineWidths(_ nodes: [LayoutDOMView], _ space: RunSpace) -> IntrinsicWidths {
         var line: IntrinsicLine = IntrinsicLine()
-        for node: LayoutDOMView in nodes {
-            addInline(node, zoom: zoom, available: available, to: &line)
-        }
+        for node: LayoutDOMView in nodes { addInline(node, in: space, to: &line) }
         return line.finish()
     }
 
@@ -154,10 +188,10 @@ extension LayoutTree {
 
     private func addInline(
         _ root: LayoutDOMView,
-        zoom: CGFloat,
-        available: CGFloat,
+        in space: RunSpace,
         to line: inout IntrinsicLine
     ) {
+        let zoom: CGFloat = space.zoom
         var pending: [WidthStep] = [.enter(root)]
         while let step: WidthStep = pending.popLast() {
             switch step {
@@ -173,12 +207,16 @@ extension LayoutTree {
                     line.breakLine()
                     continue
                 }
-                if let widths: IntrinsicWidths = embedWidths(element, available: available, zoom: zoom) {
+                if let widths: IntrinsicWidths = embedWidths(element, available: space.available, zoom: zoom) {
                     line.addEmbed(widths, breaks: wraps(around: element.id))
                     continue
                 }
+                if inputs.isInlineBox(element.id) {
+                    line.addEmbed(space.boxes[element.id] ?? .zero, breaks: wraps(around: element.id))
+                    continue
+                }
                 if element.tag == "wbr" { line.allowBreak() }
-                let edges: EdgeInsets = element.style.computed.box.inlineEdges.scaled(by: zoom)
+                let edges: EdgeInsets = element.style.computed.box.outerEdges.scaled(by: zoom)
                 line.addEdge(edges.left)
                 pending.append(.leave(edge: edges.right))
                 for child in node.children.reversed() { pending.append(.enter(child)) }
@@ -219,6 +257,14 @@ extension LayoutTree {
 private enum WidthStep {
     case enter(LayoutDOMView)
     case leave(edge: CGFloat)
+}
+
+// MARK: - RunSpace
+
+private struct RunSpace {
+    let zoom: CGFloat
+    let available: CGFloat
+    let boxes: [NodeID: IntrinsicWidths]
 }
 
 // MARK: - OpenWidthBox

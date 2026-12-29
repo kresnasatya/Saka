@@ -153,7 +153,7 @@ extension LayoutTree {
             return
         }
 
-        for child in children { layout(child) }
+        for child in children where !isBlock(child) { layout(child) }
 
         profiler.count("layout.line.place.placed")
         let placeSpan: ProfileSpan = profiler.begin("layout.line.place")
@@ -173,7 +173,7 @@ extension LayoutTree {
             return
         }
 
-        let inlineChildren: [LayoutID] = children.filter({ isText($0) || isEmbed($0) })
+        let inlineChildren: [LayoutID] = children
         guard !inlineChildren.isEmpty else {
             setField(.height, 0, for: id)
             return
@@ -192,6 +192,11 @@ extension LayoutTree {
         let baseline: CGFloat = y(id) + ascent(id)
         func place(_ index: Int) {
             let child: LayoutID = inlineChildren[index]
+            if isBlock(child) {
+                moveInlineBox(child, to: Point(x: nextX, y: baseline - ascent(child)))
+                nextX += inlineWidth(id, index: index, child: child)
+                return
+            }
             let edges: EdgeInsets = inlineEdges(child)
             let boxTop: CGFloat = inputs.tag(domID(of: child)) == "sup"
                 ? baseline - maxAscent
@@ -247,7 +252,7 @@ extension LayoutTree {
             shiftChildren(id, by: lineShift(id, contentWidth: contentWidth(id)))
         }
 
-        for child in children where !isText(child) && !childrenIDs(of: child).isEmpty {
+        for child in children where isEmbed(child) && !childrenIDs(of: child).isEmpty {
             layout(child)
         }
 
@@ -283,7 +288,7 @@ extension LayoutTree {
 
     mutating private func syncInlineBoxes(_ id: LayoutID) {
         guard collectsInlineBoxes else { return }
-        guard !self[line: id].content.hasEmbed else { return }
+        guard !self[line: id].content.holdsBoxes else { return }
         let children: [LayoutID] = childrenIDs(of: id)
         if children.isEmpty, !self[line: id].content.boxes.isEmpty {
             return
@@ -318,7 +323,7 @@ extension LayoutTree {
     }
 
     mutating private func followBoxRevision(_ id: LayoutID) {
-        guard collectsInlineBoxes, !self[line: id].content.hasEmbed,
+        guard collectsInlineBoxes, !self[line: id].content.holdsBoxes,
             let block: LayoutID = parentID(of: id),
             let revision: UInt64 = boxRevision(block),
             self[line: id].paint.boxRevision != revision
@@ -330,10 +335,13 @@ extension LayoutTree {
         guard offset != 0 else { return }
         self[line: id].paint.generation += 1
         let children: [LayoutID] = childrenIDs(of: id)
-        let shifted: [CGFloat] = children.map({ x($0) + offset })
-
-        for (child, x) in zip(children, shifted) {
-            setField(.x, x, for: child)
+        for child in children {
+            if isBlock(child) {
+                let origin: Point = inlineBoxOrigin(child)
+                moveInlineBox(child, to: Point(x: origin.x + offset, y: origin.y))
+            } else {
+                setField(.x, x(child) + offset, for: child)
+            }
         }
         self[line: id].inlineBoxes.fragments = self[line: id].inlineBoxes.fragments.map({ fragment in
             InlineBoxFragment(
@@ -398,17 +406,18 @@ extension LayoutTree {
 
     // CSS Text 3 §4.1.2: the space after the last word of a line takes no room.
     private func contentWidth(_ id: LayoutID) -> CGFloat {
-        let inline: [LayoutID] = childrenIDs(of: id).filter({ isText($0) || isEmbed($0) })
+        let inline: [LayoutID] = childrenIDs(of: id)
         guard let last: LayoutID = inline.last else { return 0 }
         let index: Int = inline.count - 1
         let trailing: CGFloat = inlineWidth(id, index: index, child: last) - spaceAfter(childAt: index, in: id)
-        let childEnd: CGFloat = x(last) - inlineEdges(last).left + trailing - x(id)
+        let start: CGFloat = isBlock(last) ? inlineBoxOrigin(last).x : x(last) - inlineEdges(last).left
+        let childEnd: CGFloat = start + trailing - x(id)
         let boxEnd: CGFloat = self[line: id].inlineBoxes.fragments.map(\.rect.right).max() ?? 0
         return max(childEnd, boxEnd)
     }
 
     func lineCanCachePaint(_ id: LayoutID) -> Bool {
-        return !self[line: id].content.hasEmbed && self[line: id].inlineBoxes.fragments.isEmpty
+        return !self[line: id].content.holdsBoxes && self[line: id].inlineBoxes.fragments.isEmpty
     }
 
     private func boxRevision(_ id: LayoutID) -> UInt64? {
@@ -459,12 +468,12 @@ extension LayoutTree {
 
     func currentInlineBoxes(_ id: LayoutID) -> [InlineBox]? {
         let data: LineData = self[line: id]
-        guard !data.content.hasEmbed, !data.content.boxes.isEmpty else { return nil }
+        guard !data.content.holdsBoxes, !data.content.boxes.isEmpty else { return nil }
         let block: LayoutID? = parentID(of: id)
         guard let block, let revision: UInt64 = boxRevision(block),
             data.paint.boxRevision == revision
         else { return nil }
-        let inline: [LayoutID] = childrenIDs(of: id).filter({ isText($0) || isEmbed($0) })
+        let inline: [LayoutID] = childrenIDs(of: id)
         let textIndices: [Int] = inline.indices.filter({ isText(inline[$0]) })
         if textIndices.isEmpty { return data.content.boxes }
         guard textIndices.count == data.content.boxes.count else { return nil }

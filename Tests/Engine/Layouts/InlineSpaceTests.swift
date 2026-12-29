@@ -7,7 +7,6 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct InlineSpaceTests {
-    // One letter is 9.6 px wide, so 300 px hold 31 letters.
     private static let rules: String = """
         body, div, p { display: block; }
         #x { width: 300px; font-family: monospace; font-size: 16px; }
@@ -21,7 +20,6 @@ struct InlineSpaceTests {
         return BoxPage("<div id=x>\(html)</div>", Self.rules + css)
     }
 
-    // Each line as the text and the start of its pieces, "|" between lines.
     private func shown(_ page: BoxPage) throws -> String {
         let element: ElementRef = try #require(page.page.firstElement(id: "x"))
         let tree: LayoutTree = page.page.tree

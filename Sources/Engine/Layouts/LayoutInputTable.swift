@@ -59,7 +59,8 @@ enum LayoutInputTable {
         in tree: LayoutTree
     ) -> [FieldKey] {
         let dom: NodeID = tree.domID(of: id)
-        let parent: LayoutID? = tree.parentID(of: id)
+        let isInlineBox: Bool = tree.isInlineBox(id)
+        let parent: LayoutID? = tree.blockAround(id)
         switch field {
         case .previous:
             return []
@@ -79,7 +80,7 @@ enum LayoutInputTable {
                 .style(dom, .right),
                 .style(dom, .float),
             ]
-            if let parent { keys.insert(.layout(parent, .x), at: 0) }
+            if let parent, !isInlineBox { keys.insert(.layout(parent, .x), at: 0) }
             keys += tree.containingBoxKeys(of: id, along: [.x, .width])
             if tree.blockFloating(id).side == .right {
                 keys += [
@@ -102,7 +103,7 @@ enum LayoutInputTable {
                 .style(dom, .borderStyle),
                 .style(dom, .clear),
             ]
-            if let parent { keys.insert(.layout(parent, .y), at: 0) }
+            if let parent, !isInlineBox { keys.insert(.layout(parent, .y), at: 0) }
             keys += tree.containingBoxKeys(of: id, along: [.y, .height])
             if tree.isOutOfFlow(id) { keys += [.style(dom, .bottom), .style(dom, .marginBottom), .style(dom, .paddingBottom)] }
             let isItem: Bool = parent.map({ tree.placesOwnChildren($0) }) ?? false
@@ -200,9 +201,7 @@ enum LayoutInputTable {
         in tree: LayoutTree,
         field: LayoutField
     ) -> [FieldKey] {
-        return tree.children(of: id)
-            .filter({ tree.isText($0) || tree.isEmbed($0) })
-            .map({ .layout($0, field) })
+        return tree.children(of: id).map({ .layout($0, field) })
     }
 
     // MARK: - Text

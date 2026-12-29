@@ -306,7 +306,11 @@ enum StyleText {
     private static func text(_ display: LayoutStyle.Display) -> String {
         if case .other(let value) = display { return value }
         if case .tablePart(let part) = display { return part.rawValue }
-        return display == .listItem ? "list-item" : String(describing: display)
+        switch display {
+        case .listItem: return "list-item"
+        case .inlineBlock: return "inline-block"
+        default: return String(describing: display)
+        }
     }
 
     private static func text(_ position: LayoutStyle.Position) -> String {

@@ -117,7 +117,7 @@ extension LayoutTree {
         guard let line: LayoutID = parentID(of: id) else {
             return self[text: id].metrics.width
         }
-        let inline: [LayoutID] = childrenIDs(of: line).filter({ isText($0) || isEmbed($0) })
+        let inline: [LayoutID] = childrenIDs(of: line)
         guard let index: Int = inline.firstIndex(of: id) else {
             return self[text: id].metrics.width
         }

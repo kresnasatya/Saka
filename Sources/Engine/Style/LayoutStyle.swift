@@ -84,6 +84,7 @@ extension LayoutStyle {
 extension LayoutStyle {
     enum Display: Hashable {
         case inline
+        case inlineBlock
         case block
         case listItem
         case grid
@@ -97,7 +98,7 @@ extension LayoutStyle {
             switch self {
             case .block, .listItem, .grid, .flex, .table: return true
             case .tablePart(let part): return !part.isColumn
-            case .inline, .none, .other: return false
+            case .inline, .inlineBlock, .none, .other: return false
             }
         }
 
@@ -134,6 +135,7 @@ extension LayoutStyle {
             case "flex": self = .flex
             case "none": self = .none
             case "inline": self = .inline
+            case "inline-block": self = .inlineBlock
             case let value?: self = TablePart(rawValue: value).map({ .tablePart($0) }) ?? .other(value)
             case nil: self = .inline
             }

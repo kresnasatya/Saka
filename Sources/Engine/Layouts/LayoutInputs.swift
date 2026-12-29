@@ -113,6 +113,11 @@ struct LayoutInputs {
         return style(id).layout.display == .inline
     }
 
+    // CSS 2.1 §9.2.4: a block box that is placed in a line. A replaced element is one already.
+    func isInlineBox(_ id: NodeID) -> Bool {
+        return style(id).layout.display == .inlineBlock && holdsBoxes(id)
+    }
+
     func isInFlowBlock(_ id: NodeID) -> Bool {
         let layout: LayoutStyle = style(id).layout
         return layout.display.isBlockLevel && layout.position.floating.side == .none && layout.position.kind != .absolute

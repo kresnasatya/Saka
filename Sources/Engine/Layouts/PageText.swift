@@ -158,17 +158,39 @@ struct PageText {
     private func separator(before index: Int) -> String {
         let previous: TextPiece = pieces[index - 1]
         let current: TextPiece = pieces[index]
-        if previous.line == current.line { return current.text.hasSpaceBefore ? " " : "" }
-        guard let block: LayoutID = tree.parentID(of: current.line),
-            tree.parentID(of: previous.line) == block
-        else { return "\n" }
+        guard let (earlier, later): (LinePlace, LinePlace) = meetingPlaces(previous.line, current.line) else { return "\n" }
+        if earlier.line == later.line { return current.text.hasSpaceBefore ? " " : "" }
+        guard let block: LayoutID = tree.parentID(of: later.line) else { return "\n" }
         let breaks: Bool = isForcedBreak(
             from: previous.node,
             to: current.node,
             within: tree.domID(of: block)
         )
         if breaks { return "\n" }
-        return tree[line: previous.line].content.spaces.last == 0 ? "" : " "
+        return tree[line: earlier.line].content.spaces.last == 0 ? "" : " "
+    }
+
+    // CSS 2.1 §9.2.4: the text of an inline-block is a part of the line around it. The text before and after its edge
+    // meets where both stand in one block, in lines of it or in boxes of those lines.
+    private func meetingPlaces(_ earlier: LayoutID, _ later: LayoutID) -> (LinePlace, LinePlace)? {
+        let before: [LinePlace] = places(around: earlier)
+        for place: LinePlace in places(around: later) {
+            let block: LayoutID? = tree.parentID(of: place.line)
+            guard let match: LinePlace = before.first(where: { tree.parentID(of: $0.line) == block }) else { continue }
+            let isSameBox: Bool = match.box != nil && match.box == place.box
+            return isSameBox ? nil : (match, place)
+        }
+        return nil
+    }
+
+    private func places(around line: LayoutID) -> [LinePlace] {
+        var places: [LinePlace] = [LinePlace(line: line, box: nil)]
+        var current: LayoutID = line
+        while let parent: LayoutID = tree.parentID(of: current) {
+            if tree.isLine(parent) { places.append(LinePlace(line: parent, box: current)) }
+            current = parent
+        }
+        return places
     }
 
     private func isForcedBreak(from earlier: NodeID, to later: NodeID, within block: NodeID) -> Bool {
@@ -222,6 +244,13 @@ struct PageText {
         }
         return result
     }
+}
+
+// MARK: - LinePlace
+
+private struct LinePlace {
+    let line: LayoutID
+    let box: LayoutID?
 }
 
 // MARK: - TextPlace
@@ -278,6 +307,7 @@ private struct TextPieceCollector {
     var pieces: [TextPiece] = []
     var piecesByNode: [NodeID: [Int]] = [:]
     var nextStart: [NodeID: Int] = [:]
+    var hasOpenSpace: Bool = false
 
     mutating func collect(from root: LayoutID) {
         var pending: [ShiftedBox] = [ShiftedBox(id: root, shift: Point(x: 0, y: 0))]
@@ -291,6 +321,9 @@ private struct TextPieceCollector {
 
     private mutating func visit(_ id: LayoutID, shift: Point) -> Point? {
         if tree.isEmbed(id) { return nil }
+        if tree.isBlock(id), let line: LayoutID = tree.parentID(of: id), tree.isLine(line) {
+            hasOpenSpace = hasOpenSpace || hasSpace(before: id, on: line)
+        }
         var shift: Point = shift
         if let t: Point = tree.translation(of: id) {
             shift = Point(x: shift.x + t.x, y: shift.y + t.y)
@@ -301,7 +334,7 @@ private struct TextPieceCollector {
             append(TextPiece(
                 line: line,
                 node: node,
-                text: TextPieceText(string: tree.textString(id), font: tree.font(id), start: nextStart[node, default: 0], hasSpaceBefore: hasSpace(before: id, on: line)),
+                text: TextPieceText(string: tree.textString(id), font: tree.font(id), start: nextStart[node, default: 0], hasSpaceBefore: hasOpenSpace || hasSpace(before: id, on: line)),
                 bounds: TextPieceBounds(layout: rect, shown: rect.translated(dx: shift.x, dy: shift.y))
             ))
             return nil
@@ -328,24 +361,25 @@ private struct TextPieceCollector {
         append(TextPiece(
             line: line,
             node: box.dom,
-            text: TextPieceText(string: tree.inlineText(box), font: box.text.font, start: nextStart[box.dom, default: 0], hasSpaceBefore: index > 0 && tree.spaceAfter(childAt: index - 1, in: line) > 0),
+            text: TextPieceText(string: tree.inlineText(box), font: box.text.font, start: nextStart[box.dom, default: 0], hasSpaceBefore: hasOpenSpace || index > 0 && tree.spaceAfter(childAt: index - 1, in: line) > 0),
             bounds: TextPieceBounds(layout: rect, shown: rect.translated(dx: shift.x, dy: shift.y))
         ))
     }
 
     private func hasSpace(before id: LayoutID, on line: LayoutID) -> Bool {
-        let children: [LayoutID] = tree.childrenIDs(of: line).filter({ tree.isText($0) || tree.isEmbed($0) })
+        let children: [LayoutID] = tree.childrenIDs(of: line)
         var index: Int = children.firstIndex(of: id) ?? 0
         while index > 0 {
             index -= 1
             if tree.spaceAfter(childAt: index, in: line) > 0 { return true }
-            if tree.isText(children[index]) { return false }
+            if tree.isText(children[index]) || tree.isBlock(children[index]) && !tree.childrenIDs(of: children[index]).isEmpty { return false }
         }
         return false
     }
 
     private mutating func append(_ piece: TextPiece) {
         guard !piece.text.string.isEmpty else { return }
+        hasOpenSpace = false
         nextStart[piece.node] = piece.text.start + piece.text.string.count + 1
         piecesByNode[piece.node, default: []].append(pieces.count)
         pieces.append(piece)

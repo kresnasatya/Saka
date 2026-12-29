@@ -45,7 +45,7 @@ struct PaintPass {
 
         switch node.content {
         case .line, .text:
-            guard session.window.intersects(rect) else {
+            guard session.window.intersects(rect) || holdsBlocks(node, frame: frame) else {
                 profiler.count("paint.nodes.culled")
                 return nil
             }
@@ -112,6 +112,13 @@ struct PaintPass {
         guard contents.children.isEmpty else { return open }
         leave(open, node: node, into: &ops)
         return nil
+    }
+
+    private func holdsBlocks(_ node: PaintNode, frame: Int) -> Bool {
+        return node.links.children.contains(where: { (child: Int) -> Bool in
+            if case .block = scene.frames[frame].nodes[child].content { return true }
+            return false
+        })
     }
 
     private func hasClosingContent(_ node: PaintNode) -> Bool {

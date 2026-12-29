@@ -1,6 +1,7 @@
 enum InlineItem {
     case text(InlineTextItem)
     case embed(LayoutElementView, InlineSpacing)
+    case box(LayoutElementView, InlineSpacing)
     /// CSS 2.1 §9.5: a float inside inline content is placed while its lines
     /// are broken, at the top of the line it appears on.
     case float(LayoutElementView)
@@ -12,7 +13,7 @@ enum InlineItem {
     var isOutOfFlow: Bool {
         switch self {
         case .float, .absolute: return true
-        case .text, .embed, .boxEdge, .lineBreak: return false
+        case .text, .embed, .box, .boxEdge, .lineBreak: return false
         }
     }
 }

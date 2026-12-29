@@ -5,13 +5,12 @@ import Foundation
 extension LayoutTree {
     // MARK: - Collecting
 
-    // The last piece that takes part in the line. A float or the edge of a box changes nothing about spaces.
     private func lastPiece(in items: [InlineItem]) -> Int? {
         return items.lastIndex(where: { (item: InlineItem) -> Bool in
             switch item {
             case .boxEdge, .float, .absolute: return false
             case .embed(let element, _): return !isHiddenInput(element)
-            case .text, .lineBreak: return true
+            case .text, .box, .lineBreak: return true
             }
         })
     }
@@ -30,6 +29,9 @@ extension LayoutTree {
         case .embed(let element, var spacing):
             change(&spacing)
             items[index] = .embed(element, spacing)
+        case .box(let element, var spacing):
+            change(&spacing)
+            items[index] = .box(element, spacing)
         case .boxEdge, .float, .absolute, .lineBreak: return
         }
     }
@@ -57,7 +59,7 @@ extension LayoutTree {
         case .text(let item):
             spacing = item.spacing
             previousWraps = item.run.whiteSpace.wraps
-        case .embed(let element, let last):
+        case .embed(let element, let last), .box(let element, let last):
             spacing = last
             previousWraps = self.wraps(around: element.id)
         case .boxEdge, .float, .absolute, .lineBreak: return true
@@ -90,7 +92,6 @@ extension LayoutTree {
         return spaceWidth(item.spacing.space, font: item.font, zoom: zoom)
     }
 
-    // What must stay on one line: the piece and all that follow it up to the next place for a break.
     func unbreakableWidth(from index: Int, measured: CGFloat, in items: [InlineItem], zoom: CGFloat) -> CGFloat {
         var width: CGFloat = measured
         var opened: CGFloat = 0
@@ -108,6 +109,12 @@ extension LayoutTree {
                     + embedLineWidth(element, available: ContainingSize(width: 0, height: nil), zoom: zoom)
                 opened = 0
                 last = next
+            case .box(let element, let spacing):
+                guard !spacing.breaksBefore else { return width }
+                width += opened + spaceWidth(after: items[last], zoom: zoom)
+                    + blockWidths(domView(element.id), zoom: zoom, available: 0).maxContent
+                opened = 0
+                last = next
             case .boxEdge(let edge):
                 if edge.side == .start { opened += boxEdgeWidth(edge, zoom: zoom) } else { width += boxEdgeWidth(edge, zoom: zoom) }
             case .float, .absolute: continue
@@ -117,10 +124,10 @@ extension LayoutTree {
         return width
     }
 
-    private func spaceWidth(after item: InlineItem, zoom: CGFloat) -> CGFloat {
+    func spaceWidth(after item: InlineItem, zoom: CGFloat) -> CGFloat {
         switch item {
         case .text(let text): return spaceWidth(after: text, zoom: zoom)
-        case .embed(let element, let spacing):
+        case .embed(let element, let spacing), .box(let element, let spacing):
             return spaceWidth(spacing.space, font: surroundingTextFont(of: element.id, zoom: zoom), zoom: zoom)
         case .boxEdge, .float, .absolute, .lineBreak: return 0
         }
@@ -134,7 +141,7 @@ extension LayoutTree {
     }
 
     private func spaceAfterButtonPiece(at index: Int, in line: LayoutID) -> CGFloat {
-        let pieces: [LayoutID] = childrenIDs(of: line).filter({ isText($0) || isEmbed($0) })
+        let pieces: [LayoutID] = childrenIDs(of: line)
         if isText(pieces[index]) { return font(pieces[index]).spaceWidth }
         guard index + 1 < pieces.count else { return 0 }
         let next: LayoutID = pieces[index + 1]

@@ -191,6 +191,7 @@ extension LayoutTree {
             || layout.position.kind == .absolute
             || layout.position.kind == .fixed
             || layout.overflow != .visible
+            || layout.display == .inlineBlock
     }
 
     // MARK: - Helpers
@@ -275,7 +276,7 @@ extension LayoutTree {
         return top - max(0, box.spacing.margin.top + box.paddingAndBorder.top) * storedCGFloat(.zoom, at: id)
     }
 
-    private func formattingRoot(of id: LayoutID) -> LayoutID? {
+    func formattingRoot(of id: LayoutID) -> LayoutID? {
         var current: LayoutID? = parentID(of: id)
         while let node: LayoutID = current, isBlock(node) {
             if establishesFormattingContext(node) { return node }

@@ -30,7 +30,7 @@ struct BoxStyle: Hashable {
         return paddingAndBorder != .zero || spacing.margin.left != 0 || spacing.margin.right != 0
     }
 
-    var inlineEdges: EdgeInsets {
+    var outerEdges: EdgeInsets {
         return spacing.margin + paddingAndBorder
     }
 

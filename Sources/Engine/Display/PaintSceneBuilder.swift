@@ -136,7 +136,9 @@ struct PaintSceneBuilder {
     private func culledAtBuild(_ tree: LayoutTree, _ id: LayoutID) -> Bool {
         guard window != .full else { return false }
         switch tree.kind(id) {
-        case .line, .text:
+        case .line:
+            return !window.intersects(tree.lineInk(id))
+        case .text:
             return !window.intersects(tree.selfRect(id))
         case .block:
             guard let kept: Set<NodeID> = keptByTransforms,
@@ -420,7 +422,7 @@ struct PaintSceneBuilder {
                 coverBackgrounds(rect, from: DOMRef(id: box.dom, dom: tree.dom).flatParent, line: (id, tree), into: &areas)
             }
         } else {
-            let pieces: [LayoutID] = tree.childrenIDs(of: id).filter({ tree.isText($0) || tree.isEmbed($0) })
+            let pieces: [LayoutID] = tree.childrenIDs(of: id)
             for (index, child) in pieces.enumerated() {
                 var rect: Rect = tree.selfRect(child)
                 if tree.isText(child) {

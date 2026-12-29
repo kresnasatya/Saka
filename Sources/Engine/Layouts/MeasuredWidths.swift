@@ -6,6 +6,7 @@ struct MeasuredWidths {
     enum Kind {
         case outer
         case content
+        case used
     }
 
     let kind: Kind
