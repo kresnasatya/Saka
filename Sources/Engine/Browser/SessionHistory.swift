@@ -41,6 +41,16 @@ struct SessionHistory {
         return steps.prefix(index + 1).last(where: { $0.frame == frame })?.entry ?? frames[frame]?.first
     }
 
+    // MARK: - Window names
+
+    func windowName(of frame: FrameID) -> String {
+        return frames[frame]?.windowName ?? ""
+    }
+
+    mutating func setWindowName(_ name: String, of frame: FrameID) {
+        frames[frame, default: FrameHistory()].windowName = name
+    }
+
     // MARK: - Loads
 
     mutating func begin(_ frame: FrameID, at url: WebURL, payload: String?, by initiator: RequestInitiator) {
@@ -162,4 +172,5 @@ private struct FrameHistory {
     var first: SessionHistoryEntry? = nil
     var shown: SessionHistoryEntry? = nil
     var waiting: (entry: SessionHistoryEntry, isNew: Bool)? = nil
+    var windowName: String = ""
 }

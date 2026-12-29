@@ -11,6 +11,14 @@ extension Frame {
         return children.sorted(by: { $0.path.lexicographicallyPrecedes($1.path) }).map(\.frame)
     }
 
+    // HTML §7.2.2.1
+    var windowName: String { tab?.history.windowName(of: links.id) ?? "" }
+
+    func setWindowName(_ name: String) {
+        tab?.history.setWindowName(name, of: links.id)
+        parentFrame?.js?.defineFrames()
+    }
+
     func isInside(_ other: Frame) -> Bool {
         var ancestor: Frame? = parentFrame
         while let current: Frame = ancestor {

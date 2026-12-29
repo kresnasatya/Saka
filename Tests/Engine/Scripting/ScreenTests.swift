@@ -50,7 +50,7 @@ struct ScreenTests {
 
     @Test(arguments: ["new Screen()", "Screen.prototype.width", "Object.create(screen).colorDepth"])
     func wrongUsesThrow(code: String) {
-        #expect(runtime().evaluate("var name = 'none'; try { \(code); } catch (error) { name = error.name; } name") == "TypeError")
+        #expect(runtime().evaluate("var thrown = 'none'; try { \(code); } catch (error) { thrown = error.name; } thrown") == "TypeError")
     }
 
     @Test func aPageCanReplaceIt() {

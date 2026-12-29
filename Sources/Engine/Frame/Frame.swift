@@ -451,7 +451,10 @@ class Frame {
             state.layout.scroll.offset = 0
             state.runtime.animation.tween = nil
             state.layout.scroll.interestTop = 0
+            let left: DocumentOrigin? = self.url == nil ? nil : origin
             setURL(url)
+            // HTML §7.2.2.1: another site must not read the name that this one gave to the window.
+            if parentFrame == nil, let left: DocumentOrigin, !left.isSameOrigin(as: origin) { setWindowName("") }
             tab?.pageShown(in: self)
             state.document.resources.network.sandbox = sandboxFromContainer
             tab?.markVisited(url.toString())
@@ -772,6 +775,7 @@ class Frame {
             frameHeight: 0
         )
         child.pageZoom = pageZoom
+        child.setWindowName(source.iframe.attributes["name"] ?? "")
         source.iframe.frame = child
         source.iframe.frameSource = source.attribute
         child.setURL(source.isBlank ? source.address : WebURL("about:blank"))

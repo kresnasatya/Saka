@@ -273,6 +273,11 @@ Object.defineProperty(window, "closed", {
   configurable: true, enumerable: true, get: function () { return !_windowExists(__windows.ownID); },
 });
 
+// HTML §7.2.2.1
+Object.defineProperty(window, "name", {
+  configurable: true, enumerable: true, get: function () { return _windowName(); }, set: function (value) { _setWindowName(`${value}`); },
+});
+
 // HTML §7.2.2 "defaultView"
 __defineOnDocument("defaultView", function () { return window.closed ? null : window; }, __nothing);
 

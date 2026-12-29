@@ -43,7 +43,7 @@ struct PerformanceTests {
 
     @Test func thePageMayReplaceTheObjectButNotBuildOne() {
         let js: JSRuntime = makeRuntime()
-        #expect(js.evaluate("var name = 'none'; try { new Performance(); } catch (e) { name = e.name; } name") == "TypeError")
+        #expect(js.evaluate("var thrown = 'none'; try { new Performance(); } catch (e) { thrown = e.name; } thrown") == "TypeError")
         #expect(js.evaluate("var was = window.performance instanceof Performance; performance = 'mine'; was + performance") == "truemine")
     }
 

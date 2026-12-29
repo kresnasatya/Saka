@@ -22,7 +22,7 @@ struct PerformanceObserverTests {
     ])
     func observeChecksItsOptions(code: String, expected: String) {
         let js: JSRuntime = JSRuntime(frame: LayoutTestPage(html: "<p>x</p>", rules: "").frame)
-        #expect(js.evaluate("var o = new PerformanceObserver(function () {}), name = 'none'; try { \(code); } catch (error) { name = error.name; } name") == expected)
+        #expect(js.evaluate("var o = new PerformanceObserver(function () {}), thrown = 'none'; try { \(code); } catch (error) { thrown = error.name; } thrown") == expected)
     }
 
     @Test(arguments: [

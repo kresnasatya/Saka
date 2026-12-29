@@ -50,17 +50,22 @@ final class WindowBridge {
             MainActor.assumeIsolated({ window(id)?.childFrames.map(\.windowID) ?? [] })
         })
 
+        functions.define("_windowName", { [self] () -> String in MainActor.assumeIsolated({ frame()?.windowName ?? "" }) })
+        functions.define("_setWindowName", { [self] (name: String) -> Void in MainActor.assumeIsolated({ frame()?.setWindowName(name) }) })
+
         // HTML §7.2.2.3 "document-tree child navigable target name property set": the first frame
-        // with a name wins.
+        // with a name wins. A frame of another origin does not count, but in Saka it does under the
+        // name that the page itself gave to its element.
         functions.define("_childNames", {
             [self] (id: Int) -> [String: Int] in
             MainActor.assumeIsolated({
                 guard let window: Frame = window(id) else { return [:] }
-                let named: [(String, Int)] = window.childFrames.compactMap({ (child: Frame) -> (String, Int)? in
-                    let name: String? = child.links.element.flatMap({ window.dom.attribute("name", of: $0) })
-                    return name.flatMap({ $0.isEmpty ? nil : ($0, child.windowID) })
-                })
+                let named: [(String, Frame)] = window.childFrames.filter({ !$0.windowName.isEmpty }).map({ ($0.windowName, $0) })
                 return Dictionary(named, uniquingKeysWith: { first, _ in first })
+                    .filter({ (name: String, child: Frame) -> Bool in
+                        child.origin.isSameOrigin(as: window.origin) || child.links.element.flatMap({ window.dom.attribute("name", of: $0) }) == name
+                    })
+                    .mapValues(\.windowID)
             })
         })
     }

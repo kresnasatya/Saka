@@ -55,7 +55,7 @@ struct NavigatorTests {
         "navigator.plugins.namedItem()", "PluginArray.prototype.length",
     ])
     func wrongUsesThrow(code: String) {
-        #expect(runtime().evaluate("var name = 'none'; try { \(code); } catch (error) { name = error.name; } name") == "TypeError")
+        #expect(runtime().evaluate("var thrown = 'none'; try { \(code); } catch (error) { thrown = error.name; } thrown") == "TypeError")
     }
 
     @Test func aPageCanReplaceTheOldName() {
