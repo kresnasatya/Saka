@@ -212,10 +212,13 @@ var __mouse = (function () {
 })();
 
 // HTML §4.10.5.5 "Common event behaviors"
+function __dispatchTyping(handle) {
+  __fire(__nodes.get(handle), new Event("input", { bubbles: true, composed: true }));
+}
+
 function __dispatchChange(handle) {
-  var element = __nodes.get(handle);
-  __fire(element, new Event("input", { bubbles: true, composed: true }));
-  __fire(element, new Event("change", { bubbles: true }));
+  __dispatchTyping(handle);
+  __fire(__nodes.get(handle), new Event("change", { bubbles: true }));
 }
 
 (function () {

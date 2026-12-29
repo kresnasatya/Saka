@@ -19,6 +19,7 @@ var __scope = {
   dispatchResourceEvent: __dispatchResourceEvent,
   dispatchStorage: __dispatchStorage,
   dispatchSubmit: __dispatchSubmit,
+  dispatchTyping: __dispatchTyping,
   dispatchVisibilityChange: __dispatchVisibilityChange,
   dispatchWorker: __dispatchWorker,
   finishCrypto: __finishCrypto,

@@ -33,6 +33,21 @@ final class DocumentBridge {
         registerOwners(on: functions)
         registerTitles(on: functions)
         registerWriting(on: functions)
+        registerTextAreas(on: functions)
+    }
+
+    private func registerTextAreas(on functions: any ScriptFunctions) {
+        functions.define("_textAreaValue", {
+            [self] (handle: Int) -> String in
+            MainActor.assumeIsolated({ node(handle).flatMap({ frame()?.dom.textAreaValue(of: $0) }) ?? "" })
+        })
+        functions.define("_setTextAreaValue", {
+            [self] (handle: Int, value: String) -> Void in
+            MainActor.assumeIsolated({
+                guard let id: NodeID = node(handle) else { return }
+                frame()?.setTextAreaValue(value, of: id)
+            })
+        })
     }
 
     private func registerWriting(on functions: any ScriptFunctions) {

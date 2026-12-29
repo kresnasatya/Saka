@@ -27,17 +27,12 @@ struct FormEntries {
             default: return [field.attributes["value"] ?? ""]
             }
         case "button": return isSubmitter ? [field.attributes["value"] ?? ""] : []
-        case "textarea": return [text(of: field)]
+        case "textarea": return [field.ref.dom.textAreaValue(of: field.id)]
         case "select":
             let dom: DOMTree = field.ref.dom
             return dom.selectedOptions(of: field.id).filter({ !dom.isDisabledOption($0) }).map({ dom.optionValue(of: $0) })
         default: return []
         }
-    }
-
-    @MainActor
-    private static func text(of element: ElementRef) -> String {
-        return treeToList(element.ref).compactMap({ $0.text?.text }).joined()
     }
 }
 

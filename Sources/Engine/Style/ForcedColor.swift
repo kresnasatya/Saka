@@ -45,7 +45,7 @@ func applyForcedColors(to style: inout [String: String], tag: String?) {
     switch tag {
         case "a":
             style["color"] = ForcedColor.linkText
-        case "input", "button":
+        case "input", "button", "textarea":
             style["color"] = ForcedColor.buttonText
             style["background-color"] = ForcedColor.buttonFace
         default:

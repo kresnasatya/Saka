@@ -117,6 +117,10 @@ class JSRuntime: @unchecked Sendable {
         call("crossMouse", [handles[0].scriptValue, handles[1].scriptValue, event.scriptValue], for: "mouse event")
     }
 
+    func dispatchTyping(in element: DOMRef) {
+        call("dispatchTyping", [getHandle(element).scriptValue], for: "input event")
+    }
+
     func dispatchChange(of element: DOMRef) {
         call("dispatchChange", [getHandle(element).scriptValue], for: "change event")
     }

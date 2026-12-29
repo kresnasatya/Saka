@@ -364,6 +364,10 @@ public class BrowserTab: Identifiable {
         focusedFrame.keypress(char)
     }
 
+    public func deleteBackward() {
+        focusedFrame.deleteBackward()
+    }
+
     public func blur() {
         focusedFrame.blur()
     }

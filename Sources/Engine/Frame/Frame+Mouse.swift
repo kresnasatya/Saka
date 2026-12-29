@@ -107,7 +107,7 @@ extension Frame {
             element.attributes["value"] = ""
             focusElement(element, showRing: true)
             setNeedsStyle(node)
-        } else if element.attributes["contenteditable"] != nil {
+        } else if element.tag == "textarea" || element.attributes["contenteditable"] != nil {
             focusElement(element, showRing: true)
         } else if element.tag == "button" {
             focusElement(element, showRing: false)

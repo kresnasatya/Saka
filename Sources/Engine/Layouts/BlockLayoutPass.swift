@@ -2335,10 +2335,16 @@ extension LayoutTree {
         return contentRect(id).outset(by: clamped).outset(by: border)
     }
 
+    @MainActor
     func blockPaintCaret(_ id: LayoutID, into items: inout [DisplayOp]) {
         guard let el = domView(id).element, el.isFocused,
-            el.attributes["contenteditable"] != nil
+            el.attributes["contenteditable"] != nil || el.tag == "textarea"
         else { return }
+        if el.tag == "textarea" {
+            let caret: Rect = textAreaCaret(id).translated(dx: 0, dy: -blockScrollOffset(id))
+            guard caret.top > y(id) - 1, caret.bottom < y(id) + height(id) + 1 else { return }
+            return items.append(drawCursor(origin: Point(x: caret.left, y: caret.top), height: caret.bottom - caret.top, offset: 0))
+        }
         if let last: LayoutID = lastTextLayout(id) {
             items.append(drawCursor(
                 origin: Point(x: x(last), y: y(last)),
@@ -2348,6 +2354,25 @@ extension LayoutTree {
         } else {
             items.append(drawCursor(origin: Point(x: x(id), y: y(id)), height: height(id), offset: 0))
         }
+    }
+
+    private func textAreaCaret(_ id: LayoutID) -> Rect {
+        let height: CGFloat = lineHeight(of: id)
+        let text: String = inputs.children(domID(of: id)).compactMap({ inputs.text($0) }).joined()
+        let breaks: Int = text.reversed().prefix(while: { $0.isNewline }).count
+        guard let last: LayoutID = lastTextLayout(id) else {
+            return Self.caret(x: x(id), y: y(id) + CGFloat(breaks) * height, height: height)
+        }
+        if breaks == 0 { return Self.caret(x: x(last) + textTextWidth(last), y: y(last), height: self.height(last)) }
+        return Self.caret(x: x(id), y: y(last) + CGFloat(breaks) * height, height: height)
+    }
+
+    private static func caret(x: CGFloat, y: CGFloat, height: CGFloat) -> Rect {
+        return Rect(left: x, top: y, right: x, bottom: y + height)
+    }
+
+    private func lineHeight(of id: LayoutID) -> CGFloat {
+        return childrenIDs(of: id).first(where: { isLine($0) }).map({ self.height($0) }) ?? fontFor(id, zoom: zoom(id)).linespace
     }
 
     @MainActor

@@ -176,8 +176,10 @@ class HTMLParser {
     private func appendText(_ text: String) {
         if takesFormatting(text) { resumeFormatting() }
         let isRaw: Bool = holdsRawText(open.last.tag)
-        let node: NodeID = dom.createText(isRaw ? text : CharacterReferences.decode(text, inAttribute: false))
-        place(node, at: open.count - 1)
+        var shown: String = isRaw ? text : CharacterReferences.decode(text, inAttribute: false)
+        // HTML §13.2.6.4.7 "textarea": a line break right behind the tag only makes the markup easier to read.
+        if open.last.tag == "textarea", ["\n", "\r\n"].contains(shown.first) { shown.removeFirst() }
+        place(dom.createText(shown), at: open.count - 1)
     }
 
     private func takesFormatting(_ text: String) -> Bool {

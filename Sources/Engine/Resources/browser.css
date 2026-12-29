@@ -213,6 +213,21 @@ input {
 input[type=submit], input[type=button], input[type=reset] {
     text-align: center;
 }
+textarea {
+    display: inline-block;
+    overflow: scroll;
+    white-space: pre-wrap;
+    text-align: start;
+    line-height: normal;
+    font-family: monospace;
+    font-size: 13.333px;
+    font-weight: normal;
+    font-style: normal;
+    color: black;
+    background-color: white;
+    border: 1px solid #767676;
+    padding: 2px;
+}
 button {
     text-align: center;
     line-height: normal;
@@ -248,6 +263,11 @@ button {
 
     input {
         background-color: #2222ff;
+    }
+
+    textarea {
+        color: white;
+        background-color: #3b3b3b;
     }
 
     button {

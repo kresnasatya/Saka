@@ -110,6 +110,7 @@ let package = Package(
                 .process("Resources/document-write.js"),
                 .process("Resources/attributes.js"),
                 .process("Resources/forms.js"),
+                .process("Resources/text-area.js"),
                 .process("Resources/select.js"),
                 .process("Resources/traversal.js"),
                 .process("Resources/ranges.js"),

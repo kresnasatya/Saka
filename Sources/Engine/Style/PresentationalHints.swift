@@ -29,6 +29,7 @@ enum PresentationalHints {
     static func declarations(tag: String?, attributes: [String: String]) -> [String: String] {
         if tag == "div" { return blockAlignment(attributes["align"]).map({ ["text-align": $0] }) ?? [:] }
         if let tag: String, alignedTags.contains(tag) { return alignment(attributes["align"]).map({ ["text-align": $0.rawValue] }) ?? [:] }
+        if tag == "textarea" { return textAreaSize(attributes) }
         guard tag == "img" else { return [:] }
         var declarations: [String: String] = [:]
         for name: String in ["width", "height"] {
@@ -37,6 +38,19 @@ enum PresentationalHints {
             }
         }
         return declarations
+    }
+
+    // HTML §15.5.17: as many characters and lines as the page asks for, and room for a scrollbar.
+    private static func textAreaSize(_ attributes: [String: String]) -> [String: String] {
+        let columns: Int = positive(attributes["cols"]) ?? 20
+        let rows: Int = positive(attributes["rows"]) ?? 2
+        return ["width": "calc(\(columns)ch + 8px)", "height": "\(rows)lh"]
+    }
+
+    // HTML §2.3.4.2
+    private static func positive(_ text: String?) -> Int? {
+        let digits: Substring? = text?.drop(while: { $0.isWhitespace }).prefix(while: { $0.isASCII && $0.isNumber })
+        return digits.flatMap({ Int($0) }).flatMap({ $0 > 0 ? $0 : nil })
     }
 
     // HTML §2.3.4.4: digits with an optional fraction, then "%" for a percentage; anything

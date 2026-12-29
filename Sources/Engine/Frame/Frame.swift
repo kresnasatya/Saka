@@ -2325,32 +2325,6 @@ class Frame {
 
     // MARK: - Interaction
 
-    func keypress(_ char: String) {
-        guard let f = focus, !dom.isDisabledField(f) else { return }
-        let focusRef: DOMRef = dom.ref(f)
-        if js.dispatchEvent(type: "keydown", el: focusRef) { return }
-
-        if focusRef.element?.attributes["contenteditable"] != nil {
-            let texts: [TextRef] = treeToList(focusRef).compactMap({ $0.text })
-            let text: TextRef
-            if let last = texts.last {
-                text = last
-            } else {
-                let id: NodeID = dom.createText("")
-                dom.append(id, to: f)
-                text = dom.ref(id).text!
-            }
-            text.append(char)
-            setNeedsStyle(focusRef)
-        } else if dom.tag(of: f) == "input" {
-            let value: String = (dom.attribute("value", of: f) ?? "") + char
-            dom.setAttribute("value", value, of: f)
-            setNeedsStyle(focusRef)
-        } else {
-            return
-        }
-    }
-
     func blur() {
         focusElement(nil)
     }
@@ -2436,13 +2410,6 @@ class Frame {
         state.display.paint.isNeeded = true
         state.runtime.schedule.needsRender = true
         requestAnimationFrame()
-    }
-
-    // HTML §4.10.22.2 "Implicit submission"
-    func enterKey() {
-        guard let focus, let form: ElementRef = form(around: dom.ref(focus)) else { return }
-        if let button: ElementRef = defaultButton(of: form), dom.isDisabledField(button.id) { return }
-        requestSubmit(form, by: nil)
     }
 
     // MARK: - Invalidation

@@ -75,6 +75,7 @@ class AccessibilityNode {
         case "input":
             guard el.toggle != nil else { return "textbox" }
             return el.isChecked ? "checked" : "unchecked"
+        case "textarea": return "textbox"
         case "a": return "link"
         case "button": return "button"
         case "html": return "document"
@@ -112,6 +113,7 @@ class AccessibilityNode {
                     return el.attributes["label"] ?? ""
                 }
                 return el.attributes["value"] ?? ""
+            case "textarea": return node.dom.textAreaValue(of: node.id)
             default: return ""
         }
     }

@@ -208,7 +208,7 @@ final class DOMTree {
             cloneSubtree(self, id, into: holder)
         } else if let element: ElementData = element(id) {
             let copy: NodeID = createElement(tag: element.tag, list: element.list)
-            if element.tag == "input" { setCheckedness(element.checkedness, of: copy) }
+            copyFieldState(of: id, in: self, to: copy)
             append(copy, to: holder)
         }
         if fragment(id) != nil { return holder }
@@ -573,7 +573,7 @@ final class DOMTree {
         switch node.kind {
         case .element(let data):
             let id: NodeID = createElement(tag: data.tag, list: data.list)
-            if data.tag == "input" { setCheckedness(data.checkedness, of: id) }
+            copyFieldState(of: sourceID, in: source, to: id)
             append(id, to: parent)
             for child in source.children(of: sourceID) {
                 cloneSubtree(source, child, into: id)

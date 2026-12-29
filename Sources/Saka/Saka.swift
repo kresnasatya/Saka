@@ -171,6 +171,8 @@ public struct BrowserView: View {
                             }
                         } else if event.keyCode == KeyCode.returnKey {
                             app.activeTab?.enterKey()
+                        } else if event.keyCode == KeyCode.delete {
+                            app.activeTab?.deleteBackward()
                         } else if event.keyCode == KeyCode.tab {
                             if flags.contains(.control) {
                                 app.cycleTabs()
@@ -206,10 +208,11 @@ public struct BrowserView: View {
                                 break
                             }
                         } else if let char = event.characters, !char.isEmpty {
-                            let scalar = char.unicodeScalars.first!.value
-                            if scalar >= 0x20 && scalar < 0x7F {
-                                app.activeTab?.keypress(char)
-                            }
+                            let functionKeys: ClosedRange<UInt32> = 0xF700...0xF8FF
+                            let isText: Bool = char.unicodeScalars.allSatisfy({ (scalar: Unicode.Scalar) -> Bool in
+                                scalar.properties.generalCategory != .control && !functionKeys.contains(scalar.value)
+                            })
+                            if isText { app.activeTab?.keypress(char) }
                         }
                     }
                     return nil

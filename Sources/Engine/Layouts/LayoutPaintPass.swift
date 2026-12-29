@@ -152,6 +152,7 @@ extension LayoutTree {
             }
             return true
         }
+        if inputs.tag(hit.dom) == "textarea" { return true }
         if inputs.tag(hit.dom) == "input" {
             return ToggleKind(inputType: inputs.attributes(hit.dom)["type"]) == nil
         }
