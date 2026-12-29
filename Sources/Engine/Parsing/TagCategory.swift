@@ -56,12 +56,25 @@ enum TagCategory {
         "table", "caption", "colgroup", "tbody", "tfoot", "thead", "tr", "td", "th",
     ]
 
+    static let sections: Set<String> = ["tbody", "tfoot", "thead"]
+
+    // HTML §13.2.6.4.9 to §13.2.6.4.14: the elements that may hold a part of a table.
+    static func holders(of part: String) -> Set<String> {
+        switch part {
+        case "td", "th": return ["tr"]
+        case "tr": return sections
+        case "col": return ["colgroup"]
+        default: return ["table"]
+        }
+    }
+
     // HTML §13.2.6.3 "Closing elements that have implied end tags"
     static let implied: Set<String> = ["dd", "dt", "li", "optgroup", "option", "p", "rb", "rp", "rt", "rtc"]
 
     // HTML §13.2.6.4.9 to §13.2.6.4.15: what a new part of a table closes.
     static func closedParts(by tag: String) -> Set<String>? {
         switch tag {
+        case "col": return ["td", "th", "caption", "tr", "tbody", "tfoot", "thead"]
         case "td", "th": return ["td", "th", "caption", "colgroup"]
         case "tr": return ["td", "th", "caption", "colgroup", "tr"]
         case "tbody", "tfoot", "thead", "caption", "colgroup":

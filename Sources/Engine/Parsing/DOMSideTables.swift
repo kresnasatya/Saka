@@ -28,6 +28,7 @@ extension DOMSideTables {
             canvases.contexts[id] = nil
             scrollOffsets[id] = nil
         }
+        embeds.forms.forget(freed)
         if !embeds.iframes.isEmpty {
             let gone: Set<NodeID> = Set(freed)
             embeds.iframes.removeAll(where: { gone.contains($0) })
@@ -59,6 +60,7 @@ struct EmbedTable {
     var frames: [NodeID: FrameID]
     var frameSources: [NodeID: String]
     var iframes: [NodeID]
+    var forms: FormOwners
 }
 
 extension EmbedTable {
@@ -66,6 +68,7 @@ extension EmbedTable {
         self.frames = [:]
         self.frameSources = [:]
         self.iframes = []
+        self.forms = FormOwners()
     }
 }
 

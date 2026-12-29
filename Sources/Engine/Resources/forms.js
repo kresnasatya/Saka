@@ -107,7 +107,7 @@ __defineOn([HTMLFormElement], "elements", {
     __handleOf(form);
     return __nodeLists.ownedBy(form, "elements", function () {
       return __nodeLists.controls(function () {
-        return __handles(__selectIn(form, "button, fieldset, input, object, output, select, textarea").filter(function (field) { return field.type !== "image"; }));
+        return __handles(_fieldsOf(__handleOf(form)).map(__nodes.get).filter(function (field) { return field.type !== "image"; }));
       });
     });
   },
@@ -119,7 +119,7 @@ __defineOn([HTMLFormElement], "length", {
 
 // HTML §4.10.18.3
 __defineOn([HTMLButtonElement, HTMLFieldSetElement, HTMLInputElement, HTMLObjectElement, HTMLOutputElement, HTMLSelectElement, HTMLTextAreaElement], "form", {
-  get: function () { return this.closest("form"); },
+  get: function () { return __nodeOrNull(_formOf(__handleOf(this))); },
 });
 
 // HTML §4.10.18.6

@@ -2,7 +2,7 @@
 
 extension HTMLParser {
     func close(from index: Int) {
-        while open.count > max(index, 1) {
+        while open.count > max(index, base) {
             let entry: OpenElements.Entry = open.pop()
             attach(entry, to: open.last)
         }
@@ -45,7 +45,7 @@ extension HTMLParser {
     }
 
     private func close(_ index: Int?) {
-        if let index: Int { close(from: index) }
+        if let index: Int, index >= base { close(from: index) }
     }
 
     private func closeParagraph() {
@@ -124,7 +124,11 @@ extension HTMLParser {
         if TagCategory.closesParagraph.contains(tag) || (tag == "table" && dom.links.documents.pageDoctype != nil) {
             close(open.index(of: "p", in: .button))
         }
-        if let parts: Set<String> = TagCategory.closedParts(by: tag) { close(open.outermost(of: parts)) }
+        if let parts: Set<String> = TagCategory.closedParts(by: tag) { return makeRoomInTable(for: tag, closing: parts) }
+        if tag == "table", open.isInTable {
+            guard let table: Int = open.index(of: tag, in: .table), table >= base else { return false }
+            close(from: table)
+        }
         switch tag {
         case _ where TagCategory.headings.contains(tag):
             if TagCategory.headings.contains(open.last.tag) { close(from: open.count - 1) }
@@ -135,6 +139,31 @@ extension HTMLParser {
         default: return makeRoomInSelect(for: tag)
         }
         return true
+    }
+
+    // HTML §13.2.6.4.9 to §13.2.6.4.15: a part of a table closes the parts before it, and adds the ones
+    // around it that the page leaves out. Outside of a table it is ignored.
+    private func makeRoomInTable(for tag: String, closing parts: Set<String>) -> Bool {
+        if let index: Int = open.outermost(of: parts) { close(from: index) }
+        if tag == "col", open.last.tag == "colgroup" { return true }
+        guard let context: Int = open.tableContext else { return false }
+        if open.entries[context].tag == "template" { return context == open.count - 1 }
+        close(from: context + 1)
+        let holders: Set<String> = TagCategory.holders(of: tag)
+        if tag == "col", open.last.tag == "table" { add("colgroup") }
+        if tag == "td" || tag == "th" || tag == "tr", open.last.tag == "table" { add("tbody") }
+        if tag == "td" || tag == "th", TagCategory.sections.contains(open.last.tag) { add("tr") }
+        return holders.contains(open.last.tag)
+    }
+
+    private func add(_ tag: String) {
+        open.push(OpenElements.Entry(id: dom.createElement(tag: tag, attributes: [:]), tag: tag))
+    }
+
+    // HTML §13.2.6.4.12: anything but a col ends a colgroup.
+    func leaveColumnGroup(for tag: String?) {
+        guard open.last.tag == "colgroup", tag != "col", tag != "template", tag?.hasPrefix("/") != true else { return }
+        close(from: open.count - 1)
     }
 
     // HTML §13.2.6.4.7 "input", "hr", "select", "option" and "optgroup"

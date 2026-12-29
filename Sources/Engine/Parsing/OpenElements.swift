@@ -100,6 +100,17 @@ struct OpenElements {
         return found
     }
 
+    // HTML §13.2.6.4.9 to §13.2.6.4.14: the last table, section, row or template that is still open.
+    var tableContext: Int? {
+        return entries.lastIndex(where: { ["table", "tr", "template"].contains($0.tag) || TagCategory.sections.contains($0.tag) })
+    }
+
+    // HTML §13.2.6.4.9, §13.2.6.4.13 and §13.2.6.4.14: in a table, but not in a caption or a cell.
+    var isInTable: Bool {
+        guard let context: Int = tableContext, entries[context].tag != "template" else { return false }
+        return !entries[context...].contains(where: { ["td", "th", "caption"].contains($0.tag) })
+    }
+
     // HTML §13.2.6.5: an end tag looks through the SVG or MathML around it first.
     func indexInForeignContent(_ name: String) -> Int? {
         guard isLastForeign else { return nil }

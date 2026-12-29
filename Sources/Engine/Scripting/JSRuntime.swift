@@ -326,11 +326,16 @@ class JSRuntime: @unchecked Sendable {
             dom.setChildren(markup.isEmpty ? [] : [dom.createText(markup)], of: id)
             return
         }
-        let parsed: DOMTree = HTMLParser(body: "<html><body>\(markup)</body></html>", isScripting: dom.ownerDocument(of: context ?? id) == nil).parse()
+        let element: String? = dom.fragment(context ?? id)?.template == nil ? dom.tag(of: context ?? id) : "template"
+        let parsed: DOMTree = HTMLParser(fragment: markup, context: element, isScripting: dom.ownerDocument(of: context ?? id) == nil).parse()
         let body: NodeID? = parsed.children(of: parsed.root).first(where: { parsed.tag(of: $0) == "body" })
         dom.setChildren([], of: id)
         for child in body.map({ parsed.children(of: $0) }) ?? [] {
             dom.cloneSubtree(parsed, child, into: id)
+        }
+        if let body: NodeID, !parsed.side.embeds.forms.isEmpty {
+            let copies: [NodeID] = treeToList(dom.ref(id)).map({ $0.id })
+            dom.noteForms(of: Array(zip(treeToList(parsed.ref(body)).map({ $0.id }), copies)).map({ (old: $0.0, new: $0.1) }), from: parsed)
         }
     }
 
@@ -845,6 +850,16 @@ class JSRuntime: @unchecked Sendable {
                 guard frame.dom.isConnected(id), let form: ElementRef = frame.dom.ref(id).element else { return }
                 frame.requestSubmit(form, by: self.nodeID(submitter).flatMap({ frame.dom.ref($0).element }))
             })
+        })
+        functions.define("_formOf", {
+            [weak self] (handle: Int) -> Int in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return -1 }
+            return MainActor.assumeIsolated({ frame.dom.form(of: id).map({ self.getHandle(frame.dom.ref($0)) }) ?? -1 })
+        })
+        functions.define("_fieldsOf", {
+            [weak self] (handle: Int) -> [Int] in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return [] }
+            return MainActor.assumeIsolated({ frame.dom.fields(of: id).map({ self.getHandle(frame.dom.ref($0)) }) })
         })
         functions.define("_supportsDeclaration", { (name: String, value: String) -> Bool in DeclarationSupport.supports(name, value) })
         functions.define("_supportsCondition", { (text: String) -> Bool in SupportsCondition.evaluate(text) ?? false })

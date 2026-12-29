@@ -24,14 +24,14 @@ extension Frame {
 
     // HTML §4.10.22.2 "default button"
     func defaultButton(of form: ElementRef) -> ElementRef? {
-        return treeToList(form.ref).compactMap({ $0.element }).first(where: { (field: ElementRef) -> Bool in
+        return dom.fields(of: form.id).compactMap({ dom.ref($0).element }).first(where: { (field: ElementRef) -> Bool in
             let type: String? = field.attributes["type"]?.lowercased()
             let submits: Bool = field.tag == "button" ? !["button", "reset"].contains(type) : field.tag == "input" && ["submit", "image"].contains(type)
-            return submits && self.form(around: field.ref)?.id == form.id
+            return submits
         })
     }
 
     func form(around node: DOMRef) -> ElementRef? {
-        return sequence(first: node, next: { $0.parent }).lazy.compactMap({ $0.element }).first(where: { $0.tag == "form" })
+        return node.dom.form(of: node.id).flatMap({ node.dom.ref($0).element })
     }
 }

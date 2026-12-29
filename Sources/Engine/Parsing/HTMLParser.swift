@@ -35,9 +35,12 @@ class HTMLParser {
     // HTML §13.2.6.4.5 "in head noscript"
     private static let headNoscriptTags: Set<String> = ["basefont", "bgsound", "link", "meta", "noframes", "style"]
 
+    private static let fragmentContexts: Set<String> = ["table", "caption", "colgroup", "tbody", "tfoot", "thead", "tr", "template"]
+
     private struct Input {
         let body: String
         let isScripting: Bool
+        var isFragment: Bool = false
     }
 
     private var body: String { input.body }
@@ -47,6 +50,19 @@ class HTMLParser {
         self.open = OpenElements(root: dom.root)
         self.sawTag = false
     }
+
+    // HTML §13.4: a fragment is read as if it were in its context element. The body that collects its nodes
+    // goes by the name of that element where the rules for tables and templates ask for it.
+    init(fragment: String, context: String?, isScripting: Bool) {
+        self.input = Input(body: fragment, isScripting: isScripting, isFragment: true)
+        self.open = OpenElements(root: dom.root)
+        self.sawTag = true
+        let tag: String = context.flatMap({ HTMLParser.fragmentContexts.contains($0) ? $0 : nil }) ?? "body"
+        open.push(OpenElements.Entry(id: dom.createElement(tag: "body", attributes: [:]), tag: tag))
+    }
+
+    // The elements at the bottom of the stack that no tag can close.
+    var base: Int { input.isFragment ? 2 : 1 }
 
     func parse() -> DOMTree {
         var text: String = ""
@@ -126,6 +142,7 @@ class HTMLParser {
             return
         }
         implicitTags(nil)
+        leaveColumnGroup(for: nil)
         appendText(text, to: open.last.id)
     }
 
@@ -171,15 +188,25 @@ class HTMLParser {
         if isIgnoredBeforeBody(tagName) { return }
         implicitTags(tagName)
         if tagName.hasPrefix("/") { return closeElement(String(tagName.dropFirst())) }
+        leaveColumnGroup(for: tagName)
         guard makeRoom(for: tagName) else { return }
 
         let node: NodeID = dom.createElement(tag: tagName, list: attributes)
-        if HTMLParser.selfClosingTags.contains(tagName) || closesItself(tag, tagName: tagName) {
+        noteForm(of: node, tagName)
+        // HTML §13.2.6.4.9 "form": a form directly in a table stays empty.
+        let staysEmpty: Bool = tagName == "form" && open.isInTable
+        if staysEmpty || HTMLParser.selfClosingTags.contains(tagName) || closesItself(tag, tagName: tagName) {
             dom.append(node, to: dom.holder(of: open.last.id))
         } else {
             open.push(OpenElements.Entry(id: node, tag: tagName))
-            if tagName == "form", !open.contains("template") { open.form = node }
         }
+    }
+
+    // HTML §13.2.6.1 "create an element for a token": a field belongs to the form that has not ended yet.
+    private func noteForm(of node: NodeID, _ tag: String) {
+        guard !open.contains("template") else { return }
+        if tag == "form" { open.form = node }
+        if let form: NodeID = open.form, DOMTree.formFieldTags.contains(tag), !open.contains("form") { dom.side.embeds.forms[node] = form }
     }
 
     // HTML §13.2.6.4.3, §13.2.6.4.4 and §13.2.6.4.6: only these end tags count before the body.
@@ -240,7 +267,8 @@ class HTMLParser {
     }
 
     func finish() -> DOMTree {
-        close(from: 1)
+        close(from: base)
+        if input.isFragment { dom.append(open.pop().id, to: dom.root) }
         // HTML §13.2.6.4.6: a page that ends without a body gets an empty one.
         if rootChild("body") == nil, rootChild("frameset") == nil {
             dom.append(dom.createElement(tag: "body", attributes: [:]), to: dom.root)

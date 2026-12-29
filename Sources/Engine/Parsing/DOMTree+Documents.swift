@@ -23,7 +23,9 @@ extension DOMTree {
     // HTML §8.5.1: the scripts of the new document are not run.
     func addDocument(parsedFrom markup: String) -> NodeID? {
         let parsed: DOMTree = HTMLParser(body: markup, isScripting: false).parse()
-        guard let html: NodeID = copy(parsed.root, from: parsed).first?.new else { return nil }
+        let copies: [(old: NodeID, new: NodeID)] = copy(parsed.root, from: parsed)
+        guard let html: NodeID = copies.first?.new else { return nil }
+        noteForms(of: copies, from: parsed)
         let document: NodeID = createDocument()
         if let doctype: DOMDoctypeData = parsed.links.documents.pageDoctype.flatMap({ parsed.doctype($0) }) {
             append(createDoctype(doctype), to: document)
