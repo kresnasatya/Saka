@@ -32,6 +32,21 @@ final class DocumentBridge {
         })
         registerOwners(on: functions)
         registerTitles(on: functions)
+        registerWriting(on: functions)
+    }
+
+    private func registerWriting(on functions: any ScriptFunctions) {
+        functions.define("_writingTarget", {
+            [self] () -> String in
+            MainActor.assumeIsolated({ (frame()?.writingTarget ?? .ignored).rawValue })
+        })
+        functions.define("_openDocument", { [self] () -> Void in MainActor.assumeIsolated({ frame()?.openDocument() }) })
+        functions.define("_writeToDocument", {
+            [self] (text: String) -> Bool in
+            MainActor.assumeIsolated({ frame()?.writeToDocument(text) ?? false })
+        })
+        functions.define("_closeDocument", { [self] () -> Bool in MainActor.assumeIsolated({ frame()?.closeDocument() ?? false }) })
+        functions.define("_announceToContainer", { [self] () -> Void in MainActor.assumeIsolated({ frame()?.announceToContainer() }) })
     }
 
     private func registerOwners(on functions: any ScriptFunctions) {

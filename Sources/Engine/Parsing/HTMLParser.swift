@@ -7,7 +7,14 @@ class HTMLParser {
     private let input: Input
     let dom: DOMTree = DOMTree()
     var open: OpenElements
-    private var sawTag: Bool
+    private var progress: Progress = Progress()
+
+    var unfinishedScript: NodeID? { progress.unfinishedScript }
+    var restsAt: String.Index? { progress.restsAt }
+
+    private var hasOnlyBodyOpen: Bool {
+        return open.count == 2 && (input.isFragment || open.last.tag == "body") && open.form == nil && !open.formatting.isResumable
+    }
 
     static let selfClosingTags: Set<String> = [
         "area", "base", "br", "col", "embed",
@@ -43,12 +50,17 @@ class HTMLParser {
         var isFragment: Bool = false
     }
 
+    private struct Progress {
+        var sawTag: Bool = false
+        var unfinishedScript: NodeID?
+        var restsAt: String.Index?
+    }
+
     private var body: String { input.body }
 
     init(body: String, isScripting: Bool = true) {
         self.input = Input(body: body, isScripting: isScripting)
         self.open = OpenElements(root: dom.root)
-        self.sawTag = false
     }
 
     // HTML §13.4: a fragment is read as if it were in its context element. The body that collects its nodes
@@ -56,7 +68,7 @@ class HTMLParser {
     init(fragment: String, context: String?, isScripting: Bool) {
         self.input = Input(body: fragment, isScripting: isScripting, isFragment: true)
         self.open = OpenElements(root: dom.root)
-        self.sawTag = true
+        self.progress.sawTag = true
         let tag: String = context.flatMap({ HTMLParser.fragmentContexts.contains($0) ? $0 : nil }) ?? "body"
         open.push(OpenElements.Entry(id: dom.createElement(tag: "body", attributes: [:]), tag: tag))
     }
@@ -100,6 +112,7 @@ class HTMLParser {
                     textOnlyTag = startOfTextOnly(text)
                     text = ""
                     i = body.index(i, offsetBy: 1)
+                    if hasOnlyBodyOpen { progress.restsAt = i }
                 } else {
                     text.append(ch)
                     i = body.index(i, offsetBy: 1)
@@ -128,6 +141,7 @@ class HTMLParser {
             }
         }
 
+        if textOnlyTag == "script" { progress.unfinishedScript = open.last.id }
         if !inTag && !text.isEmpty {
             addText(text)
         }
@@ -137,7 +151,7 @@ class HTMLParser {
     func addText(_ text: String) {
         let isWhiteSpace: Bool = text.allSatisfy({ $0.isWhitespace })
         if isWhiteSpace {
-            if open.count == 1, !sawTag { return }
+            if open.count == 1, !progress.sawTag { return }
             appendText(text)
             return
         }
@@ -149,7 +163,7 @@ class HTMLParser {
     func addComment(_ data: String, source: Substring) {
         // HTML §13.2.6.4.1-2: a comment before <html> belongs to the Document,
         // which Saka does not model, so it is dropped.
-        if open.count == 1, !sawTag { return }
+        if open.count == 1, !progress.sawTag { return }
         dom.append(dom.createComment(data), to: dom.holder(of: open.last.id))
     }
 
@@ -178,7 +192,7 @@ class HTMLParser {
 
     // HTML §13.2.6.4.1: only the first DOCTYPE before everything else counts.
     private func noteDoctype(_ tag: String) {
-        guard open.count == 1, !sawTag, dom.links.documents.pageDoctype == nil else { return }
+        guard open.count == 1, !progress.sawTag, dom.links.documents.pageDoctype == nil else { return }
         dom.links.documents.pageDoctype = dom.createDoctype(DOMDoctypeData(markup: tag))
     }
 
@@ -187,7 +201,7 @@ class HTMLParser {
         // HTML §13.2.5.7: "</>" is dropped.
         if tagName.isEmpty { return }
         if tagName.hasPrefix("!") { return noteDoctype(tag) }
-        sawTag = true
+        progress.sawTag = true
         if tagName == "html" {
             dom.setAttributeList(attributes, of: dom.root)
             return

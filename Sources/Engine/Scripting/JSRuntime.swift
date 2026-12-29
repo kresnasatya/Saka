@@ -4,7 +4,8 @@ class JSRuntime: @unchecked Sendable {
     let engine: any ScriptEngine
     private var intervalTimes: [Int: DispatchSourceTimer] = [:]
     private weak var frame: Frame?
-    private(set) var currentScript: NodeID?
+    private(set) var runningScripts: [NodeID?] = []
+    var currentScript: NodeID? { runningScripts.last ?? nil }
     var watchesLayout: Bool = false
 
     init(frame: Frame, missingAPIs: MissingAPILog? = nil, calls: APICallLog? = nil, navigation: NavigationTiming? = nil) {
@@ -73,9 +74,8 @@ class JSRuntime: @unchecked Sendable {
     // while it runs, then goes back to its old value, so a script started inside another
     // one (appendChild of a <script src>) hands it back to the outer script.
     func run(script: String, code: String, element: NodeID? = nil, source: String? = nil) {
-        let outer: NodeID? = currentScript
-        currentScript = element
-        defer { currentScript = outer }
+        runningScripts.append(element)
+        defer { runningScripts.removeLast() }
         report(script, { try engine.run(code, source: source) })
     }
 

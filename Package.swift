@@ -107,6 +107,7 @@ let package = Package(
                 .process("Resources/node-tree.js"),
                 .process("Resources/character-data.js"),
                 .process("Resources/documents.js"),
+                .process("Resources/document-write.js"),
                 .process("Resources/attributes.js"),
                 .process("Resources/forms.js"),
                 .process("Resources/select.js"),

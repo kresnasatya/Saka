@@ -46,6 +46,7 @@ class Frame {
         newDOM.links.tab = tab
         newDOM.scheduleNextRelease()
         state.document.dom = newDOM
+        state.document.resources.scripts.writing = DocumentWriting()
         styleSnapshotCache = nil
         transformedNodes = []
         state.layout.tree.box = nil
@@ -172,7 +173,7 @@ class Frame {
         }
     }
 
-    private func fitContainer() {
+    func fitContainer() {
         guard let parentFrame, let element: NodeID = links.element, let tree: LayoutTree = parentFrame.document,
             let id: LayoutID = tree.primaryLayout(for: element)
         else { return }
@@ -370,9 +371,11 @@ class Frame {
             self.browser?.measure.start("BrowserTab.load.exec")
             self.execScripts(url: target, bodies: scriptBodies)
             self.browser?.measure.stop("BrowserTab.load.exec")
+            guard isShowing(runtime) else { return }
 
             self.announceBlankFrames(blankFrames)
             self.js.finishParsing()
+            guard isShowing(runtime) else { return }
             self.announceStylesheets()
             for (load, _) in images { self.announceImage(load) }
             self.js.finishLoading()
@@ -390,12 +393,12 @@ class Frame {
     }
 
     private func isShowing(_ runtime: JSRuntime) -> Bool {
-        return js === runtime && runtime.isAttached
+        return js === runtime && runtime.isAttached && !hasReplacedPage
     }
 
     // HTML §4.8.5 "iframe load event steps": the element hears about its page in a later task, also
     // when the page could not be fetched.
-    private func announceToContainer() {
+    func announceToContainer() {
         guard let tab, let parentFrame, let element: NodeID = links.element, let runtime: JSRuntime = parentFrame.js else { return }
         let task: BrowserTask = BrowserTask(name: "iframeLoad", priority: .low, measure: browser?.measure) { [weak self] in
             guard let self, tab.frame(links.id) === self else { return }
@@ -576,10 +579,11 @@ class Frame {
         let externalScripts: [ElementRef] = Self.externalScripts(in: elements)
         let inlineScripts: [ElementRef] = elements.filter({ Self.isInlineScript($0) && !Self.scriptText(of: $0).isEmpty })
         state.document.resources.scripts.started.formUnion((externalScripts + inlineScripts).map(\.id))
+        noteParserScripts((externalScripts + inlineScripts).map(\.id))
         let fetched: [Int: (index: Int, url: WebURL, body: String)] = Dictionary(uniqueKeysWithValues: bodies.map({ ($0.index, $0) }))
         // HTML §4.12.1.1 "execute the script element": a script that could not be fetched
         // gets an error event, any other external script gets a load event once it has run.
-        for (index, element) in externalScripts.enumerated() {
+        for (index, element) in externalScripts.enumerated() where !hasReplacedPage {
             guard let script: (index: Int, url: WebURL, body: String) = fetched[index] else {
                 js.dispatchError(element.ref)
                 continue
