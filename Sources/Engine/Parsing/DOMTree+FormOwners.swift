@@ -4,8 +4,9 @@ extension DOMTree {
     // HTML §4.10.2 "listed"
     static let formFieldTags: Set<String> = ["button", "fieldset", "input", "object", "output", "select", "textarea"]
 
-    // HTML §4.10.18.3: the form around a field, or the one that the parser noted while both are in one tree.
+    // HTML §4.10.18.3: the form that a field names, the one around it, or the one that the parser noted while both are in one tree.
     func form(of field: NodeID) -> NodeID? {
+        if isField(field), let name: String = attribute("form", of: field) { return namedForm(name, for: field) }
         var current: NodeID? = field
         while let id: NodeID = current {
             if tag(of: id) == "form" { return id }
@@ -16,10 +17,18 @@ extension DOMTree {
     }
 
     func fields(of form: NodeID) -> [NodeID] {
-        let isSpread: Bool = side.embeds.forms.hasFields(of: form)
-        return descendants(of: isSpread ? treeRoot(of: form) : form).filter({ (id: NodeID) -> Bool in
-            return tag(of: id).map({ DOMTree.formFieldTags.contains($0) }) ?? false && self.form(of: id) == form
-        })
+        let isSpread: Bool = attribute("id", of: form) != nil || side.embeds.forms.hasFields(of: form)
+        return descendants(of: isSpread ? treeRoot(of: form) : form).filter({ isField($0) && self.form(of: $0) == form })
+    }
+
+    private func isField(_ id: NodeID) -> Bool {
+        return tag(of: id).map({ DOMTree.formFieldTags.contains($0) }) ?? false
+    }
+
+    private func namedForm(_ name: String, for field: NodeID) -> NodeID? {
+        guard !name.isEmpty, isConnected(field) else { return nil }
+        let found: NodeID? = descendants(of: treeRoot(of: field)).first(where: { attribute("id", of: $0) == name })
+        return found.flatMap({ tag(of: $0) == "form" ? $0 : nil })
     }
 
     func noteForms(of copies: [(old: NodeID, new: NodeID)], from source: DOMTree) {
