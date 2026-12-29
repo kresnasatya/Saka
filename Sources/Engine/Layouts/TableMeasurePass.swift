@@ -53,7 +53,7 @@ extension LayoutTree {
         var known: [NodeID: MeasuredWidths] = [:]
         let widths: [IntrinsicWidths] = tableContents(structure).map({ (nodes: [NodeID]) -> IntrinsicWidths in
             if let widths: MeasuredWidths = old?.measure.widths[nodes[0]], widths.zoom == zoom, widths.available == available,
-                let box: LayoutID = boxes[nodes[0]], !blockLayoutNeeded(box)
+                let box: LayoutID = boxes[nodes[0]], !blockLayoutNeeded(box), hasExtraNodes(box) ? self[block: box].content.extraNodes == nodes : nodes.count == 1
             {
                 known[nodes[0]] = widths
                 return widths.widths

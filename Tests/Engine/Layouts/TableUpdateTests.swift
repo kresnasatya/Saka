@@ -45,4 +45,18 @@ struct TableUpdateTests {
         page.frame.render()
         #expect(page.tree.selfRect(try #require(page.firstElement(id: "a")?.ref.layoutID)) == before)
     }
+
+    // CSS 2.1 §17.2.1: inline contents that stand side by side share one cell.
+    @Test(arguments: [["a", "b"], ["b", "a"], ["b", "c", "a"], ["a", "b", "c"]], ["inline", "inline-block"])
+    func cellsThatBecomeInlineShareACell(order: [String], display: String) throws {
+        let page: BoxPage = BoxPage(
+            "<div id=t><div id=a class=c>aa</div><div id=b class=c>bbbb</div><div id=c class=c>cc</div></div>",
+            "#t { display: table; } .c { display: table-cell; }"
+        )
+        for step: String in order + order {
+            let next: String = page.page.firstElement(id: step)!.ref.style.computed.layout.display.isBlockLevel ? display : "table-cell"
+            try page.set(step, "display", next)
+            page.expectSettled()
+        }
+    }
 }
