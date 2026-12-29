@@ -91,12 +91,12 @@ enum ComputedStyleParser {
         // floated box is block-level whatever its display said.
         if positionKind == .absolute || positionKind == .fixed {
             style.layout.position.floating.side = .none
-        } else if style.layout.position.floating.side != .none, style.layout.display != .none, style.layout.display != .grid, style.layout.display != .flex {
+        } else if style.layout.position.floating.side != .none, style.layout.display != .none, style.layout.display != .grid, style.layout.display != .flex, style.layout.display != .table {
             style.layout.display = .block
         }
         style.layout.overflow = LayoutStyle.Overflow(css: take("overflow"))
         style.layout.zIndex = take("z-index").flatMap({ Int($0) })
-        if css.keys.contains(where: { GridDeclaration.isGridName($0) || FlexDeclaration.isFlexName($0) }) {
+        if css.keys.contains(where: { GridDeclaration.isGridName($0) || FlexDeclaration.isFlexName($0) || TableDeclaration.names.contains($0) }) {
             style.layout.items = itemsStyle(take, units: units)
         }
 
@@ -138,6 +138,13 @@ enum ComputedStyleParser {
         style.box.decoration.border.radii = CSSValueParser.cornerRadii(css) ?? .zero
         for key in radiusKeys {
             unknown.removeValue(forKey: key)
+        }
+
+        // CSS 2.1 §17.5.2 and §17.6.1: rows and groups of rows have no padding, and only a caption has a margin.
+        if case .tablePart(let part) = style.layout.display, part != .caption {
+            style.box.spacing.margin = .zero
+            style.box.spacing.autoMargins = []
+            if part != .cell { style.box.spacing.padding = .zero }
         }
 
         let outlineWidth: String? = take("outline-width")
@@ -263,6 +270,12 @@ enum ComputedStyleParser {
                     basis: take("flex-basis").flatMap({ FlexDeclaration.basis(GridValueScanner.normalized($0), units: units) }) ?? .auto
                 ),
                 order: take("order").flatMap({ FlexDeclaration.order(GridValueScanner.normalized($0)) }) ?? 0
+            ),
+            table: TableStyle(
+                spacing: take("border-spacing").flatMap({ TableDeclaration.spacing(GridValueScanner.normalized($0), units: units) }) ?? TableStyle.initial.spacing,
+                collapses: take("border-collapse").map({ GridValueScanner.normalized($0) }) == "collapse",
+                isFixed: take("table-layout").map({ GridValueScanner.normalized($0) }) == "fixed",
+                verticalAlign: take("vertical-align").map({ TableStyle.VerticalAlign(rawValue: GridValueScanner.normalized($0)) ?? .baseline })
             )
         )
     }

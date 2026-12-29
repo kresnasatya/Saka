@@ -39,7 +39,8 @@ extension ComputedStyle {
         case .zIndex: return layout.zIndex == other.layout.zIndex
         case .gridTemplateColumns, .rowGap, .columnGap, .gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd,
             .alignItems, .justifyItems, .alignSelf, .justifySelf,
-            .flexDirection, .flexWrap, .justifyContent, .alignContent, .flexGrow, .flexShrink, .flexBasis, .order:
+            .flexDirection, .flexWrap, .justifyContent, .alignContent, .flexGrow, .flexShrink, .flexBasis, .order,
+            .borderSpacing, .borderCollapse, .tableLayout, .verticalAlign:
             return layout.arrangement.sharesItems(with: other.layout.arrangement) || layout.items.matches(other.layout.items, for: property)
         case .width: return box.size.width == other.box.size.width
         case .height: return box.size.height == other.box.size.height

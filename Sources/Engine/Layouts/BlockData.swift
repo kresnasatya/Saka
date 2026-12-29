@@ -37,14 +37,19 @@ struct BlockContent {
 struct BlockSizing {
     var contentHeight: CGFloat
     var cell: ItemCell?
-    var widths: MeasuredWidths?
-    var height: MeasuredHeight?
+    var measured: Measured
+    var table: SharedTableLayout?
 
     init() {
         self.contentHeight = 0
         self.cell = nil
-        self.widths = nil
-        self.height = nil
+        self.measured = Measured()
+        self.table = nil
+    }
+
+    struct Measured {
+        var widths: MeasuredWidths? = nil
+        var height: MeasuredHeight? = nil
     }
 }
 

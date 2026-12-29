@@ -208,7 +208,7 @@ extension LayoutTree {
         } else {
             widths = intrinsicWidths(of: domView(item), zoom: zoom, available: available)
         }
-        self[block: item].sizing.widths = MeasuredWidths(kind: .content, zoom: zoom, available: available, widths: widths)
+        self[block: item].sizing.measured.widths = MeasuredWidths(kind: .content, zoom: zoom, available: available, widths: widths)
         return widths
     }
 

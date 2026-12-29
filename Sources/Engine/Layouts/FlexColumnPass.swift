@@ -13,7 +13,7 @@ extension LayoutTree {
             if axes.wraps {
                 measureColumnItem(item, in: id)
             } else {
-                self[block: item].sizing.height = nil
+                self[block: item].sizing.measured.height = nil
                 placeColumnItem(item, across: AxisSpan(start: 0, length: width(id)), axes, in: id)
             }
         }
@@ -55,10 +55,10 @@ extension LayoutTree {
     private mutating func measureColumnItem(_ item: LayoutID, in id: LayoutID) {
         let used: CGFloat = columnItemWidth(item, filling: nil, in: id)
         let content: CGFloat = max(0, used - blockOutsideWidth(item, style: blockStyle(item), zoom: resolvedZoom(item)))
-        if let known: MeasuredHeight = self[block: item].sizing.height, known.height != nil, known.zoom == resolvedZoom(item), known.width == content,
+        if let known: MeasuredHeight = self[block: item].sizing.measured.height, known.height != nil, known.zoom == resolvedZoom(item), known.width == content,
             !holdsReplacedElement(item), itemCell(item) != nil, !changedContents(of: item)
         { return }
-        self[block: item].sizing.height = MeasuredHeight(zoom: resolvedZoom(item), width: content, height: nil)
+        self[block: item].sizing.measured.height = MeasuredHeight(zoom: resolvedZoom(item), width: content, height: nil)
         let old: ItemCell? = itemCell(item)
         setItemCell(ItemCell(
             origin: old?.origin ?? Point(x: 0, y: 0),
@@ -69,9 +69,9 @@ extension LayoutTree {
     }
 
     private mutating func keepMeasuredHeights(of items: [LayoutID]) {
-        for item: LayoutID in items where self[block: item].sizing.height?.height == nil {
+        for item: LayoutID in items where self[block: item].sizing.measured.height?.height == nil {
             let found: CGFloat = laidOutContentHeight(item)
-            self[block: item].sizing.height?.height = found
+            self[block: item].sizing.measured.height?.height = found
         }
     }
 
@@ -147,7 +147,7 @@ extension LayoutTree {
 
     // CSS Flexbox 1 §9.2 and §4.5. Saka takes the written height of a replaced element as its content.
     private func columnLineItem(_ item: LayoutID, available: CGFloat?) -> FlexLineItem {
-        let content: CGFloat = self[block: item].sizing.height?.height ?? laidOutContentHeight(item)
+        let content: CGFloat = self[block: item].sizing.measured.height?.height ?? laidOutContentHeight(item)
         guard !hasExtraNodes(item) else {
             return FlexLineItem(base: content, limits: SizeLimits(minimum: content, maximum: .infinity), outside: 0, factors: FlexStyle.initial.flexibility)
         }

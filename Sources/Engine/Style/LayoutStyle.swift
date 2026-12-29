@@ -22,6 +22,18 @@ struct LayoutStyle: Hashable {
         return display == .grid || display == .flex
     }
 
+    // CSS Grid 1 §6.1, CSS Flexbox 1 §4 and CSS 2.1 §17.2: items are blocks that do not float, and the parts of a table do not float.
+    enum ChildRule {
+        case flow
+        case items
+        case table
+    }
+
+    var childRule: ChildRule {
+        if placesOwnChildren { return .items }
+        return display.isTableBox ? .table : .flow
+    }
+
     static let initial: LayoutStyle = LayoutStyle(
         arrangement: Arrangement(display: .inline, items: .initial),
         position: Positioning(kind: .staticFlow, insets: .auto, wasInline: false, floating: .none),
@@ -76,11 +88,26 @@ extension LayoutStyle {
         case listItem
         case grid
         case flex
+        case table
+        case tablePart(TablePart)
         case none
         case other(String)
 
         var isBlockLevel: Bool {
-            return self == .block || self == .listItem || self == .grid || self == .flex
+            switch self {
+            case .block, .listItem, .grid, .flex, .table: return true
+            case .tablePart(let part): return !part.isColumn
+            case .inline, .none, .other: return false
+            }
+        }
+
+        // CSS 2.1 §17.2: a table, or a part of one that holds other parts.
+        var isTableBox: Bool {
+            switch self {
+            case .table, .tablePart(.row): return true
+            case .tablePart(let part): return part.isGroup
+            default: return false
+            }
         }
 
         // CSS Display 3 §2.7: a blockified box is block-level on the outside and keeps its inside
@@ -96,20 +123,36 @@ extension LayoutStyle {
         }
 
         // CSS Display 3 §2.2 and §2.3: a value that names only the inside layout (flex,
-        // grid, flow-root, table) or list-item is block-level on the outside. Saka lays
+        // grid, flow-root) or list-item is block-level on the outside. Saka lays
         // the children out as normal blocks, but the box still starts on its own line.
         init(css: String?) {
             switch css {
-            case "block", "flow-root", "table": self = .block
+            case "block", "flow-root": self = .block
+            case "table": self = .table
             case "list-item": self = .listItem
             case "grid": self = .grid
             case "flex": self = .flex
             case "none": self = .none
             case "inline": self = .inline
-            case let value?: self = .other(value)
+            case let value?: self = TablePart(rawValue: value).map({ .tablePart($0) }) ?? .other(value)
             case nil: self = .inline
             }
         }
+    }
+
+    // CSS 2.1 §17.2
+    enum TablePart: String {
+        case header = "table-header-group"
+        case body = "table-row-group"
+        case footer = "table-footer-group"
+        case row = "table-row"
+        case cell = "table-cell"
+        case caption = "table-caption"
+        case column = "table-column"
+        case columnGroup = "table-column-group"
+
+        var isGroup: Bool { self == .header || self == .body || self == .footer }
+        var isColumn: Bool { self == .column || self == .columnGroup }
     }
 }
 

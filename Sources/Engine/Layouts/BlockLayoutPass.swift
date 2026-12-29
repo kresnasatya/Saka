@@ -271,6 +271,10 @@ extension LayoutTree {
         } else if isFlexContainer(id) {
             inputs += Self.flexContainerProperties.map({ .style(domID(of: id), $0) })
             itemProperties = Self.flexItemProperties
+        } else if isTableBox(id) {
+            itemProperties = Self.tableProperties
+            inputs += itemProperties.map({ .style(domID(of: id), $0) })
+            for column: NodeID in tableColumnNodes(domID(of: id)) { inputs += [.style(column, .display), .style(column, .width)] }
         } else {
             itemProperties = []
         }
@@ -410,6 +414,9 @@ extension LayoutTree {
         case .flex(var flex):
             defer { container = .flex(flex) }
             return nextFlexItem(&flex)
+        case .table(var table):
+            defer { container = .table(table) }
+            return nextTableItem(&table)
         }
     }
 
@@ -434,12 +441,14 @@ extension LayoutTree {
         switch container {
         case .grid(let grid): return grid.contentHeight
         case .flex(let flex): return flex.contentHeight
+        case .table(let table): return tableContentHeight(table)
         }
     }
 
     private func openContainer(_ id: LayoutID) -> OpenContainer? {
         guard placesOwnChildren(id) else { return nil }
         let outOfFlow: [LayoutID] = childrenIDs(of: id).filter({ !isItem($0) })
+        if isTableBox(id) { return .table(OpenTable(id: id, root: tableRoot(of: id), outOfFlow: outOfFlow)) }
         return isFlexContainer(id) ? .flex(OpenFlex(id: id, outOfFlow: outOfFlow)) : .grid(OpenGrid(id: id, outOfFlow: outOfFlow))
     }
 
@@ -640,7 +649,7 @@ extension LayoutTree {
     func specifiedHeight(_ id: LayoutID, zoom: CGFloat) -> CGFloat? {
         guard !isAnonymousRun(id) else { return nil }
         let size: BoxStyle.Size = holdsReplacedElement(id) ? sizeAround(domID(of: id)) : domView(id).style.computed.box.size
-        guard let height: Length = size.height, height.percent == 0 || isOutOfFlow(id) else { return nil }
+        guard let height: Length = size.height, height.percent == 0 || isOutOfFlow(id), !isTableBox(id) else { return nil }
         let available: CGFloat = height.percent == 0 ? 0 : containingBox(of: id).height
         return size.boxSizing.contentSize(
             specified: max(0, height.resolved(available: available, zoom: zoom)),
@@ -677,6 +686,7 @@ extension LayoutTree {
     mutating private func usedBlockWidth(_ id: LayoutID, style: BlockStyle, zoom zoomValue: CGFloat) -> CGFloat {
         let containing: CGFloat = width(parentID(of: id)!)
         guard !hasExtraNodes(id) else { return containing }
+        if isTableBox(id) { return usedTableWidth(id, style: style, zoom: zoomValue) }
         let space: SizeSpace = widthSpace(style, border: borderValues(id), containing: containing, zoom: zoomValue)
         let limits: SizeLimits = style.box.size.widthLimits(in: space)
         if let written: CGFloat = style.box.size.content(style.box.size.width, in: space) { return limits.clamp(written) }
@@ -693,6 +703,7 @@ extension LayoutTree {
     }
 
     private func shrinksToFit(_ id: LayoutID, style: BlockStyle) -> Bool {
+        if isTableBox(id) { return true }
         guard style.box.size.width == nil else { return false }
         if isOutOfFlow(id) || blockFloating(id).side != .none { return true }
         // CSS 2.1 §10.3.4: a block-level replaced element with auto margins keeps its own width.
@@ -796,7 +807,8 @@ extension LayoutTree {
                 frameY += room.top - marginTop
                 frameX = room.left + marginLeft + ownBorder.left + padLeft
                 if isAutoWidth {
-                    frameWidth = limits.clamp(max(0, room.right - room.left - outside))
+                    let free: CGFloat = max(0, room.right - room.left - outside)
+                    frameWidth = isTableBox(id) ? max(needed, min(frameWidth, free)) : limits.clamp(free)
                 }
                 frameX += style.box.autoMargins.horizontal.startShare(of: max(0, room.right - room.left - outside - frameWidth))
             }
@@ -1204,7 +1216,7 @@ extension LayoutTree {
     }
 
     func boxHeight(_ id: LayoutID) -> CGFloat {
-        return height(id) + paddingVertical(id) + borderWidths(id).vertical
+        return height(id) + paddingVertical(id) + borderWidths(id).vertical + (itemCell(id)?.inset ?? 0)
     }
 
     // MARK: - Border
@@ -2236,7 +2248,7 @@ extension LayoutTree {
         let box: BoxStyle = domView(id).style.computed.box
         let padding: EdgeInsets = box.spacing.padding.scaled(by: zoom)
         let clamped: EdgeInsets = EdgeInsets(
-            top: max(0, padding.top),
+            top: max(0, padding.top) + (itemCell(id)?.inset ?? 0),
             right: max(0, padding.right),
             bottom: max(0, padding.bottom),
             left: max(0, padding.left)

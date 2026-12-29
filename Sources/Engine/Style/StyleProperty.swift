@@ -8,6 +8,7 @@ enum StyleProperty: CaseIterable, Hashable {
     case gridColumnStart, gridColumnEnd, gridRowStart, gridRowEnd
     case alignItems, justifyItems, alignSelf, justifySelf
     case flexDirection, flexWrap, justifyContent, alignContent, flexGrow, flexShrink, flexBasis, order
+    case borderSpacing, borderCollapse, tableLayout, verticalAlign
     case width, height, boxSizing, minWidth, minHeight, maxWidth, maxHeight, aspectRatio
     case marginTop, marginRight, marginBottom, marginLeft
     case paddingTop, paddingRight, paddingBottom, paddingLeft
@@ -45,6 +46,10 @@ enum StyleProperty: CaseIterable, Hashable {
         case "justify-content": self = .justifyContent
         case "align-content": self = .alignContent
         case "order": self = .order
+        case "border-spacing": self = .borderSpacing
+        case "border-collapse": self = .borderCollapse
+        case "table-layout": self = .tableLayout
+        case "vertical-align": self = .verticalAlign
         case "width": self = .width
         case "height": self = .height
         case "box-sizing": self = .boxSizing
@@ -131,6 +136,10 @@ enum StyleProperty: CaseIterable, Hashable {
         case .justifyContent: return "justify-content"
         case .alignContent: return "align-content"
         case .order: return "order"
+        case .borderSpacing: return "border-spacing"
+        case .borderCollapse: return "border-collapse"
+        case .tableLayout: return "table-layout"
+        case .verticalAlign: return "vertical-align"
         case .width: return "width"
         case .height: return "height"
         case .boxSizing: return "box-sizing"

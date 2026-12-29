@@ -107,7 +107,7 @@ struct ReplacedSizing {
         switch containing.itemHeight {
         case .own: return style.content(height, in: down)
         case .stretched(let outer): return style.content(height, in: down) ?? max(0, outer - edges.vertical)
-        case .flexed(let outer): return max(0, outer - edges.vertical)
+        case .flexed(let outer), .cell(let outer, _): return max(0, outer - edges.vertical)
         }
     }
 }

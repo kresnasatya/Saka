@@ -7,12 +7,14 @@ struct ItemsStyle: Hashable {
     var alignment: Alignment
     var grid: GridStyle
     var flex: FlexStyle
+    var table: TableStyle
 
     static let initial: ItemsStyle = ItemsStyle(
         gap: Gap(row: nil, column: nil),
         alignment: Alignment(alignItems: .normal, justifyItems: .normal, alignSelf: nil, justifySelf: nil),
         grid: .initial,
-        flex: .initial
+        flex: .initial,
+        table: .initial
     )
 }
 
@@ -49,6 +51,7 @@ extension ItemsStyle {
         case .alignSelf: return alignment.alignSelf == other.alignment.alignSelf
         case .justifySelf: return alignment.justifySelf == other.alignment.justifySelf
         case .flexDirection, .flexWrap, .justifyContent, .alignContent, .flexGrow, .flexShrink, .flexBasis, .order: return flex.matches(other.flex, for: property)
+        case .borderSpacing, .borderCollapse, .tableLayout, .verticalAlign: return table.matches(other.table, for: property)
         default: return grid.matches(other.grid, for: property)
         }
     }

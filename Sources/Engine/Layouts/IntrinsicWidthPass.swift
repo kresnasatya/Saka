@@ -11,7 +11,7 @@ extension LayoutTree {
         while true {
             let last: Int = open.count - 1
             if let content: [LayoutDOMView] = open[last].nextContent {
-                if let widths: IntrinsicWidths = contentWidths(content, zoom: open[last].zoom, available: available) {
+                if let widths: IntrinsicWidths = contentWidths(content, in: open[last], available: available) {
                     open[last].measured.append(widths)
                 } else {
                     open.append(openWidthBox(content[0], zoom: ownZoom(content[0], in: open[last].zoom)))
@@ -28,7 +28,12 @@ extension LayoutTree {
     // MARK: - Contents of a box
 
     private func openWidthBox(_ node: LayoutDOMView, zoom: CGFloat) -> OpenWidthBox {
-        let contents: [[LayoutDOMView]] = inputs.placesOwnChildren(node.id) ? itemContents(of: node) : blockContents(of: node)
+        let contents: [[LayoutDOMView]]
+        if inputs.isTableBox(node.id) {
+            contents = tableContents(tableStructure(of: node.id)).map({ $0.map({ domView($0) }) })
+        } else {
+            contents = inputs.placesOwnChildren(node.id) ? itemContents(of: node) : blockContents(of: node)
+        }
         return OpenWidthBox(node: node, zoom: zoom, contents: contents)
     }
 
@@ -50,12 +55,15 @@ extension LayoutTree {
         return contents
     }
 
-    private func contentWidths(_ content: [LayoutDOMView], zoom: CGFloat, available: CGFloat) -> IntrinsicWidths? {
-        guard Self.isBox(content) else { return runWidths(content, zoom: zoom, available: available) }
-        return widthsWithoutContents(content[0], zoom: zoom, available: available)
+    private func contentWidths(_ content: [LayoutDOMView], in box: OpenWidthBox, available: CGFloat) -> IntrinsicWidths? {
+        guard Self.isBox(content) else { return runWidths(content, zoom: box.zoom, available: available) }
+        // CSS 2.1 §17.5.2.2: the written width of a cell counts for its column.
+        if inputs.isTableBox(box.node.id), case .tablePart = content[0].style.computed.layout.display { return nil }
+        return widthsWithoutContents(content[0], zoom: box.zoom, available: available)
     }
 
     private func combinedWidths(_ box: OpenWidthBox) -> IntrinsicWidths {
+        if inputs.isTableBox(box.node.id) { return tableWidths(of: box) }
         if inputs.isGridContainer(box.node.id) {
             return gridWidths(of: box.node, box.contents, measured: box.measured, zoom: box.zoom)
         }
@@ -63,6 +71,17 @@ extension LayoutTree {
             return flexWidths(of: box.node, box.contents, measured: box.measured, zoom: box.zoom)
         }
         return box.measured.reduce(.zero, { $0.stacked(with: $1) })
+    }
+
+    // CSS 2.1 §17.5.2.2: a written width gives way to the columns.
+    private func tableWidths(of box: OpenWidthBox) -> IntrinsicWidths {
+        let root: NodeID = box.node.id
+        let total: IntrinsicWidths = tableSizer(tableStructure(of: root), box.measured, of: root, zoom: box.zoom).total
+        let style: BoxStyle = box.node.style.computed.box
+        guard let written: CGFloat = style.size.width?.fixed else { return total }
+        let edges: CGFloat = style.paddingAndBorder.scaled(by: box.zoom).horizontal
+        let content: CGFloat = max(total.minContent, style.size.boxSizing.contentSize(specified: written * box.zoom, paddingAndBorder: edges))
+        return IntrinsicWidths(minContent: content, maxContent: content)
     }
 
     // MARK: - Helpers
@@ -106,13 +125,14 @@ extension LayoutTree {
     }
 
     // CSS Sizing 3 §5.2 and §5.2.1: the limits count too, but a percentage counts as 0 or as none.
-    private func limited(_ widths: IntrinsicWidths, of node: LayoutDOMView, zoom: CGFloat) -> IntrinsicWidths {
+    func limited(_ widths: IntrinsicWidths, of node: LayoutDOMView, zoom: CGFloat) -> IntrinsicWidths {
         let box: BoxStyle = node.style.computed.box
         let edges: CGFloat = box.paddingAndBorder.scaled(by: zoom).horizontal
         return box.size.widthLimits(in: SizeSpace(available: nil, zoom: zoom, edges: edges)).clamp(widths)
     }
 
     private func widthsWithoutContents(_ node: LayoutDOMView, zoom: CGFloat, available: CGFloat) -> IntrinsicWidths? {
+        if inputs.isTableBox(node.id) { return nil }
         let style: ComputedStyle = node.style.computed
         if let element: LayoutElementView = node.element, LayoutInputs.styleSizedTags.contains(element.tag) || style.box.size.width?.fixed == nil,
             let widths: IntrinsicWidths = embedWidths(element, available: available, zoom: zoom)
@@ -179,9 +199,11 @@ extension LayoutTree {
             let words: [Substring] = mode.keepSpaces
                 ? (segment.isEmpty ? [] : [Substring(segment)])
                 : segment.split(whereSeparator: { $0.separatesWords })
+            if mode.wraps, segment.first?.separatesWords == true { line.allowBreak() }
             for word in words {
                 line.addWord(font.measure(String(word)), breaks: mode.wraps, textFont: font)
             }
+            if mode.wraps, segment.last?.separatesWords == true { line.allowBreak() }
         }
     }
 }
@@ -209,10 +231,15 @@ private struct OpenWidthBox {
 // MARK: - IntrinsicLine
 
 private struct IntrinsicLine {
-    var current: CGFloat = 0
     var widths: IntrinsicWidths = .zero
     var followsEmbed: Bool = false
     var trailingSpace: CGFloat = 0
+    private var cursor: (position: CGFloat, pieceStart: CGFloat) = (0, 0)
+
+    private var current: CGFloat {
+        get { return cursor.position }
+        set { cursor.position = newValue }
+    }
 
     // CSS Text 3 §4.1.2: the space after the last word of a line takes no room.
     mutating func addWord(_ width: CGFloat, breaks: Bool, textFont: BrowserFont) {
@@ -221,14 +248,18 @@ private struct IntrinsicLine {
         current += trailingSpace
     }
 
+    mutating func allowBreak() {
+        cursor.pieceStart = current
+    }
+
     mutating private func addPiece(_ width: CGFloat, breaks: Bool, textFont: BrowserFont) {
         if followsEmbed {
             current += textFont.spaceWidth
             followsEmbed = false
         }
+        if breaks { cursor.pieceStart = current }
         current += width
-        let unbreakable: CGFloat = breaks ? width : current
-        widths.minContent = max(widths.minContent, unbreakable)
+        widths.minContent = max(widths.minContent, current - cursor.pieceStart)
     }
 
     mutating func addEmbed(_ embed: IntrinsicWidths, textFont: BrowserFont) {
@@ -245,7 +276,7 @@ private struct IntrinsicLine {
 
     mutating func breakLine() {
         widths.maxContent = max(widths.maxContent, current - trailingSpace)
-        current = 0
+        cursor = (0, 0)
         trailingSpace = 0
         followsEmbed = false
     }

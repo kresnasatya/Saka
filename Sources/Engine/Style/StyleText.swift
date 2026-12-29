@@ -106,7 +106,8 @@ enum StyleText {
         case .backgroundColor, .backgroundImage, .backgroundSize, .imageRendering, .objectFit, .opacity, .mixBlendMode, .transform, .filter:
             return value(property, in: style.visual)
         case .gridTemplateColumns, .rowGap, .columnGap, .gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd, .alignItems, .justifyItems, .alignSelf, .justifySelf,
-            .flexDirection, .flexWrap, .justifyContent, .alignContent, .flexGrow, .flexShrink, .flexBasis, .order:
+            .flexDirection, .flexWrap, .justifyContent, .alignContent, .flexGrow, .flexShrink, .flexBasis, .order,
+            .borderSpacing, .borderCollapse, .tableLayout, .verticalAlign:
             return value(property, in: style.layout.items)
         default: return value(property, in: style.box)
         }
@@ -140,6 +141,10 @@ enum StyleText {
 
     private static func value(_ property: StyleProperty, in items: ItemsStyle) -> String? {
         switch property {
+        case .borderSpacing: return "\(px(items.table.spacing.across)) \(px(items.table.spacing.down))"
+        case .borderCollapse: return items.table.collapses ? "collapse" : "separate"
+        case .tableLayout: return items.table.isFixed ? "fixed" : "auto"
+        case .verticalAlign: return (items.table.verticalAlign ?? .baseline).rawValue
         case .gridTemplateColumns: return text(items.grid.columns)
         case .rowGap: return items.gap.row.map(length) ?? "normal"
         case .columnGap: return items.gap.column.map(length) ?? "normal"
@@ -299,6 +304,7 @@ enum StyleText {
 
     private static func text(_ display: LayoutStyle.Display) -> String {
         if case .other(let value) = display { return value }
+        if case .tablePart(let part) = display { return part.rawValue }
         return display == .listItem ? "list-item" : String(describing: display)
     }
 

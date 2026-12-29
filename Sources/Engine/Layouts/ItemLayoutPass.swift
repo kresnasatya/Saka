@@ -127,14 +127,14 @@ extension LayoutTree {
     mutating func setItemCell(_ cell: ItemCell?, for id: LayoutID) {
         let old: ItemCell? = itemCell(id)
         if cell == nil {
-            self[block: id].sizing.widths = nil
-            self[block: id].sizing.height = nil
+            self[block: id].sizing.measured.widths = nil
+            self[block: id].sizing.measured.height = nil
         }
         guard old != cell else { return }
         self[block: id].sizing.cell = cell
         if old == nil, isUsed(.height, at: id) { reindexDependencies(id) }
         if old?.origin.x != cell?.origin.x { markField(.x, at: id) }
-        if old?.origin.y != cell?.origin.y { markField(.y, at: id) }
+        if old?.origin.y != cell?.origin.y || old?.inset != cell?.inset { markField(.y, at: id) }
         if old?.width != cell?.width { markField(.width, at: id) }
         if old?.room != cell?.room || old?.height != cell?.height, !embedsInside(id).isEmpty {
             markField(.inlineContent, at: id)
@@ -167,7 +167,7 @@ extension LayoutTree {
         return (
             zoom: zoom,
             x: x(parent) + cell.origin.x + left,
-            y: y(parent) + cell.origin.y + top,
+            y: y(parent) + cell.origin.y + top + cell.inset,
             width: max(0, cell.width - blockOutsideWidth(id, style: style, zoom: zoom))
         )
     }
@@ -182,19 +182,19 @@ extension LayoutTree {
         let widths: IntrinsicWidths = hasExtraNodes(item)
             ? runWidths(blockExtraNodes(item), zoom: zoom, available: available)
             : blockWidths(domView(item), zoom: zoom, available: available)
-        self[block: item].sizing.widths = MeasuredWidths(kind: .outer, zoom: zoom, available: available, widths: widths)
+        self[block: item].sizing.measured.widths = MeasuredWidths(kind: .outer, zoom: zoom, available: available, widths: widths)
         return widths
     }
 
     func knownWidths(of item: LayoutID, _ kind: MeasuredWidths.Kind, zoom: CGFloat, available: CGFloat) -> MeasuredWidths? {
-        guard let known: MeasuredWidths = self[block: item].sizing.widths, known.kind == kind, known.zoom == zoom, known.available == available else { return nil }
+        guard let known: MeasuredWidths = self[block: item].sizing.measured.widths, known.kind == kind, known.zoom == zoom, known.available == available else { return nil }
         return known
     }
 
     mutating func forgetChangedWidths(of items: [LayoutID]) {
         for item: LayoutID in items {
-            guard let kind: MeasuredWidths.Kind = self[block: item].sizing.widths?.kind, changedWidths(of: item, kind) else { continue }
-            self[block: item].sizing.widths = nil
+            guard let kind: MeasuredWidths.Kind = self[block: item].sizing.measured.widths?.kind, changedWidths(of: item, kind) else { continue }
+            self[block: item].sizing.measured.widths = nil
         }
     }
 
@@ -249,7 +249,11 @@ extension LayoutTree {
 
     // CSS Flexbox 1 §9.8: the height of a box that does not wait for its contents.
     func definiteHeight(_ id: LayoutID) -> CGFloat? {
-        if case .flexed(let outer) = itemCell(id)?.height { return max(0, outer - outsideHeight(id)) }
+        switch itemCell(id)?.height {
+        case .flexed(let outer): return max(0, outer - outsideHeight(id))
+        case .cell(let outer, let inset): return max(0, outer - outsideHeight(id) - inset)
+        case .own, .stretched, nil: break
+        }
         return (specifiedHeight(id) ?? stretchedHeight(id)).map({ heightLimits(id, zoom: zoom(id)).clamp($0) })
     }
 }

@@ -97,7 +97,7 @@ class CSSParser {
         }
         let name: String = prop.lowercased()
         if name == "font-family" || GridDeclaration.names.contains(name) || FlexDeclaration.names.contains(name) || InsetDeclaration.names.contains(name)
-            || SizeLimitDeclaration.names.contains(name) || ListDeclaration.names.contains(name)
+            || SizeLimitDeclaration.names.contains(name) || ListDeclaration.names.contains(name) || TableDeclaration.names.contains(name)
         {
             let list: String = rawValue()
             guard !list.isEmpty else { throw CSSParseError.parseError }
@@ -373,6 +373,10 @@ class CSSParser {
                     }
                 } else if ListDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
                     for (k, v) in ListDeclaration.longhands(of: prop, value: val) ?? [:] {
+                        isImportant ? (important[k] = v) : (normal[k] = v)
+                    }
+                } else if TableDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
+                    for (k, v) in TableDeclaration.longhands(of: prop, value: val) ?? [:] {
                         isImportant ? (important[k] = v) : (normal[k] = v)
                     }
                 } else if SizeLimitDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {

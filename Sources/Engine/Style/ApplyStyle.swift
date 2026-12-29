@@ -92,7 +92,7 @@ private func restyle(
     let direct: Bool = cascade.scope.map({ $0.matches(node) }) ?? true
     let applies: Bool = force || direct || node.style.isDirty
     let oldRevision: UInt64 = node.style.revision
-    let placedChildren: Bool = node.style.computed.layout.placesOwnChildren
+    let placed: LayoutStyle.ChildRule = node.style.computed.layout.childRule
     var inheritsChange: Bool = false
     let oldCustom: CustomProperties = node.style.customProperties
     let oldRootFontSize: CGFloat? = node.flatParent == nil ? node.style.computed.text.font.size : nil
@@ -137,7 +137,7 @@ private func restyle(
         }
         inheritsChange = inheritsChange || oldCustom != node.style.customProperties
     }
-    if placedChildren != node.style.computed.layout.placesOwnChildren {
+    if placed != node.style.computed.layout.childRule {
         for child in node.flatChildren { child.style.markAll() }
     }
     // CSS Cascading 4 §7.3.2: an explicit inherit follows every change of the parent.
@@ -177,6 +177,10 @@ private func applyNodeStyle(
         }
         if ListHints.apply(to: element.tag) {
             newStyle.merge(ListHints.declarations(for: node, direction: newStyle["direction"].map({ TextDirection(cssValue: $0) })), uniquingKeysWith: { $1 })
+        }
+
+        if TableHints.apply(to: element.tag) {
+            newStyle.merge(TableHints.declarations(for: node), uniquingKeysWith: { $1 })
         }
 
         let subject: StyleSubject = StyleSubject(index: index, tree: cascade.tree, shadowRoot: node.dom.shadowRoot(of: node.id))
@@ -234,6 +238,9 @@ private func applyNodeStyle(
                 newStyle["display"] = LayoutStyle.Display.blockified(newStyle["display"])
             }
             // CSS Grid 1 §5.1 and CSS Flexbox 1 §3: float and clear have no effect on an item.
+            newStyle["float"] = nil
+            newStyle["clear"] = nil
+        } else if node.flatParent?.style.computed.layout.childRule == .table {
             newStyle["float"] = nil
             newStyle["clear"] = nil
         }

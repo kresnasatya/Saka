@@ -20,6 +20,7 @@ enum DeclarationSupport {
         if GridDeclaration.names.contains(property) { return GridDeclaration.longhands(of: property, value: value) != nil }
         if InsetDeclaration.names.contains(property) { return InsetDeclaration.longhands(of: property, value: value) != nil }
         if ListDeclaration.names.contains(property) { return ListDeclaration.supports(property, value) }
+        if TableDeclaration.names.contains(property) { return TableDeclaration.supports(property, value) }
         if SizeLimitDeclaration.names.contains(property) { return SizeLimitDeclaration.longhands(of: property, value: value) != nil }
         if let longhands: [String: String] = CSSParser.longhands(of: property, value: value) {
             return !longhands.isEmpty && longhands.allSatisfy({ supports($0.key, $0.value) })
@@ -30,7 +31,7 @@ enum DeclarationSupport {
 
     private static func accepts(_ value: String, for property: StyleProperty, named name: String) -> Bool {
         switch property {
-        case .display: return ["inline", "block", "list-item", "flex", "grid", "none"].contains(value)
+        case .display: return ["inline", "block", "list-item", "flex", "grid", "table", "none"].contains(value) || LayoutStyle.TablePart(rawValue: value) != nil
         case .position: return ["static", "relative", "absolute"].contains(value)
         case .overflow: return ["visible", "hidden", "clip", "scroll", "auto"].contains(value)
         case .borderStyle, .outlineStyle: return lineStyles.contains(value)

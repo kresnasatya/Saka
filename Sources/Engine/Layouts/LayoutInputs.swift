@@ -56,7 +56,12 @@ struct LayoutInputs {
     }
 
     func isDisplayNone(_ id: NodeID) -> Bool {
-        return input(id)?.style.computed.layout.display == LayoutStyle.Display.none
+        // CSS 2.1 §17.2: a column makes no box.
+        switch input(id)?.style.computed.layout.display {
+        case LayoutStyle.Display.none?: return true
+        case .tablePart(let part)?: return part.isColumn
+        default: return false
+        }
     }
 
     func hasBlockChild(_ id: NodeID) -> Bool {
@@ -115,18 +120,26 @@ struct LayoutInputs {
 
     // CSS Grid 1 §6.1: a replaced element does not generate a grid container box.
     func isGridContainer(_ id: NodeID) -> Bool {
-        guard let tag: String = tag(id), !Self.replacedTags.contains(tag) else { return false }
-        return style(id).layout.display == .grid
+        return style(id).layout.display == .grid && holdsBoxes(id)
     }
 
     func placesOwnChildren(_ id: NodeID) -> Bool {
-        return isGridContainer(id) || isFlexContainer(id)
+        let display: LayoutStyle.Display = style(id).layout.display
+        guard display == .flex || display == .grid || display.isTableBox else { return false }
+        return holdsBoxes(id)
+    }
+
+    private func holdsBoxes(_ id: NodeID) -> Bool {
+        return tag(id).map({ !Self.replacedTags.contains($0) }) ?? false
+    }
+
+    func isTableBox(_ id: NodeID) -> Bool {
+        return style(id).layout.display.isTableBox && holdsBoxes(id)
     }
 
     // CSS Flexbox 1 §3: Saka treats a replaced element with "display: flex" as a block.
     func isFlexContainer(_ id: NodeID) -> Bool {
-        guard let tag: String = tag(id), !Self.replacedTags.contains(tag) else { return false }
-        return style(id).layout.display == .flex
+        return style(id).layout.display == .flex && holdsBoxes(id)
     }
 
     func isFlexColumn(_ id: NodeID) -> Bool {
