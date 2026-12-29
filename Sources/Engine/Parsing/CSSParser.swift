@@ -98,6 +98,7 @@ class CSSParser {
         let name: String = prop.lowercased()
         if name == "font-family" || GridDeclaration.names.contains(name) || FlexDeclaration.names.contains(name) || InsetDeclaration.names.contains(name)
             || SizeLimitDeclaration.names.contains(name) || ListDeclaration.names.contains(name) || TableDeclaration.names.contains(name)
+            || FontDeclaration.names.contains(name)
         {
             let list: String = rawValue()
             guard !list.isEmpty else { throw CSSParseError.parseError }
@@ -185,7 +186,6 @@ class CSSParser {
             return Dictionary(uniqueKeysWithValues: longhandNames(of: shorthand).map({ ($0, tokens[0]) }))
         }
         switch shorthand {
-        case "font": return expandFont(tokens)
         case "background": return expandBackground(tokens)
         case "border": return expandBorder(tokens, into: boxSides.map({ "border-\($0)" }))
         case "border-top", "border-right", "border-bottom", "border-left":
@@ -198,24 +198,6 @@ class CSSParser {
         case "padding": return expandBox(tokens, prefix: "padding", suffix: "")
         default: return nil
         }
-    }
-
-    private static func expandFont(_ tokens: [String]) -> [String: String] {
-        var props: [String: String] = [:]
-        var t: [String] = tokens
-        if let f = t.first, f == "italic" || f == "oblique" {
-            props["font-style"] = t.removeFirst()
-        }
-        if let f = t.first, f == "bold" {
-            props["font-weight"] = t.removeFirst()
-        }
-        if let f = t.first, f.hasSuffix("px") || f.hasSuffix("%") || f.hasSuffix("em") {
-            props["font-size"] = t.removeFirst()
-        }
-        if !t.isEmpty {
-            props["font-family"] = t.joined(separator: " ")
-        }
-        return props
     }
 
     private static func expandBackground(_ tokens: [String]) -> [String: String] {
@@ -269,7 +251,7 @@ class CSSParser {
     }
 
     private static let shorthands: Set<String> = [
-        "font", "border", "outline", "margin", "padding", "background", "transition", "animation",
+        "border", "outline", "margin", "padding", "background", "transition", "animation",
         "border-top", "border-right", "border-bottom", "border-left",
         "border-width", "border-style", "border-color",
     ]
@@ -281,7 +263,6 @@ class CSSParser {
     static func longhandNames(of shorthand: String) -> [String] {
         let edges: [String] = ["width", "style", "color"]
         switch shorthand {
-        case "font": return ["font-style", "font-weight", "font-size", "font-family"]
         case "background": return ["background-color", "background-image"]
         case "border": return boxSides.flatMap({ side in edges.map({ "border-\(side)-\($0)" }) })
         case "border-top", "border-right", "border-bottom", "border-left":
@@ -293,6 +274,7 @@ class CSSParser {
         case "margin", "padding": return boxSides.map({ "\(shorthand)-\($0)" })
         case InsetDeclaration.shorthand: return InsetDeclaration.edges
         case ListDeclaration.shorthand: return ListDeclaration.longhandNames
+        case FontDeclaration.shorthand: return FontDeclaration.longhandNames
         case _ where FlexDeclaration.shorthands.contains(shorthand): return FlexDeclaration.longhandNames(of: shorthand)
         default: return GridDeclaration.longhandNames(of: shorthand)
         }
@@ -302,6 +284,7 @@ class CSSParser {
         if GridDeclaration.shorthands.contains(shorthand) { return GridDeclaration.longhands(of: shorthand, value: value) }
         if FlexDeclaration.shorthands.contains(shorthand) { return FlexDeclaration.longhands(of: shorthand, value: value) }
         if shorthand == ListDeclaration.shorthand { return ListDeclaration.longhands(of: shorthand, value: value) }
+        if shorthand == FontDeclaration.shorthand { return FontDeclaration.longhands(of: shorthand, value: value) }
         if shorthand == InsetDeclaration.shorthand { return InsetDeclaration.longhands(of: shorthand, value: value) }
         let parser: CSSParser = CSSParser(value)
         let tokens: [String] = parser.shorthandTokens()
@@ -377,6 +360,10 @@ class CSSParser {
                     }
                 } else if TableDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
                     for (k, v) in TableDeclaration.longhands(of: prop, value: val) ?? [:] {
+                        isImportant ? (important[k] = v) : (normal[k] = v)
+                    }
+                } else if FontDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
+                    for (k, v) in FontDeclaration.longhands(of: prop, value: val) ?? [:] {
                         isImportant ? (important[k] = v) : (normal[k] = v)
                     }
                 } else if SizeLimitDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {

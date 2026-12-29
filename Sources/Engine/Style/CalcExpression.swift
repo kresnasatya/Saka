@@ -23,6 +23,13 @@ struct CalcExpression {
         return length
     }
 
+    static func number(_ raw: String, units: RelativeLengths) -> CGFloat? {
+        guard isCalc(raw) else { return nil }
+        var expression: CalcExpression = CalcExpression(bytes: Array(raw.utf8), units: units)
+        guard case .number(let number)? = expression.value(), expression.index == expression.bytes.count, number.isFinite else { return nil }
+        return number
+    }
+
     private init(bytes: [UInt8], units: RelativeLengths) {
         self.bytes = bytes
         self.units = units
