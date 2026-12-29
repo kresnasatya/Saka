@@ -240,10 +240,11 @@ function __reflectText(constructors, name) {
   });
 }
 
-function __reflectBoolean(constructors, name) {
+function __reflectBoolean(constructors, name, attribute) {
+  attribute = attribute || name;
   __defineOn(constructors, name, {
-    get: function () { return this.hasAttribute(name); },
-    set: function (value) { if (value) this.setAttribute(name, ""); else this.removeAttribute(name); },
+    get: function () { return this.hasAttribute(attribute); },
+    set: function (value) { if (value) this.setAttribute(attribute, ""); else this.removeAttribute(attribute); },
   });
 }
 
