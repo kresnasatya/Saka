@@ -68,6 +68,27 @@ struct FontRelativeLengthTests {
         #expect(abs(width - font.measure("0")) < 0.0001)
     }
 
+    // CSS Values 4 §6.1.1
+    @Test(arguments: [("1", 40), ("30px", 60), ("150%", 60), ("calc(1em + 5px)", 50)] as [(String, CGFloat)])
+    func lhIsTheLineHeight(lineHeight: String, width: CGFloat) throws {
+        let style: ComputedStyle = try box("#x { font-size: 20px; line-height: \(lineHeight); width: 2lh; }")
+        #expect(style.box.size.width == .px(width))
+    }
+
+    @Test func lhOfANormalLineIsTheFontsOwn() throws {
+        let style: ComputedStyle = try box("#x { font-size: 20px; height: 1lh; }")
+        #expect(style.box.size.height == .px(getFont(size: 20, weight: "normal", style: "roman", family: "serif").linespace))
+    }
+
+    @Test func aLengthInLhFollowsTheLineHeight() throws {
+        let page: BoxPage = BoxPage("<div id=o><div id=x>text</div></div>", "#x { height: 2lh; }")
+        for height: CGFloat in [10, 30] {
+            try page.set("o", "line-height", "\(Int(height))px")
+            page.expectSettled()
+            #expect(page.page.firstElement(id: "x")?.style.computed.box.size.height == .px(height * 2))
+        }
+    }
+
     @Test func negativeMarginInEx() throws {
         let style: ComputedStyle = try box("#x { width: 1ex; margin-right: -28ex; }")
         let ex: CGFloat = try #require(style.box.size.width?.fixed)
@@ -76,7 +97,7 @@ struct FontRelativeLengthTests {
     }
 
     @Test func unknownUnitsStayUnset() throws {
-        let style: ComputedStyle = try box("#x { width: 2vmin; height: em; margin-left: 1.5lh; }")
+        let style: ComputedStyle = try box("#x { width: 2vmin; height: em; margin-left: 1.5rlh; }")
         #expect(style.box.size.width == nil)
         #expect(style.box.size.height == nil)
         #expect(style.box.spacing.margin.left == 0)

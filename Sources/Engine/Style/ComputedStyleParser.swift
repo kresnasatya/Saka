@@ -71,7 +71,7 @@ enum ComputedStyleParser {
         if parent == nil {
             lengthDocument.rootFontSize = style.text.font.size
         }
-        let units: RelativeLengths = RelativeLengths(font: style.text.font, document: lengthDocument)
+        let units: RelativeLengths = RelativeLengths(font: style.text.font, document: lengthDocument, lineHeight: style.text.lineHeight)
 
         // MARK: - Layout
         let display: String? = take("display")

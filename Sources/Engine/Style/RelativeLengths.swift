@@ -4,12 +4,13 @@ import Foundation
 
 /// CSS Values 4 §6.1.1: em, ex, and ch measure the element's own font, and rem
 /// measures the root element's font, so a length in those units becomes px
-/// once the font-size is known.
+/// once the font-size is known. lh is the line height of the element.
 /// CSS Values 4 §6.1.2: vw and vh are 1% of the viewport's width and height.
 /// Saka uses the frame's viewport for every viewport size.
 struct RelativeLengths {
     let font: TextStyle.Font
     let document: DocumentMetrics
+    var lineHeight: LineHeight = .normal
 
     func px(_ raw: String?) -> CGFloat? {
         guard let raw else { return nil }
@@ -26,6 +27,7 @@ struct RelativeLengths {
         case "em": return amount * font.size
         case "ex": return amount * scaledMetric({ $0.xHeight })
         case "ch": return amount * scaledMetric({ $0.measure("0") })
+        case "lh": return amount * usedLineHeight
         case "vw": return amount * document.viewport.width / 100
         case "vh": return amount * document.viewport.height / 100
         default: return nil
@@ -55,7 +57,7 @@ struct RelativeLengths {
     }
 
     static func isFontRelative(_ raw: String) -> Bool {
-        return uses(["em", "ex", "ch"], in: raw)
+        return uses(["em", "ex", "ch", "lh"], in: raw)
     }
 
     static func isViewportRelative(_ raw: String) -> Bool {
@@ -78,6 +80,14 @@ struct RelativeLengths {
         }
         let expression: String = raw.lowercased()
         return units.contains(where: { expression.contains($0) })
+    }
+
+    private var usedLineHeight: CGFloat {
+        switch lineHeight {
+        case .normal: return scaledMetric({ $0.linespace })
+        case .number(let factor): return factor * font.size
+        case .length(let length): return length
+        }
     }
 
     private func scaledMetric(_ metric: (BrowserFont) -> CGFloat) -> CGFloat {
