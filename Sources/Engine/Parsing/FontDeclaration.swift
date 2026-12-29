@@ -17,20 +17,27 @@ enum FontDeclaration {
     private static let absoluteUnits: [String] = ["cm", "mm", "in", "pt", "pc", "q"]
 
     static let shorthand: String = "font"
-    static let names: Set<String> = [shorthand]
-    static let longhandNames: [String] = ["font-style", "font-weight", "font-size", "font-family"]
+    static let lineHeight: String = "line-height"
+    static let names: Set<String> = [shorthand, lineHeight]
+    static let longhandNames: [String] = ["font-style", "font-weight", "font-size", lineHeight, "font-family"]
 
     static func longhands(of name: String, value raw: String) -> [String: String]? {
         guard WideKeyword(raw) == nil else {
-            return Dictionary(uniqueKeysWithValues: longhandNames.map({ ($0, raw) }))
+            return Dictionary(uniqueKeysWithValues: (name == shorthand ? longhandNames : [name]).map({ ($0, raw) }))
         }
-        return font(raw)
+        if name == shorthand { return font(raw) }
+        return LineHeight(css: raw, units: units) == nil ? nil : [name: raw]
+    }
+
+    // CSS Conditional 3 §6.1: Saka reads a line height, but does not lay out lines with it.
+    static func supports(_ name: String, _ value: String) -> Bool {
+        return LineHeight(css: value, units: units) == .normal
     }
 
     private static func font(_ raw: String) -> [String: String]? {
         var rest: Substring = raw[...]
         // CSS Fonts 4 §2.7: every part that is left out is set to its initial value.
-        var found: [String: String] = ["font-style": "normal", "font-weight": "normal"]
+        var found: [String: String] = ["font-style": "normal", "font-weight": "normal", lineHeight: "normal"]
         var word: String = nextWord(&rest)
         while !isSize(word) {
             if styles.contains(word) {
@@ -46,7 +53,9 @@ enum FontDeclaration {
         rest = rest.drop(while: \.isWhitespace)
         if rest.first == "/" {
             rest = rest.dropFirst()
-            guard LineHeight(css: nextWord(&rest), units: units) != nil else { return nil }
+            let height: String = nextWord(&rest)
+            guard LineHeight(css: height, units: units) != nil else { return nil }
+            found[lineHeight] = height
         }
         let family: String = rest.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !family.isEmpty, family.first != ",", family.last != ",", family.first != "/" else { return nil }

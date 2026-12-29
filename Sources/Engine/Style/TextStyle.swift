@@ -11,7 +11,7 @@ struct TextStyle: Hashable {
     static let initial: TextStyle = TextStyle(
         ink: Ink(color: BrowserColor(red: 0, green: 0, blue: 0), visibility: .visible),
         font: Font(family: "serif", size: 16, style: .normal, weight: .normal),
-        flow: Flow(whiteSpace: .normal, direction: .ltr, align: .start),
+        flow: Flow(whiteSpace: .normal, direction: .ltr, align: .start, lineHeight: .normal),
         list: .initial
     )
 }
@@ -46,6 +46,7 @@ extension TextStyle {
         var whiteSpace: WhiteSpaceMode
         var direction: TextDirection
         var align: TextAlign
+        var lineHeight: LineHeight
     }
 
     var whiteSpace: WhiteSpaceMode {
@@ -61,6 +62,11 @@ extension TextStyle {
     var align: TextAlign {
         get { return flow.align }
         set { flow.align = newValue }
+    }
+
+    var lineHeight: LineHeight {
+        get { return flow.lineHeight }
+        set { flow.lineHeight = newValue }
     }
 }
 
@@ -87,6 +93,8 @@ extension TextStyle {
             return direction == other.direction
         case .textAlign:
             return align == other.align
+        case .lineHeight:
+            return lineHeight == other.lineHeight
         case .listStyleType:
             return list.marker == other.list.marker
         case .listStylePosition:

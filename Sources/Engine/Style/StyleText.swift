@@ -102,7 +102,7 @@ enum StyleText {
         case .right: return style.layout.position.insets.right.map(length) ?? "auto"
         case .bottom: return style.layout.position.insets.bottom.map(length) ?? "auto"
         case .left: return style.layout.position.insets.left.map(length) ?? "auto"
-        case .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction, .textAlign, .listStyleType, .listStylePosition: return value(property, in: style.text)
+        case .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction, .textAlign, .lineHeight, .listStyleType, .listStylePosition: return value(property, in: style.text)
         case .backgroundColor, .backgroundImage, .backgroundSize, .imageRendering, .objectFit, .opacity, .mixBlendMode, .transform, .filter:
             return value(property, in: style.visual)
         case .gridTemplateColumns, .rowGap, .columnGap, .gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd, .alignItems, .justifyItems, .alignSelf, .justifySelf,
@@ -191,6 +191,12 @@ enum StyleText {
             }
         case .direction: return style.direction.rawValue
         case .textAlign: return style.align.rawValue
+        case .lineHeight:
+            switch style.lineHeight {
+            case .normal: return "normal"
+            case .number(let factor): return px(factor * style.font.size)
+            case .length(let height): return px(height)
+            }
         default: return nil
         }
     }

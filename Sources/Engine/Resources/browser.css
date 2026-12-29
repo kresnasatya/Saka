@@ -204,6 +204,7 @@ iframe {
 }
 input {
     text-align: start;
+    line-height: normal;
     font-size: 16px;
     font-weight: normal;
     font-style: normal;
@@ -214,6 +215,7 @@ input[type=submit], input[type=button], input[type=reset] {
 }
 button {
     text-align: center;
+    line-height: normal;
     font-family: system-ui;
     font-size: 13.333px;
     font-weight: normal;

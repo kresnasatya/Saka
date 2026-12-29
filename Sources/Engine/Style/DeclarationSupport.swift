@@ -25,6 +25,7 @@ enum DeclarationSupport {
         if let longhands: [String: String] = CSSParser.longhands(of: property, value: value) {
             return !longhands.isEmpty && longhands.allSatisfy({ supports($0.key, $0.value) })
         }
+        if property == FontDeclaration.lineHeight { return FontDeclaration.supports(property, value) }
         guard let known: StyleProperty = StyleProperty(cssName: property) else { return false }
         return accepts(value.lowercased(), for: known, named: property)
     }

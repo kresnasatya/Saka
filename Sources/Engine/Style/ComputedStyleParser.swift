@@ -43,6 +43,9 @@ enum ComputedStyleParser {
         if let raw = take("font-size"), let size = fontSize(raw, parent: parent, document: document) {
             style.text.font.size = size
         }
+        if let height: LineHeight = take("line-height").flatMap({ LineHeight(css: $0, units: RelativeLengths(font: style.text.font, document: document)) }) {
+            style.text.lineHeight = height
+        }
         if let raw = take("font-style") {
             style.text.font.style = TextStyle.Style(css: raw)
         }
@@ -207,6 +210,9 @@ enum ComputedStyleParser {
         }
         if let raw = css["font-size"], let size = fontSize(raw, parent: parent, document: document) {
             text.font.size = size
+        }
+        if let height: LineHeight = css["line-height"].flatMap({ LineHeight(css: $0, units: RelativeLengths(font: text.font, document: document)) }) {
+            text.lineHeight = height
         }
         if let raw = css["font-style"] {
             text.font.style = TextStyle.Style(css: raw)
