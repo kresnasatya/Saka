@@ -107,6 +107,8 @@ extension LayoutTree {
                 ancestor = node.parent
             }
         }
+        let strut: NodeID = lineStyleOwner(of: id)
+        if !leaves.isEmpty || !boxed.isEmpty, owners.insert(strut).inserted { inputs.append(contentsOf: fontInputs(for: strut, in: self.inputs)) }
         for node in hidden {
             inputs.append(.style(node, .display))
         }
@@ -165,7 +167,10 @@ extension LayoutTree {
             keys.append(.style(child, .float))
             if inputs.isInlineContainer(child) {
                 let inner: [NodeID] = inputs.allChildren(child)
-                if inner.isEmpty { keys.append(contentsOf: LayoutInputTable.boxEdgeKeys(child)) }
+                if inner.allSatisfy({ inputs.isInlineContainer($0) }) {
+                    keys.append(contentsOf: LayoutInputTable.boxEdgeKeys(child))
+                    keys.append(contentsOf: fontInputs(for: child, in: inputs))
+                }
                 pending.append(contentsOf: inner.reversed())
             }
         }
@@ -198,6 +203,7 @@ extension LayoutTree {
         for index in updated.indices {
             switch updated[index] {
             case .lineBreak:
+                current.append(index)
                 plan.append(current)
                 current = []
                 cursorX = 0
@@ -1309,6 +1315,7 @@ extension LayoutTree {
             objects: content.inlineObjects
         )
         placement.wrap(around: floats, from: y(id))
+        placement.stand(on: strut(of: id))
         profiler.measure("layout.inline.place.setup", {
             placement.start(in: &self)
         })
@@ -1322,7 +1329,9 @@ extension LayoutTree {
         into placement: inout InlinePlacement
     ) {
         switch item {
-        case .lineBreak:
+        case .lineBreak(let node):
+            placement.growStrut(breakExtent(node, in: placement, isAlone: placement.lineIsEmpty))
+            placement.openWaitingBoxes(in: &self)
             placement.endLine(in: &self)
         case .text(let text):
             placeText(id, text, index: index, into: &placement)
@@ -1513,6 +1522,7 @@ extension LayoutTree {
             objects: data.content.inlineObjects,
             collectsBoxes: collectsBoxes
         )
+        placement.stand(on: strut(of: id))
         var lines: [LayoutID] = []
         var previous: LayoutID? = nil
         let zoom: CGFloat = zoom(id)
@@ -1520,6 +1530,7 @@ extension LayoutTree {
             if let line: LayoutID = reusable[index] {
                 if refreshMetrics {
                     refreshReusedLine(line, items: items)
+                    setStrut(placement.strut.union(strut(for: range, items, in: placement)), of: line)
                 }
                 let previousChanged: Bool = reuseLine(line, previous: previous)
                 setLineChildrenField(
@@ -1539,6 +1550,7 @@ extension LayoutTree {
                 line = makeLine(dom: domID(of: id), parent: id, previous: previous)
             }
             placement.start(at: line, previous: previous, in: &self)
+            placement.growStrut(strut(for: range, items, in: placement))
             for itemIndex in range {
                 guard case .text(let text) = items[itemIndex] else { continue }
                 let measured: CGFloat = text.measuredWidth ?? text.font.measure(text.display ?? text.word)
@@ -1555,6 +1567,18 @@ extension LayoutTree {
         }
         setInlineChildrenField(lines, of: id)
         profiler.count("layout.lines.total", by: lines.count)
+    }
+
+    private func strut(for range: [Int], _ items: [InlineItem], in placement: InlinePlacement) -> InlineExtent {
+        var strut: InlineExtent = .none
+        for index in range {
+            switch items[index] {
+            case .lineBreak(let node): strut = strut.union(breakExtent(node, in: placement, isAlone: range.count == 1))
+            case .text where index != range[0]: strut = strut.union(spaceExtent(before: index, in: placement))
+            default: continue
+            }
+        }
+        return strut
     }
 
     private static let inlineFontProperties: Set<StyleProperty> = [
@@ -1810,7 +1834,9 @@ extension LayoutTree {
         let width: CGFloat = boxEdgeWidth(edge, zoom: zoom(id))
         switch edge.side {
         case .start: placement.openBox(edge, width: width, in: &self)
-        case .end: placement.closeBox(edge, width: width, in: &self)
+        case .end:
+            placement.closeBox(edge, width: width, in: &self)
+            if placement.opensOnThisLine(edge.dom) { placement.growStrut(edgeExtent(edge.dom, in: id)) }
         }
     }
 
@@ -1830,7 +1856,7 @@ extension LayoutTree {
             addTextNode(id, text, into: &items)
         } else if let el = leaf.element {
             if el.tag == "br" {
-                items.append(.lineBreak)
+                items.append(.lineBreak(el.id))
             } else {
                 items.append(.embed(el, InlineSpacing(
                     space: .none,
@@ -1856,7 +1882,7 @@ extension LayoutTree {
         if mode.keepsNewlines {
             let segments: [String] = textNode.text.components(separatedBy: "\n")
             for (i, segment) in segments.enumerated() {
-                if i > 0 { items.append(.lineBreak) }
+                if i > 0 { items.append(.lineBreak(textNode.ref.id)) }
                 addSegment(id, text: segment, run: run, into: &items)
             }
         } else {
@@ -1975,6 +2001,7 @@ extension LayoutTree {
             measuredItem.measuredWidth = measured
         }
         placement.grow(extent)
+        if let index, !placement.lineIsEmpty { placement.growStrut(spaceExtent(before: index, in: placement)) }
         placement.appendText(measuredItem, advance, index: index ?? 0, in: &self)
         placement.cursorX += advance.total
     }
@@ -2199,11 +2226,17 @@ extension LayoutTree {
     mutating func makeRoom(for piece: LinePiece, of id: LayoutID, in placement: inout InlinePlacement) {
         let items: [InlineItem] = self[block: id].content.inlineItems
         switch items[piece.index] {
-        case .embed(_, let spacing) where spacing.breaksBefore, .box(_, let spacing) where spacing.breaksBefore:
-            let needed: CGFloat = unbreakableWidth(from: piece.index, measured: piece.width, in: items, zoom: zoom(id))
-            placement.makeRoom(for: needed, extent: piece.extent, blockWidth: width(id), in: &self)
-        default:
-            placement.grow(piece.extent)
+        case .embed(let element, let spacing), .box(let element, let spacing):
+            let around: InlineExtent = piece.extent.isNone ? .none : inlineExtent(around: element.id, in: id)
+            if spacing.breaksBefore {
+                let needed: CGFloat = unbreakableWidth(from: piece.index, measured: piece.width, in: items, zoom: zoom(id))
+                placement.makeRoom(for: needed, extent: piece.extent.union(around), blockWidth: width(id), in: &self)
+            } else {
+                placement.grow(piece.extent)
+            }
+            placement.growStrut(around)
+            if !piece.extent.isNone, !placement.lineIsEmpty { placement.growStrut(spaceExtent(before: piece.index, in: placement)) }
+        case .text, .float, .absolute, .boxEdge, .lineBreak: break
         }
     }
 
@@ -2496,7 +2529,7 @@ private struct InlineBoxPlacement {
         return finished
     }
 
-    private mutating func commitPending() {
+    mutating func commitPending() {
         guard !pending.isEmpty else { return }
         recordEarlierChildren()
         for box in pending {
@@ -2554,12 +2587,18 @@ private struct LineCursor {
     var x: CGFloat = 0
     var band: LineBand = LineBand()
     var floats: FloatExclusions = .none
+    var strut: InlineExtent = .none
 }
 
 private struct LineBand {
     var top: CGFloat = 0
     var insets: LineFloatInsets = .zero
     var extent: InlineExtent = .none
+    var strut: InlineExtent = .none
+
+    func grown(_ added: InlineExtent, on strut: InlineExtent) -> InlineExtent {
+        return added.isNone ? extent : extent.union(added).union(strut)
+    }
 }
 
 private struct LinePool {
@@ -2626,7 +2665,19 @@ struct InlinePlacement {
         state.cursor.band.top = top
     }
 
+    mutating func stand(on strut: InlineExtent) {
+        state.cursor.strut = strut
+    }
+
+    mutating func growStrut(_ extent: InlineExtent) {
+        guard !extent.isNone else { return }
+        state.cursor.band.strut = state.cursor.band.strut.union(extent)
+        grow(extent)
+    }
+
     var floats: FloatExclusions { state.cursor.floats }
+
+    var strut: InlineExtent { state.cursor.strut }
 
     var lineLeft: CGFloat { state.cursor.band.insets.left }
 
@@ -2645,13 +2696,13 @@ struct InlinePlacement {
         let insets: LineFloatInsets = state.cursor.floats.insets(
             top: band.top,
             gap: band.insets.gap,
-            height: band.extent.union(extent).height
+            height: band.grown(extent, on: state.cursor.strut).height
         )
         return cursorX + width <= blockWidth - insets.left - insets.right + InlineLinePlan.rounding
     }
 
     mutating func grow(_ extent: InlineExtent) {
-        state.cursor.band.extent = state.cursor.band.extent.union(extent)
+        state.cursor.band.extent = state.cursor.band.grown(extent, on: state.cursor.strut)
         guard !state.cursor.floats.isEmpty else { return }
         let band: LineBand = state.cursor.band
         state.cursor.band.insets = state.cursor.floats.insets(
@@ -2680,7 +2731,7 @@ struct InlinePlacement {
     mutating func dropBelowFloats(toFit width: CGFloat, extent: InlineExtent, blockWidth: CGFloat) {
         guard !state.cursor.floats.isEmpty, lineIsEmpty else { return }
         let floats: FloatExclusions = state.cursor.floats
-        let height: CGFloat = state.cursor.band.extent.union(extent).height
+        let height: CGFloat = state.cursor.band.grown(extent, on: state.cursor.strut).height
         while !fits(width, extent: extent, blockWidth: blockWidth),
             let next: CGFloat = floats.nextTop(
                 after: state.cursor.band.top + state.cursor.band.insets.gap,
@@ -2701,6 +2752,7 @@ struct InlinePlacement {
     private mutating func startCursor() {
         state.cursor.x = context.boxes.pendingWidth
         state.cursor.band.extent = .none
+        state.cursor.band.strut = .none
         state.cursor.band.insets = state.cursor.floats.insets(top: state.cursor.band.top, gap: 0, height: 0)
     }
 
@@ -2851,10 +2903,23 @@ struct InlinePlacement {
         state.cursor.x += width
     }
 
+    // CSS 2.1 §9.4.2: a box that starts right before a line break starts on the line with the break.
+    mutating func openWaitingBoxes(in tree: inout LayoutTree) {
+        flushText(in: &tree)
+        context.boxes.commitPending()
+    }
+
     mutating func closeBox(_ edge: InlineBoxEdge, width: CGFloat, in tree: inout LayoutTree) {
         flushText(in: &tree)
         context.boxes.close(edge, width: width)
         state.cursor.x += width
+    }
+
+    func opensOnThisLine(_ dom: NodeID) -> Bool {
+        return context.boxes.events.contains(where: { (event: InlineFlowEvent) -> Bool in
+            guard case .open(dom, _, opens: true) = event else { return false }
+            return true
+        })
     }
 
     private mutating func commitLine(_ line: LayoutID, in tree: inout LayoutTree) {
@@ -2869,6 +2934,9 @@ struct InlinePlacement {
             tree.markField(.y, at: line)
             tree.markField(.width, at: line)
         }
+        // CSS 2.1 §9.4.2: a line without text, boxes, breaks, margins, padding or borders has no height.
+        let isEmpty: Bool = lineIsEmpty && band.strut.isNone
+        tree.setStrut(isEmpty ? .none : state.cursor.strut.union(band.strut), of: line)
         state.cursor.band.top += band.insets.gap + band.extent.height
         let events: [InlineFlowEvent] = context.boxes.breakLine()
         if tree[line: line].inlineBoxes.events != events {

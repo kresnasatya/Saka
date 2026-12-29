@@ -100,7 +100,7 @@ extension LayoutTree {
         }
         data.imageHeight = usedHeight
         self[embed: id] = .image(data)
-        setField(.height, max(usedHeight, font(id).linespace), for: id)
+        setField(.height, usedHeight, for: id)
         embedSetAscentFromHeight(id)
     }
 
@@ -494,7 +494,7 @@ extension LayoutTree {
                 zoom: embedZoom,
                 edges: edges
             ).usedSize
-            return InlineExtent(ascent: max(size.height, font.linespace) + edges.vertical, descent: 0)
+            return InlineExtent(ascent: size.height + edges.vertical, descent: 0)
         case "input":
             let size: Size = inputUsedSize(node, containing: containing, zoom: embedZoom, edges: edges)
             return InlineExtent(ascent: size.height + edges.vertical, descent: 0)

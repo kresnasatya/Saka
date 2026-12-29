@@ -8,7 +8,7 @@ enum InlineItem {
     // CSS 2.1 §9.6: an absolutely positioned box takes no room in the line it appears on.
     case absolute(LayoutElementView)
     case boxEdge(InlineBoxEdge)
-    case lineBreak
+    case lineBreak(NodeID)
 
     var isOutOfFlow: Bool {
         switch self {

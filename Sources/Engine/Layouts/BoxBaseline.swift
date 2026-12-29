@@ -50,7 +50,7 @@ extension LayoutTree {
     }
 
     private func lineBaseline(_ id: LayoutID) -> CGFloat? {
-        guard !childrenIDs(of: id).isEmpty || !self[line: id].content.boxes.isEmpty else { return nil }
+        guard !childrenIDs(of: id).isEmpty || !self[line: id].content.boxes.isEmpty || !self[line: id].inlineBoxes.strut.isNone else { return nil }
         return y(id) + ascent(id)
     }
 

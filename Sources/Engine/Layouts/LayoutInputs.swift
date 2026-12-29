@@ -6,7 +6,7 @@ struct LayoutInputs {
     var nodes: [LayoutInput?]
     var styleChanges: [NodeID: Set<StyleProperty>] = [:]
     var key: LayoutInputsKey? = nil
-    var isQuirky: Bool = false
+    var mode: DocumentMode = .standards
 
     mutating func forget(_ freed: [NodeID]) {
         for id in freed where id.raw < nodes.count {

@@ -166,20 +166,8 @@ extension LayoutTree {
             layoutLineBoxes(id)
             return
         }
-        guard !children.isEmpty else {
-            setField(.ascent, 0, for: id)
-            setField(.descent, 0, for: id)
-            setField(.height, 0, for: id)
-            return
-        }
-
         let inlineChildren: [LayoutID] = children
-        guard !inlineChildren.isEmpty else {
-            setField(.height, 0, for: id)
-            return
-        }
-
-        var extent: InlineExtent = .none
+        var extent: InlineExtent = self[line: id].inlineBoxes.strut
         var text: InlineExtent = .none
         for child in inlineChildren {
             extent = extent.union(InlineExtent(ascent: ascent(child), descent: descent(child)))
@@ -238,7 +226,8 @@ extension LayoutTree {
                     let hasRight: Bool = inputs.style(dom).text.direction == .rtl ? box.opens : closes
                     let margin: CGFloat = hasRight ? inlineMargin(dom, on: id).right : 0
                     let right: CGFloat = max(box.left, nextX - margin - trailingSpace)
-                    fragments.append(inlineBoxFragment(id, box, right: right, closes: closes))
+                    // CSS 2.1 §9.4.2: a line without contents does not exist, so a box that only ends there has no part in it.
+                    if !extent.isNone || box.opens { fragments.append(inlineBoxFragment(id, box, right: right, closes: closes)) }
                 }
             }
         }
@@ -406,12 +395,12 @@ extension LayoutTree {
     // CSS Text 3 §4.1.2: the space after the last word of a line takes no room.
     private func contentWidth(_ id: LayoutID) -> CGFloat {
         let inline: [LayoutID] = childrenIDs(of: id)
-        guard let last: LayoutID = inline.last else { return 0 }
+        let boxEnd: CGFloat = self[line: id].inlineBoxes.fragments.map(\.rect.right).max() ?? 0
+        guard let last: LayoutID = inline.last else { return boxEnd }
         let index: Int = inline.count - 1
         let trailing: CGFloat = inlineWidth(id, index: index, child: last) - spaceAfter(childAt: index, in: id)
         let start: CGFloat = isBlock(last) ? inlineBoxOrigin(last).x : x(last) - inlineEdges(last).left
         let childEnd: CGFloat = start + trailing - x(id)
-        let boxEnd: CGFloat = self[line: id].inlineBoxes.fragments.map(\.rect.right).max() ?? 0
         return max(childEnd, boxEnd)
     }
 
@@ -429,7 +418,7 @@ extension LayoutTree {
     mutating private func layoutLineBoxes(_ id: LayoutID) {
         let data: LineData = self[line: id]
         guard !data.content.boxes.isEmpty else { return }
-        var extent: InlineExtent = .none
+        var extent: InlineExtent = self[line: id].inlineBoxes.strut
         var text: InlineExtent = .none
         for box in data.content.boxes {
             extent = extent.union(InlineExtent(ascent: box.text.ascent, descent: box.text.descent))

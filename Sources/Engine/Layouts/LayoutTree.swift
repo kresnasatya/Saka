@@ -659,6 +659,13 @@ struct LayoutTree: @unchecked Sendable {
         markDependents(of: .layout(id, .font))
     }
 
+    mutating func setStrut(_ strut: InlineExtent, of line: LayoutID) {
+        guard self[line: line].inlineBoxes.strut != strut else { return }
+        self[line: line].inlineBoxes.strut = strut
+        markField(.ascent, at: line)
+        markField(.descent, at: line)
+    }
+
     mutating func setTextExtent(_ extent: InlineExtent, for id: LayoutID) {
         guard self[text: id].metrics.extent != extent else { return }
         self[text: id].metrics.extent = extent

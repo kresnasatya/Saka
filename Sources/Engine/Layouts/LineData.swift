@@ -22,11 +22,13 @@ struct LineInlineBoxes {
     var events: [InlineFlowEvent]
     var fragments: [InlineBoxFragment]
     var text: InlineExtent
+    var strut: InlineExtent
 
     init() {
         self.events = []
         self.fragments = []
         self.text = .none
+        self.strut = .none
     }
 }
 

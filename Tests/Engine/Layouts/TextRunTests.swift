@@ -20,7 +20,7 @@ import Testing
     }
 
     @Test func itemsWithoutTextAddNothing() {
-        let run: TextRun = Self.run(of: [Self.text("one"), .lineBreak, Self.text("two")])
+        let run: TextRun = Self.run(of: [Self.text("one"), .lineBreak(NodeID(raw: 0)), Self.text("two")])
         #expect(run.string(start: 1, count: 1) == "")
         #expect(run.string(start: 0, count: 2) == "one")
         #expect(run.string(start: 0, count: 3) == "one two")

@@ -29,6 +29,7 @@ enum TableHints {
         // HTML §15.3.8: a header cell is centered unless something around it is aligned, and in quirks mode a table starts anew.
         if element.tag == "th", found["text-align"] == nil, around == .start { found["text-align"] = TextAlign.center.rawValue }
         if element.tag == "table", around.movesBlocks || node.dom.isQuirky { found["text-align"] = TextAlign.start.rawValue }
+        if element.tag == "table", node.dom.isQuirky { found["line-height"] = "normal" }
         if element.tag == "td" || element.tag == "th" {
             if attributes["nowrap"] != nil { found["white-space"] = "nowrap" }
             addCell(table(around: node)?.attributes ?? [:], to: &found)

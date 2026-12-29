@@ -108,7 +108,7 @@ enum LayoutInputsBuilder {
                 imageRevision: dom.side.images.revision,
                 styleEpoch: dom.styleEpoch.value
             ),
-            isQuirky: dom.isQuirky
+            mode: dom.mode
         )
     }
 
