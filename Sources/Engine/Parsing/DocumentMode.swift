@@ -1,12 +1,33 @@
-// MARK: - Quirks mode
+// MARK: - DocumentMode
+
+// HTML §13.2.6.4.1: an old page, or one without a doctype, is laid out like in the first browsers.
+enum DocumentMode: String {
+    case standards
+    case limitedQuirks
+    case quirks
+}
 
 extension DOMTree {
-    // HTML §13.2.6.4.1: an old page, or one without a doctype, is laid out like in the first browsers.
-    var isQuirky: Bool {
-        guard let doctype: DOMDoctypeData = links.documents.pageDoctype.flatMap({ self.doctype($0) }) else { return true }
-        return doctype.isQuirky
+    var mode: DocumentMode {
+        return links.documents.pageDoctype.flatMap({ self.doctype($0) })?.mode ?? .quirks
     }
+
+    var isQuirky: Bool { mode == .quirks }
 }
+
+extension DOMDoctypeData {
+    var mode: DocumentMode {
+        if isQuirky { return .quirks }
+        let publicID: String = publicID.lowercased()
+        return Self.limitedPrefixes.contains(where: { publicID.hasPrefix($0) }) ? .limitedQuirks : .standards
+    }
+
+    private static let limitedPrefixes: [String] = [
+        "-//w3c//dtd xhtml 1.0 frameset//", "-//w3c//dtd xhtml 1.0 transitional//", "-//w3c//dtd html 4.01 frameset//", "-//w3c//dtd html 4.01 transitional//",
+    ]
+}
+
+// MARK: - Quirks mode
 
 private extension DOMDoctypeData {
     static let quirkyPrefixes: [String] = [

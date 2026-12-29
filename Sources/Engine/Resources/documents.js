@@ -10,6 +10,15 @@ __defineOnDocument("doctype", function () { return __nodeOrNull(_pageDoctype());
   return __childNodesOf(other).find(function (node) { return node instanceof DocumentType; }) || null;
 });
 
+// DOM §4.5: an HTML document without a doctype is an old page.
+(function () {
+  function modeOf(document) {
+    var type = document.doctype;
+    return !type || _doctype(__handleOf(type)).mode === "quirks" ? "BackCompat" : "CSS1Compat";
+  }
+  __defineOnDocument("compatMode", function () { return modeOf(__document); }, modeOf);
+})();
+
 // MARK: - DOMImplementation
 
 var __implementations = (function () {

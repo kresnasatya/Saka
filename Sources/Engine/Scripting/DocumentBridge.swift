@@ -27,7 +27,7 @@ final class DocumentBridge {
             [self] (handle: Int) -> [String: String] in
             MainActor.assumeIsolated({
                 guard let data: DOMDoctypeData = node(handle).flatMap({ frame()?.dom.doctype($0) }) else { return [:] }
-                return ["name": data.name, "publicId": data.publicID, "systemId": data.systemID]
+                return ["name": data.name, "publicId": data.publicID, "systemId": data.systemID, "mode": data.mode.rawValue]
             })
         })
         registerOwners(on: functions)
