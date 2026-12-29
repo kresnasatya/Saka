@@ -66,7 +66,8 @@ extension LayoutTree {
             .layout(id, .zoom),
             .style(domID(of: id), .display),
             .style(domID(of: id), .position),
-            .style(domID(of: id), .direction),
+            .style(lineStyleOwner(of: id), .direction),
+            .style(lineStyleOwner(of: id), .textAlign),
         ]
         if extraNodes.isEmpty {
             if domView(id).style.computed.layout.display == .flex {
@@ -885,7 +886,7 @@ extension LayoutTree {
     }
 
     private func canSkipInlineChildren(_ id: LayoutID) -> Bool {
-        guard inputs.style(domID(of: id)).text.direction == .ltr else {
+        guard leftShare(ofLinesIn: id) == 0 else {
             return false
         }
         let items: [InlineItem] = self[block: id].content.inlineItems
@@ -896,10 +897,7 @@ extension LayoutTree {
             return false
         }
         let children: [LayoutID] = childrenIDs(of: id)
-        guard !children.isEmpty, children.allSatisfy({ isLine($0) }) else {
-            return false
-        }
-        return children.allSatisfy({ !self[line: $0].content.centered })
+        return !children.isEmpty && children.allSatisfy({ isLine($0) })
     }
 
     private mutating func updateInlineLineFrames(_ id: LayoutID) {

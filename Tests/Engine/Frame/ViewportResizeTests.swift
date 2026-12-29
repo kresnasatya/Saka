@@ -267,19 +267,13 @@ struct ViewportResizeTests {
             html: #"<p id="para">one two three<br>four five six</p>"#,
             rules: """
                 body { display: block; }
-                p { display: block; }
+                p { display: block; text-align: center; }
             """
         )
         let p: ElementRef = try #require(page.firstElement(id: "para"))
         let block: LayoutID = try #require(page.firstBlockID(in: p))
         let lines: [LayoutID] = page.tree.childrenIDs(of: block).filter({ page.tree.isLine($0) })
         #expect(lines.count == 2)
-        page.withTree { tree in
-            for line in lines {
-                tree[line: line].content.centered = true
-            }
-        }
-
         page.frame.setViewport(width: 400, height: page.frame.frameHeight)
         page.frame.setNeedsViewportResize()
         profiler.reset()

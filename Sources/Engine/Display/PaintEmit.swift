@@ -138,7 +138,8 @@ func emitInput(_ node: PaintNode, input: PaintInput, into items: inout [DisplayO
     emitEmbedBackground(node, into: &items)
 
     let font: BrowserFont = node.surface.font
-    let x: CGFloat = node.geometry.frame.left
+    let free: CGFloat = node.geometry.frame.right - node.geometry.frame.left - font.measure(input.text)
+    let x: CGFloat = node.geometry.frame.left + max(0, free) * style.text.align.leftShare(in: style.text.direction)
     let y: CGFloat = (node.geometry.frame.top + node.geometry.frame.bottom - font.linespace) / 2
     items.append(.text(
         text: input.text,

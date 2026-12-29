@@ -194,7 +194,6 @@ extension LayoutTree {
         self[embed: id] = .button(data)
         let previous: LayoutID? = childrenIDs(of: id).last
         let line: LayoutID = makeLine(dom: domID(of: id), parent: id, previous: previous)
-        self[line: line].content.centered = true
         var children: [LayoutID] = childrenIDs(of: id)
         children.append(line)
         setChildrenField(children, of: id)

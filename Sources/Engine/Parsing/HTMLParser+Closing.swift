@@ -77,7 +77,7 @@ extension HTMLParser {
         if tag == "dd" || tag == "dt" { close(open.indexOfItem(["dd", "dt"])) }
         if tag == "form", open.form != nil, !open.contains("template") { return false }
         if tag == "form", open.isInTable { return true }
-        if TagCategory.closesParagraph.contains(tag) || (tag == "table" && dom.links.documents.pageDoctype != nil) {
+        if TagCategory.closesParagraph.contains(tag) || (tag == "table" && !dom.isQuirky) {
             close(open.index(of: "p", in: .button))
         }
         if let parts: Set<String> = TagCategory.closedParts(by: tag) { return makeRoomInTable(for: tag, closing: parts) }

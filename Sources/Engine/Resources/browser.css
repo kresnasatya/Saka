@@ -105,7 +105,7 @@ table {
     display: table;
     box-sizing: border-box;
 }
-caption { display: table-caption; }
+caption { display: table-caption; text-align: center; }
 colgroup { display: table-column-group; }
 col { display: table-column; }
 thead { display: table-header-group; }
@@ -116,6 +116,10 @@ td, th { display: table-cell; }
 th { font-weight: bold; }
 form {
     display: block;
+}
+center {
+    display: block;
+    text-align: -webkit-center;
 }
 fieldset {
     display: block;
@@ -199,12 +203,17 @@ iframe {
     border: 2px solid black;
 }
 input {
+    text-align: start;
     font-size: 16px;
     font-weight: normal;
     font-style: normal;
     background-color: lightblue;
 }
+input[type=submit], input[type=button], input[type=reset] {
+    text-align: center;
+}
 button {
+    text-align: center;
     font-family: system-ui;
     font-size: 13.333px;
     font-weight: normal;

@@ -3,8 +3,32 @@ import Foundation
 // MARK: - PresentationalHints
 
 enum PresentationalHints {
+    private static let alignedTags: Set<String> = ["h1", "h2", "h3", "h4", "h5", "h6", "p"]
+
+    // HTML §15.3.3, §15.3.4 and §15.3.8
+    private static func alignment(_ value: String?) -> TextAlign? {
+        switch value?.lowercased() {
+        case "center", "middle": return .center
+        case "left": return .left
+        case "right": return .right
+        case "justify": return .justify
+        default: return nil
+        }
+    }
+
+    static func blockAlignment(_ value: String?) -> String? {
+        switch alignment(value) {
+        case .center?: return TextAlign.blocksCenter.rawValue
+        case .left?: return TextAlign.blocksLeft.rawValue
+        case .right?: return TextAlign.blocksRight.rawValue
+        case let align: return align?.rawValue
+        }
+    }
+
     // HTML §15.4.3: an img element's width and height attributes map to the CSS properties.
     static func declarations(tag: String?, attributes: [String: String]) -> [String: String] {
+        if tag == "div" { return blockAlignment(attributes["align"]).map({ ["text-align": $0] }) ?? [:] }
+        if let tag: String, alignedTags.contains(tag) { return alignment(attributes["align"]).map({ ["text-align": $0.rawValue] }) ?? [:] }
         guard tag == "img" else { return [:] }
         var declarations: [String: String] = [:]
         for name: String in ["width", "height"] {

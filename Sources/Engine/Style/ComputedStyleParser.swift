@@ -55,6 +55,9 @@ enum ComputedStyleParser {
         if let raw = take("direction") {
             style.text.direction = TextDirection(cssValue: raw)
         }
+        if let align: TextAlign = take("text-align").flatMap({ TextAlign(rawValue: $0.lowercased()) }) {
+            style.text.align = align
+        }
         if let marker: ListStyle.Marker = take("list-style-type").flatMap({ ListStyle.Marker(rawValue: $0) }) {
             style.text.list.marker = marker
         }
@@ -215,6 +218,9 @@ enum ComputedStyleParser {
         }
         if let raw = css["direction"] {
             text.direction = TextDirection(cssValue: raw)
+        }
+        if let align: TextAlign = css["text-align"].flatMap({ TextAlign(rawValue: $0.lowercased()) }) {
+            text.align = align
         }
         if let marker: ListStyle.Marker = css["list-style-type"].flatMap({ ListStyle.Marker(rawValue: $0) }) {
             text.list.marker = marker

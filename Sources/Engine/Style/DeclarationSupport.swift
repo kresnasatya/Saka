@@ -37,6 +37,7 @@ enum DeclarationSupport {
         case .borderStyle, .outlineStyle: return lineStyles.contains(value)
         case .color, .backgroundColor, .borderColor, .outlineColor: return BrowserColor.parse(value) != nil
         case .fontFamily: return true
+        case .textAlign: return value != TextAlign.justify.rawValue && TextAlign(rawValue: value) != nil
         default: return initialValues(of: property).contains(value) || changesStyle(value, named: name)
         }
     }

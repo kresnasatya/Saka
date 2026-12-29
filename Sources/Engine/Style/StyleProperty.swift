@@ -15,7 +15,7 @@ enum StyleProperty: CaseIterable, Hashable {
     case top, right, bottom, left, zoom
     case borderWidth, borderStyle, borderColor, borderRadius
     case outlineWidth, outlineStyle, outlineColor
-    case color, visibility, fontFamily, fontSize, fontStyle, fontWeight, whiteSpace, direction, listStyleType, listStylePosition
+    case color, visibility, fontFamily, fontSize, fontStyle, fontWeight, whiteSpace, direction, textAlign, listStyleType, listStylePosition
     case backgroundColor, backgroundImage, backgroundSize, imageRendering, objectFit
     case opacity, mixBlendMode, transform, filter
 
@@ -94,6 +94,7 @@ enum StyleProperty: CaseIterable, Hashable {
         case "font-weight": self = .fontWeight
         case "white-space": self = .whiteSpace
         case "direction": self = .direction
+        case "text-align": self = .textAlign
         case "list-style-type": self = .listStyleType
         case "list-style-position": self = .listStylePosition
         case "background-color": self = .backgroundColor
@@ -176,6 +177,7 @@ enum StyleProperty: CaseIterable, Hashable {
         case .fontWeight: return "font-weight"
         case .whiteSpace: return "white-space"
         case .direction: return "direction"
+        case .textAlign: return "text-align"
         case .listStyleType: return "list-style-type"
         case .listStylePosition: return "list-style-position"
         case .backgroundColor: return "background-color"
@@ -214,7 +216,7 @@ extension StyleProperty {
     static let all: Set<StyleProperty> = Set(allCases)
 
     static let inherited: [StyleProperty] = [
-        .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction, .listStyleType, .listStylePosition,
+        .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction, .textAlign, .listStyleType, .listStylePosition,
     ]
 
     var affectsLayout: Bool {

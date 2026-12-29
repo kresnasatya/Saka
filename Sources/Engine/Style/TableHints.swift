@@ -19,11 +19,16 @@ enum TableHints {
         found["background-color"] = attributes["bgcolor"].flatMap({ color($0) })
         found["width"] = attributes["width"].flatMap({ size($0) })
         if element.tag != "col", element.tag != "colgroup" { found["height"] = attributes["height"].flatMap({ size($0) }) }
+        let around: TextAlign = node.flatParent?.style.computed.text.align ?? .start
         if element.tag == "table" {
-            addTable(attributes, isCentered: isCentered(node), to: &found)
+            addTable(attributes, around: around, to: &found)
         } else {
             found["vertical-align"] = attributes["valign"]?.lowercased()
+            found["text-align"] = PresentationalHints.blockAlignment(attributes["align"])
         }
+        // HTML §15.3.8: a header cell is centered unless something around it is aligned, and in quirks mode a table starts anew.
+        if element.tag == "th", found["text-align"] == nil, around == .start { found["text-align"] = TextAlign.center.rawValue }
+        if element.tag == "table", around.movesBlocks || node.dom.isQuirky { found["text-align"] = TextAlign.start.rawValue }
         if element.tag == "td" || element.tag == "th" {
             if attributes["nowrap"] != nil { found["white-space"] = "nowrap" }
             addCell(table(around: node)?.attributes ?? [:], to: &found)
@@ -31,14 +36,14 @@ enum TableHints {
         return found
     }
 
-    private static func addTable(_ attributes: [String: String], isCentered: Bool, to found: inout [String: String]) {
+    private static func addTable(_ attributes: [String: String], around: TextAlign, to found: inout [String: String]) {
         found["border-spacing"] = "\(pixels(attributes["cellspacing"]) ?? 2)px"
         if let width: CGFloat = borderWidth(attributes["border"]) { addBorder("\(width)px", "outset", to: &found) }
         let align: String? = attributes["align"]?.lowercased()
         if align == "left" || align == "right" { found["float"] = align }
-        guard align == "center" || (align == nil && isCentered) else { return }
-        found["margin-left"] = "auto"
-        found["margin-right"] = "auto"
+        guard align == nil || align == "center" else { return }
+        if align == "center" || around == .blocksCenter || around == .blocksRight { found["margin-left"] = "auto" }
+        if align == "center" || around == .blocksCenter { found["margin-right"] = "auto" }
     }
 
     private static func addCell(_ table: [String: String], to found: inout [String: String]) {
@@ -60,20 +65,6 @@ enum TableHints {
     @MainActor
     private static func table(around cell: DOMRef) -> ElementRef? {
         return sequence(first: cell, next: { $0.flatParent }).dropFirst().prefix(3).lazy.compactMap({ $0.element }).first(where: { $0.tag == "table" })
-    }
-
-    // HTML §15.3.3 "align descendants"
-    @MainActor
-    private static func isCentered(_ table: DOMRef) -> Bool {
-        var current: DOMRef? = table.flatParent
-        while let node: DOMRef = current, let element: ElementRef = node.element, element.tag != "table" {
-            if element.tag == "center" { return true }
-            if element.tag == "div" || apply(to: element.tag), let align: String = element.attributes["align"]?.lowercased() {
-                return align == "center" || align == "middle"
-            }
-            current = node.flatParent
-        }
-        return false
     }
 
     // MARK: - Values

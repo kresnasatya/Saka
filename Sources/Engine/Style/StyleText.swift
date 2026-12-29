@@ -102,7 +102,7 @@ enum StyleText {
         case .right: return style.layout.position.insets.right.map(length) ?? "auto"
         case .bottom: return style.layout.position.insets.bottom.map(length) ?? "auto"
         case .left: return style.layout.position.insets.left.map(length) ?? "auto"
-        case .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction, .listStyleType, .listStylePosition: return value(property, in: style.text)
+        case .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction, .textAlign, .listStyleType, .listStylePosition: return value(property, in: style.text)
         case .backgroundColor, .backgroundImage, .backgroundSize, .imageRendering, .objectFit, .opacity, .mixBlendMode, .transform, .filter:
             return value(property, in: style.visual)
         case .gridTemplateColumns, .rowGap, .columnGap, .gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd, .alignItems, .justifyItems, .alignSelf, .justifySelf,
@@ -190,6 +190,7 @@ enum StyleText {
             case .normal, .nowrap, .pre: return String(describing: style.whiteSpace)
             }
         case .direction: return style.direction.rawValue
+        case .textAlign: return style.align.rawValue
         default: return nil
         }
     }

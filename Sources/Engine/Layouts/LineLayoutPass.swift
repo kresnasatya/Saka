@@ -111,8 +111,7 @@ extension LayoutTree {
             self[line: id].placement.declaredInlineChildCount = children.count
         }
 
-        let widthMovesChildren: Bool = self[line: id].content.centered
-            || inputs.style(domID(of: id)).text.direction == .rtl
+        let widthMovesChildren: Bool = leftShare(ofLinesIn: parent) != 0
         let needsPlacement: Bool = xWasDirty || yWasDirty || childCountChanged
             || childWidthChanged
             || isDirty(.ascent, at: id)
@@ -252,13 +251,8 @@ extension LayoutTree {
             self[line: id].paint.generation += 1
         }
 
-        if inputs.style(domID(of: id)).text.direction == .rtl {
-            let usedWidth: CGFloat = contentWidth(id)
-            shiftChildren(id, by: width(id) - usedWidth)
-        }
-
-        if self[line: id].content.centered {
-            shiftChildren(id, by: (width(id) - contentWidth(id)) / 2)
+        if leftShare(ofLinesIn: parentID(of: id)!) != 0 {
+            shiftChildren(id, by: lineShift(id, contentWidth: contentWidth(id)))
         }
 
         for child in children where !isText(child) && !childrenIDs(of: child).isEmpty {
@@ -270,6 +264,29 @@ extension LayoutTree {
         self[line: id].placement.childOriginY = originY
         self[line: id].placement.inlineYOffset = 0
         syncInlineBoxes(id)
+    }
+
+    // MARK: - Alignment
+
+    // An anonymous block takes the alignment of the block around it.
+    func lineStyleOwner(of block: LayoutID) -> NodeID {
+        guard isBlock(block), hasExtraNodes(block), let parent: LayoutID = parentID(of: block) else { return domID(of: block) }
+        return domID(of: parent)
+    }
+
+    func leftShare(ofLinesIn block: LayoutID) -> CGFloat {
+        let style: TextStyle = inputs.style(lineStyleOwner(of: block)).text
+        // HTML §15.5.3: the text of a button is centered unless the page aligns it.
+        if isEmbed(block), style.align == .start { return 0.5 }
+        return style.align.leftShare(in: style.direction)
+    }
+
+    // CSS Text 3 §6.1: content that is wider than its line starts at the start of the line.
+    private func lineShift(_ id: LayoutID, contentWidth: CGFloat) -> CGFloat {
+        let block: LayoutID = parentID(of: id)!
+        let free: CGFloat = width(id) - contentWidth
+        if free > 0 || isEmbed(block) { return free * leftShare(ofLinesIn: block) }
+        return inputs.style(lineStyleOwner(of: block)).text.direction == .rtl ? free : 0
     }
 
     mutating private func syncInlineBoxes(_ id: LayoutID) {
@@ -416,13 +433,7 @@ extension LayoutTree {
         let baseline: CGFloat = maxAscent
         let usedWidth: CGFloat = data.content.boxes.reduce(0) { $0 + $1.geometry.width }
             - (data.content.boxes.last?.text.font.spaceWidth ?? 0)
-        var cursorX: CGFloat = x(id)
-        if inputs.style(domID(of: id)).text.direction == .rtl {
-            cursorX += width(id) - usedWidth
-        }
-        if data.content.centered {
-            cursorX += (width(id) - usedWidth) / 2
-        }
+        var cursorX: CGFloat = x(id) + lineShift(id, contentWidth: usedWidth)
         var boxes: [InlineBox] = data.content.boxes
         for index in boxes.indices {
             let box: InlineBox = boxes[index]

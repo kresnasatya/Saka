@@ -255,7 +255,7 @@ private func applyNodeStyle(
             textDeclarations: textDeclarations,
             document: cascade.document
         )
-        if takesFromParent || ListHints.isList(node.element?.tag) { node.style.noteParentDependency() }
+        if takesFromParent || node.element?.tag == "th" || node.element?.tag == "table" || ListHints.isList(node.element?.tag) { node.style.noteParentDependency() }
     })
 }
 
