@@ -19,7 +19,7 @@ struct CreateEventTests {
         #expect(evaluate("var e = document.createEvent('\(name)'); [Object.getPrototypeOf(e) === \(expected).prototype, e.type, e.bubbles, e.cancelable, e.isTrusted, e.timeStamp > 0].join()") == "true,,false,false,false,true")
     }
 
-    // Not all browsers have touch events: a name of a class that is not there is refused.
+    // DOM §4.5 "createEvent": a class that is not there is refused.
     @Test(arguments: ["", "Mine", "TouchEvent", "PointerEvent", "ErrorEvent", "Event ", "toString", "__proto__"])
     func anotherNameIsRefused(name: String) {
         #expect(evaluate("caught(function () { document.createEvent('\(name)'); })") == "NotSupportedError")
