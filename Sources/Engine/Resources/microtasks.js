@@ -1,10 +1,10 @@
 // MARK: - Microtasks
 
 // ECMAScript §27.7.5.3 "Await": it never asks the page's Promise, which a page can replace.
-async function __afterScript(work) {
+var __afterScript = (0, async function (work) {
   await undefined;
   work();
-}
+});
 
 __exposeFunctions(queueMicrotask);
 

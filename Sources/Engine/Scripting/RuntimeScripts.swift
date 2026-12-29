@@ -31,7 +31,7 @@ enum RuntimeScripts {
     }
 
     private static func nameless(_ source: String) -> String {
-        return source.replacing(#/(?m)^(async )?function (__\w+)\(/#, with: { "\($0.2).displayName = \"\"; \($0.0)" })
+        return source.replacing(#/(?m)^function (__\w+)\(/#, with: { "\($0.1).displayName = \"\"; \($0.0)" })
     }
 
     // ECMAScript §20.2.3.5: a function of the browser does not show its source. Saka puts a mark into each
