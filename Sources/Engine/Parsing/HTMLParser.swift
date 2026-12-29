@@ -6,7 +6,7 @@ import Foundation
 class HTMLParser {
     private let input: Input
     let dom: DOMTree = DOMTree()
-    private var unfinished: [NodeID]
+    var open: OpenElements
     private var sawTag: Bool
 
     static let selfClosingTags: Set<String> = [
@@ -14,8 +14,6 @@ class HTMLParser {
         "hr", "img", "input", "link", "meta",
         "param", "source", "track", "wbr",
     ]
-
-    static let foreignRoots: Set<String> = ["svg", "math"]
 
     static let headTags: Set<String> = [
         "base", "basefont", "bgsound",
@@ -37,11 +35,6 @@ class HTMLParser {
     // HTML §13.2.6.4.5 "in head noscript"
     private static let headNoscriptTags: Set<String> = ["basefont", "bgsound", "link", "meta", "noframes", "style"]
 
-    static let formattingTags: Set<String> = [
-        "b", "i", "u", "em", "strong", "small",
-        "s", "span", "code", "cite", "mark",
-    ]
-
     private struct Input {
         let body: String
         let isScripting: Bool
@@ -51,9 +44,8 @@ class HTMLParser {
 
     init(body: String, isScripting: Bool = true) {
         self.input = Input(body: body, isScripting: isScripting)
-        self.unfinished = []
+        self.open = OpenElements(root: dom.root)
         self.sawTag = false
-        self.unfinished = [dom.root]
     }
 
     func parse() -> DOMTree {
@@ -129,27 +121,25 @@ class HTMLParser {
     func addText(_ text: String) {
         let isWhiteSpace: Bool = text.allSatisfy({ $0.isWhitespace })
         if isWhiteSpace {
-            guard let parent = unfinished.last else { return }
-            if unfinished.count == 1, !sawTag { return }
-            appendText(text, to: parent)
+            if open.count == 1, !sawTag { return }
+            appendText(text, to: open.last.id)
             return
         }
         implicitTags(nil)
-        appendText(text, to: unfinished.last!)
+        appendText(text, to: open.last.id)
     }
 
     func addComment(_ data: String, source: Substring) {
         // HTML §13.2.6.4.1-2: a comment before <html> belongs to the Document,
         // which Saka does not model, so it is dropped.
-        if unfinished.count == 1, !sawTag { return }
-        guard let parent: NodeID = unfinished.last else { return }
-        dom.append(dom.createComment(data), to: dom.holder(of: parent))
+        if open.count == 1, !sawTag { return }
+        dom.append(dom.createComment(data), to: dom.holder(of: open.last.id))
     }
 
     // HTML §13.2.5.69: "&" is an ordinary character in a CDATA section.
     private func addCDATA(_ data: String) {
-        guard !data.isEmpty, let parent: NodeID = unfinished.last else { return }
-        dom.append(dom.createText(data), to: dom.holder(of: parent))
+        guard !data.isEmpty else { return }
+        dom.append(dom.createText(data), to: dom.holder(of: open.last.id))
     }
 
     private func appendText(_ text: String, to parent: NodeID) {
@@ -164,7 +154,7 @@ class HTMLParser {
 
     // HTML §13.2.6.4.1: only the first DOCTYPE before everything else counts.
     private func noteDoctype(_ tag: String) {
-        guard unfinished.count == 1, !sawTag, dom.links.documents.pageDoctype == nil else { return }
+        guard open.count == 1, !sawTag, dom.links.documents.pageDoctype == nil else { return }
         dom.links.documents.pageDoctype = dom.createDoctype(DOMDoctypeData(markup: tag))
     }
 
@@ -178,79 +168,31 @@ class HTMLParser {
             dom.setAttributeList(attributes, of: dom.root)
             return
         }
-        if tagName == "p" {
-            closeIfOpen("p", stoppedBy: [])
-        }
-        if tagName == "li" {
-            closeIfOpen("li", stoppedBy: ["ul", "ol"])
-        }
+        if isIgnoredBeforeBody(tagName) { return }
         implicitTags(tagName)
+        if tagName.hasPrefix("/") { return closeElement(String(tagName.dropFirst())) }
+        guard makeRoom(for: tagName) else { return }
 
-        if tagName.hasPrefix("/") {
-            let baseTag: String = String(tagName.dropFirst())
-
-            if baseTag == "template" { return closeTemplate() }
-            // HTML §13.2.6.4.7: an end tag inside a template closes nothing outside of it.
-            if dom.tag(of: unfinished.last!) == "template" { return }
-
-            if HTMLParser.formattingTags.contains(baseTag),
-                let targetIdx = unfinished.lastIndex(where: { [baseTag, "template"].contains(dom.tag(of: $0)) }),
-                dom.tag(of: unfinished[targetIdx]) == baseTag,
-                targetIdx < unfinished.count - 1
-            {
-                let toReopen: [String] = unfinished[(targetIdx + 1)...]
-                    .filter({ HTMLParser.formattingTags.contains(dom.tag(of: $0) ?? "") })
-                    .compactMap({ dom.tag(of: $0) })
-
-                while unfinished.count > targetIdx + 1 {
-                    let node: NodeID = unfinished.removeLast()
-                    dom.append(node, to: dom.holder(of: unfinished.last!))
-                }
-
-                if unfinished.count > 1 {
-                    let node: NodeID = unfinished.removeLast()
-                    dom.append(node, to: dom.holder(of: unfinished.last!))
-                }
-
-                for tag in toReopen {
-                    let node: NodeID = dom.createElement(tag: tag, attributes: [:])
-                    unfinished.append(node)
-                }
-                return
-            }
-
-            if unfinished.count == 1 { return }
-            let node: NodeID = unfinished.removeLast()
-            dom.append(node, to: dom.holder(of: unfinished.last!))
-        } else if HTMLParser.selfClosingTags.contains(tagName) || closesItself(tag, tagName: tagName) {
-            let parent: NodeID = unfinished.last!
-            let node: NodeID = dom.createElement(tag: tagName, list: attributes)
-            dom.append(node, to: dom.holder(of: parent))
+        let node: NodeID = dom.createElement(tag: tagName, list: attributes)
+        if HTMLParser.selfClosingTags.contains(tagName) || closesItself(tag, tagName: tagName) {
+            dom.append(node, to: dom.holder(of: open.last.id))
         } else {
-            let node: NodeID = dom.createElement(tag: tagName, list: attributes)
-            unfinished.append(node)
+            open.push(OpenElements.Entry(id: node, tag: tagName))
+            if tagName == "form", !open.contains("template") { open.form = node }
         }
     }
 
-    // HTML §13.2.6.4.4: the end tag of a template also closes everything that is still open in it.
-    private func closeTemplate() {
-        guard let index: Int = unfinished.lastIndex(where: { dom.tag(of: $0) == "template" }) else { return }
-        while unfinished.count > index {
-            let node: NodeID = unfinished.removeLast()
-            dom.append(node, to: dom.holder(of: unfinished.last!))
-        }
+    // HTML §13.2.6.4.3, §13.2.6.4.4 and §13.2.6.4.6: only these end tags count before the body.
+    private func isIgnoredBeforeBody(_ tag: String) -> Bool {
+        guard tag.hasPrefix("/"), open.last.tag == "head" || (open.count == 1 && rootChild("body") == nil) else { return false }
+        return !["/head", "/body", "/html", "/br", "/template"].contains(tag)
     }
 
     // HTML §13.2.6.4.7 and §13.2.6.5: in SVG and MathML a start tag that ends in "/"
     // closes itself. On an HTML element the "/" is ignored (§13.2.2).
     private func closesItself(_ rawTag: String, tagName: String) -> Bool {
         guard rawTag.hasSuffix("/") else { return false }
-        if HTMLParser.foreignRoots.contains(tagName) { return true }
-        return isInForeignContent
-    }
-
-    private var isInForeignContent: Bool {
-        return unfinished.contains(where: { HTMLParser.foreignRoots.contains(dom.tag(of: $0) ?? "") })
+        return TagCategory.foreignRoots.contains(tagName) || open.isInForeignContent
     }
 
     private func getAttributes(_ raw: String) -> (String, AttributeList) {
@@ -298,10 +240,7 @@ class HTMLParser {
     }
 
     func finish() -> DOMTree {
-        while unfinished.count > 1 {
-            let node: NodeID = unfinished.removeLast()
-            dom.append(node, to: dom.holder(of: unfinished.last!))
-        }
+        close(from: 1)
         // HTML §13.2.6.4.6: a page that ends without a body gets an empty one.
         if rootChild("body") == nil, rootChild("frameset") == nil {
             dom.append(dom.createElement(tag: "body", attributes: [:]), to: dom.root)
@@ -317,10 +256,10 @@ class HTMLParser {
     // some tags go back into it, and anything else starts the body.
     private func openSection(for tag: String?) {
         if let body: NodeID = rootChild("body") {
-            unfinished.append(body)
+            open.push(OpenElements.Entry(id: body, tag: "body"))
         } else if let head: NodeID = rootChild("head") {
             if let tag: String, HTMLParser.lateHeadTags.contains(tag) {
-                unfinished.append(head)
+                open.push(OpenElements.Entry(id: head, tag: "head"))
             } else {
                 addTag("body")
             }
@@ -343,11 +282,9 @@ class HTMLParser {
     }
 
     private func implicitTags(_ tag: String?) {
-        while true {
-            let openTags: [String] = unfinished.compactMap({ dom.tag(of: $0) })
-            if openTags.isEmpty, tag != "html" {
-                addTag("html")
-            } else if openTags == ["html"], tag != "head", tag != "body", tag != "/html" {
+        while open.count <= 3 {
+            let openTags: [String] = open.entries.map({ $0.tag })
+            if openTags == ["html"], tag != "head", tag != "body", tag != "/html" {
                 openSection(for: tag)
             } else if openTags == ["html", "head"], tag != "/head", !belongsInOpenHead(tag) {
                 addTag("/head")
@@ -359,28 +296,11 @@ class HTMLParser {
         }
     }
 
-    private func closeIfOpen(_ target: String, stoppedBy stoppers: Set<String>) {
-        for idx in stride(from: unfinished.count - 1, through: 0, by: -1) {
-            let t: String = dom.tag(of: unfinished[idx]) ?? ""
-            // HTML §13.2.4.2: a template bounds every scope.
-            if t == "template" || stoppers.contains(t) { return }
-            if t == target {
-                while unfinished.count > idx {
-                    let node: NodeID = unfinished.removeLast()
-                    if !unfinished.isEmpty {
-                        dom.append(node, to: dom.holder(of: unfinished.last!))
-                    }
-                }
-                return
-            }
-        }
-    }
-
     // HTML §13.2.6.5: inside SVG and MathML only a script holds text alone.
     private func startOfTextOnly(_ rawTag: String) -> String? {
         let name: String = rawTag.prefix(while: { !$0.isWhitespace && $0 != "/" }).lowercased()
         guard HTMLParser.textOnlyTags.contains(name), input.isScripting || name != "noscript" else { return nil }
-        return isInForeignContent && name != "script" ? nil : name
+        return open.isLastForeign && name != "script" ? nil : name
     }
 
     private enum Markup {
@@ -410,7 +330,7 @@ class HTMLParser {
         let rest: Substring = body[i...]
         if rest.hasPrefix("<!--") { return .comment(opening: "<!--", closing: "-->") }
         if rest.prefix("<!doctype".count).lowercased() == "<!doctype" { return .tag }
-        if rest.hasPrefix("<![CDATA["), isInForeignContent { return .cdata }
+        if rest.hasPrefix("<![CDATA["), open.isLastForeign { return .cdata }
         return .comment(opening: "<!", closing: ">")
     }
 

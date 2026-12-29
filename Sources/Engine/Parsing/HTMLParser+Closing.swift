@@ -1,0 +1,154 @@
+// MARK: - HTMLParser + Closing
+
+extension HTMLParser {
+    func close(from index: Int) {
+        while open.count > max(index, 1) {
+            let entry: OpenElements.Entry = open.pop()
+            attach(entry, to: open.last)
+        }
+    }
+
+    private func attach(_ entry: OpenElements.Entry, to parent: OpenElements.Entry) {
+        guard dom.parent(of: entry.id) == nil else { return }
+        dom.append(entry.id, to: dom.holder(of: parent.id))
+    }
+
+    private func closeImplied(except kept: Set<String> = []) {
+        while TagCategory.implied.contains(open.last.tag), !kept.contains(open.last.tag) {
+            close(from: open.count - 1)
+        }
+    }
+
+    private func closeForeignContent() {
+        while open.isInForeignContent { close(from: open.count - 1) }
+    }
+
+    // MARK: - End tags
+
+    // HTML §13.2.6.4.7: an end tag without an element of its own closes nothing.
+    func closeElement(_ name: String) {
+        if open.isInForeignContent, name == "p" || name == "br" { closeForeignContent() }
+        if let index: Int = open.indexInForeignContent(name) { return close(from: index) }
+        switch name {
+        case "body", "html": return
+        case "br": addTag("br")
+        case "p": closeParagraph()
+        case "form": closeForm()
+        case "template": closeTemplate()
+        case "li": close(open.index(of: name, in: .listItem))
+        case _ where TagCategory.headings.contains(name): close(open.index(ofAny: TagCategory.headings, in: .any))
+        case _ where TagCategory.formatting.contains(name): closeFormatting(name)
+        case _ where TagCategory.closedInScope.contains(name): close(open.index(of: name, in: .any))
+        case _ where TagCategory.closedInTable.contains(name): close(open.index(of: name, in: .table))
+        default: close(open.indexOfOrdinary(name))
+        }
+    }
+
+    private func close(_ index: Int?) {
+        if let index: Int { close(from: index) }
+    }
+
+    private func closeParagraph() {
+        if let index: Int = open.index(of: "p", in: .button) { return close(from: index) }
+        attach(OpenElements.Entry(id: dom.createElement(tag: "p", attributes: [:]), tag: "p"), to: open.last)
+    }
+
+    // HTML §13.2.6.4.4: the end tag of a template also closes everything that is still open in it.
+    private func closeTemplate() {
+        close(open.entries.lastIndex(where: { $0.tag == "template" }))
+    }
+
+    // HTML §13.2.6.4.7 "form": elements that are still open in the form stay open.
+    private func closeForm() {
+        guard let index: Int = open.index(of: "form", in: .any) else {
+            if !open.contains("template") { open.form = nil }
+            return
+        }
+        guard !open.contains("template") else { return close(from: index) }
+        open.form = nil
+        closeImplied()
+        guard index < open.count - 1 else { return close(from: index) }
+        attach(open.entries[index], to: open.entries[index - 1])
+        attach(open.entries[index + 1], to: open.entries[index])
+        open.replace(index..<(index + 1), with: [])
+    }
+
+    // MARK: - Formatting
+
+    // HTML §13.2.6.4.7 "The adoption agency algorithm"
+    private func closeFormatting(_ name: String) {
+        for _ in 0..<8 {
+            guard let index: Int = open.index(of: name, in: .any) else { return }
+            let inside: ArraySlice<OpenElements.Entry> = open.entries[(index + 1)...]
+            guard let block: Int = inside.firstIndex(where: { TagCategory.special.contains($0.tag) }) else {
+                let kept: [OpenElements.Entry] = inside.filter({ TagCategory.formatting.contains($0.tag) })
+                close(from: index)
+                for entry: OpenElements.Entry in kept { open.push(copy(of: entry)) }
+                return
+            }
+            moveFormatting(at: index, into: block)
+        }
+    }
+
+    private func moveFormatting(at index: Int, into block: Int) {
+        let formatting: OpenElements.Entry = open.entries[index]
+        let target: OpenElements.Entry = open.entries[block]
+        for position: Int in index..<block {
+            attach(open.entries[position], to: open.entries[position - 1])
+        }
+        let between: [OpenElements.Entry] = open.entries[(index + 1)..<block].filter({ TagCategory.formatting.contains($0.tag) })
+        let inner: OpenElements.Entry = copy(of: formatting)
+        let holder: NodeID = dom.holder(of: target.id)
+        let children: [NodeID] = dom.children(of: holder)
+        dom.setChildren([], of: holder)
+        for child: NodeID in children { dom.append(child, to: inner.id) }
+        open.replace(index..<(block + 1), with: between.suffix(3).map({ copy(of: $0) }) + [target, inner])
+    }
+
+    private func copy(of entry: OpenElements.Entry) -> OpenElements.Entry {
+        let list: AttributeList = dom.element(entry.id)?.list ?? AttributeList([:])
+        return OpenElements.Entry(id: dom.createElement(tag: entry.tag, list: list), tag: entry.tag)
+    }
+
+    // MARK: - Start tags
+
+    // HTML §13.2.6.4.7: some start tags close what is open before them. False when the tag itself is ignored.
+    func makeRoom(for tag: String) -> Bool {
+        if open.isInForeignContent {
+            guard TagCategory.endsForeignContent.contains(tag) else { return true }
+            closeForeignContent()
+        }
+        if tag == "li" { close(open.indexOfItem(["li"])) }
+        if tag == "dd" || tag == "dt" { close(open.indexOfItem(["dd", "dt"])) }
+        if tag == "form", open.form != nil, !open.contains("template") { return false }
+        if TagCategory.closesParagraph.contains(tag) || (tag == "table" && dom.links.documents.pageDoctype != nil) {
+            close(open.index(of: "p", in: .button))
+        }
+        if let parts: Set<String> = TagCategory.closedParts(by: tag) { close(open.outermost(of: parts)) }
+        switch tag {
+        case _ where TagCategory.headings.contains(tag):
+            if TagCategory.headings.contains(open.last.tag) { close(from: open.count - 1) }
+        case "a", "nobr": closeFormatting(tag)
+        case "button": close(open.index(of: tag, in: .any))
+        case "rb", "rtc": if open.index(of: "ruby", in: .any) != nil { closeImplied() }
+        case "rt", "rp": if open.index(of: "ruby", in: .any) != nil { closeImplied(except: ["rtc"]) }
+        default: return makeRoomInSelect(for: tag)
+        }
+        return true
+    }
+
+    // HTML §13.2.6.4.7 "input", "hr", "select", "option" and "optgroup"
+    private func makeRoomInSelect(for tag: String) -> Bool {
+        guard ["input", "hr", "select", "option", "optgroup"].contains(tag) else { return true }
+        guard let select: Int = open.index(of: "select", in: .any) else {
+            if tag.hasPrefix("opt"), open.last.tag == "option" { close(from: open.count - 1) }
+            return true
+        }
+        switch tag {
+        case "input", "select": close(from: select)
+        case "option": closeImplied(except: ["optgroup"])
+        default: closeImplied()
+        }
+        return tag != "select"
+    }
+}

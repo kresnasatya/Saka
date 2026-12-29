@@ -100,7 +100,7 @@ final class DOMTree {
     func foreignRoot(around id: NodeID) -> String? {
         guard var tag: String = tag(of: id) else { return nil }
         var current: NodeID = id
-        while !HTMLParser.foreignRoots.contains(tag) {
+        while !TagCategory.foreignRoots.contains(tag) {
             guard let parent: NodeID = parent(of: current), let parentTag: String = self.tag(of: parent), parentTag != "foreignobject" else { return nil }
             current = parent
             tag = parentTag

@@ -39,8 +39,8 @@ struct AbsoluteInTextTests {
         #"one <b>two <div id="x" class="abs">note</div></b>"#, #"one <input id="x" class="abs"> two"#,
     ])
     func theTextIsPlacedAsIfItWereNotThere(html: String) throws {
-        let found: LayoutTestPage = page(#"<p id="p">\#(html)</p><p id="next">next</p>"#)
-        let plain: LayoutTestPage = page(#"<p id="p">one two</p><p id="next">next</p>"#)
+        let found: LayoutTestPage = page(#"<div id="p">\#(html)</div><p id="next">next</p>"#)
+        let plain: LayoutTestPage = page(#"<div id="p">one two</div><p id="next">next</p>"#)
         #expect(try height(found, "p") == height(plain, "p"))
         #expect(try rect(found, "next").top == rect(plain, "next").top)
         for word: String in ["one", "two"] {
