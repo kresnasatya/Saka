@@ -59,4 +59,20 @@ struct TableUpdateTests {
             page.expectSettled()
         }
     }
+
+    // CSS Box Alignment 3 §6.1 and CSS 2.1 §17.5.3: stretching a table does not change the height that its contents need.
+    @Test(arguments: ["display: grid; grid-template-columns: 90px 90px", "display: flex", "display: grid", "display: grid; height: 200px"])
+    func aStretchedTableShrinksWithItsNeighbour(css: String) throws {
+        let page: BoxPage = BoxPage(
+            "<div id=g><div id=a>a<p id=h></p></div><div id=b><div class=r><div class=d>b</div></div><div id=k class=cap></div></div></div>",
+            "#g { \(css); } #b { display: table; } .r { display: table-row; } .d { display: table-cell; } .cap { display: table-caption; }"
+        )
+        for (id, property, value): (String, String, String) in [
+            ("h", "height", "90px"), ("h", "height", "5px"), ("k", "height", "30px"), ("b", "height", "60px"), ("b", "height", "auto"), ("k", "height", "0px"),
+            ("b", "display", "block"), ("b", "display", "table"), ("a", "display", "table"), ("h", "height", "50px"), ("h", "height", "0px"), ("a", "display", "block"),
+        ] {
+            try page.set(id, property, value)
+            page.expectSettled()
+        }
+    }
 }

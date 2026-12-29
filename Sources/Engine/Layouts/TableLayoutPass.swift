@@ -61,7 +61,9 @@ extension LayoutTree {
 
     func tableContentHeight(_ open: OpenTable) -> CGFloat {
         if open.id == open.root, let table: TableLayout = tableLayout(open.id), let rows: TableTracks = table.rows {
-            return captionsHeight(open.id) + rows.extent
+            guard stretchedHeight(open.id) != nil else { return captionsHeight(open.id) + rows.extent }
+            // CSS 2.1 §17.5.3: a table is at least as tall as its rows need. Saka keeps that height apart from a stretched one.
+            return captionsHeight(open.id) + tableRowTracks(open.id, table.measure.structure, boxes: tableBoxes(open.id), stretched: nil).extent
         }
         return childrenIDs(of: open.id).filter({ isItem($0) }).reduce(0, { (height: CGFloat, box: LayoutID) -> CGFloat in
             let top: CGFloat = isTableStacked(box) ? itemCell(box)?.origin.y ?? 0 : 0
@@ -96,7 +98,7 @@ extension LayoutTree {
     private mutating func settleTable(_ id: LayoutID) {
         guard var layout: TableLayout = tableLayout(id) else { return }
         let boxes: [NodeID: LayoutID] = tableBoxes(id)
-        layout.rows = tableRowTracks(id, layout.measure.structure, boxes: boxes)
+        layout.rows = tableRowTracks(id, layout.measure.structure, boxes: boxes, stretched: stretchedHeight(id))
         layout.cells = tableCells(id, layout, boxes: boxes)
         setTableLayout(layout, of: id)
         for (node, box): (NodeID, LayoutID) in boxes {
@@ -105,7 +107,7 @@ extension LayoutTree {
     }
 
     // CSS 2.1 §17.5.3 leaves open which rows grow. In Saka the last row grows for a cell across rows, and the ones without a height for the table, but not those of its header or footer.
-    private func tableRowTracks(_ id: LayoutID, _ structure: TableStructure, boxes: [NodeID: LayoutID]) -> TableTracks {
+    private func tableRowTracks(_ id: LayoutID, _ structure: TableStructure, boxes: [NodeID: LayoutID], stretched: CGFloat?) -> TableTracks {
         let zoom: CGFloat = zoom(id)
         let gaps: [CGFloat] = tableRowGaps(structure, of: domID(of: id), zoom: zoom)
         let borders: [EdgeInsets] = structure.rows.map({ tableBorder($0.node, zoom: zoom) })
@@ -132,7 +134,7 @@ extension LayoutTree {
             heights[span.rows.upperBound - 1] += max(0, span.height - between - heights[span.rows].reduce(0, +))
         }
         let natural: TableTracks = TableTracks(sizes: heights, gaps: gaps)
-        let whole: CGFloat = usedTableHeight(id, content: captionsHeight(id) + natural.extent) - captionsHeight(id)
+        let whole: CGFloat = usedTableHeight(id, content: captionsHeight(id) + natural.extent, stretched: stretched) - captionsHeight(id)
         heights.share(whole - natural.extent, over: open.isEmpty ? Array(heights.indices) : open.sorted(), by: Array(repeating: 0, count: heights.count))
         return TableTracks(sizes: heights, gaps: gaps)
     }
@@ -144,10 +146,10 @@ extension LayoutTree {
     }
 
     // CSS 2.1 §17.5.3: the height of a table is the smallest height it gets.
-    private func usedTableHeight(_ id: LayoutID, content: CGFloat) -> CGFloat {
+    private func usedTableHeight(_ id: LayoutID, content: CGFloat, stretched: CGFloat?) -> CGFloat {
         let zoom: CGFloat = zoom(id)
         let written: CGFloat = writtenTableHeight(domID(of: id), zoom: zoom)
-        return heightLimits(id, zoom: zoom).clamp(max(content, stretchedHeight(id) ?? written))
+        return heightLimits(id, zoom: zoom).clamp(max(content, stretched ?? written))
     }
 
     private func writtenTableHeight(_ node: NodeID?, zoom: CGFloat) -> CGFloat {
