@@ -37,7 +37,7 @@ struct MaxLengthTests {
         let page: LayoutTestPage = LayoutTestPage(html: html, rules: "")
         page.frame.setJSRuntime(JSRuntime(frame: page.frame))
         page.frame.js.run(script: "setUp", code: "var t = document.getElementById('t'), count = 0; t.addEventListener('input', function () { count += 1; });")
-        page.frame.focusElement(try #require(page.firstElement(id: "t")))
+        page.frame.focusElement(page.firstElement(id: "t"))
         return page
     }
 }

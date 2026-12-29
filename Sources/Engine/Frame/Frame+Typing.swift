@@ -42,9 +42,11 @@ extension Frame {
         guard new != old else { return }
         if case .insert = edit, let limit: Int = dom.maximumLength(of: field), new.utf16.count > limit { return }
         if dom.isTextArea(field) {
+            dom.noteValueChange(of: field, isByUser: true)
             setTextAreaValue(new, of: field)
             dom.side.scrollOffsets[field] = .greatestFiniteMagnitude
         } else {
+            dom.noteValueChange(of: field, isByUser: true)
             dom.setAttribute("value", new, of: field)
         }
         setNeedsStyle(dom.ref(field))

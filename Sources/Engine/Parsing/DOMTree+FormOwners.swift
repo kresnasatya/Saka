@@ -12,12 +12,12 @@ extension DOMTree {
             if tag(of: id) == "form" { return id }
             current = parent(of: id)
         }
-        guard let form: NodeID = side.embeds.forms[field], contains(form), treeRoot(of: form) == treeRoot(of: field) else { return nil }
+        guard let form: NodeID = side.embeds.forms.owners[field], contains(form), treeRoot(of: form) == treeRoot(of: field) else { return nil }
         return form
     }
 
     func fields(of form: NodeID) -> [NodeID] {
-        let isSpread: Bool = attribute("id", of: form) != nil || side.embeds.forms.hasFields(of: form)
+        let isSpread: Bool = attribute("id", of: form) != nil || side.embeds.forms.owners.hasFields(of: form)
         return descendants(of: isSpread ? treeRoot(of: form) : form).filter({ isField($0) && self.form(of: $0) == form })
     }
 
@@ -32,14 +32,14 @@ extension DOMTree {
     }
 
     func noteForms(of copies: [(old: NodeID, new: NodeID)], from source: DOMTree) {
-        guard !source.side.embeds.forms.isEmpty else { return }
+        guard !source.side.embeds.forms.owners.isEmpty else { return }
         let copy: [NodeID: NodeID] = Dictionary(copies.map({ ($0.old, $0.new) }), uniquingKeysWith: { $1 })
         for (old, new): (NodeID, NodeID) in copies {
-            if let form: NodeID = source.side.embeds.forms[old].flatMap({ copy[$0] }) { side.embeds.forms[new] = form }
+            if let form: NodeID = source.side.embeds.forms.owners[old].flatMap({ copy[$0] }) { side.embeds.forms.owners[new] = form }
         }
     }
 
-    private func descendants(of top: NodeID) -> [NodeID] {
+    func descendants(of top: NodeID) -> [NodeID] {
         var found: [NodeID] = []
         var pending: [NodeID] = children(of: top).reversed()
         while let id: NodeID = pending.popLast() {

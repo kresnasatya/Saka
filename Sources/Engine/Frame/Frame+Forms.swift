@@ -34,4 +34,11 @@ extension Frame {
     func form(around node: DOMRef) -> ElementRef? {
         return node.dom.form(of: node.id).flatMap({ node.dom.ref($0).element })
     }
+
+    // HTML §4.10.21.2 "interactively validate the constraints": the field gets the focus and is scrolled to.
+    func showInvalidField(_ id: NodeID) {
+        guard dom.isConnected(id) else { return }
+        if isFocusable(dom.ref(id)) { focusElement(dom.ref(id).element, showRing: true) }
+        scrollIntoView(id, ScrollIntoView(alignment: .nearest, isSmooth: false, stopsAtNearest: false))
+    }
 }

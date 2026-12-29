@@ -337,7 +337,7 @@ class JSRuntime: @unchecked Sendable {
         for child in body.map({ parsed.children(of: $0) }) ?? [] {
             dom.cloneSubtree(parsed, child, into: id)
         }
-        if let body: NodeID, !parsed.side.embeds.forms.isEmpty {
+        if let body: NodeID, !parsed.side.embeds.forms.owners.isEmpty {
             let copies: [NodeID] = treeToList(dom.ref(id)).map({ $0.id })
             dom.noteForms(of: Array(zip(treeToList(parsed.ref(body)).map({ $0.id }), copies)).map({ (old: $0.0, new: $0.1) }), from: parsed)
         }
@@ -785,6 +785,8 @@ class JSRuntime: @unchecked Sendable {
 
         HistoryBridge(frame: { [weak self] in self?.frame }).register(on: functions)
         DocumentBridge(frame: { [weak self] in self?.frame }, node: { [weak self] in self?.nodeID($0) }).register(on: functions)
+        ValidationBridge(frame: { [weak self] in self?.frame }, node: { [weak self] in self?.nodeID($0) })
+            .register(on: functions, handle: { [weak self] in self?.getHandle($0) ?? -1 })
         LayoutObserverBridge(frame: { [weak self] in self?.frame }, node: { [weak self] in self?.nodeID($0) }).register(on: functions)
 
         WindowBridge(

@@ -75,13 +75,8 @@ extension Frame {
         setNeedsStyle(element.ref)
     }
 
-    // HTML §4.10.5.1.16 "radio button group": one tree, one form and one name.
     private func radioGroup(of radio: ElementRef) -> [ElementRef] {
-        guard radio.toggle == .radio, let name: String = radio.attributes["name"], !name.isEmpty else { return [] }
-        let owner: NodeID? = form(around: radio.ref)?.id
-        return treeToList(dom.ref(dom.treeRoot(of: radio.id))).compactMap({ $0.element }).filter({ (other: ElementRef) -> Bool in
-            other.id != radio.id && other.toggle == .radio && other.attributes["name"] == name && form(around: other.ref)?.id == owner
-        })
+        return dom.radioGroup(of: radio.id).compactMap({ dom.ref($0).element })
     }
 
     private func activate(_ source: DOMRef, _ input: MouseInput, isTrusted: Bool) {
@@ -104,6 +99,7 @@ extension Frame {
         } else if element.toggle != nil {
             return true
         } else if element.tag == "input" {
+            dom.noteValueChange(of: element.id, isByUser: true)
             element.attributes["value"] = ""
             focusElement(element, showRing: true)
             setNeedsStyle(node)

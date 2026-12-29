@@ -3,7 +3,11 @@
 // HTML §4.10.11
 __defineOn([HTMLTextAreaElement], "value", {
   get: function () { return _textAreaValue(__handleOf(this)); },
-  set: function (value) { _setTextAreaValue(__handleOf(this), value === null ? "" : `${value}`); },
+  set: function (value) {
+    var handle = __handleOf(this), text = value === null ? "" : `${value}`;
+    _noteScriptedValue(handle);
+    _setTextAreaValue(handle, text);
+  },
 });
 
 __defineOn([HTMLTextAreaElement], "defaultValue", {

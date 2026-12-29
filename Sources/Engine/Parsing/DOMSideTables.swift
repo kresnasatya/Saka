@@ -60,7 +60,7 @@ struct EmbedTable {
     var frames: [NodeID: FrameID]
     var frameSources: [NodeID: String]
     var iframes: [NodeID]
-    var forms: FormOwners
+    var forms: FormTable
 }
 
 extension EmbedTable {
@@ -68,7 +68,7 @@ extension EmbedTable {
         self.frames = [:]
         self.frameSources = [:]
         self.iframes = []
-        self.forms = FormOwners()
+        self.forms = FormTable()
     }
 }
 

@@ -226,7 +226,7 @@ function __dispatchChange(handle) {
   ["pointer", "mouse"].forEach(function (kind) {
     ["down", "up", "move", "over", "out", "enter", "leave"].forEach(function (what) { types.push(kind + what); });
   });
-  types = types.concat("dblclick", "change", "input");
+  types = types.concat("dblclick", "change", "input", "invalid");
   [Document.prototype, __globalThis].concat(__pageElements.map(function (constructor) { return constructor.prototype; })).forEach(function (object) {
     __defineHandlers(object, types.filter(function (type) { return !("on" + type in object); }));
   });

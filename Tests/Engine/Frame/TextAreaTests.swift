@@ -163,7 +163,7 @@ struct TextAreaTests {
     }
 
     private static func focus(_ id: String, _ page: LayoutTestPage) throws {
-        page.frame.focusElement(try #require(page.firstElement(id: id)))
+        page.frame.focusElement(page.firstElement(id: id))
     }
 
     private static func value(_ code: String, _ page: LayoutTestPage) -> String? {

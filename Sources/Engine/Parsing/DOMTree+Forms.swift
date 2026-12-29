@@ -17,6 +17,19 @@ extension DOMTree {
         return false
     }
 
+    // HTML §4.10.5.1.16 "radio button group": one tree, one form and one name.
+    func radioGroup(of radio: NodeID) -> [NodeID] {
+        guard isRadio(radio), let name: String = attribute("name", of: radio), !name.isEmpty else { return [] }
+        let owner: NodeID? = form(of: radio)
+        return descendants(of: treeRoot(of: radio)).filter({ (other: NodeID) -> Bool in
+            other != radio && isRadio(other) && attribute("name", of: other) == name && form(of: other) == owner
+        })
+    }
+
+    private func isRadio(_ id: NodeID) -> Bool {
+        return tag(of: id) == "input" && attribute("type", of: id)?.lowercased() == "radio"
+    }
+
     // MARK: - Options
 
     // HTML §4.10.7 "list of options"

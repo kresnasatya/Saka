@@ -112,6 +112,7 @@ let package = Package(
                 .process("Resources/forms.js"),
                 .process("Resources/text-area.js"),
                 .process("Resources/field-properties.js"),
+                .process("Resources/validation.js"),
                 .process("Resources/select.js"),
                 .process("Resources/traversal.js"),
                 .process("Resources/ranges.js"),

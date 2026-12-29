@@ -235,7 +235,7 @@ class HTMLParser {
     private func noteForm(of node: NodeID, _ tag: String) {
         guard !open.contains("template") else { return }
         if tag == "form" { open.form = node }
-        if let form: NodeID = open.form, DOMTree.formFieldTags.contains(tag), !open.contains("form") { dom.side.embeds.forms[node] = form }
+        if let form: NodeID = open.form, DOMTree.formFieldTags.contains(tag), !open.contains("form") { dom.side.embeds.forms.owners[node] = form }
     }
 
     // HTML §13.2.6.4.3, §13.2.6.4.4 and §13.2.6.4.6: only these end tags count before the body.

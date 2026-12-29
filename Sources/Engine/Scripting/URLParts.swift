@@ -36,6 +36,13 @@ enum URLParts {
         return resolved.scheme == "about" || lacksHost(resolved) ? nil : resolved
     }
 
+    // URL Standard §4.3 "valid URL string": addresses that Saka cannot load, such as mailto:, count as well.
+    static func isAbsolute(_ input: String) -> Bool {
+        if resolve(input, base: "") != nil { return true }
+        let scheme: String = input.prefix(while: { $0 != ":" }).lowercased()
+        return hasScheme(input) && !["file", "ftp", "http", "https", "ws", "wss"].contains(scheme) && !input.contains(where: { $0.isWhitespace })
+    }
+
     private static func loadable(_ input: String) -> WebURL? {
         let url: WebURL = WebURL(input)
         if url.scheme == "about" && !input.hasPrefix("about:") { return nil }

@@ -159,7 +159,10 @@ __defineOn([HTMLInputElement], "type", {
     get: function () { return _getAttribute(__handleOf(this), name) || ""; },
     set: function (value) {
       var handle = __handleOf(this), text = value === null && name === "value" ? "" : String(value);
-      if (name === "value") __mutations.silently(function () { _setAttribute(handle, name, text); });
+      if (name === "value") {
+        _noteScriptedValue(handle);
+        __mutations.silently(function () { _setAttribute(handle, name, text); });
+      }
       else _setAttribute(handle, name, text);
     },
   });

@@ -27,6 +27,11 @@ extension DOMTree {
         return takesLengthLimits(id) ? HTMLNumber.nonNegativeInteger(attribute("maxlength", of: id)) : nil
     }
 
+    // HTML §4.10.19.4
+    func minimumLength(of id: NodeID) -> Int? {
+        return takesLengthLimits(id) ? HTMLNumber.nonNegativeInteger(attribute("minlength", of: id)) : nil
+    }
+
     private func takesLengthLimits(_ id: NodeID) -> Bool {
         if isTextArea(id) { return true }
         guard tag(of: id) == "input" else { return false }
@@ -76,6 +81,7 @@ extension DOMTree {
     func copyFieldState(of id: NodeID, in source: DOMTree, to copy: NodeID) {
         guard let element: ElementData = source.element(id) else { return }
         if element.tag == "input" { setCheckedness(element.checkedness, of: copy) }
+        if let change: ValueChange = source.side.embeds.forms.changes[id] { side.embeds.forms.changes[copy] = change }
         if source.hasChangedValue(id) { setTextAreaValue(source.textAreaValue(of: id), of: copy) }
     }
 }
