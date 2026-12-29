@@ -77,9 +77,9 @@ struct FlexStyleTests {
     // MARK: - What does not change yet
 
     // CSS Conditional 3 §6.1
-    @Test(arguments: ["(display: flex)", "(flex: 1)", "(flex-direction: column)", "(justify-content: center)", "(order: 1)", "(place-content: center)"])
-    func supportIsNotClaimedYet(condition: String) {
-        #expect(CSSParser("@supports \(condition) { p { color: red } }").parse().rules.isEmpty)
+    @Test func scriptsHearThatFlexBoxesWork() {
+        let page: LayoutTestPage = Self.page("<p id=\"x\"></p>", rules: "@supports (display: flex) { #x { order: 3 } }")
+        #expect(page.frame.js.evaluate("[CSS.supports('display', 'flex'), CSS.supports('(flex: 1) and (order: 2)'), CSS.supports('display', 'inline-flex'), getComputedStyle(document.getElementById('x')).order].join()") == "true,true,false,3")
     }
 
     @Test func onlyBoxesThatUseTheValuesCarryThem() throws {

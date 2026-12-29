@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Flex</title>
+<style>
+body { font-family: sans-serif; }
+h2 { font-size: 18px; margin-bottom: 6px; }
+.flex { display: flex; gap: 8px; margin-bottom: 20px; background-color: whitesmoke; padding: 8px; }
+.box { background-color: lightblue; padding: 8px; }
+.dark { background-color: steelblue; color: white; padding: 8px; }
+.grow { flex: 1; }
+.push { margin-left: auto; }
+.wrap { flex-wrap: wrap; }
+.tag { background-color: lightblue; padding: 4px 10px; }
+.middle { height: 100px; align-items: center; justify-content: center; }
+.spread { justify-content: space-between; }
+.page { flex-direction: column; height: 200px; }
+.columns { flex-flow: column wrap; height: 120px; }
+.first { order: -1; background-color: gold; }
+.note { background-color: gold; padding: 8px; display: none; }
+@supports (display: flex) { .note { display: block; } }
+</style>
+</head>
+<body>
+<p class="note">This browser says that it can lay out a flex box.</p>
+
+<h2>A bar: margin-left: auto pushes the button to the right</h2>
+<div class="flex" style="align-items: center">
+  <b>Saka</b><div class="box">Home</div><div class="box">News</div><button class="push">Sign in</button>
+</div>
+
+<h2>flex: 1 takes the rest, and min-width: 0 lets it shrink</h2>
+<div class="flex">
+  <div class="dark" style="flex: 0 0 120px">120px</div><input class="grow" style="min-width: 0" value="A search field"><button>Search</button>
+</div>
+
+<h2>flex: 1 beside flex: 2, and loose text</h2>
+<div class="flex">
+  <div class="box" style="flex: 1">One share</div><div class="box" style="flex: 2">Two shares</div>loose text
+</div>
+
+<h2>Centered</h2>
+<div class="flex middle">
+  <div class="box">Center</div><div class="box" style="align-self: flex-end">End</div><div class="box" style="align-self: stretch">Stretch</div>
+</div>
+
+<h2>space-between, and a box with order: -1</h2>
+<div class="flex spread">
+  <div class="box">One</div><div class="box">Two</div><div class="tag first">Last in the document</div>
+</div>
+
+<h2>wrap: make the window narrower and the tags move</h2>
+<div class="flex wrap">
+  <div class="tag">browser</div><div class="tag">engine</div><div class="tag">from</div><div class="tag">scratch</div><div class="tag">with</div><div class="tag">Swift</div><div class="tag">layout</div><div class="tag">painting</div><div class="tag">scripting</div><div class="tag">networking</div><div class="tag">accessibility</div>
+</div>
+
+<h2>row-reverse</h2>
+<div class="flex" style="flex-direction: row-reverse">
+  <div class="box">1</div><div class="box">2</div><div class="box">3</div>
+</div>
+
+<h2>A column: the footer stays at the bottom</h2>
+<div class="flex page">
+  <div class="dark">Header</div><div class="box grow">Contents</div><div class="dark">Footer</div>
+</div>
+
+<h2>A column that wraps</h2>
+<div class="flex columns">
+  <div class="box">One</div><div class="box">Two</div><div class="box">Three</div><div class="box">Four</div><div class="box">Five</div>
+</div>
+</body>
+</html>

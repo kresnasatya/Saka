@@ -10,13 +10,13 @@ enum DeclarationSupport {
     private static let unreadable: String = "?"
 
     // CSS Conditional 3 §6.1: a declaration is supported when it is accepted and works to a
-    // usable level. Saka lays flex out as plain blocks, so it does not claim it.
+    // usable level.
     static func supports(_ name: String, _ value: String) -> Bool {
         if CustomProperties.isCustom(name) { return true }
         let property: String = name.lowercased()
         guard !value.isEmpty else { return false }
         if animated.contains(property) { return true }
-        if FlexDeclaration.names.contains(property) { return false }
+        if FlexDeclaration.names.contains(property) { return FlexDeclaration.longhands(of: property, value: value) != nil }
         if GridDeclaration.names.contains(property) { return GridDeclaration.longhands(of: property, value: value) != nil }
         if InsetDeclaration.names.contains(property) { return InsetDeclaration.longhands(of: property, value: value) != nil }
         if SizeLimitDeclaration.names.contains(property) { return SizeLimitDeclaration.longhands(of: property, value: value) != nil }
@@ -29,7 +29,7 @@ enum DeclarationSupport {
 
     private static func accepts(_ value: String, for property: StyleProperty, named name: String) -> Bool {
         switch property {
-        case .display: return ["inline", "block", "grid", "none"].contains(value)
+        case .display: return ["inline", "block", "flex", "grid", "none"].contains(value)
         case .position: return ["static", "relative", "absolute"].contains(value)
         case .overflow: return ["visible", "hidden", "clip", "scroll", "auto"].contains(value)
         case .borderStyle, .outlineStyle: return lineStyles.contains(value)
