@@ -62,6 +62,7 @@ extension FlexStyle {
     enum Basis: Hashable {
         case auto
         case content
+        case zeroPercent
         case length(Length)
     }
 }

@@ -18,12 +18,14 @@ struct LayoutStyle: Hashable {
         set { arrangement.items = newValue }
     }
 
-    var isFlexRow: Bool {
-        return display == .flex && items.flex.flow == FlexStyle.initial.flow
+    var isFlexContainer: Bool {
+        guard display == .flex else { return false }
+        let flow: FlexStyle.Flow = items.flex.flow
+        return flow.wrap == .nowrap && (flow.direction == .row || flow.direction == .column)
     }
 
     var placesOwnChildren: Bool {
-        return display == .grid || isFlexRow
+        return display == .grid || isFlexContainer
     }
 
     static let initial: LayoutStyle = LayoutStyle(

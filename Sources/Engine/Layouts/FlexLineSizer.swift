@@ -2,27 +2,27 @@ import Foundation
 
 // MARK: - FlexLineSizer
 
-// CSS Flexbox 1 §9.7: the widths of the items in one line. Items that reach a limit are frozen, and
+// CSS Flexbox 1 §9.7: the sizes of the items along one line. Items that reach a limit are frozen, and
 // the rest share again.
 struct FlexLineSizer {
     private let items: [FlexLineItem]
     private let room: CGFloat
     private let grows: Bool
-    private var widths: [CGFloat]
+    private var sizes: [CGFloat]
 
-    static func widths(of items: [FlexLineItem], in space: CGFloat, gap: CGFloat) -> [CGFloat] {
+    static func sizes(of items: [FlexLineItem], in space: CGFloat, gap: CGFloat) -> [CGFloat] {
         guard !items.isEmpty else { return [] }
         let outside: CGFloat = items.reduce(gap * CGFloat(items.count - 1), { $0 + $1.outside })
         var sizer: FlexLineSizer = FlexLineSizer(items, room: space - outside)
         sizer.share()
-        return sizer.widths
+        return sizer.sizes
     }
 
     private init(_ items: [FlexLineItem], room: CGFloat) {
         self.items = items
         self.room = room
-        self.widths = items.map({ $0.limits.clamp($0.base) })
-        self.grows = widths.reduce(0, +) < room
+        self.sizes = items.map({ $0.limits.clamp($0.base) })
+        self.grows = sizes.reduce(0, +) < room
     }
 
     private mutating func share() {
@@ -31,13 +31,13 @@ struct FlexLineSizer {
         while !active.isEmpty {
             let found: [CGFloat] = proposals(active, space: spaceToShare(active, initialFree: initialFree))
             var violation: CGFloat = 0
-            for (index, width): (Int, CGFloat) in zip(active, found) {
-                widths[index] = items[index].limits.clamp(width)
-                violation += widths[index] - width
+            for (index, size): (Int, CGFloat) in zip(active, found) {
+                sizes[index] = items[index].limits.clamp(size)
+                violation += sizes[index] - size
             }
             guard violation != 0 else { return }
-            active = zip(active, found).filter({ (index: Int, width: CGFloat) -> Bool in
-                violation > 0 ? widths[index] <= width : widths[index] >= width
+            active = zip(active, found).filter({ (index: Int, size: CGFloat) -> Bool in
+                violation > 0 ? sizes[index] <= size : sizes[index] >= size
             }).map({ $0.0 })
         }
     }
@@ -48,12 +48,12 @@ struct FlexLineSizer {
 
     private func startsUnfrozen(_ index: Int) -> Bool {
         guard factor(index) > 0 else { return false }
-        return grows ? items[index].base <= widths[index] : items[index].base >= widths[index]
+        return grows ? items[index].base <= sizes[index] : items[index].base >= sizes[index]
     }
 
     private func free(_ active: [Int]) -> CGFloat {
-        var used: CGFloat = widths.reduce(0, +)
-        for index: Int in active { used += items[index].base - widths[index] }
+        var used: CGFloat = sizes.reduce(0, +)
+        for index: Int in active { used += items[index].base - sizes[index] }
         return room - used
     }
 

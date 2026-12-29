@@ -7,7 +7,7 @@ struct ContainingSize {
     let width: CGFloat
     let height: CGFloat?
     var rule: WidthRule = .written
-    var stretchedHeight: CGFloat? = nil
+    var itemHeight: ItemCell.Height = .own
 
     enum WidthRule {
         case written

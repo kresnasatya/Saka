@@ -80,7 +80,7 @@ enum FlexDeclaration {
                 followsFactor = false
             }
         }
-        return [factors.first ?? "1", factors.count == 2 ? factors[1] : "1", basis ?? "0px"]
+        return [factors.first ?? "1", factors.count == 2 ? factors[1] : "1", basis ?? "0%"]
     }
 
     // CSS Flexbox 1 §5.3
@@ -105,7 +105,9 @@ enum FlexDeclaration {
         switch value {
         case "auto": return .auto
         case "content": return .content
-        default: return units.positiveLength(value).map({ .length($0) })
+        default:
+            guard let length: Length = units.positiveLength(value) else { return nil }
+            return length == .px(0) && value.hasSuffix("%") ? .zeroPercent : .length(length)
         }
     }
 

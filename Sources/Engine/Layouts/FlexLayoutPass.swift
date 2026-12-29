@@ -3,7 +3,7 @@ import Foundation
 // MARK: - FlexLayoutPass
 
 extension LayoutTree {
-    static let flexContainerProperties: [StyleProperty] = [.columnGap, .justifyContent, .alignItems]
+    static let flexContainerProperties: [StyleProperty] = [.flexDirection, .flexWrap, .rowGap, .columnGap, .justifyContent, .alignItems]
     static let flexItemProperties: [StyleProperty] = [.flexGrow, .flexShrink, .flexBasis, .alignSelf, .overflow]
 
     func isFlexContainer(_ id: LayoutID) -> Bool {
@@ -11,20 +11,35 @@ extension LayoutTree {
     }
 
     // CSS Flexbox 1 §9.2 to §9.6: the widths of all items first, then each item in its width, and the
-    // places across the row once the tallest item is known.
+    // places from top to bottom once the heights of the items are known.
     mutating func nextFlexItem(_ flex: inout OpenFlex) -> LayoutID? {
+        let isColumn: Bool = isFlexColumn(flex.id)
         if case .outOfFlow = flex.step {
             while let box: LayoutID = flex.popNext() {
                 if leavesFlow(box) { return box }
             }
             let items: [LayoutID] = childrenIDs(of: flex.id).filter({ isItem($0) })
-            placeFlexItems(items, in: flex.id)
+            if isColumn {
+                placeColumnItems(items, in: flex.id)
+            } else {
+                placeFlexItems(items, in: flex.id)
+            }
             flex.start(.items(items))
         }
         if case .items(let items) = flex.step {
-            if let item: LayoutID = flex.popNext() { return item }
-            let height: CGFloat = items.reduce(0, { max($0, itemHeight($1)) })
-            settleFlexItems(items, contentHeight: height, in: flex.id)
+            let previous: LayoutID? = flex.last
+            if let item: LayoutID = flex.popNext() {
+                if isColumn { stackColumnItem(item, below: previous, in: flex.id) }
+                return item
+            }
+            let height: CGFloat
+            if isColumn {
+                height = columnContentHeight(items, in: flex.id)
+                settleColumnItems(items, contentHeight: height, in: flex.id)
+            } else {
+                height = items.reduce(0, { max($0, itemHeight($1)) })
+                settleFlexItems(items, contentHeight: height, in: flex.id)
+            }
             flex.start(.settling(items, contentHeight: height))
         }
         return flex.popNext()
@@ -40,49 +55,37 @@ extension LayoutTree {
         let gap: CGFloat = max(0, style.layout.items.gap.column?.resolved(available: space, zoom: zoom(id)) ?? 0)
         forgetChangedWidths(of: items)
         let line: [FlexLineItem] = items.map({ flexLineItem($0, in: id) })
-        let widths: [CGFloat] = zip(FlexLineSizer.widths(of: line, in: space, gap: gap), line).map({ $0 + $1.outside })
+        let widths: [CGFloat] = zip(FlexLineSizer.sizes(of: line, in: space, gap: gap), line).map({ $0 + $1.outside })
         let margins: [AutoMarginPair] = items.map({ (item: LayoutID) -> AutoMarginPair in
             let pair: AutoMarginPair = autoMargins(of: item).horizontal
             return isRightToLeft ? AutoMarginPair(start: pair.end, end: pair.start) : pair
         })
-        let free: CGFloat = space - widths.reduce(gap * CGFloat(max(0, items.count - 1)), +)
-        let marginShare: CGFloat = autoMarginShare(of: free, margins)
-        let spacing: ContentSpacing = style.layout.items.flex.content.justify
-            .spacing(of: marginShare > 0 ? 0 : free, between: items.count, isRightToLeft: isRightToLeft)
-        var start: CGFloat = spacing.start
+        let starts: [CGFloat] = FlexLineSpace(length: space, gap: gap, justify: style.layout.items.flex.content.justify, isRightToLeft: isRightToLeft)
+            .starts(of: widths, margins: margins)
         for (index, item): (Int, LayoutID) in items.enumerated() {
-            if margins[index].start { start += marginShare }
-            let left: CGFloat = isRightToLeft ? space - start - widths[index] : start
+            let left: CGFloat = isRightToLeft ? space - starts[index] - widths[index] : starts[index]
             let old: ItemCell? = itemCell(item)
             setItemCell(ItemCell(
                 origin: Point(x: left, y: old?.origin.y ?? 0),
                 width: widths[index],
                 room: .flexed(in: space),
-                stretchedHeight: holdsReplacedElement(item) ? nil : old?.stretchedHeight
+                height: holdsReplacedElement(item) ? .own : old?.height ?? .own
             ), for: item)
-            start += widths[index] + gap + spacing.between
-            if margins[index].end { start += marginShare }
         }
-    }
-
-    // CSS Flexbox 1 §9.5: auto margins share the free space equally.
-    private func autoMarginShare(of free: CGFloat, _ margins: [AutoMarginPair]) -> CGFloat {
-        let count: Int = margins.reduce(0, { $0 + ($1.start ? 1 : 0) + ($1.end ? 1 : 0) })
-        return count > 0 ? max(0, free) / CGFloat(count) : 0
     }
 
     // MARK: - Across the row
 
     // CSS Flexbox 1 §9.4: a single line is as tall as its box, or as its tallest item within the limits of the box.
     private mutating func settleFlexItems(_ items: [LayoutID], contentHeight: CGFloat, in id: LayoutID) {
-        let height: CGFloat = heightLimits(id, zoom: zoom(id)).clamp(specifiedHeight(id) ?? stretchedHeight(id) ?? contentHeight)
+        let height: CGFloat = definiteHeight(id) ?? heightLimits(id, zoom: zoom(id)).clamp(contentHeight)
         for item: LayoutID in items {
             guard var cell: ItemCell = itemCell(item) else { continue }
             let alignment: ItemAlignment = usedAlignment(of: item, in: id)
             let margins: AutoMarginPair = autoMargins(of: item).vertical
             let free: CGFloat = height - itemHeight(item)
             cell.origin.y = margins == .none ? alignment.offset(in: free) : margins.startShare(of: max(0, free))
-            cell.stretchedHeight = alignment.fills && margins == .none && hasAutomaticHeight(item) ? height : nil
+            cell.height = alignment.fills && margins == .none && hasAutomaticHeight(item) ? .stretched(height) : .own
             setItemCell(cell, for: item)
         }
     }
@@ -91,8 +94,15 @@ extension LayoutTree {
     func staticShares(in id: LayoutID, of box: LayoutID) -> (across: CGFloat, down: CGFloat) {
         let style: ComputedStyle = domView(id).style.computed
         let isRightToLeft: Bool = style.text.direction == .rtl
-        let across: CGFloat = style.layout.items.flex.content.justify.spacing(of: 1, between: 1, isRightToLeft: isRightToLeft).start
-        return (across: isRightToLeft ? 1 - across : across, down: usedAlignment(of: box, in: id).offset(in: 1))
+        let justify: ContentAlignment = style.layout.items.flex.content.justify
+        let alignment: ItemAlignment = usedAlignment(of: box, in: id)
+        if isFlexColumn(id) {
+            let across: CGFloat = alignment.offset(in: 1)
+            let down: CGFloat = justify.isHorizontal ? 0 : justify.spacing(of: 1, between: 1, isRightToLeft: false).start
+            return (across: isRightToLeft ? 1 - across : across, down: down)
+        }
+        let across: CGFloat = justify.spacing(of: 1, between: 1, isRightToLeft: isRightToLeft).start
+        return (across: isRightToLeft ? 1 - across : across, down: alignment.offset(in: 1))
     }
 
     // MARK: - Items
@@ -111,6 +121,7 @@ extension LayoutTree {
         let base: CGFloat?
         switch factors.basis {
         case .length(let length): base = style.box.size.content(length, in: space)
+        case .zeroPercent: base = style.box.size.content(.px(0), in: space)
         case .auto: base = written
         case .content: base = nil
         }
@@ -121,7 +132,7 @@ extension LayoutTree {
         return FlexLineItem(base: base ?? content.maxContent, limits: limits, outside: margin + space.edges, factors: factors)
     }
 
-    private func flexItemSpace(_ item: LayoutID, in id: LayoutID) -> SizeSpace {
+    func flexItemSpace(_ item: LayoutID, in id: LayoutID) -> SizeSpace {
         let box: BoxStyle = domView(item).style.computed.box
         let zoom: CGFloat = resolvedZoom(item)
         let ownZoom: CGFloat = holdsReplacedElement(item) ? zoom * (box.zoom ?? 1) : zoom
@@ -170,7 +181,12 @@ extension LayoutTree {
     private func flexContributionLimits(_ node: LayoutDOMView, _ widths: IntrinsicWidths, zoom: CGFloat) -> SizeLimits {
         let style: ComputedStyle = node.style.computed
         let factors: FlexStyle.Flexibility = style.layout.items.flex.flexibility
-        guard case .length(let basis) = factors.basis else { return .none }
+        let basis: Length
+        switch factors.basis {
+        case .length(let length): basis = length
+        case .zeroPercent: basis = .px(0)
+        case .auto, .content: return .none
+        }
         let ownZoom: CGFloat = zoom * (style.box.zoom ?? 1)
         let space: SizeSpace = SizeSpace(available: nil, zoom: ownZoom, edges: style.box.paddingAndBorder.scaled(by: ownZoom).horizontal)
         guard let content: CGFloat = style.box.size.content(basis, in: space) else { return .none }

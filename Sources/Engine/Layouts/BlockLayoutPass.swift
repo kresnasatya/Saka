@@ -261,6 +261,9 @@ extension LayoutTree {
             inputs += Self.absoluteHeightProperties.map({ .style(domID(of: id), $0) })
             inputs += containingBoxKeys(of: id, along: [.height])
         }
+        if itemCell(id) != nil {
+            inputs += [.style(domID(of: id), .marginTop), .style(domID(of: id), .marginBottom)]
+        }
         let itemProperties: [StyleProperty]
         if isGridContainer(id) {
             inputs += Self.gridContainerProperties.map({ .style(domID(of: id), $0) })
@@ -617,7 +620,7 @@ extension LayoutTree {
             if self[block: id].sizing.contentHeight != sumHeight {
                 self[block: id].sizing.contentHeight = sumHeight
             }
-            setField(.height, heightLimits(id, zoom: zoom(id)).clamp(specifiedHeight(id) ?? stretchedHeight(id) ?? sumHeight), for: id)
+            setField(.height, definiteHeight(id) ?? heightLimits(id, zoom: zoom(id)).clamp(sumHeight), for: id)
         }
 
         if let el = domView(id).element, el.attributes["id"] == "toc" {

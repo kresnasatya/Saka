@@ -85,6 +85,12 @@ extension LayoutTree {
         return hasExtraNodes(item) ? [] : domView(item).style.computed.box.spacing.autoMargins
     }
 
+    func itemOffsetAcross(_ item: LayoutID, _ alignment: ItemAlignment, in free: CGFloat, isRightToLeft: Bool) -> CGFloat {
+        let margins: AutoMarginPair = autoMargins(of: item).horizontal
+        guard margins != .none else { return alignment.offset(in: free, isRightToLeft: isRightToLeft) }
+        return margins.share(of: max(0, free), fromEnd: isRightToLeft)
+    }
+
     // CSS Flexbox 1 §9.4: only an automatic height is stretched. A percentage counts as one here.
     func hasAutomaticHeight(_ item: LayoutID) -> Bool {
         guard holdsReplacedElement(item) else { return specifiedHeight(item) == nil }
@@ -106,14 +112,14 @@ extension LayoutTree {
         if old?.origin.x != cell?.origin.x { markField(.x, at: id) }
         if old?.origin.y != cell?.origin.y { markField(.y, at: id) }
         if old?.width != cell?.width { markField(.width, at: id) }
-        if old?.room != cell?.room || old?.stretchedHeight != cell?.stretchedHeight, !embedsInside(id).isEmpty {
+        if old?.room != cell?.room || old?.height != cell?.height, !embedsInside(id).isEmpty {
             markField(.inlineContent, at: id)
             for embed: LayoutID in embedsInside(id) {
                 markField(.width, at: embed)
                 markField(.height, at: embed)
             }
         }
-        if old?.stretchedHeight != cell?.stretchedHeight { markField(.height, at: id) }
+        if old?.height != cell?.height { markField(.height, at: id) }
     }
 
     mutating func releaseItemCells(of id: LayoutID) {
@@ -178,6 +184,27 @@ extension LayoutTree {
         }
     }
 
+    // CSS Grid 1 §6.2: an item without a width fills its columns, or fits its content when it is aligned.
+    mutating func usedItemWidth(_ item: LayoutID, areaWidth: CGFloat, fills: Bool, in id: LayoutID) -> CGFloat {
+        guard !hasExtraNodes(item) else { return fills ? areaWidth : fittedItemWidth(item, areaWidth: areaWidth, in: id) }
+        let zoom: CGFloat = resolvedZoom(item)
+        let style: BlockStyle = blockStyle(item)
+        let outside: CGFloat = blockOutsideWidth(item, style: style, zoom: zoom)
+        let space: SizeSpace = widthSpace(style, border: borderValues(item), containing: areaWidth, zoom: zoom)
+        let written: CGFloat? = style.box.size.content(style.box.size.width, in: space)
+        let found: CGFloat = written ?? (fills ? areaWidth : fittedItemWidth(item, areaWidth: areaWidth, in: id)) - outside
+        return max(0, style.box.size.widthLimits(in: space).clamp(found)) + outside
+    }
+
+    mutating func fittedItemWidth(_ item: LayoutID, areaWidth: CGFloat, in id: LayoutID) -> CGFloat {
+        if holdsReplacedElement(item), let element: LayoutElementView = domView(item).element {
+            let margin: CGFloat = blockOutsideWidth(item, style: blockStyle(item), zoom: resolvedZoom(item))
+            return embedLineWidth(element, available: ContainingSize(width: areaWidth, height: nil), zoom: resolvedZoom(item)) + margin
+        }
+        let widths: IntrinsicWidths = itemWidths(item, in: id)
+        return min(max(widths.minContent, areaWidth), widths.maxContent)
+    }
+
     func itemHeight(_ id: LayoutID) -> CGFloat {
         return heightLimits(id, zoom: zoom(id)).clamp(specifiedHeight(id) ?? blockContentHeight(id)) + outsideHeight(id)
     }
@@ -190,6 +217,13 @@ extension LayoutTree {
 
     func stretchedHeight(_ id: LayoutID) -> CGFloat? {
         if isOutOfFlow(id) { return heightBetweenEdges(id) }
-        return itemCell(id)?.stretchedHeight.map({ max(0, $0 - outsideHeight(id)) })
+        guard case .stretched(let outer) = itemCell(id)?.height else { return nil }
+        return max(0, outer - outsideHeight(id))
+    }
+
+    // CSS Flexbox 1 §9.8: the height of a box that does not wait for its contents.
+    func definiteHeight(_ id: LayoutID) -> CGFloat? {
+        if case .flexed(let outer) = itemCell(id)?.height { return max(0, outer - outsideHeight(id)) }
+        return (specifiedHeight(id) ?? stretchedHeight(id)).map({ heightLimits(id, zoom: zoom(id)).clamp($0) })
     }
 }

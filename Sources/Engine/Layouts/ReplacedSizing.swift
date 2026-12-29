@@ -89,7 +89,10 @@ struct ReplacedSizing {
         return style.widthLimits(in: across)
     }
 
-    private var heightLimits: SizeLimits { style.heightLimits(in: down) }
+    private var heightLimits: SizeLimits {
+        if case .flexed = containing.itemHeight { return .none }
+        return style.heightLimits(in: down)
+    }
 
     private func content(width: Length?) -> CGFloat? {
         switch containing.rule {
@@ -100,7 +103,11 @@ struct ReplacedSizing {
     }
 
     private func content(height: Length?) -> CGFloat? {
-        // CSS Flexbox 1 §9.4: a row stretches an automatic height.
-        return style.content(height, in: down) ?? containing.stretchedHeight.map({ max(0, $0 - edges.vertical) })
+        // CSS Flexbox 1 §9.4 and §9.7: a row stretches an automatic height, and a column decides every height.
+        switch containing.itemHeight {
+        case .own: return style.content(height, in: down)
+        case .stretched(let outer): return style.content(height, in: down) ?? max(0, outer - edges.vertical)
+        case .flexed(let outer): return max(0, outer - edges.vertical)
+        }
     }
 }

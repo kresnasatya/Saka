@@ -126,7 +126,11 @@ struct LayoutInputs {
     // CSS Flexbox 1 §3: Saka treats a replaced element with "display: flex" as a block.
     func isFlexContainer(_ id: NodeID) -> Bool {
         guard let tag: String = tag(id), !Self.replacedTags.contains(tag) else { return false }
-        return style(id).layout.isFlexRow
+        return style(id).layout.isFlexContainer
+    }
+
+    func isFlexColumn(_ id: NodeID) -> Bool {
+        return style(id).layout.items.flex.flow.direction == .column
     }
 
     func isFloat(_ id: NodeID) -> Bool {

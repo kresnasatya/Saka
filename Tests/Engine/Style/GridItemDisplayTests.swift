@@ -26,8 +26,8 @@ struct GridItemDisplayTests {
         #expect(try display(makePage(item)) == expected)
     }
 
-    // CSS Flexbox 1 §4: so is an item of a flex box. A column or a box that wraps is still laid out as a block.
-    @Test(arguments: [("flex", LayoutStyle.Display.block), ("flex; flex-direction: column", .inline), ("flex; flex-wrap: wrap", .inline)])
+    // CSS Flexbox 1 §4: so is an item of a flex box. A box that wraps is still laid out as a block.
+    @Test(arguments: [("flex", LayoutStyle.Display.block), ("flex; flex-direction: column", .block), ("flex; flex-direction: column-reverse", .inline), ("flex; flex-wrap: wrap", .inline)])
     func itemsOfARowBecomeBlocks(container: String, expected: LayoutStyle.Display) throws {
         #expect(try display(makePage("", container: container)) == expected)
     }

@@ -422,7 +422,7 @@ extension LayoutTree {
                     width: width,
                     height: nil,
                     rule: .fixed(cell.width - margin.horizontal),
-                    stretchedHeight: cell.stretchedHeight.map({ $0 - margin.vertical })
+                    itemHeight: cell.height.inset(by: margin.vertical)
                 )
             }
         }

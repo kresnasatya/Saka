@@ -23,11 +23,18 @@ struct OpenFlex {
         return height
     }
 
-    mutating func popNext() -> LayoutID? {
-        let boxes: [LayoutID]
+    private var boxes: [LayoutID] {
         switch step {
-        case .outOfFlow(let found), .items(let found), .settling(let found, _): boxes = found
+        case .outOfFlow(let boxes), .items(let boxes), .settling(let boxes, _): return boxes
         }
+    }
+
+    var last: LayoutID? {
+        return next > 0 ? boxes[next - 1] : nil
+    }
+
+    mutating func popNext() -> LayoutID? {
+        let boxes: [LayoutID] = boxes
         guard next < boxes.count else { return nil }
         defer { next += 1 }
         return boxes[next]

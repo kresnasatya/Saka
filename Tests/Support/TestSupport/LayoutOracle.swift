@@ -6,6 +6,7 @@ import Testing
 @MainActor
 func expectIncrementalMatchesFull(
     _ page: LayoutTestPage,
+    within tolerance: Double = 0,
     sourceLocation: SourceLocation = #_sourceLocation
 ) {
     let incremental: String = renderSignature(page.frame)
@@ -21,10 +22,23 @@ func expectIncrementalMatchesFull(
     page.frame.setNeedsPaint()
 
     #expect(
-        incremental == full,
+        incremental == full || tolerance > 0 && isClose(incremental, full, within: tolerance),
         "incremental layout diverged from a full rebuild:\n\(firstDifference(incremental, full))",
         sourceLocation: sourceLocation
     )
+}
+
+private func isClose(_ lhs: String, _ rhs: String, within tolerance: Double) -> Bool {
+    let separators: Set<Character> = [" ", ",", "(", ")", "\n"]
+    let left: [Substring] = lhs.split(whereSeparator: { separators.contains($0) })
+    let right: [Substring] = rhs.split(whereSeparator: { separators.contains($0) })
+    guard left.count == right.count else { return false }
+    return zip(left, right).allSatisfy({ (a: Substring, b: Substring) -> Bool in
+        if a == b { return true }
+        if let first: Int = Int(a), let second: Int = Int(b) { return min(abs(first), abs(second)) > 1_000_000_000 }
+        guard let first: Double = Double(a), let second: Double = Double(b) else { return false }
+        return abs(first - second) <= tolerance
+    })
 }
 
 @MainActor

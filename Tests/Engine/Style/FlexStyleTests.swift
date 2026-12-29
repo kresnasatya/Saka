@@ -42,9 +42,9 @@ struct FlexStyleTests {
 
     // CSS Flexbox 1 §7.1
     @Test(arguments: [
-        ("flex: none", "0 0 auto"), ("flex: auto", "1 1 auto"), ("flex: initial", "0 1 auto"), ("flex: 1", "1 1 0px"), ("flex: 0", "0 1 0px"), ("flex: 2 3", "2 3 0px"), ("flex: 10px", "1 1 10px"), ("flex: 2 10px", "2 1 10px"), ("flex: 10px 2", "2 1 10px"), ("flex: 10px 2 3", "2 3 10px"),
-        ("flex: 0 0 0", "0 0 0px"), ("flex: 0 0", "0 0 0px"), ("flex: 0 0px", "0 1 0px"), ("flex: 1 1 content", "1 1 content"), ("flex: 1 1 50%", "1 1 50%"), ("flex: 1 1 calc(100% - 5px)", "1 1 calc(100% - 5px)"), ("flex: 1; flex-basis: 5px", "1 1 5px"), ("flex-basis: 5px; flex: 1", "1 1 0px"), ("flex: 1 /* a */ 1 auto", "1 1 auto"),
-        ("flex: 2; flex: -1", "2 1 0px"), ("flex: 2; flex: 1 2 3 4", "2 1 0px"), ("flex: 2; flex: 1 2 3", "2 1 0px"), ("flex: 2; flex: 1 auto 1", "2 1 0px"), ("flex: 2; flex: none 1", "2 1 0px"), ("flex: 2; flex: auto auto", "2 1 0px"), ("flex: 2; flex: 1 2 -3px", "2 1 0px"), ("flex: 2; flex: ", "2 1 0px"),
+        ("flex: none", "0 0 auto"), ("flex: auto", "1 1 auto"), ("flex: initial", "0 1 auto"), ("flex: 1", "1 1 0%"), ("flex: 0", "0 1 0%"), ("flex: 2 3", "2 3 0%"), ("flex: 10px", "1 1 10px"), ("flex: 2 10px", "2 1 10px"), ("flex: 10px 2", "2 1 10px"), ("flex: 10px 2 3", "2 3 10px"),
+        ("flex: 0 0 0", "0 0 0px"), ("flex: 0 0", "0 0 0%"), ("flex: 0 0px", "0 1 0px"), ("flex: 1 1 content", "1 1 content"), ("flex: 1 1 50%", "1 1 50%"), ("flex: 1 1 calc(100% - 5px)", "1 1 calc(100% - 5px)"), ("flex: 1; flex-basis: 5px", "1 1 5px"), ("flex-basis: 5px; flex: 1", "1 1 0%"), ("flex: 1 /* a */ 1 auto", "1 1 auto"),
+        ("flex: 2; flex: -1", "2 1 0%"), ("flex: 2; flex: 1 2 3 4", "2 1 0%"), ("flex: 2; flex: 1 2 3", "2 1 0%"), ("flex: 2; flex: 1 auto 1", "2 1 0%"), ("flex: 2; flex: none 1", "2 1 0%"), ("flex: 2; flex: auto auto", "2 1 0%"), ("flex: 2; flex: 1 2 -3px", "2 1 0%"), ("flex: 2; flex: ", "2 1 0%"),
         ("flex: 2; flex: unset", "0 1 auto"), ("--f: 3 3 7px; flex: var(--f)", "3 3 7px"), ("--f: 5; flex-grow: var(--f)", "5 1 auto"),
     ])
     func flexSetsItsThreeParts(css: String, expected: String) {

@@ -9,7 +9,7 @@ import Testing
     }
 
     private func widths(_ items: [FlexLineItem], _ space: CGFloat, gap: CGFloat = 0) -> [CGFloat] {
-        return FlexLineSizer.widths(of: items, in: space, gap: gap).map({ ($0 * 1000).rounded() / 1000 })
+        return FlexLineSizer.sizes(of: items, in: space, gap: gap).map({ ($0 * 1000).rounded() / 1000 })
     }
 
     // MARK: - Growing

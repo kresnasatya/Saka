@@ -287,6 +287,7 @@ enum StyleText {
         switch basis {
         case .auto: return "auto"
         case .content: return "content"
+        case .zeroPercent: return "0%"
         case .length(let value): return length(value)
         }
     }

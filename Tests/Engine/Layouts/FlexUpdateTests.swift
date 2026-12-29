@@ -7,11 +7,11 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct FlexUpdateTests {
-    private func makePage() -> GridPage {
+    private func makePage(_ box: String = "") -> GridPage {
         let page: GridPage = GridPage(
             "<p id=\"a\">one</p><p id=\"b\">two two</p><div id=\"c\"><p id=\"in\">three</p></div>loose<input id=\"q\"><div id=\"e\"><p id=\"e1\">x</p><p id=\"e2\">y</p></div><p id=\"f\">last</p>",
             css: "#e { display: flex; } #b { flex: 1; } #q { width: 40px; } .wide { width: 200px; }",
-            box: "display: flex; gap: 4px;"
+            box: "display: flex; gap: 4px; \(box)"
         )
         page.enableScripts()
         return page
@@ -29,25 +29,29 @@ struct FlexUpdateTests {
         "$('grid').style.flexDirection = 'column'", "$('grid').style.flexWrap = 'wrap'", "$('grid').style.display = 'grid'", "$('grid').style.display = 'block'", "$('e').style.display = 'block'", "$('e').style.flexDirection = 'column'", "$('c').style.display = 'none'", "$('c').style.position = 'absolute'", "$('c').style.position = 'fixed'", "$('b').style.fontSize = '30px'",
     ])
     func aChangeGivesTheSameAsANewLayout(code: String) {
-        let page: GridPage = makePage()
-        page.run(code)
-        expectSettled(page)
-        let untouched: String = renderSignature(page.page.frame)
-        page.run("document.body.append(document.createElement('p'))")
-        expectSettled(page)
-        page.run("document.body.lastChild.remove()")
-        #expect(renderSignature(page.page.frame) == untouched)
+        for box: String in ["", "flex-direction: column", "flex-direction: column; height: 300px"] {
+            let page: GridPage = makePage(box)
+            page.run(code)
+            expectSettled(page)
+            let untouched: String = renderSignature(page.page.frame)
+            page.run("document.body.append(document.createElement('p'))")
+            expectSettled(page)
+            page.run("document.body.lastChild.remove()")
+            #expect(renderSignature(page.page.frame) == untouched)
+        }
     }
 
     @Test(arguments: [
         ("grid", "display", ["block", "flex", "grid", "none", "flex"]), ("grid", "flex-direction", ["column", "row"]), ("grid", "flex-wrap", ["wrap", "nowrap"]), ("c", "position", ["absolute", "static", "fixed", "static"]), ("c", "display", ["none", "flex", "grid", "block"]), ("q", "flex", ["1", "none", "2 2 10px"]), ("b", "flex", ["none", "1"]),
-        ("grid", "width", ["90px", "700px"]), ("a", "font-size", ["40px", "10px"]), ("e", "flex-direction", ["column", "row"]),
+        ("grid", "width", ["90px", "700px"]), ("a", "font-size", ["40px", "10px"]), ("e", "flex-direction", ["column", "row"]), ("b", "margin-bottom", ["30px", "0"]), ("b", "margin-top", ["30px", "auto", "0"]), ("a", "height", ["50%", "400px", "auto"]), ("grid", "height", ["80px", "auto", "500px"]), ("grid", "row-gap", ["10%", "0"]), ("q", "min-height", ["60px", "0"]),
     ])
     func aChangeCanBeTakenBack(id: String, property: String, values: [String]) {
-        let page: GridPage = makePage()
-        for value: String in values {
-            page.setStyle(id, property, value)
-            expectSettled(page)
+        for box: String in ["", "flex-direction: column; height: 300px"] {
+            let page: GridPage = makePage(box)
+            for value: String in values {
+                page.setStyle(id, property, value)
+                expectSettled(page)
+            }
         }
     }
 
@@ -62,8 +66,9 @@ struct FlexUpdateTests {
         }
     }
 
-    @Test func manyRandomChanges() {
-        let page: GridPage = makePage()
+    @Test(arguments: ["flex-direction: row", "flex-direction: column", "flex-direction: column; height: 300px"])
+    func manyRandomChanges(box: String) {
+        let page: GridPage = makePage(box)
         var seed: UInt64 = 5
         func random(_ count: Int) -> Int {
             seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
@@ -71,13 +76,14 @@ struct FlexUpdateTests {
         }
         let ids: [String] = ["a", "b", "c", "e", "f", "in", "q", "e1", "e2", "grid"]
         let changes: [(String, [String])] = [
-            ("width", ["auto", "40px", "150px", "50%"]), ("height", ["auto", "10px", "70px"]), ("display", ["block", "flex", "flex", "grid", "none"]), ("flex", ["1", "none", "0 1 auto", "2 3 30px"]), ("flex-flow", ["row", "row", "column", "wrap"]), ("min-width", ["auto", "0", "60px"]), ("max-width", ["none", "50px"]),
+            ("width", ["auto", "40px", "150px", "50%"]), ("height", ["auto", "10px", "70px", "50%"]), ("min-height", ["auto", "0", "30px"]), ("max-height", ["none", "40px"]), ("display", ["block", "flex", "flex", "grid", "none"]), ("flex", ["1", "none", "0 1 auto", "2 3 30px", "1 1 0px"]), ("flex-flow", ["row", "row", "column", "column", "wrap"]), ("min-width", ["auto", "0", "60px"]), ("max-width", ["none", "50px"]),
             ("gap", ["0", "7px"]), ("padding-left", ["0", "9px"]), ("margin", ["0", "9px"]), ("justify-content", ["normal", "center", "space-between"]), ("align-items", ["normal", "center", "end"]), ("align-self", ["auto", "stretch", "center"]), ("margin", ["auto", "0 auto", "0"]), ("font-size", ["10px", "25px"]), ("overflow", ["visible", "hidden"]),
         ]
         for _ in 0..<200 {
             let change: (String, [String]) = changes[random(changes.count)]
             page.setStyle(ids[random(ids.count)], change.0, change.1[random(change.1.count)])
-            expectSettled(page)
+            expectAllLayoutFieldsClean(page.tree)
+            expectIncrementalMatchesFull(page.page, within: 0.000_001)
         }
     }
 
