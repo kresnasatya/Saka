@@ -44,7 +44,7 @@ struct GridUpdateTests {
 
     @Test(arguments: [
         ("grid", "display", ["block", "grid", "none", "grid"]), ("c", "position", ["absolute", "static", "fixed", "static"]), ("b", "grid-column", ["3", "span 3", "auto"]), ("c", "display", ["none", "grid", "block"]), ("b", "height", ["100px", "auto", "5px"]),
-        ("grid", "height", ["300px", "auto"]), ("d", "width", ["150px", "auto"]), ("a", "font-size", ["40px", "10px"]),
+        ("grid", "height", ["300px", "auto"]), ("d", "width", ["150px", "auto"]), ("a", "font-size", ["40px", "10px"]), ("grid", "justify-content", ["center", "stretch", "end", "normal"]), ("b", "order", ["1", "-1", "0"]),
     ])
     func aChangeCanBeTakenBack(id: String, property: String, values: [String]) {
         let page: GridPage = makePage()
@@ -75,9 +75,9 @@ struct GridUpdateTests {
         let ids: [String] = ["a", "b", "c", "d", "e", "f", "in", "e1", "e2", "grid"]
         let changes: [(String, [String])] = [
             ("width", ["auto", "40px", "150px"]), ("height", ["auto", "10px", "70px"]), ("display", ["block", "grid", "none"]), ("position", ["static", "absolute"]), ("grid-column", ["auto", "2", "span 2", "1 / 3"]), ("grid-row", ["auto", "1", "span 2"]),
-            ("grid-template-columns", ["none", "1fr 1fr", "auto 20px", "max-content auto"]), ("gap", ["0", "7px"]), ("padding-left", ["0", "9px"]), ("margin-top", ["0", "9px"]), ("font-size", ["10px", "25px"]), ("float", ["none", "left"]),
+            ("grid-template-columns", ["none", "1fr 1fr", "auto 20px", "max-content auto"]), ("gap", ["0", "7px"]), ("padding-left", ["0", "9px"]), ("margin-top", ["0", "9px"]), ("font-size", ["10px", "25px"]), ("float", ["none", "left"]), ("justify-content", ["normal", "center", "space-between"]), ("align-content", ["normal", "end", "space-around"]), ("order", ["0", "1", "-1"]), ("min-height", ["auto", "90px"]),
         ]
-        for _ in 0..<80 {
+        for _ in 0..<150 {
             let change: (String, [String]) = changes[random(changes.count)]
             page.setStyle(ids[random(ids.count)], change.0, change.1[random(change.1.count)])
             expectSettled(page)

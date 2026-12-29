@@ -17,6 +17,10 @@ enum ContentAlignment: String {
     case spaceAround = "space-around"
     case spaceEvenly = "space-evenly"
 
+    var fills: Bool {
+        return self == .normal || self == .stretch
+    }
+
     var isHorizontal: Bool {
         return self == .left || self == .right
     }

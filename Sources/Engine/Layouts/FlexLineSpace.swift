@@ -15,8 +15,7 @@ struct FlexLineSpace {
 
     // CSS Flexbox 1 §9.4 and §9.6: lines without an alignment take equal parts of the free space.
     func lineSpans(of sizes: [CGFloat]) -> [AxisSpan] {
-        let grows: Bool = alignment == .normal || alignment == .stretch
-        let share: CGFloat = grows ? max(0, free(sizes)) / CGFloat(max(1, sizes.count)) : 0
+        let share: CGFloat = alignment.fills ? max(0, free(sizes)) / CGFloat(max(1, sizes.count)) : 0
         let grown: [CGFloat] = sizes.map({ $0 + share })
         return zip(flowStarts(of: grown, margins: Array(repeating: .none, count: grown.count)), grown).map({ AxisSpan(start: $0, length: $1) })
     }

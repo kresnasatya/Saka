@@ -43,7 +43,28 @@ extension LayoutTree {
             if Self.isItem(layout) { contents.append([child]) }
         }
         endRun()
-        return contents
+        guard contents.contains(where: { Self.itemOrder($0) != 0 }) else { return contents }
+        return contents.enumerated()
+            .sorted(by: { (Self.itemOrder($0.element), $0.offset) < (Self.itemOrder($1.element), $1.offset) })
+            .map({ $0.element })
+    }
+
+    // CSS Flexbox 1 §5.4 and CSS Grid 1 §6.3: "order" sorts the items for layout and for painting, and items with the same
+    // value keep the order of the document.
+    func orderedChildren(of id: LayoutID) -> [LayoutID] {
+        let children: [LayoutID] = childrenIDs(of: id)
+        guard children.count > 1, placesOwnChildren(id), children.contains(where: { itemOrder($0) != 0 }) else { return children }
+        return children.enumerated()
+            .sorted(by: { (itemOrder($0.element), $0.offset) < (itemOrder($1.element), $1.offset) })
+            .map({ $0.element })
+    }
+
+    private static func itemOrder(_ content: [LayoutDOMView]) -> Int {
+        return isBox(content) ? content[0].style.computed.layout.items.flex.order : 0
+    }
+
+    private func itemOrder(_ id: LayoutID) -> Int {
+        return hasExtraNodes(id) ? 0 : inputs.style(domID(of: id)).layout.items.flex.order
     }
 
     // CSS Grid 1 §9.2 and CSS Flexbox 1 §4.1: a box out of the flow is not an item and starts at the

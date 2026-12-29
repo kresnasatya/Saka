@@ -14,20 +14,6 @@ extension LayoutTree {
         return FlexAxes(domView(id).style.computed)
     }
 
-    // CSS Flexbox 1 §5.4: "order" sorts the items for layout and for painting, and items with the same
-    // value keep the order of the document.
-    func orderedChildren(of id: LayoutID) -> [LayoutID] {
-        let children: [LayoutID] = childrenIDs(of: id)
-        guard children.count > 1, isFlexContainer(id), children.contains(where: { itemOrder($0) != 0 }) else { return children }
-        return children.enumerated()
-            .sorted(by: { (itemOrder($0.element), $0.offset) < (itemOrder($1.element), $1.offset) })
-            .map({ $0.element })
-    }
-
-    private func itemOrder(_ id: LayoutID) -> Int {
-        return hasExtraNodes(id) ? 0 : inputs.style(domID(of: id)).layout.items.flex.order
-    }
-
     // CSS Flexbox 1 §9.2 to §9.6: the widths of all items first, then each item in its width, and the
     // places from top to bottom once the heights of the items are known.
     mutating func nextFlexItem(_ flex: inout OpenFlex) -> LayoutID? {

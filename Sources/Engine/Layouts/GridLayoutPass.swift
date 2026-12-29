@@ -3,8 +3,8 @@ import Foundation
 // MARK: - GridLayoutPass
 
 extension LayoutTree {
-    static let gridContainerProperties: [StyleProperty] = [.gridTemplateColumns, .rowGap, .columnGap, .alignItems, .justifyItems]
-    static let gridItemProperties: [StyleProperty] = [.gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd, .alignSelf, .justifySelf, .overflow]
+    static let gridContainerProperties: [StyleProperty] = [.gridTemplateColumns, .rowGap, .columnGap, .justifyContent, .alignContent, .alignItems, .justifyItems]
+    static let gridItemProperties: [StyleProperty] = [.gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd, .order, .alignSelf, .justifySelf, .overflow]
 
     func isGridContainer(_ id: LayoutID) -> Bool {
         return isBlock(id) && !hasExtraNodes(id) && inputs.isGridContainer(domID(of: id))
@@ -31,12 +31,14 @@ extension LayoutTree {
 
     private func startSettling(_ grid: inout OpenGrid, _ pass: GridPass) {
         let rows: GridTracks = gridRows(pass)
-        let height: CGFloat = pass.height ?? heightLimits(grid.id, zoom: zoom(grid.id)).minimum
-        grid.start(.settling(pass, rows: rows.stretched(to: height), contentHeight: rows.total))
+        let height: CGFloat = pass.height ?? heightLimits(grid.id, zoom: zoom(grid.id)).clamp(rows.total)
+        let alignment: ContentAlignment = domView(grid.id).style.computed.layout.items.flex.content.align
+        let placed: GridTracks = alignment.fills ? rows.stretched(to: height) : rows.aligned(alignment, in: height)
+        grid.start(.settling(pass, rows: placed, contentHeight: rows.total))
     }
 
     private mutating func placeColumns(of id: LayoutID) -> GridPass {
-        let items: [LayoutID] = childrenIDs(of: id).filter({ isItem($0) })
+        let items: [LayoutID] = orderedChildren(of: id).filter({ isItem($0) })
         forgetChangedWidths(of: items)
         let style: ItemsStyle = domView(id).style.computed.layout.items
         let template: GridTemplate = GridTemplate(style, space: .definite(width(id)), zoom: zoom(id))
@@ -77,7 +79,11 @@ extension LayoutTree {
                 ? GridTrackItem(tracks: area.columns, widths: widths)
                 : gridTrackItem(domView(item), area.columns, widths: widths, zoom: zoom(id)))
         }
-        return GridTrackSizer.size(grid.tracks, items: measured, space: template.space, gap: template.gap)
+        let style: ComputedStyle = domView(id).style.computed
+        let alignment: ContentAlignment = style.layout.items.flex.content.justify
+        let tracks: [TrackSize] = alignment.fills ? grid.tracks : grid.tracks.map({ $0.withoutStretching })
+        return GridTrackSizer.size(tracks, items: measured, space: template.space, gap: template.gap)
+            .aligned(alignment, in: width(id), isRightToLeft: style.text.direction == .rtl)
     }
 
     // CSS Grid 1 §6.6
@@ -213,5 +219,10 @@ private extension TrackSize {
     var needsContent: Bool {
         guard case .length = minimum, case .length = maximum else { return true }
         return false
+    }
+
+    // CSS Grid 1 §7.2.1: "auto" as the largest size is "max-content" that can also be stretched.
+    var withoutStretching: TrackSize {
+        return maximum == .auto ? TrackSize(minimum: minimum, maximum: .maxContent) : self
     }
 }
