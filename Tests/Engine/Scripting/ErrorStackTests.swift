@@ -82,6 +82,16 @@ struct ErrorStackTests {
         """, "") == "message,cause,line,column,sourceURL,stack|string|true|false|true|5|true|true|true|0|true|true|true|Error|1|1|2|function Error() {\n    [native code]\n}|true|[object Error]|true")
     }
 
+    // ECMAScript §10.1.14: the prototype comes from "new.target", unless it is not an object.
+    @Test(arguments: [
+        ("class Mine extends TypeError { constructor() { super('m'); this.own = 1; } } var e = new Mine(); [e instanceof Mine, e instanceof TypeError, e.constructor === Mine, e.own, e.message].join()", "true,true,true,1,m"),
+        ("var e = Reflect.construct(RangeError, ['m'], Array); [e instanceof RangeError, e instanceof Array, Array.isArray(e), Error.isError(e), e.message].join()", "false,true,false,true,m"),
+        ("function Odd() {} Odd.prototype = 5; var e = Reflect.construct(RangeError, ['m'], Odd); [Object.getPrototypeOf(e) === RangeError.prototype, e.message].join()", "true,m"),
+    ])
+    func anErrorHasThePrototypeOfItsClass(code: String, expected: String) {
+        #expect(Self.evaluate(code, "") == expected)
+    }
+
     @Test func aPageCannotSeeTheWholeStackOnItsWay() {
         #expect(Self.evaluate("""
             var seen = []; function look(value) { if (String(value).indexOf('[native code]:') !== -1) seen.push(1); }

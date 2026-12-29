@@ -5,7 +5,7 @@
   var indexOf = String.prototype.indexOf, slice = String.prototype.slice, exec = RegExp.prototype.exec;
   var native = "@[native code]", own = native + ":";
   var place = /^[^@]*@(?!\[native code\])(.+):(\d+):(\d+)$/;
-  var main = Error, capture = Error.captureStackTrace;
+  var main = Error, capture = Error.captureStackTrace, toObject = Object;
 
   function change(object, name, value) { define(object, name, { __proto__: null, value: value }); }
 
@@ -80,12 +80,18 @@
     return property ? property.value : undefined;
   }
 
+  // ECMAScript §10.1.14: a prototype that is not an object is not used.
+  function adopt(error, prototype) {
+    if (toObject(prototype) === prototype) setPrototype(error, prototype);
+  }
+
   function wrap(holder, name, parent) {
     var original = holder[name];
     if (typeof original !== "function") return null;
     var wrapper = ({ [name]: function () {
-      var error, limit = raiseLimit();
-      try { error = construct(original, arguments, new.target || wrapper); } finally { main.stackTraceLimit = limit; }
+      var error, target = new.target, limit = raiseLimit();
+      try { error = construct(original, arguments); } finally { main.stackTraceLimit = limit; }
+      if (target !== undefined && target !== wrapper) adopt(error, target.prototype);
       clean(error, stackOf(error), true);
       return error;
     } })[name];
