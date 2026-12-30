@@ -137,6 +137,14 @@ SAKA_API_CALL_LOG=1 swift run Saka
 
 It writes `api-calls.log` in the current folder. Each line has the time in seconds, the number of the page or iframe, the call, and its result or error, also an error the page hides. What a call sets off is shown inside it. Together with `SAKA_MISSING_API_LOG=1` it also shows every time a missing feature is looked for. The file can contain private data from the pages you open, such as cookies, so look at it before you share it.
 
+To see every request that goes over the network, use:
+
+```bash
+SAKA_NETWORK_LOG=1 swift run Saka
+```
+
+It writes `network.log` in the current folder: the method, address, size, status, type, time and redirects of each request, and the names of the headers Saka gives it. A page cannot notice this log. Cookies, bodies and the values in the query of an address are left out, but a path can still hold something private, so look at it before you share it. An answer from the cache is not shown, because nothing is sent.
+
 ## License
 
 Saka is released under the [MIT License](LICENSE). Third-party code, images, and fonts keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The images and videos in the slide deck are not covered by the MIT License.

@@ -10,6 +10,7 @@ brownie
 browser.trace
 browser-headless.trace
 api-calls.log
+network.log
 *.png
 !Sources/Engine/**/*.png
 !www/**/*.png
