@@ -44,11 +44,42 @@ extension Frame {
 
     // CSSOM View §5 "elementFromPoint()": nothing outside the viewport, and the root element where no other is hit.
     func element(at point: Point) -> NodeID? {
+        guard let tree: LayoutTree = tree(shownAt: point) else { return nil }
+        guard let hit: LayoutHit = tree.hitTest(tree.rootID, x: point.x, y: point.y + scroll) else { return dom.root }
+        return element(of: hit)
+    }
+
+    // CSSOM View §5 "elementsFromPoint()": every box counts, as if nothing were on top of it.
+    func elements(at point: Point) -> [NodeID] {
+        guard let tree: LayoutTree = tree(shownAt: point) else { return [] }
+        var found: [NodeID] = []
+        for hit: LayoutHit in tree.hits(tree.rootID, x: point.x, y: point.y + scroll) {
+            guard let element: NodeID = element(of: hit) else { continue }
+            for id: NodeID in [element] + inlineBoxes(around: element, at: point, in: tree) where !found.contains(id) { found.append(id) }
+        }
+        return found.contains(dom.root) ? found : found + [dom.root]
+    }
+
+    private func tree(shownAt point: Point) -> LayoutTree? {
         let size: Size = windowSize
         settleLayout()
-        guard point.x >= 0, point.y >= 0, point.x <= size.width, point.y <= size.height, let tree: LayoutTree = document else { return nil }
-        guard let hit: LayoutHit = tree.hitTest(tree.rootID, x: point.x, y: point.y + scroll) else { return dom.root }
+        guard point.x >= 0, point.y >= 0, point.x <= size.width, point.y <= size.height else { return nil }
+        return document
+    }
+
+    private func element(of hit: LayoutHit) -> NodeID? {
         return dom.isElement(hit.dom) ? hit.dom : dom.flatParent(of: hit.dom)
+    }
+
+    private func inlineBoxes(around element: NodeID, at point: Point, in tree: LayoutTree) -> [NodeID] {
+        guard tree.primaryLayout(for: element) == nil else { return [] }
+        var boxes: [NodeID] = []
+        var current: NodeID? = dom.flatParent(of: element)
+        while let id: NodeID = current, tree.primaryLayout(for: id) == nil {
+            if tree.canBeHit(id), clientRects(of: id).contains(where: { $0.containsPoint(point.x, point.y) }) { boxes.append(id) }
+            current = dom.flatParent(of: id)
+        }
+        return boxes
     }
 
     // CSSOM View §6 "getBoundingClientRect()": all rectangles without an area are left out, if there are others.

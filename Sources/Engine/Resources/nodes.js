@@ -52,8 +52,17 @@ var __nodes = (function () {
   var trees = new WeakMap();
 
   function make(handle, kind) {
-    return hold(Object.create(__prototypeOfKind(kind)), handle);
+    var node = Object.create(__prototypeOfKind(kind));
+    if (kind === "#document") Object.defineProperty(node, "location", noLocation);
+    return hold(node, handle);
   }
+
+  // HTML §7.2.4 and Web IDL §3.3.10: a document that is not shown has no location, so none can take a new address.
+  var noLocation = {
+    enumerable: true,
+    get: function () { return null; },
+    set: function () { throw new TypeError("The document has no location"); },
+  };
 
   function hold(node, handle) {
     __identity.give(node, handle);

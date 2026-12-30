@@ -10,6 +10,16 @@ __defineOnDocument("doctype", function () { return __nodeOrNull(_pageDoctype());
   return __childNodesOf(other).find(function (node) { return node instanceof DocumentType; }) || null;
 });
 
+// HTML §3.1.4
+__defineOnDocument("lastModified", function () { return _lastModified(true); }, function () { return _lastModified(false); });
+
+// DOM §4.5
+Document.prototype.createCDATASection = function createCDATASection(data) {
+  __needDocument(this);
+  __needArguments(arguments, 1);
+  throw __domException("NotSupportedError", "An HTML document has no CDATA sections.");
+};
+
 // DOM §4.5: an HTML document without a doctype is an old page.
 (function () {
   function modeOf(document) {

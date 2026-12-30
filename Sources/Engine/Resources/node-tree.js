@@ -108,13 +108,28 @@ __defineOn([HTMLTemplateElement], "content", {
 // MARK: - Points and focus
 
 // CSSOM View §5 and DOM §4.8 "retarget": outside a shadow tree, its host stands for what is inside.
-__defineOn([Document, ShadowRoot], "elementFromPoint", {
-  writable: true,
-  value: function elementFromPoint(x, y) {
-    __needArguments(arguments, 2);
-    return __shownIn(this, _elementFromPoint(Number(x), Number(y)));
-  },
-});
+(function () {
+  function place(values) {
+    __needArguments(values, 2);
+    return [Number(values[0]), Number(values[1])].map(function (number) {
+      if (!isFinite(number)) throw new TypeError("The place of a point must be finite");
+      return number;
+    });
+  }
+
+  __defineOn([Document, ShadowRoot], "elementFromPoint", {
+    writable: true,
+    value: function elementFromPoint(x, y) { return __shownIn(this, _elementFromPoint(...place(arguments))); },
+  });
+
+  __defineOn([Document, ShadowRoot], "elementsFromPoint", {
+    writable: true,
+    value: function elementsFromPoint(x, y) {
+      var tree = this, shown = _elementsFromPoint(...place(arguments)).map(function (handle) { return __shownIn(tree, handle); });
+      return shown.filter(function (element, index) { return element !== null && shown.indexOf(element) === index; });
+    },
+  });
+})();
 
 // HTML §6.6.6
 __defineOn([Document, ShadowRoot], "activeElement", {

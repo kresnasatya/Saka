@@ -5,11 +5,31 @@ import Foundation
 extension LayoutTree {
     @MainActor
     func hitTest(_ id: LayoutID, x: CGFloat, y: CGFloat) -> LayoutHit? {
-        return CommittedGeometry.read({ hitTestBoxes(from: id, at: Point(x: x, y: y)) })
+        var first: LayoutHit?
+        visitHits(from: id, at: Point(x: x, y: y), { (hit: LayoutHit) -> Bool in
+            first = hit
+            return false
+        })
+        return first
     }
 
     @MainActor
-    private func hitTestBoxes(from root: LayoutID, at start: Point) -> LayoutHit? {
+    func hits(_ id: LayoutID, x: CGFloat, y: CGFloat) -> [LayoutHit] {
+        var all: [LayoutHit] = []
+        visitHits(from: id, at: Point(x: x, y: y), { (hit: LayoutHit) -> Bool in
+            all.append(hit)
+            return true
+        })
+        return all
+    }
+
+    @MainActor
+    private func visitHits(from root: LayoutID, at start: Point, _ goesOn: (LayoutHit) -> Bool) {
+        CommittedGeometry.read({ visitBoxes(from: root, at: start, goesOn) })
+    }
+
+    @MainActor
+    private func visitBoxes(from root: LayoutID, at start: Point, _ goesOn: (LayoutHit) -> Bool) {
         var pending: [HitStep] = [.enter(root, start)]
         while let step: HitStep = pending.popLast() {
             switch step {
@@ -18,7 +38,7 @@ extension LayoutTree {
                 let box: OpenHitBox = OpenHitBox(id: id, point: point, inlineBoxes: isLine(id) ? currentInlineBoxes(id) : nil)
                 let children: [LayoutID] = hitChildren(of: box)
                 guard !children.isEmpty, let childPoint: Point = pointForChildren(of: id, point) else {
-                    if let hit: LayoutHit = hitOwnBox(box) { return hit }
+                    if !visitOwnBox(box, goesOn) { return }
                     continue
                 }
                 pending.append(.leave(box))
@@ -26,10 +46,9 @@ extension LayoutTree {
                     pending.append(.enter(child, childPoint))
                 }
             case .leave(let box):
-                if let hit: LayoutHit = hitOwnBox(box) { return hit }
+                if !visitOwnBox(box, goesOn) { return }
             }
         }
-        return nil
     }
 
     // CSS 2.1 §9.2.1.1: an anonymous block inherits from the block around it, and every
@@ -68,7 +87,7 @@ extension LayoutTree {
     }
 
     @MainActor
-    private func hitOwnBox(_ open: OpenHitBox) -> LayoutHit? {
+    private func visitOwnBox(_ open: OpenHitBox, _ goesOn: (LayoutHit) -> Bool) -> Bool {
         let id: LayoutID = open.id
         let x: CGFloat = open.point.x
         let y: CGFloat = open.point.y
@@ -80,27 +99,19 @@ extension LayoutTree {
                     right: box.geometry.x + box.geometry.width,
                     bottom: self.y(id) + box.geometry.y + box.text.font.linespace
                 )
-                if rect.containsPoint(x, y), canBeHit(box.dom) {
-                    return LayoutHit(layout: id, dom: box.dom)
-                }
+                if rect.containsPoint(x, y), canBeHit(box.dom), !goesOn(LayoutHit(layout: id, dom: box.dom)) { return false }
             }
         }
 
         if isLine(id) {
             for fragment in self[line: id].inlineBoxes.fragments {
                 let rect: Rect = fragment.rect.translated(dx: self.x(id), dy: self.y(id))
-                if rect.containsPoint(x, y), canBeHit(fragment.dom) {
-                    return LayoutHit(layout: id, dom: fragment.dom)
-                }
+                if rect.containsPoint(x, y), canBeHit(fragment.dom), !goesOn(LayoutHit(layout: id, dom: fragment.dom)) { return false }
             }
         }
 
         let owner: NodeID = boxOwner(of: id)
-        if selfRect(id).containsPoint(x, y), canBeHit(owner) {
-            return LayoutHit(layout: id, dom: owner)
-        }
-
-        return nil
+        return !selfRect(id).containsPoint(x, y) || !canBeHit(owner) || goesOn(LayoutHit(layout: id, dom: owner))
     }
 
     // CSS 2.1 §9.2.1.1: an anonymous block takes its properties from the block around it. Saka also
@@ -127,7 +138,7 @@ extension LayoutTree {
     }
 
     @MainActor
-    private func canBeHit(_ node: NodeID) -> Bool {
+    func canBeHit(_ node: NodeID) -> Bool {
         return inputs.style(node).text.isVisible && PointerEvents.used(by: node, in: dom) == .auto
     }
 

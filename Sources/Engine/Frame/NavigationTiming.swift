@@ -1,3 +1,5 @@
+import Foundation
+
 // MARK: - NavigationKind
 
 // Navigation Timing §3.3.1
@@ -13,6 +15,7 @@ struct NavigationTiming: Sendable {
     let kind: NavigationKind
     let address: WebURL
     let resource: ResourceTiming
+    let lastModified: Date?
 }
 
 extension NavigationTiming: ScriptResult {

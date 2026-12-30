@@ -20,6 +20,7 @@ class JSRuntime: @unchecked Sendable {
         let scope: ScriptScope = ScriptScope(source: source)
         ScriptBasicsBridge(clock: PageClock(startingAt: navigation?.resource.request.start ?? Date())).register(on: scope)
         scope.define("_navigationRecord", { () -> ScriptValue in navigation?.scriptValue ?? .undefined })
+        scope.define("_lastModified", { (isPage: Bool) -> String in ModificationDate.text(of: (isPage ? navigation?.lastModified : nil) ?? Date()) })
         profiler.measure("jsc.callbacks", { registerCallbacks(on: scope) })
         registerLogs(missingAPIs: log, calls: calls, on: scope)
         profiler.measure("jsc.runtime", { open(scope) })
@@ -1144,6 +1145,11 @@ class JSRuntime: @unchecked Sendable {
             [weak self] (x: Double, y: Double) -> Int in
             guard let self, let frame = self.frame else { return -1 }
             return MainActor.assumeIsolated({ frame.element(at: Point(x: x, y: y)).map({ self.getHandle(frame.dom.ref($0)) }) ?? -1 })
+        })
+        functions.define("_elementsFromPoint", {
+            [weak self] (x: Double, y: Double) -> [Int] in
+            guard let self, let frame = self.frame else { return [] }
+            return MainActor.assumeIsolated({ frame.elements(at: Point(x: x, y: y)).map({ self.getHandle(frame.dom.ref($0)) }) })
         })
         functions.define("_focusedElement", {
             [weak self] () -> Int in

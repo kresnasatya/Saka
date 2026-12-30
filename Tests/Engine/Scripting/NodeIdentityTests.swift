@@ -40,8 +40,8 @@ struct NodeIdentityTests {
         try await open { js in
             #expect(js.evaluate("""
                 var made = [document.body, document.createElement('p'), document.createTextNode('x'), document.createDocumentFragment(), document.implementation.createHTMLDocument('x')];
-                made.map(function (node) { return Reflect.ownKeys(node).length + typeof node.handle + ('handle' in node); }).join() + ('handle' in Node.prototype)
-            """) == Array(repeating: "0undefinedfalse", count: 5).joined(separator: ",") + "false")
+                made.map(function (node) { return Reflect.ownKeys(node).join() + typeof node.handle + ('handle' in node); }).join() + ('handle' in Node.prototype)
+            """) == Array(repeating: "undefinedfalse,", count: 4).joined() + "locationundefinedfalsefalse")
         }
     }
 

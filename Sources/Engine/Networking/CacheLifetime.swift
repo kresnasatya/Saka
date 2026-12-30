@@ -17,13 +17,13 @@ enum CacheLifetime {
     // RFC 9111 §4.2.1: max-age wins over Expires, and the first of two values counts.
     private static func lifetime(_ maxAge: String?, _ headers: [String: String]) -> Double? {
         if let maxAge: String { return seconds(maxAge) }
-        guard let expires: Date = headers["expires"].flatMap({ date($0) }), let sent: Date = headers["date"].flatMap({ date($0) }) else { return nil }
+        guard let expires: Date = headers["expires"].flatMap({ HTTPDate.parse($0) }), let sent: Date = headers["date"].flatMap({ HTTPDate.parse($0) }) else { return nil }
         return expires.timeIntervalSince(sent)
     }
 
     // RFC 9111 §4.2.3
     private static func age(_ headers: [String: String], now: Date) -> Double {
-        let apparent: Double = headers["date"].flatMap({ date($0) }).map({ now.timeIntervalSince($0) }) ?? 0
+        let apparent: Double = headers["date"].flatMap({ HTTPDate.parse($0) }).map({ now.timeIntervalSince($0) }) ?? 0
         return max(0, apparent, headers["age"].flatMap({ seconds($0) }) ?? 0)
     }
 
@@ -55,17 +55,4 @@ enum CacheLifetime {
     private static func trimmed(_ text: Substring) -> String {
         return text.trimmingCharacters(in: .whitespaces)
     }
-
-    // RFC 9110 §5.6.7
-    private static func date(_ text: String) -> Date? {
-        return dateFormatter.date(from: text)
-    }
-
-    private static let dateFormatter: DateFormatter = {
-        let formatter: DateFormatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "GMT")
-        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
-        return formatter
-    }()
 }

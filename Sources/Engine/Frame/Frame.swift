@@ -471,7 +471,10 @@ class Frame {
             state.runtime.animation.activeCount = 0
             state.runtime.interaction.pointed = PointedElements()
 
-            let timing: NavigationTiming = NavigationTiming(kind: navigation.kind, address: url, resource: navigation.timer.finish(for: origin))
+            let timing: NavigationTiming = NavigationTiming(
+                kind: navigation.kind, address: url, resource: navigation.timer.finish(for: origin),
+                lastModified: headers["last-modified"].flatMap({ HTTPDate.parse($0) })
+            )
             setJSRuntime(profiler.measure("load.jsInit", { JSRuntime(frame: self, navigation: timing) }))
 
             profiler.measure("load.title", { showDocumentTitle() })

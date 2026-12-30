@@ -85,6 +85,21 @@ struct OtherDocumentTests {
         #expect(Self.value(of: "var name = 'none'; try { \(code); } catch (error) { name = error.name; } name") == expected)
     }
 
+    // HTML §7.2.4 and Web IDL §3.3.10: there is no Location to give the value to.
+    @Test(arguments: [
+        ("[d.location, d.cloneNode().location, document.implementation.createHTMLDocument('').location]", ",,"), ("[Object.keys(d).join(), 'location' in Document.prototype, document.location === location]", "location,false,true"),
+        ("var name = 'none', old = location.href; try { d.location = '/x'; } catch (error) { name = error.name; } [name, location.href === old]", "TypeError,true"),
+    ])
+    func aDocumentMadeByAScriptHasNoLocation(code: String, expected: String) {
+        #expect(Self.value(of: code) == expected)
+    }
+
+    // DOM §4.5 "createCDATASection()"
+    @Test(arguments: [("document.createCDATASection('x')", "NotSupportedError"), ("d.createCDATASection(']]>')", "NotSupportedError"), ("d.createCDATASection()", "TypeError"), ("Document.prototype.createCDATASection.call({}, 'x')", "TypeError")])
+    func anHTMLDocumentHasNoCDATA(code: String, expected: String) {
+        #expect(Self.value(of: "var name = 'none'; try { \(code); } catch (error) { name = error.name; } name") == expected)
+    }
+
     // MARK: - Memory
 
     @Test func anUnusedDocumentIsFreedAndAUsedOneStays() throws {
