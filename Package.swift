@@ -50,6 +50,7 @@ let package = Package(
             name: "Engine",
             resources: [
                 .process("Resources/globals.js"),
+                .process("Resources/proxies.js"),
                 .process("Resources/native-source.js"),
                 .process("Resources/error-stacks.js"),
                 .process("Resources/dom-exception.js"),

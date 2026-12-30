@@ -17,7 +17,7 @@ function __stackText(error) {
 }
 
 // Console Standard §2.3: how a value is printed is up to the browser. Saka does not call its
-// getters or its toString for that.
+// getters, its toString or the traps of a proxy for that.
 var __printed = (function () {
   var propertyOf = Object.getOwnPropertyDescriptor;
   var parentOf = Object.getPrototypeOf;
@@ -26,9 +26,10 @@ var __printed = (function () {
   var sourceOf = Function.prototype.toString;
   var apply = Reflect.apply;
   var exceptionOf = __domExceptions.stateOf;
+  var isProxy = __pageProxies.has;
 
   function stored(object, name, type) {
-    for (; object !== null; object = parentOf(object)) {
+    for (; object !== null && !isProxy(object); object = parentOf(object)) {
       var property = propertyOf(object, name);
       if (property && typeof property.value === type) return property.value;
     }
@@ -59,6 +60,7 @@ var __printed = (function () {
   function text(value, open) {
     if (typeof value === "function") return apply(sourceOf, value, []);
     if (value === null || typeof value !== "object") return String(value);
+    if (isProxy(value)) return "[object Proxy]";
     if (isArray(value)) return arrayText(value, open.concat([value]));
     return isError(value) ? errorText(value) : typeOf(value);
   }

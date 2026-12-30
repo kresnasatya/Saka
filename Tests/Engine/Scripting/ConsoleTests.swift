@@ -55,8 +55,24 @@ struct ConsoleTests {
         """)?.hasSuffix("/ran:") == true)
     }
 
+    @Test(arguments: ["log", "debug", "info", "warn", "error", "dir", "dirxml", "table", "trace", "group", "groupCollapsed"])
+    func printingDoesNotTouchAProxy(method: String) {
+        #expect(printed("""
+            var ran = [], traps = new Proxy({}, { get: function (_, name) { return function () { ran.push(name); return Reflect[name].apply(null, arguments); }; } });
+            function proxy(target) { return new Proxy(target, traps); }
+            var gone = Proxy.revocable([], traps); gone.revoke();
+            class Mine {} Object.setPrototypeOf(Mine.prototype, proxy({}));
+            var named = Object.create({ constructor: proxy(function () {}) });
+            [proxy({}), proxy([1]), proxy(new Error('m')), proxy(function () {}), Proxy.revocable({}, traps).proxy, gone.proxy, [proxy({})], Object.create(proxy({})), Object.create(proxy(new Error('m'))), new Mine(), named,
+              Reflect.construct(Proxy, [{}, traps])].forEach(function (value) { console.\(method)(value); });
+            for (var i = 0; i < 12; i++) console.groupEnd();
+            console.log('ran:' + ran.join());
+        """)?.hasSuffix("/ran:") == true)
+    }
+
     @Test(arguments: [
-        ("({})", "[object Object]"), ("Object.create(null)", "[object Object]"), ("new (class Mine { toString() { return 'x'; } })()", "[object Mine]"), ("document.body", "[object HTMLBodyElement]"),
+        ("({})", "[object Object]"), ("new Proxy({}, {})", "[object Proxy]"), ("[new Proxy([1], {})]", "[object Proxy]"), ("document.querySelectorAll('p')", "[object NodeList]"),
+        ("document.body.classList", "[object DOMTokenList]"), ("Object.create(null)", "[object Object]"), ("new (class Mine { toString() { return 'x'; } })()", "[object Mine]"), ("document.body", "[object HTMLBodyElement]"),
         ("new URL('https://a.example/')", "[object URL]"), ("new Map()", "[object Map]"), ("function named(a) {}", "function named(a) {}"),
         ("[1, 'a', null, undefined, [2, {}]]", "1,a,,,2,[object Object]"), ("(function () { var a = [1]; a.push(a); return a; })()", "1,"),
         ("new TypeError('m')", "TypeError: m"), ("new Error()", "Error"), ("new (class Mine extends Error { get name() { return 'x'; } })('m')", "Error: m"),
