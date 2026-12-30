@@ -16,9 +16,9 @@ struct TextAreaTests {
     @Test func typedTextGoesIntoTheValueAndNotIntoThePage() throws {
         let page: LayoutTestPage = Self.page()
         try Self.focus("t", page)
-        for key: String in ["!", "é", "字"] { page.tab.keypress(key) }
-        page.tab.enterKey()
-        page.tab.keypress("x")
+        for key: String in ["!", "é", "字"] { page.tab.type(key) }
+        page.tab.tap("Enter")
+        page.tab.type("x")
         #expect(Self.value("[t.value, t.defaultValue, t.textContent, t.innerHTML, t.childNodes.length, t.shadowRoot, log.join()].join('|')", page) == "one\ntwo!é字\nx|one\ntwo|one\ntwo|one\ntwo|1||\(Array(repeating: "ttrue", count: 5).joined(separator: ","))")
     }
 
@@ -26,7 +26,7 @@ struct TextAreaTests {
         let page: LayoutTestPage = Self.page(#"<textarea id=t>a👍🏽</textarea><input id=i value="ab">"#)
         for id: String in ["t", "i"] {
             try Self.focus(id, page)
-            for _: Int in 0..<3 { page.tab.deleteBackward() }
+            for _: Int in 0..<3 { page.tab.tap("Backspace") }
         }
         #expect(Self.value("[t.value === '', i.value === '', log.join()].join()", page) == "true,true,ttrue,ttrue,itrue,itrue")
     }
@@ -35,10 +35,10 @@ struct TextAreaTests {
         let page: LayoutTestPage = Self.page()
         _ = Self.value("var sent = 0; document.addEventListener('submit', function (e) { sent += 1; e.preventDefault(); }); ''", page)
         try Self.focus("t", page)
-        page.tab.enterKey()
+        page.tab.tap("Enter")
         #expect(Self.value("String(sent)", page) == "0")
         try Self.focus("i", page)
-        page.tab.enterKey()
+        page.tab.tap("Enter")
         #expect(Self.value("[sent, i.value].join()", page) == "1,ab")
     }
 
@@ -47,8 +47,8 @@ struct TextAreaTests {
         let page: LayoutTestPage = Self.page("<textarea id=t \(attribute)>a</textarea><input id=i value=a \(attribute)>")
         for id: String in ["t", "i"] {
             try Self.focus(id, page)
-            page.tab.keypress("b")
-            page.tab.deleteBackward()
+            page.tab.type("b")
+            page.tab.tap("Backspace")
         }
         #expect(Self.value("[t.value, i.value, log.length].join()", page) == "a,a,0")
     }
@@ -57,8 +57,8 @@ struct TextAreaTests {
         let page: LayoutTestPage = Self.page()
         _ = Self.value("t.addEventListener('keydown', function (e) { e.preventDefault(); }); ''", page)
         try Self.focus("t", page)
-        page.tab.keypress("x")
-        page.tab.deleteBackward()
+        page.tab.type("x")
+        page.tab.tap("Backspace")
         #expect(Self.value("t.value", page) == "one\ntwo")
     }
 
@@ -66,8 +66,8 @@ struct TextAreaTests {
     func aFieldWithoutTextTakesNoKeys(type: String) throws {
         let page: LayoutTestPage = Self.page("<textarea id=t></textarea><input id=i type=\(type) value=a>")
         try Self.focus("i", page)
-        page.tab.keypress("b")
-        page.tab.deleteBackward()
+        page.tab.type("b")
+        page.tab.tap("Backspace")
         #expect(Self.value("i.getAttribute('value')", page) == "a")
     }
 
@@ -75,7 +75,7 @@ struct TextAreaTests {
         let page: LayoutTestPage = Self.page()
         let point: Point = page.textPoint("two", offset: 1)
         page.tab.click(x: point.x, y: point.y)
-        page.tab.keypress("!")
+        page.tab.type("!")
         #expect(Self.value("[document.activeElement === t, t.value].join()", page) == "true,one\ntwo!")
     }
 
@@ -127,7 +127,7 @@ struct TextAreaTests {
     @Test func longTextFollowsTheCaret() throws {
         let page: LayoutTestPage = Self.page()
         try Self.focus("t", page)
-        for _: Int in 0..<10 { page.tab.enterKey() }
+        for _: Int in 0..<10 { page.tab.tap("Enter") }
         page.frame.render()
         let box: NodeID = try #require(page.firstElement(id: "t")?.id)
         let layout: LayoutID = try #require(page.tree.primaryLayout(for: box))
@@ -139,13 +139,13 @@ struct TextAreaTests {
         let page: LayoutTestPage = Self.page("<textarea id=t rows=5>ab</textarea><input id=i>")
         try Self.focus("t", page)
         let end: Point = try Self.caret(page)
-        page.tab.enterKey()
+        page.tab.tap("Enter")
         let next: Point = try Self.caret(page)
-        page.tab.enterKey()
+        page.tab.tap("Enter")
         let last: Point = try Self.caret(page)
         #expect(next.x < end.x && next.y > end.y)
         #expect(last.x == next.x && abs((last.y - next.y) - (next.y - end.y)) < 0.01)
-        for _: Int in 0..<4 { page.tab.deleteBackward() }
+        for _: Int in 0..<4 { page.tab.tap("Backspace") }
         let start: Point = try Self.caret(page)
         #expect(start.x == next.x && start.y == end.y)
     }

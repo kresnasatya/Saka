@@ -90,9 +90,9 @@ struct DisabledFieldTests {
     @Test func aFocusedFieldThatIsDisabledTakesNoKeys() {
         let page: LayoutTestPage = Self.page()
         _ = Self.value("e.free.focus(); ''", page)
-        page.tab.keypress("a")
+        page.tab.type("a")
         _ = Self.value("e.free.disabled = true; ''", page)
-        page.tab.keypress("b")
+        page.tab.type("b")
         #expect(Self.value("e.free.value", page) == "olda")
     }
 
@@ -101,7 +101,7 @@ struct DisabledFieldTests {
     func theEnterKeyNeedsAUsableButton(code: String, expected: String) {
         let page: LayoutTestPage = Self.page()
         _ = Self.value("\(code) e.free.focus(); ''", page)
-        page.tab.enterKey()
+        page.tab.tap("Enter")
         #expect(Self.value("String(log.filter(function (x) { return x === 'submit:f'; }).length)", page) == expected)
     }
 

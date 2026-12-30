@@ -90,7 +90,9 @@ private func apply(
         tab.click(x: x, y: y)
         pumpRenderIdle(browser)
     case let .key(character):
-        tab.keypress(character)
+        let input: KeyInput = KeyInput(typing: character)
+        tab.pressKey(input)
+        tab.releaseKey(input)
         pumpRenderIdle(browser)
     case let .screenshot(path):
         if capture(browser, scale: viewport.scale, to: path) {

@@ -82,12 +82,12 @@ struct ValidityTests {
             let page: LayoutTestPage = Self.page(html)
             #expect(page.frame.js.evaluate("t.value = 'a'; problems(t)") == "valid")
             page.frame.focusElement(page.firstElement(id: "t"))
-            page.tab.keypress("b")
+            page.tab.type("b")
             #expect(page.frame.js.evaluate("problems(t)") == "tooShort")
-            page.tab.keypress("c")
+            page.tab.type("c")
             #expect(page.frame.js.evaluate("problems(t)") == "valid")
             #expect(page.frame.js.evaluate("t.value = 'abcdefgh'; problems(t)") == "valid")
-            page.tab.deleteBackward()
+            page.tab.tap("Backspace")
             #expect(page.frame.js.evaluate("problems(t)") == "tooLong")
         }
     }
@@ -95,9 +95,9 @@ struct ValidityTests {
     @Test func typedTextThatIsNoNumberIsBadInput() throws {
         let page: LayoutTestPage = Self.page("<input id=t type=number>")
         page.frame.focusElement(page.firstElement(id: "t"))
-        for key: String in ["1", "x"] { page.tab.keypress(key) }
+        for key: String in ["1", "x"] { page.tab.type(key) }
         #expect(page.frame.js.evaluate("problems(t)") == "badInput")
-        page.tab.deleteBackward()
+        page.tab.tap("Backspace")
         #expect(page.frame.js.evaluate("problems(t)") == "valid")
     }
 

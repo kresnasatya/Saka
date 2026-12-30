@@ -37,14 +37,14 @@ struct FormValidationTests {
     @Test func enterChecksTheFormToo() throws {
         let page: LayoutTestPage = Self.page(Self.form)
         page.frame.focusElement(page.firstElement(id: "a"))
-        page.tab.enterKey()
+        page.tab.tap("Enter")
         #expect(page.frame.js.evaluate("log.join()") == "focus a,invalid b,invalid c,focus b")
     }
 
     @Test func enterUsesTheFirstButton() throws {
         let page: LayoutTestPage = Self.page("<form id=f><input id=a required><button id=go formnovalidate>go</button></form>")
         page.frame.focusElement(page.firstElement(id: "a"))
-        page.tab.enterKey()
+        page.tab.tap("Enter")
         #expect(page.frame.js.evaluate("log.join() + by") == "focus a,submitgo")
     }
 

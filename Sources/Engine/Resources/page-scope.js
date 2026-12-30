@@ -35,6 +35,7 @@ var __scope = {
   runAnimationFrame: __runFrameCallbacks,
   runInterval: __runSetInterval,
   runTimeout: __runSetTimeout,
+  sendKey: __sendKey,
   sendMouse: __mouse.send,
   sheetText: __sheetText,
   submittedEntries: __submittedEntries,

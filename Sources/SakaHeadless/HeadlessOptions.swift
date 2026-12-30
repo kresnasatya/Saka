@@ -38,7 +38,7 @@ struct ScheduledEvent {
         case resize(width: CGFloat, height: CGFloat)
         case screenshot(path: String)
         case click(x: CGFloat, y: CGFloat)
-        case key(String)
+        case key(Character)
     }
 
     let time: Double
@@ -211,7 +211,7 @@ private func parseTypeEvents(_ value: String) -> [ScheduledEvent]? {
     return text.enumerated().map({ index, character in
         ScheduledEvent(
             time: time + Double(index) / animationFramesPerSecond,
-            action: .key(String(character))
+            action: .key(character)
         )
     })
 }

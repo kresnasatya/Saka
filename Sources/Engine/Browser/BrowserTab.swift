@@ -360,14 +360,6 @@ public class BrowserTab: Identifiable {
         showConfirm("Resubmit form?", "This page was loaded by submitting a form. Do you want to resubmit it?")
     }
 
-    public func keypress(_ char: String) {
-        focusedFrame.keypress(char)
-    }
-
-    public func deleteBackward() {
-        focusedFrame.deleteBackward()
-    }
-
     public func blur() {
         focusedFrame.blur()
     }
@@ -467,10 +459,6 @@ public class BrowserTab: Identifiable {
         guard kind != cursor else { return }
         cursor = kind
         browser?.tabCursorChanged(self)
-    }
-
-    public func enterKey() {
-        focusedFrame.enterKey()
     }
 
     // HTML §6.2 "Page visibility"

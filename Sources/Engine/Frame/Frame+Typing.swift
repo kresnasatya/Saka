@@ -3,33 +3,23 @@ import Foundation
 // MARK: - Typing
 
 extension Frame {
-    private enum TextEdit {
+    enum TextEdit {
         case insert(String)
         case deleteBackward
     }
 
-    func keypress(_ char: String) {
-        type(.insert(char))
-    }
-
-    func deleteBackward() {
-        type(.deleteBackward)
-    }
-
     // HTML §4.10.22.2 "Implicit submission"
     func enterKey() {
-        guard let focus: NodeID else { return }
-        if dom.isTextArea(focus) { return type(.insert("\n")) }
-        guard let form: ElementRef = form(around: dom.ref(focus)) else { return }
+        guard let field: NodeID = focusedElement else { return }
+        if dom.isTextArea(field) { return edit(.insert("\n")) }
+        guard let form: ElementRef = form(around: dom.ref(field)) else { return }
         let button: ElementRef? = defaultButton(of: form)
         if let button: ElementRef, dom.isDisabledField(button.id) { return }
         requestSubmit(form, by: button)
     }
 
-    private func type(_ edit: TextEdit) {
-        guard let field: NodeID = focus, !dom.isDisabledField(field) else { return }
-        if js.dispatchEvent(type: "keydown", el: dom.ref(field)) { return }
-        guard focus == field else { return }
+    func edit(_ edit: TextEdit) {
+        guard let field: NodeID = focusedElement else { return }
         if dom.attribute("contenteditable", of: field) != nil {
             editContents(of: field, edit)
         } else if dom.holdsTypedText(field), dom.attribute("readonly", of: field) == nil {

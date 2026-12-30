@@ -50,9 +50,9 @@ struct ValidityPseudoclassTests {
         let page: LayoutTestPage = Self.page("#a:invalid { background-color: red }")
         page.frame.focusElement(page.firstElement(id: "a"))
         #expect(Self.redOnes(page) == "a")
-        page.tab.keypress("x")
+        page.tab.type("x")
         #expect(Self.redOnes(page) == "")
-        page.tab.deleteBackward()
+        page.tab.tap("Backspace")
         #expect(Self.redOnes(page) == "a")
     }
 

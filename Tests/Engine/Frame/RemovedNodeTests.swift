@@ -68,7 +68,7 @@ struct RemovedNodeTests {
         change(page, "document.getElementById('p').remove(); document.getElementById('field').remove();")
         for _ in 0..<6 { change(page, Self.replaceList) }
 
-        page.frame.keypress("a")
+        page.tab.type("a")
         _ = page.tab.selectedText
         page.tab.hover(x: 5, y: 5)
         page.frame.blur()

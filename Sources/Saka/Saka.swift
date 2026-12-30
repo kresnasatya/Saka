@@ -170,9 +170,9 @@ public struct BrowserView: View {
                                 app.activeTab?.scrollUp()
                             }
                         } else if event.keyCode == KeyCode.returnKey {
-                            app.activeTab?.enterKey()
+                            app.activeTab?.pressKey(KeyInput(key: "Enter", code: "Enter"))
                         } else if event.keyCode == KeyCode.delete {
-                            app.activeTab?.deleteBackward()
+                            app.activeTab?.pressKey(KeyInput(key: "Backspace", code: "Backspace"))
                         } else if event.keyCode == KeyCode.tab {
                             if flags.contains(.control) {
                                 app.cycleTabs()
@@ -212,7 +212,7 @@ public struct BrowserView: View {
                             let isText: Bool = char.unicodeScalars.allSatisfy({ (scalar: Unicode.Scalar) -> Bool in
                                 scalar.properties.generalCategory != .control && !functionKeys.contains(scalar.value)
                             })
-                            if isText { app.activeTab?.keypress(char) }
+                            if isText { for character: Character in char { app.activeTab?.pressKey(KeyInput(typing: character)) } }
                         }
                     }
                     return nil

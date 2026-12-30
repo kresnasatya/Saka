@@ -38,3 +38,13 @@ __exposeClass(class KeyboardEvent extends UIEvent {
     [KeyboardEvent, KeyboardEvent.prototype].forEach(function (object) { Object.defineProperty(object, "DOM_KEY_LOCATION_" + name, { enumerable: true, value: value }); });
   });
 })();
+
+// MARK: - Keyboard input
+
+function __sendKey(handle, message) {
+  return __fire(__nodes.get(handle), new KeyboardEvent(message.type, {
+    bubbles: true, cancelable: true, composed: true, view: __globalThis, key: message.key, code: message.code, location: message.location, repeat: message.repeat,
+    shiftKey: message.modifiers & 1, ctrlKey: message.modifiers & 2, altKey: message.modifiers & 4, metaKey: message.modifiers & 8, modifierCapsLock: message.modifiers & 16,
+    charCode: message.charCode, keyCode: message.keyCode,
+  }));
+}

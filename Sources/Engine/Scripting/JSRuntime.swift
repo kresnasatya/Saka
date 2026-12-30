@@ -118,6 +118,13 @@ class JSRuntime: @unchecked Sendable {
         call("crossMouse", [handles[0].scriptValue, handles[1].scriptValue, event.scriptValue], for: "mouse event")
     }
 
+    func dispatchKey(_ event: PageKeyEvent, to node: NodeID) -> Bool {
+        guard isAttached, let handle: Int = frame.map({ (frame: Frame) -> Int in MainActor.assumeIsolated({ getHandle(frame.dom.ref(node)) }) }) else { return false }
+        var runsDefault: Bool = true
+        report("\(event.kind.rawValue) event", { runsDefault = try engine.call("sendKey", [handle.scriptValue, event.scriptValue]) })
+        return !runsDefault
+    }
+
     func dispatchTyping(in element: DOMRef) {
         call("dispatchTyping", [getHandle(element).scriptValue], for: "input event")
     }

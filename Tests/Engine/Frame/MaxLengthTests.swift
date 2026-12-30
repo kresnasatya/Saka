@@ -14,22 +14,22 @@ struct MaxLengthTests {
     ])
     func typingStopsAtTheLimit(html: String, keys: String, value: String) throws {
         let page: LayoutTestPage = try Self.page(html)
-        for key: Character in keys { page.tab.keypress(String(key)) }
+        for key: Character in keys { page.tab.type(String(key)) }
         #expect(page.frame.js.evaluate("t.value") == value)
     }
 
     @Test func enterStopsToo() throws {
         let page: LayoutTestPage = try Self.page("<textarea id=t maxlength=1></textarea>")
-        page.tab.enterKey()
-        page.tab.enterKey()
+        page.tab.tap("Enter")
+        page.tab.tap("Enter")
         #expect(page.frame.js.evaluate("t.textLength + '|' + count") == "1|1")
     }
 
     @Test func aTooLongTextCanStillGetShorter() throws {
         let page: LayoutTestPage = try Self.page("<input id=t maxlength=3>")
         #expect(page.frame.js.evaluate("t.value = 'abcdef'; t.value") == "abcdef")
-        page.tab.keypress("x")
-        page.tab.deleteBackward()
+        page.tab.type("x")
+        page.tab.tap("Backspace")
         #expect(page.frame.js.evaluate("t.value + count") == "abcde1")
     }
 

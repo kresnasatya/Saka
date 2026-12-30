@@ -16,10 +16,10 @@ struct InputClickTests {
 
     @Test func typingGoesOnAtTheEnd() throws {
         let page: LayoutTestPage = try Self.clicked("<input id=t value=ab>")
-        page.tab.keypress("c")
+        page.tab.type("c")
         #expect(page.frame.js.evaluate("t.value") == "abc")
-        page.tab.deleteBackward()
-        page.tab.deleteBackward()
+        page.tab.tap("Backspace")
+        page.tab.tap("Backspace")
         #expect(page.frame.js.evaluate("t.value") == "a")
     }
 

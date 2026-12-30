@@ -1,6 +1,6 @@
 // MARK: - Page events
 
-var __pageHandlers = ["click", "submit", "keydown", "focus", "blur", "load", "error"];
+var __pageHandlers = ["click", "submit", "keydown", "keypress", "keyup", "focus", "blur", "load", "error"];
 
 // DOM §4.4, §4.5 and §4.8 "get the parent": a load event does not go from the document to the window,
 // and an event that is not composed does not leave the shadow tree it starts in.

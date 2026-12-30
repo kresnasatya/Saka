@@ -349,7 +349,7 @@ struct LayoutOracleTests {
         page.frame.render()
         let before: CGFloat = try #require(caretX(in: page.frame))
 
-        page.frame.keypress("x")
+        page.tab.type("x")
         page.frame.render()
         let after: CGFloat = try #require(caretX(in: page.frame))
 
