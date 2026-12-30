@@ -8,6 +8,16 @@ __exposeClass(class UIEvent extends Event {
     var state = __eventState(this);
     state.view = __checkedView(init.view);
     state.detail = init.detail | 0;
+    state.which = init.which;
+    state.locks = __lockNames.filter(function (name) { return init["modifier" + name]; });
+  }
+
+  // UI Events §7.1: a key gives its number, and a mouse button its position plus one.
+  get which() {
+    var state = __eventState(this);
+    if (state.which !== undefined) return state.which >>> 0;
+    if (state.keyboard) return state.keyboard.charCode || state.keyboard.keyCode;
+    return state.mouse ? state.mouse.button + 1 : 0;
   }
 
   // UI Events §6.1.1
@@ -17,6 +27,15 @@ __exposeClass(class UIEvent extends Event {
     if (__initializeEvent(this, type, bubbles, cancelable)) Object.assign(__eventState(this), { view: view, detail: detail | 0 });
   }
 });
+
+// UI Events §3.5.3
+var __lockNames = ["AltGraph", "CapsLock", "Fn", "FnLock", "Hyper", "NumLock", "ScrollLock", "Super", "Symbol", "SymbolLock"];
+
+function __hasModifier(event, key) {
+  key = `${key}`;
+  if (__eventState(event).locks.indexOf(key) !== -1) return true;
+  return !!({ __proto__: null, Alt: event.altKey, Control: event.ctrlKey, Meta: event.metaKey, Shift: event.shiftKey })[key];
+}
 
 function __checkedView(view) {
   if (view !== undefined && view !== null && view !== __globalThis) throw new TypeError("The view must be a window");
@@ -72,7 +91,7 @@ __exposeClass(class MouseEvent extends UIEvent {
   // UI Events §3.5.3
   getModifierState(key) {
     __needArguments(arguments, 1);
-    return !!({ Alt: this.altKey, Control: this.ctrlKey, Meta: this.metaKey, Shift: this.shiftKey })[String(key)];
+    return __hasModifier(this, key);
   }
 });
 

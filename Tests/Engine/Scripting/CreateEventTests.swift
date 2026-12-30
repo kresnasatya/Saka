@@ -13,7 +13,7 @@ struct CreateEventTests {
     // DOM §4.5 "createEvent"
     @Test(arguments: [
         ("Event", "Event"), ("events", "Event"), ("HTMLEvents", "Event"), ("svgevents", "Event"), ("CustomEvent", "CustomEvent"), ("UIEvent", "UIEvent"), ("UIEvents", "UIEvent"),
-        ("MouseEvent", "MouseEvent"), ("mouseevents", "MouseEvent"), ("MessageEvent", "MessageEvent"), ("StorageEvent", "StorageEvent"), ("HashChangeEvent", "HashChangeEvent"),
+        ("MouseEvent", "MouseEvent"), ("mouseevents", "MouseEvent"), ("MessageEvent", "MessageEvent"), ("StorageEvent", "StorageEvent"), ("HashChangeEvent", "HashChangeEvent"), ("KeyboardEvent", "KeyboardEvent"),
     ])
     func anOldNameGivesTheClass(name: String, expected: String) {
         #expect(evaluate("var e = document.createEvent('\(name)'); [Object.getPrototypeOf(e) === \(expected).prototype, e.type, e.bubbles, e.cancelable, e.isTrusted, e.timeStamp > 0].join()") == "true,,false,false,false,true")
