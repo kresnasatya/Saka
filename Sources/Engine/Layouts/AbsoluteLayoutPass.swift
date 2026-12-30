@@ -229,7 +229,7 @@ extension LayoutTree {
                 current = parentID(of: block)
             }
         }
-        setDirtyDescendants(false, at: open.container)
+        settle(open.container)
         if isBlock(open.container) { recordInk(open.container) }
     }
 

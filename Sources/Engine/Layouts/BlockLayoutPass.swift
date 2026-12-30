@@ -505,7 +505,7 @@ extension LayoutTree {
         settle(id)
     }
 
-    mutating private func settle(_ id: LayoutID) {
+    mutating func settle(_ id: LayoutID) {
         setDirtyDescendants(false, at: id)
         if let line: LayoutID = parentID(of: id), isLine(line) { setDirtyDescendants(false, at: line) }
     }
