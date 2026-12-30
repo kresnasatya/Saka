@@ -15,6 +15,7 @@ final class DocumentBridge {
             make({ (frame: Frame) -> NodeID? in
                 guard let document: NodeID = frame.dom.addDocument(parsedFrom: markup) else { return nil }
                 frame.skipScripts(in: frame.dom.ref(document))
+                frame.noteIdleScripts(frame.dom.scripts(in: document))
                 return document
             })
         })
@@ -34,6 +35,21 @@ final class DocumentBridge {
         registerTitles(on: functions)
         registerWriting(on: functions)
         registerTextAreas(on: functions)
+        registerScripts(on: functions)
+    }
+
+    private func registerScripts(on functions: any ScriptFunctions) {
+        functions.define("_isForcedAsync", {
+            [self] (handle: Int) -> Bool in
+            MainActor.assumeIsolated({ node(handle).flatMap({ frame()?.isForcedAsync($0) }) ?? false })
+        })
+        functions.define("_stopForcingAsync", {
+            [self] (handle: Int) -> Void in
+            MainActor.assumeIsolated({
+                guard let id: NodeID = node(handle) else { return }
+                frame()?.setForcedAsync(false, of: id)
+            })
+        })
     }
 
     private func registerTextAreas(on functions: any ScriptFunctions) {

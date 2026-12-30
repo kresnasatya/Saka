@@ -39,7 +39,7 @@ enum TextDirectionResolver {
         return nil
     }
 
-    private static func firstStrongDirection(in text: String) -> TextDirection? {
+    static func firstStrongDirection(in text: String) -> TextDirection? {
         for scalar in text.unicodeScalars where scalar.properties.isAlphabetic {
             return isRightToLeft(scalar) ? .rtl : .ltr
         }

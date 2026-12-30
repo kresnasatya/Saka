@@ -21,4 +21,8 @@ __reflectBoolean([HTMLInputElement, HTMLTextAreaElement], "readOnly", "readonly"
 __reflectBoolean([HTMLFormElement], "noValidate", "novalidate");
 __reflectBoolean([HTMLInputElement, HTMLButtonElement], "formNoValidate", "formnovalidate");
 __reflectText([HTMLInputElement, HTMLTextAreaElement], "placeholder");
+
+// HTML §4.10.19.2
+__reflectText([HTMLInputElement, HTMLTextAreaElement], "dirName", "dirname");
+
 ["pattern", "min", "max", "step"].forEach(function (name) { __reflectText([HTMLInputElement], name); });

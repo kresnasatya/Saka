@@ -233,10 +233,11 @@ Element.prototype.removeAttribute = function removeAttribute(name) {
 // MARK: - Reflected attributes
 
 // HTML §2.6.1
-function __reflectText(constructors, name) {
+function __reflectText(constructors, name, attribute) {
+  attribute = attribute || name;
   __defineOn(constructors, name, {
-    get: function () { return this.getAttribute(name) || ""; },
-    set: function (value) { this.setAttribute(name, value); },
+    get: function () { return this.getAttribute(attribute) || ""; },
+    set: function (value) { this.setAttribute(attribute, value); },
   });
 }
 
@@ -254,4 +255,56 @@ __reflectText([HTMLElement], "lang");
 __reflectText([HTMLFormElement, HTMLButtonElement, HTMLSelectElement, HTMLTextAreaElement, HTMLIFrameElement, HTMLMetaElement], "name");
 __reflectText([HTMLFormElement, HTMLAnchorElement, HTMLBaseElement], "target");
 __reflectText([HTMLLinkElement, HTMLAnchorElement], "rel");
+__reflectText([HTMLButtonElement], "value");
 __reflectBoolean([HTMLButtonElement, HTMLFieldSetElement, HTMLInputElement, HTMLOptGroupElement, HTMLOptionElement, HTMLSelectElement, HTMLTextAreaElement], "disabled");
+__reflectBoolean([HTMLScriptElement], "defer");
+
+// HTML §4.12.1
+__defineOn([HTMLScriptElement], "async", {
+  get: function () { return _isForcedAsync(__handleOf(this)) || this.hasAttribute("async"); },
+  set: function (value) {
+    _stopForcingAsync(__handleOf(this));
+    if (value) this.setAttribute("async", "");
+    else this.removeAttribute("async");
+  },
+});
+
+// MARK: - Settings of all elements
+
+(function () {
+  function wordOf(element, name) {
+    var value = element.getAttribute(name);
+    return value === null ? null : value.toLowerCase();
+  }
+
+  function define(name, words, read) {
+    __defineOn([HTMLElement], name, {
+      get: function () { return read(this); },
+      set: function (value) { this.setAttribute(name, value ? words[0] : words[1]); },
+    });
+  }
+
+  function defineInherited(name, words) {
+    define(name, words, function (element) {
+      for (; element; element = element.parentElement) {
+        var word = element instanceof HTMLElement ? wordOf(element, name) : null;
+        if (word === words[0] || word === "") return true;
+        if (word === words[1]) return false;
+      }
+      return true;
+    });
+  }
+
+  // HTML §3.2.6.3
+  defineInherited("translate", ["yes", "no"]);
+
+  // HTML §6.8.5: the root element is "true-by-default" in Saka, and any other element is "inherit-by-default".
+  defineInherited("spellcheck", ["true", "false"]);
+
+  // HTML §6.11.7: Saka shows no image in an object element.
+  define("draggable", ["true", "false"], function (element) {
+    var word = wordOf(element, "draggable");
+    if (word === "true" || word === "false") return word === "true";
+    return element instanceof HTMLImageElement || element instanceof HTMLAnchorElement && element.hasAttribute("href");
+  });
+})();

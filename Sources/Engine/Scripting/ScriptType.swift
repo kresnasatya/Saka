@@ -20,4 +20,9 @@ enum ScriptType {
         }
         return true
     }
+
+    // HTML §4.12.1.1 "prepare the script element"
+    static func isKnown(_ attributes: [String: String]) -> Bool {
+        return isClassic(attributes) || ["module", "importmap", "speculationrules"].contains(attributes["type"]?.lowercased())
+    }
 }

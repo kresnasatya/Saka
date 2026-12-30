@@ -13,8 +13,16 @@ struct FormEntries {
         self.entries = form.ref.dom.fields(of: form.id).compactMap({ form.ref.dom.ref($0).element }).flatMap({ (field: ElementRef) -> [(name: String, value: String?)] in
             guard let name: String = field.attributes["name"], !name.isEmpty, !field.ref.dom.isDisabledField(field.id) else { return [] }
             if field.tag == "input", field.attributes["type"]?.lowercased() == "file" { return [(name: name, value: nil)] }
-            return Self.values(of: field, isSubmitter: field.id == submitter).map({ (name: name, value: $0) })
+            let values: [String] = Self.values(of: field, isSubmitter: field.id == submitter)
+            return values.map({ (name: name, value: $0) }) + (values.isEmpty ? [] : Self.direction(of: field))
         })
+    }
+
+    // HTML §4.10.19.2
+    @MainActor
+    private static func direction(of field: ElementRef) -> [(name: String, value: String?)] {
+        guard let name: String = field.attributes["dirname"], !name.isEmpty, field.ref.dom.directionIsOfValue(field.id) else { return [] }
+        return [(name: name, value: field.ref.dom.direction(of: field.id).rawValue)]
     }
 
     @MainActor

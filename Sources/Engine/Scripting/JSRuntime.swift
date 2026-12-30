@@ -464,6 +464,7 @@ class JSRuntime: @unchecked Sendable {
                 let gainsSource: Bool = attr == "src" && frame.dom.attribute(attr, of: id) == nil
                 frame.dom.setAttribute(attr, value, of: id)
                 frame.attributeChanged(attr, of: id)
+                if attr == "async" { frame.setForcedAsync(false, of: id) }
                 Self.attributeChanged(attr, of: id, in: frame)
                 // HTML §4.12.1: a connected script also starts when it gets a src it did not have.
                 if gainsSource, frame.dom.tag(of: id) == "script" {
@@ -629,6 +630,7 @@ class JSRuntime: @unchecked Sendable {
             return MainActor.assumeIsolated {
                 // DOM §4.5 "createElement": an HTML document stores the name in lowercase.
                 let id: NodeID = frame.dom.createElement(tag: tag.lowercased(), attributes: [:])
+                if frame.dom.tag(of: id) == "script" { frame.setForcedAsync(true, of: id) }
                 return self.getHandle(frame.dom.ref(id))
             }
         })
@@ -1133,7 +1135,7 @@ class JSRuntime: @unchecked Sendable {
             guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return -1 }
             return MainActor.assumeIsolated({
                 guard let copy: NodeID = frame.dom.clone(id, isDeep: isDeep) else { return -1 }
-                frame.skipCopiedScripts(in: copy, of: id)
+                frame.noteCopiedScripts(in: copy, of: id)
                 frame.loadNewImages(in: copy)
                 return self.getHandle(frame.dom.ref(copy))
             })

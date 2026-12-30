@@ -583,6 +583,7 @@ class Frame {
         let inlineScripts: [ElementRef] = elements.filter({ Self.isInlineScript($0) && !Self.scriptText(of: $0).isEmpty })
         state.document.resources.scripts.started.formUnion((externalScripts + inlineScripts).map(\.id))
         noteParserScripts((externalScripts + inlineScripts).map(\.id))
+        noteIdleScripts(elements.filter({ $0.tag == "script" }).map(\.id))
         let fetched: [Int: (index: Int, url: WebURL, body: String)] = Dictionary(uniqueKeysWithValues: bodies.map({ ($0.index, $0) }))
         // HTML §4.12.1.1 "execute the script element": a script that could not be fetched
         // gets an error event, any other external script gets a load event once it has run.
@@ -622,7 +623,7 @@ class Frame {
     }
 
     // DOM §4.4 "child text content"
-    private static func scriptText(of element: ElementRef) -> String {
+    static func scriptText(of element: ElementRef) -> String {
         return element.children.compactMap({ $0.text }).map(\.text).joined()
     }
 
@@ -936,14 +937,6 @@ class Frame {
     // HTML §13.2.6.4.4: a script in markup that a page sets with innerHTML never runs.
     func skipScripts(in root: DOMRef) {
         state.document.resources.scripts.started.formUnion(dom.scripts(in: root.id).filter({ $0 != root.id }))
-    }
-
-    // HTML §4.12.1.1, the cloning steps: a copy of a script that started never starts.
-    func skipCopiedScripts(in copy: NodeID, of original: NodeID) {
-        guard !state.document.resources.scripts.started.isEmpty else { return }
-        for (old, new): (NodeID, NodeID) in zip(dom.scripts(in: original), dom.scripts(in: copy)) where state.document.resources.scripts.started.contains(old) {
-            state.document.resources.scripts.started.insert(new)
-        }
     }
 
     // HTML §4.12.1.1 "prepare the script element": a script starts once, when it is connected

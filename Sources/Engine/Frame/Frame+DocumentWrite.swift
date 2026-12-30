@@ -63,6 +63,7 @@ extension Frame {
         state.document.resources.scripts.started.subtract(change.fresh)
         state.document.resources.scripts.started.formUnion(change.waiting)
         noteParserScripts(change.fresh)
+        noteIdleScripts(change.fresh)
         for parent: NodeID in change.changed.union(change.added.compactMap({ dom.parent(of: $0) })) {
             LayoutInvalidation.childrenChanged(dom.ref(parent))
             setNeedsStyle(dom.ref(parent))

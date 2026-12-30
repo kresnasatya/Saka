@@ -23,13 +23,19 @@ struct FieldPropertiesTests {
         try Self.expect("[e.\(name), (e.\(name) = 1, e.getAttribute('\(attribute)') === ''), e.\(name), (e.\(name) = false, e.hasAttribute('\(attribute)'))].join()", "false,true,true,false", tag: tag)
     }
 
-    @Test(arguments: [("input", "pattern"), ("input", "min"), ("input", "max"), ("input", "step"), ("input", "placeholder"), ("textarea", "placeholder")])
+    @Test(arguments: [("input", "pattern"), ("input", "min"), ("input", "max"), ("input", "step"), ("input", "placeholder"), ("textarea", "placeholder"), ("button", "value")])
     func textsFollowTheirAttribute(tag: String, name: String) throws {
         try Self.expect("[e.\(name) === '', (e.\(name) = 'a', e.getAttribute('\(name)')), (e.setAttribute('\(name)', 'b'), e.\(name))].join()", "true,a,b", tag: tag)
     }
 
+    // HTML §4.10.19.2
+    @Test(arguments: ["input", "textarea"])
+    func dirNameFollowsItsAttribute(tag: String) throws {
+        try Self.expect("[e.dirName === '', (e.dirName = 'a', e.getAttribute('dirname')), (e.setAttribute('dirname', 'b'), e.dirName)].join()", "true,a,b", tag: tag)
+    }
+
     @Test func otherElementsHaveNone() throws {
-        try Self.expect("['maxLength', 'required', 'pattern', 'readOnly', 'noValidate', 'placeholder'].filter(function (name) { return name in e; }).length + ''", "0", tag: "div")
+        try Self.expect("['maxLength', 'required', 'pattern', 'readOnly', 'noValidate', 'placeholder', 'dirName', 'value'].filter(function (name) { return name in e; }).length + ''", "0", tag: "div")
     }
 
     private static func expect(_ code: String, _ expected: String, tag: String) throws {
