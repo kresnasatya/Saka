@@ -1568,10 +1568,10 @@ class Frame {
             releaseRemovedNodesIfDue()
             inlineCacheProbe(self, "frame-after-render")
 
-            if state.runtime.interaction.needsFocusScroll, let f = focus {
-                scrollTo(dom.ref(f))
+            if state.runtime.interaction.needsFocusScroll, isLayoutSettled {
+                state.runtime.interaction.needsFocusScroll = false
+                if let focus: NodeID { scrollTo(dom.ref(focus)) }
             }
-            state.runtime.interaction.needsFocusScroll = false
         }
 
         if let tween = state.runtime.animation.tween {
@@ -1973,6 +1973,7 @@ class Frame {
         if scroll < y && y + doc.height(obj) < scroll + frameHeight { return }
         state.layout.scroll.offset = max(0, min(y - Frame.scrollStep, maxScroll))
         state.layout.scroll.interestTop = max(0, scroll - frameHeight)
+        setNeedsPaint()
     }
 
     private func scrollToFragment(_ id: String) {
