@@ -81,6 +81,12 @@ __exposeClass(class CanvasRenderingContext2D {
     return __canvasOwners.get(this).canvas;
   }
 
+  // HTML §4.12.5.1: Saka takes no settings from the page, so every canvas has these.
+  getContextAttributes() {
+    __canvasOf(this);
+    return { alpha: true, colorSpace: "srgb", colorType: "unorm8", desynchronized: false, toneMapping: { mode: "standard" }, willReadFrequently: false };
+  }
+
   save() { _canvasState(__canvasOf(this), "save"); }
   restore() { _canvasState(__canvasOf(this), "restore"); }
 

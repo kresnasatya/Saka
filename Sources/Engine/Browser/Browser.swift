@@ -26,7 +26,9 @@ public class Browser {
         willSet { onWillChange?() }
     }
     public var windowSize: Size = Size(width: WIDTH, height: HEIGHT)
-    public var display: DisplayInfo = DisplayInfo()
+    public var display: DisplayInfo = DisplayInfo() {
+        didSet { activeTab?.displayChanged() }
+    }
     public var usesAsyncLayout: Bool = false
     private var animationTimer: Timer?
     private var nextFrameTime: Date = .distantPast

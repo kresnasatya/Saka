@@ -179,6 +179,10 @@ class JSRuntime: @unchecked Sendable {
         return text
     }
 
+    func updateScreenOrientation() {
+        call("updateScreenOrientation", for: "screen orientation")
+    }
+
     func dispatchVisibilityChange() {
         call("dispatchVisibilityChange", for: "visibilitychange event")
     }

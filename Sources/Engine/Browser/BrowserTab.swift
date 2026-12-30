@@ -490,6 +490,15 @@ public class BrowserTab: Identifiable {
         return false
     }
 
+    // Screen Orientation §8.4: a page hears of the change before the frames in it.
+    func displayChanged() {
+        var pending: [Frame] = [rootFrame]
+        while let frame: Frame = pending.popLast() {
+            frame.js?.updateScreenOrientation()
+            pending += allFrames.filter({ $0.links.parent == frame.links.id })
+        }
+    }
+
     func visibilityChanged() {
         for frame: Frame in allFrames where frame.js != nil {
             frame.js.dispatchVisibilityChange()

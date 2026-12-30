@@ -95,5 +95,7 @@ __defineOnDocument("visibilityState", function () { return _isPageVisible() ? "v
 __defineHandlers(Document.prototype, ["visibilitychange"]);
 
 function __dispatchVisibilityChange() {
+  // Screen Orientation §8.5
+  __screenOrientation.update();
   __fire(__document, new Event("visibilitychange", { bubbles: true }));
 }

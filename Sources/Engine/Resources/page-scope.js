@@ -41,6 +41,7 @@ var __scope = {
   updateIntersectionObservers: __intersectionObservers.update,
   updateMediaQueries: __mediaLists.update,
   updateResizeObservers: __resizeObservers.update,
+  updateScreenOrientation: __screenOrientation.update,
 
   // MARK: - For pages of the same origin
 

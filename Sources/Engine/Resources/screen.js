@@ -31,6 +31,9 @@ __exposeClass(class Screen {
     expose(name, function () { return 24; });
   });
 
+  // Screen Orientation §4
+  expose("orientation", function () { return __screenOrientation.object; });
+
   // CSSOM View §4
   Object.defineProperty(__globalThis, "screen", {
     configurable: true,

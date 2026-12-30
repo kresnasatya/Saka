@@ -24,6 +24,16 @@ struct CanvasElementTests {
         #expect(CanvasPage.value(code) == expected)
     }
 
+    // HTML §4.12.5.1: the settings that the canvas works with, also when the page asked for others.
+    @Test(arguments: [
+        ("JSON.stringify(x.getContextAttributes())", #"{"alpha":true,"colorSpace":"srgb","colorType":"unorm8","desynchronized":false,"toneMapping":{"mode":"standard"},"willReadFrequently":false}"#),
+        ("var y = document.getElementById('plain').getContext('2d', { alpha: false, colorSpace: 'display-p3', willReadFrequently: true }), a = y.getContextAttributes(); [a.alpha, a.colorSpace, a.willReadFrequently].join()", "true,srgb,false"),
+        ("x.getContextAttributes() === x.getContextAttributes()", "false"), ("caught(function () { CanvasRenderingContext2D.prototype.getContextAttributes(); })", "TypeError"),
+    ])
+    func theContextTellsItsSettings(code: String, expected: String) {
+        #expect(CanvasPage.value(code) == expected)
+    }
+
     // MARK: - toDataURL
 
     // HTML §4.12.5.5
