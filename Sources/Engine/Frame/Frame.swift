@@ -296,7 +296,7 @@ class Frame {
         guard let tab, let networkTaskRunner = tab.networkTaskRunner else { return }
         let referrer: WebURL? = effectiveReferrer(for: url)
         let timer: ResourceTimer = ResourceTimer(url, initiator: "navigation")
-        let content: RequestContent = self === tab.rootFrame ? request.openingTopPage : request
+        let content: RequestContent = request.navigating(to: self === tab.rootFrame ? .document : .iframe)
 
         cancelPageLoad()
         tab.loadStarted()
@@ -525,7 +525,7 @@ class Frame {
     private func fetchStyles(urls: [ResourceLoad]) async -> [(url: WebURL, sheet: FetchedStylesheet)] {
         typealias Response = (url: WebURL, status: Int, headers: [String: String], content: String)
         let runtime: JSRuntime? = js
-        let content: RequestContent = .get(by: initiator)
+        let content: RequestContent = request(for: .style)
         var result: [(url: WebURL, sheet: FetchedStylesheet)] = []
         await withTaskGroup(of: (ResourceTimer?, WebURL, Response?).self) { group in
             for (_, styleURL, ref) in urls {
@@ -557,7 +557,7 @@ class Frame {
     private func fetchScripts(urls: [ResourceLoad]) async -> [(index: Int, url: WebURL, body: String)] {
         typealias Response = (url: WebURL, status: Int, headers: [String: String], content: String)
         let runtime: JSRuntime? = js
-        let content: RequestContent = .get(by: initiator)
+        let content: RequestContent = request(for: .script)
         var result: [(index: Int, url: WebURL, body: String)] = []
         await withTaskGroup(of: (Int, ResourceTimer?, WebURL, Response?).self) { group in
             for (i, scriptURL, ref) in urls {
@@ -683,14 +683,14 @@ class Frame {
             }
             state.document.resources.images.requestedBackgrounds.insert(key)
             let referrer: WebURL? = effectiveReferrer(for: resolved)
-            let initiator: RequestInitiator = initiator
+            let content: RequestContent = request(for: .image)
             let timer: ResourceTimer? = ResourceTimer.make(for: resolved, initiator: "css")
             let runtime: JSRuntime? = js
             tab.loadStarted()
             Task { @MainActor [weak tab] in
                 defer { tab?.loadEnded() }
                 let image: (any BrowserImage)? = await runner.schedule(name: "bg-image", {
-                    await self.decodeImage(url: resolved, by: initiator, referrer: referrer, timer: timer)?.image
+                    await self.decodeImage(url: resolved, content, referrer: referrer, timer: timer)?.image
                 })
                 self.report(timer, to: runtime)
                 guard let image else { return }
@@ -754,7 +754,7 @@ class Frame {
         }
         for source in changed {
             source.iframe.frameSource = source.attribute
-            source.iframe.frame?.load(source.address, .get(by: initiator))
+            source.iframe.frame?.load(source.address, navigationSource.request())
         }
         return blank
     }
@@ -790,7 +790,7 @@ class Frame {
         if source.isBlank {
             child.showBlankDocument()
         } else {
-            child.load(source.address, .get(by: initiator))
+            child.load(source.address, navigationSource.request())
         }
     }
 
@@ -974,7 +974,7 @@ class Frame {
             return false
         }
         let timer: ResourceTimer? = ResourceTimer.make(for: scriptURL, initiator: "script")
-        let response: (url: WebURL, status: Int, headers: [String: String], content: String)? = scriptURL.requestSync(by: initiator, timer: timer)
+        let response: (url: WebURL, status: Int, headers: [String: String], content: String)? = scriptURL.requestSync(request(for: .script), timer: timer)
         report(timer)
         guard let (_, status, headers, body) = response,
             BrowserTab.isExecutableScript(status: status, headers: headers, url: scriptURL)
@@ -1139,7 +1139,7 @@ class Frame {
         let key: String = styleURL.toString()
         if let known: FetchedStylesheet = state.document.resources.stylesheets.fetched[key] { return known.text }
         let timer: ResourceTimer? = ResourceTimer.make(for: styleURL, initiator: "link")
-        let response: (url: WebURL, status: Int, headers: [String: String], content: String)? = styleURL.requestSync(by: initiator, timer: timer)
+        let response: (url: WebURL, status: Int, headers: [String: String], content: String)? = styleURL.requestSync(request(for: .style), timer: timer)
         report(timer)
         guard let (address, status, headers, body) = response,
             BrowserTab.isUsableStylesheet(status: status, headers: headers, url: styleURL)
@@ -2048,18 +2048,18 @@ class Frame {
 
     func navigateToLocation(_ raw: String) {
         guard let base: WebURL = baseURL else { return }
-        navigate(to: base.resolve(raw), replacing: false, by: initiator)
+        navigate(to: base.resolve(raw), replacing: false, by: navigationSource)
     }
 
     // HTML §7.4.2.2 "navigate": the first page of a frame is replaced, not kept as a back step.
-    func navigate(to target: WebURL, replacing: Bool, by initiator: RequestInitiator) {
+    func navigate(to target: WebURL, replacing: Bool, by source: NavigationSource) {
         guard let tab, let current = url else { return }
         if replacing || (current.scheme == "about" && parentFrame != nil) {
-            tab.replacePage(with: target, in: self, by: initiator)
+            tab.replacePage(with: target, in: self, by: source)
         } else if target.fragment != nil, tab.isSameDocument(current, target) {
             tab.navigateToFragment(target, in: self)
         } else {
-            tab.load(target, in: self, by: initiator)
+            tab.load(target, in: self, by: source)
         }
     }
 

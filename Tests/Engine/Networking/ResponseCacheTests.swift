@@ -72,7 +72,7 @@ struct ResponseCacheTests {
     // RFC 9111 §4.2: without a lifetime from the server, an answer is not known to be fresh.
     @Test(arguments: [
         ["Cache-Control": "no-cache"], ["Cache-Control": "no-store"], [:], ["Cache-Control": "no-cache, max-age=600"],
-        ["Cache-Control": "max-age=0"], ["Cache-Control": "max-age=600", "Vary": "Cookie"], ["Cache-Control": "max-age=600", "Vary": "*"],
+        ["Cache-Control": "max-age=0"], ["Cache-Control": "max-age=600", "Vary": "Cookie"], ["Cache-Control": "max-age=600", "Vary": "*"], ["Cache-Control": "max-age=600", "Vary": "Sec-Fetch-Site"],
         ["Last-Modified": "Wed, 21 Oct 2015 07:28:00 GMT"],
     ], [false, true])
     func anAnswerWithoutALifetimeIsNotUsedAgain(headers: [String: String], isImage: Bool) async throws {
@@ -92,6 +92,17 @@ struct ResponseCacheTests {
         }
     }
 
+    // RFC 9111 §4.1
+    @Test func anAnswerForOneAcceptIsNotUsedForAnother() async throws {
+        try await open(["Cache-Control": "max-age=600", "Vary": "Accept"]) { address, server in
+            for destination: RequestDestination in [.image, .document, .image, .document] {
+                _ = try await address.request(content: RequestContent.get(by: .user).navigating(to: destination))
+                try await Task.sleep(nanoseconds: 100_000_000)
+            }
+            #expect(server.heads.count == 2)
+        }
+    }
+
     // MARK: - Helpers
 
     private func open(_ headers: [String: String], _ check: (WebURL, LocalPageServer) async throws -> Void) async throws {
@@ -106,7 +117,7 @@ struct ResponseCacheTests {
 
     private func load(_ address: WebURL, isImage: Bool = false, by initiator: RequestInitiator) async throws {
         if isImage {
-            _ = try await address.requestRawBytes(by: initiator)
+            _ = try await address.requestRawBytes(.get(by: initiator))
         } else {
             _ = try await address.request(content: .get(by: initiator))
         }

@@ -14,7 +14,7 @@ extension WebURL {
     }
 
     func requestRawBytes() async throws -> (status: Int, headers: [String: String], data: Data, addresses: [WebURL]) {
-        return try await requestRawBytes(by: .user)
+        return try await requestRawBytes(.get)
     }
 }
 

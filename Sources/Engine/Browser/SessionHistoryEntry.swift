@@ -6,7 +6,7 @@ import Foundation
 struct SessionHistoryEntry {
     let id: Int
     let document: Int
-    let initiator: RequestInitiator
+    let source: NavigationSource
     var url: WebURL
     var payload: String? = nil
     var state: String? = nil

@@ -54,7 +54,10 @@ import Testing
 
     // MARK: - Vary
 
-    @Test(arguments: [("Accept-Encoding", true), ("Origin, User-Agent", true), ("Accept-Encoding, cookie", false), ("Referer", false), ("*", false)])
+    @Test(arguments: [
+        ("Accept-Encoding", true), ("Origin, User-Agent", true), ("Accept-Encoding, cookie", false), ("Referer", false), ("*", false), ("Accept", true),
+        ("Sec-Fetch-Dest", false), ("sec-fetch-mode", false), ("Accept-Encoding, Sec-Fetch-Site", false),
+    ])
     func anAnswerMadeForOneRequestIsNotKept(vary: String, isKept: Bool) {
         #expect((secondsLeft(["cache-control": "max-age=600", "vary": vary]) != nil) == isKept)
     }

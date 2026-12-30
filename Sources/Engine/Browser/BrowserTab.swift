@@ -120,9 +120,9 @@ public class BrowserTab: Identifiable {
         load(url, payload: payload, in: rootFrame, by: .user)
     }
 
-    func load(_ url: WebURL, payload: String? = nil, in frame: Frame, by initiator: RequestInitiator) {
-        beginNavigation(to: url, payload: payload, in: frame, by: initiator)
-        frame.load(url, RequestContent(payload: payload, by: initiator))
+    func load(_ url: WebURL, payload: String? = nil, in frame: Frame, by source: NavigationSource) {
+        beginNavigation(to: url, payload: payload, in: frame, by: source)
+        frame.load(url, source.request(payload: payload))
     }
 
     public func open(_ address: TypedAddress) {
@@ -154,19 +154,19 @@ public class BrowserTab: Identifiable {
     }
 
     // HTML §7.4.2.2 "navigate" with history handling "replace"
-    func replacePage(with url: WebURL, in frame: Frame, by initiator: RequestInitiator) {
+    func replacePage(with url: WebURL, in frame: Frame, by source: NavigationSource) {
         if let old: WebURL = frame.url, isSameDocument(old, url), url.fragment != nil {
             return navigateToFragment(url, in: frame, replacing: true)
         }
-        history.beginReplacing(frame.links.id, with: url, by: initiator)
+        history.beginReplacing(frame.links.id, with: url, by: source)
         if frame === rootFrame { startTopLevelNavigation() }
-        frame.load(url, .get(by: initiator))
+        frame.load(url, source.request())
         browser?.navigationStateChanged()
     }
 
-    private func beginNavigation(to url: WebURL, payload: String?, in frame: Frame, by initiator: RequestInitiator) {
+    private func beginNavigation(to url: WebURL, payload: String?, in frame: Frame, by source: NavigationSource) {
         history.change(frame.links.id, { $0.scroll = frame.scroll })
-        history.begin(frame.links.id, at: url, payload: payload, by: initiator)
+        history.begin(frame.links.id, at: url, payload: payload, by: source)
         if frame === rootFrame {
             startTopLevelNavigation()
         }
@@ -353,7 +353,7 @@ public class BrowserTab: Identifiable {
         guard let entry: SessionHistoryEntry = history.entry(of: frame.links.id) else { return }
         guard entry.payload == nil || BrowserTab.confirmsResubmit() else { return }
         history.beginAgain(frame.links.id, entry)
-        frame.load(entry.url, RequestContent(payload: entry.payload, by: entry.initiator), kind: .reload)
+        frame.load(entry.url, entry.source.request(payload: entry.payload), kind: .reload)
     }
 
     static func confirmsResubmit() -> Bool {

@@ -27,9 +27,12 @@ enum CacheLifetime {
         return max(0, apparent, headers["age"].flatMap({ seconds($0) }) ?? 0)
     }
 
-    // RFC 9111 §4.1: requests that use the cache differ only in these two fields.
+    private static let varyingNames: Set<String> = ["*", "cookie", "referer", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site"]
+
+    // RFC 9111 §4.1: requests that use the cache differ only in these fields and in `Accept`, which
+    // is part of `CacheKey`.
     private static func dependsOnTheRequest(_ vary: String) -> Bool {
-        return vary.split(separator: ",").contains(where: { ["*", "cookie", "referer"].contains(trimmed($0).lowercased()) })
+        return vary.split(separator: ",").contains(where: { varyingNames.contains(trimmed($0).lowercased()) })
     }
 
     // MARK: - Reading the fields

@@ -11,7 +11,7 @@ struct NavigationInitiatorTests {
         """
 
     private func initiator(of frame: Frame) -> RequestInitiator? {
-        return frame.tab?.history.entry(of: frame.links.id)?.initiator
+        return frame.tab?.history.entry(of: frame.links.id)?.source.initiator
     }
 
     private func open(_ check: (BrowserTab) async throws -> Void) async throws {

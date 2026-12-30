@@ -34,6 +34,12 @@ extension Frame {
         return topSite.map({ .embedded(in: $0) }) ?? .page(nil)
     }
 
+    var navigationSource: NavigationSource { NavigationSource(initiator: initiator, origin: origin) }
+
+    func request(for destination: RequestDestination) -> RequestContent {
+        return .get(destination, by: initiator, from: origin)
+    }
+
     private var topSite: Site? { tab?.rootFrame.baseURL.map({ Site($0) }) }
 
     // HTML §7.1.5: a frame inside a sandboxed frame has the same restrictions.

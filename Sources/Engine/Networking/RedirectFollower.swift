@@ -18,6 +18,7 @@ enum RedirectFollower {
         }
         next.headers["Cookie"] = content.credentials.allows(target)
             ? await CookieJar.shared.header(for: target, method: next.method, by: content.modes.initiator) : nil
+        FetchMetadata.update(on: &next.headers, for: content.modes, redirectedTo: target)
         return next
     }
 

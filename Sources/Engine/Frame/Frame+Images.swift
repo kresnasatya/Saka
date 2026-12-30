@@ -27,7 +27,7 @@ extension Frame {
                 }
                 let timer: ResourceTimer? = ResourceTimer.make(for: url, initiator: "img")
                 group.addTask(operation: {
-                    return await (load, timer, self.decodeImage(url: url, by: load.initiator, referrer: load.referrer, timer: timer))
+                    return await (load, timer, self.decodeImage(url: url, load.content, referrer: load.referrer, timer: timer))
                 })
             }
             for await (load, timer, image) in group {
@@ -146,7 +146,7 @@ extension Frame {
     }
 
     private func imageLoad(_ request: ImageRequest, for id: NodeID) -> ImageLoad {
-        return ImageLoad(element: id, request: request, referrer: request.url.flatMap({ effectiveReferrer(for: $0) }), initiator: initiator)
+        return ImageLoad(element: id, request: request, referrer: request.url.flatMap({ effectiveReferrer(for: $0) }), content: self.request(for: .image))
     }
 
     private func waitsToBeNear(_ load: ImageLoad) -> Bool {
@@ -183,8 +183,8 @@ extension Frame {
         return WebURL("data:\(source.dropFirst(5))")
     }
 
-    nonisolated func decodeImage(url: WebURL, by initiator: RequestInitiator, referrer: WebURL?, timer: ResourceTimer?) async -> FetchedImage? {
-        guard let (_, headers, data, addresses) = try? await url.requestRawBytes(by: initiator, referrer: referrer, timer: timer) else { return nil }
+    nonisolated func decodeImage(url: WebURL, _ content: RequestContent, referrer: WebURL?, timer: ResourceTimer?) async -> FetchedImage? {
+        guard let (_, headers, data, addresses) = try? await url.requestRawBytes(content, referrer: referrer, timer: timer) else { return nil }
         return ImageFile.decode(data, contentType: headers["content-type"], path: url.path).map({ FetchedImage(image: $0, addresses: addresses) })
     }
 

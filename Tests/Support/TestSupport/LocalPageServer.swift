@@ -5,6 +5,7 @@ final class LocalPageServer: @unchecked Sendable {
     enum Reply {
         case page(String)
         case redirect(String)
+        case routes([String: String])
         case canonicalHost(String, page: String, cookies: [String] = [])
         case signIn(cookie: String, page: String)
         case answer(status: Int, headers: [String: String], body: String)
@@ -114,6 +115,10 @@ final class LocalPageServer: @unchecked Sendable {
             sendAnswer(200, headers: ["Content-Type": type], body: body, on: connection)
         case .redirect(let location):
             sendRedirect(to: location, cookies: [], on: connection)
+        case .routes(let targets):
+            let path: String = incoming.head.split(separator: " ", maxSplits: 2).dropFirst().first.map({ String($0) }) ?? ""
+            guard let target: String = targets[path] else { return sendPage("", cookies: [], on: connection) }
+            sendRedirect(to: target, cookies: [], on: connection)
         case .canonicalHost(let canonical, let html, let cookies):
             if incoming.host == canonical {
                 sendPage(html, cookies: cookies, on: connection)

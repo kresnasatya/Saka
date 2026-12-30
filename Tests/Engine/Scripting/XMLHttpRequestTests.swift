@@ -121,7 +121,8 @@ struct XMLHttpRequestTests {
             #expect(head.contains("content-type: text/plain;charset=utf-8"))
             #expect(head.contains("origin: http://127.0.0.1:"))
             #expect(head.contains("referer: http://127.0.0.1:"))
-            #expect(!head.contains("evil.example") && !head.contains("stolen") && !head.contains("sec-fetch-site"))
+            #expect(!head.contains("evil.example") && !head.contains("stolen"))
+            #expect(head.contains("sec-fetch-site: same-origin"))
         }
     }
 

@@ -78,6 +78,26 @@ import Testing
         #expect(next.headers["Cookie"] == expected)
     }
 
+    // MARK: - Fetch metadata
+
+    // RFC 6797 §8.3: the address becomes https before it is asked, so plain http was never on the way.
+    @Test(arguments: [("max-age=600", "https", "same-origin"), ("max-age=0", "http", nil)] as [(String, String, String?)])
+    func onlyAnAddressThatIsAskedOverHTTPLosesTheHeaders(rule: String, scheme: String, expected: String?) async throws {
+        let host: String = "fetch-metadata-\(scheme).test"
+        let page: WebURL = WebURL("https://\(host)/")
+        let content: RequestContent = .get(.image, by: .page(Site(page)), from: DocumentOrigin(address: page, owner: FrameID(raw: 1)))
+        let sent: HTTPRequest = try await page.makeHTTPRequest(content, referrer: nil)
+        let proposed: HTTPRequest = HTTPRequest(method: "GET", url: try #require(URL(string: "http://\(host)/next")), headers: sent.headers, body: nil)
+        let redirect: HTTPRedirect = HTTPRedirect(source: sent.url, headers: HTTPHeaders(["Strict-Transport-Security": rule]), next: proposed)
+
+        let next: HTTPRequest = try #require(await RedirectFollower.follow(redirect, for: content))
+        await Self.forget(host)
+
+        #expect(next.url.scheme == scheme)
+        #expect(next.headers["Sec-Fetch-Site"] == expected)
+        #expect(next.headers["Sec-Fetch-Dest"] == expected.map({ _ in "image" }))
+    }
+
     private static func follow(from source: String, to target: String, headers: [String: String]) async -> HTTPRequest {
         let next: HTTPRequest = HTTPRequest(method: "GET", url: URL(string: target)!, headers: HTTPHeaders(), body: nil)
         return await RedirectFollower.follow(

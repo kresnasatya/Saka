@@ -11,7 +11,7 @@ struct WorkerRequest: Sendable {
     // blob has the policy of the page that made it, any other has the one it came with.
     func load(timer: ResourceTimer? = nil) async throws -> (settings: WorkerSettings, code: String) {
         let response: (url: WebURL, status: Int, headers: [String: String], content: String) =
-            try await settings.address.request(referrer: referrer, content: .get(by: settings.initiator), timer: timer)
+            try await settings.address.request(referrer: referrer, content: .get(.worker, by: settings.initiator, from: settings.origin), timer: timer)
         if response.url.scheme == "blob" { return (settings, response.content) }
         guard (200..<300).contains(response.status), settings.origin.isOrigin(of: response.url),
             MIMEType.isJavaScript(response.headers["content-type"])

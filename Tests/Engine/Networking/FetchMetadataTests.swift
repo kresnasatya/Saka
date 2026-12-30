@@ -103,6 +103,15 @@ import Testing
         }
     }
 
+    @Test(arguments: [("http://app.example.com/", nil), ("https://app.example.com/", "same-origin")] as [(String, String?)])
+    func aRequestCarriesThem(address: String, expected: String?) async throws {
+        let content: RequestContent = .get(.style, by: .page(Self.site), from: Self.origin)
+        let request: HTTPRequest = try await WebURL(address).makeHTTPRequest(content, referrer: nil)
+        #expect(site(request.headers) == expected)
+        #expect(request.headers["Accept"] == "text/css,*/*;q=0.1")
+        #expect(content.isCacheable)
+    }
+
     // MARK: - Redirects
 
     // Fetch Metadata §4.1

@@ -166,7 +166,8 @@ public class WebURL: @unchecked Sendable {
 
         if scheme == "view-source" {
             let innerURL: WebURL = WebURL(path)
-            let content: String = try await innerURL.request(content: .get(by: outgoing.modes.initiator), bypassingCache: bypassingCache).content
+            let inner: RequestContent = RequestContent(method: "GET", headers: HTTPHeaders(), body: nil, modes: outgoing.modes)
+            let content: String = try await innerURL.request(content: inner, bypassingCache: bypassingCache).content
             let highlighted: String = await MainActor.run {
                 HTMLSyntaxHighlighter(body: content).highlight()
             }
@@ -186,7 +187,7 @@ public class WebURL: @unchecked Sendable {
 
     // RFC 9111 §4: a stored answer belongs to its own address, so an answer that came after a redirect is not kept.
     private func exchange(_ content: RequestContent, referrer: WebURL?, bypassingCache: Bool, timer: ResourceTimer?) async throws -> Exchanged {
-        let key: CacheKey? = content.isCacheable ? CacheKey(self, by: content.modes.initiator) : nil
+        let key: CacheKey? = content.isCacheable ? CacheKey(self, by: content.modes.initiator, for: content.modes.destination) : nil
         if !bypassingCache, let key: CacheKey, let cached: CacheResponse = await ResponseCache.shared.get(key) {
             timer?.arrived(from: self, (cached.status, cached.headers, cached.body.count), isCached: true)
             return (cached, nil, [self])
@@ -247,6 +248,7 @@ public class WebURL: @unchecked Sendable {
         var headers: HTTPHeaders = HTTPHeaders([
             "Connection": "keep-alive",
             "User-Agent": UserAgent.value,
+            "Accept": content.modes.destination.accept,
             "Accept-Language": PreferredLanguages.header(for: PreferredLanguages.tags),
             "Accept-Encoding": "gzip",
         ])
@@ -262,6 +264,8 @@ public class WebURL: @unchecked Sendable {
             headers["Cookie"] = cookie
         }
 
+        FetchMetadata.set(on: &headers, for: content.modes, to: self)
+
         if let body: Data = content.body {
             headers["Content-Length"] = "\(body.count)"
         }
@@ -270,7 +274,7 @@ public class WebURL: @unchecked Sendable {
     }
 
     func requestRawBytes(
-        by initiator: RequestInitiator, referrer: WebURL? = nil, timer: ResourceTimer? = nil
+        _ content: RequestContent, referrer: WebURL? = nil, timer: ResourceTimer? = nil
     ) async throws -> (status: Int, headers: [String: String], data: Data, addresses: [WebURL]) {
         if scheme == "file" {
             let data: Data = try Data(contentsOf: URL(fileURLWithPath: path))
@@ -282,16 +286,16 @@ public class WebURL: @unchecked Sendable {
             return (status: 200, headers: entry.headers, data: entry.data, addresses: [self])
         }
         if scheme == "data" {
-            guard let content: DataURL = DataURL(self) else { throw URLError(.cannotDecodeContentData) }
-            return (status: 200, headers: ["content-type": content.type], data: content.body, addresses: [self])
+            guard let decoded: DataURL = DataURL(self) else { throw URLError(.cannotDecodeContentData) }
+            return (status: 200, headers: ["content-type": decoded.type], data: decoded.body, addresses: [self])
         }
 
         let secureURL: WebURL = await HSTSStore.shared.upgrade(self)
         if secureURL !== self {
-            return try await secureURL.requestRawBytes(by: initiator, referrer: referrer, timer: timer)
+            return try await secureURL.requestRawBytes(content, referrer: referrer, timer: timer)
         }
 
-        let (answer, _, addresses): Exchanged = try await exchange(.get(by: initiator), referrer: referrer, bypassingCache: false, timer: timer)
+        let (answer, _, addresses): Exchanged = try await exchange(content, referrer: referrer, bypassingCache: false, timer: timer)
         return (answer.status, answer.headers, answer.body, addresses)
     }
 
@@ -301,8 +305,8 @@ public class WebURL: @unchecked Sendable {
         return blobEntry
     }
 
-    func requestSync(by initiator: RequestInitiator, timer: ResourceTimer? = nil) -> (url: WebURL, status: Int, headers: [String: String], content: String)? {
-        return BlockingCall.run({ try await self.request(content: .get(by: initiator), timer: timer) })
+    func requestSync(_ content: RequestContent, timer: ResourceTimer? = nil) -> (url: WebURL, status: Int, headers: [String: String], content: String)? {
+        return BlockingCall.run({ try await self.request(content: content, timer: timer) })
     }
 
     public func toString() -> String {

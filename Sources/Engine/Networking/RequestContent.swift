@@ -14,6 +14,13 @@ struct RequestContent: Sendable {
         return RequestContent(payload: nil, by: initiator)
     }
 
+    static func get(_ destination: RequestDestination, by initiator: RequestInitiator, from origin: DocumentOrigin) -> RequestContent {
+        let modes: RequestModes = RequestModes(
+            credentials: .include, initiator: initiator, access: destination.mode, origin: origin, destination: destination
+        )
+        return RequestContent(method: "GET", headers: HTTPHeaders(), body: nil, modes: modes)
+    }
+
     init(method: String, headers: HTTPHeaders, body: Data?, modes: RequestModes) {
         self.method = method
         self.headers = headers
@@ -28,9 +35,12 @@ struct RequestContent: Sendable {
         )
     }
 
-    var openingTopPage: RequestContent {
+    // HTML §7.4.5 "create navigation params by fetching"
+    func navigating(to destination: RequestDestination) -> RequestContent {
         var content: RequestContent = self
-        content.modes.initiator = modes.initiator.openingTopPage
+        if destination == .document { content.modes.initiator = modes.initiator.openingTopPage }
+        content.modes.access = destination.mode
+        content.modes.destination = destination
         return content
     }
 
