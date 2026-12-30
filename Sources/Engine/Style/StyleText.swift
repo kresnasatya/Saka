@@ -14,15 +14,25 @@ enum StyleText {
     ).sorted()
 
     static let shorthands: Set<String> = Set(
-        [InsetDeclaration.shorthand, ListDeclaration.shorthand, "margin", "padding", "border", "border-width", "border-style", "border-color", "border-radius", "outline"] + sides.map({ "border-\($0)" })
+        ["all", InsetDeclaration.shorthand, ListDeclaration.shorthand, "margin", "padding", "border", "border-width", "border-style", "border-color", "border-radius", "outline"] + sides.map({ "border-\($0)" })
     ).union(GridDeclaration.shorthands).union(FlexDeclaration.shorthands)
 
     static let writeOnly: Set<String> = ["animation", "background", "font", "transition"]
+
+    // CSS Cascading 4 §3.2: Saka keeps the three at the end as they are written.
+    static let resetByAll: [String] = longhands.filter({ $0 != "direction" }) + ["animation", "border-radius", "transition"]
+
+    static func isKnown(_ name: String) -> Bool {
+        return shorthands.contains(name) || writeOnly.contains(name) || longhands.contains(name)
+    }
 
     // MARK: - Shorthands
 
     static func shorthand(_ name: String, _ read: (String) -> String?) -> String? {
         switch name {
+        case "all":
+            let values: [String?] = resetByAll.map(read)
+            return values.allSatisfy({ $0 == values[0] }) ? values[0] : nil
         case InsetDeclaration.shorthand: return fourValues(InsetDeclaration.edges.map(read))
         case "margin", "padding": return fourValues(sides.map({ read("\(name)-\($0)") }))
         case "border-width", "border-style", "border-color":

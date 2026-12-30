@@ -15,6 +15,8 @@ enum DeclarationSupport {
         if CustomProperties.isCustom(name) { return true }
         let property: String = name.lowercased()
         guard !value.isEmpty else { return false }
+        // CSS Cascading 4 §7.3: every property takes these keywords.
+        if property != "all", WideKeyword(value) != nil { return StyleText.isKnown(property) }
         if animated.contains(property) { return true }
         if FlexDeclaration.names.contains(property) { return FlexDeclaration.longhands(of: property, value: value) != nil }
         if GridDeclaration.names.contains(property) { return GridDeclaration.longhands(of: property, value: value) != nil }

@@ -30,6 +30,7 @@ enum CSSValueParser {
 
     // MARK: - CSS transform parsing
     static func transform(_ value: String) -> Point? {
+        if let point: Point = matrixTranslation(value) { return point }
         guard value.contains("translate("), let regex = translatePattern,
             let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
             let xRange = Range(match.range(at: 1), in: value),
@@ -38,6 +39,13 @@ enum CSSValueParser {
             let y = Double(value[yRange])
         else { return nil }
         return Point(x: x, y: y)
+    }
+
+    private static func matrixTranslation(_ value: String) -> Point? {
+        guard value.hasPrefix("matrix("), value.hasSuffix(")") else { return nil }
+        let numbers: [Double] = value.dropFirst("matrix(".count).dropLast().split(separator: ",").compactMap({ Double($0.trimmingCharacters(in: .whitespaces)) })
+        guard numbers.count == 6, numbers.prefix(4) == [1, 0, 0, 1], numbers[4].isFinite, numbers[5].isFinite else { return nil }
+        return Point(x: numbers[4], y: numbers[5])
     }
 
     static func blur(_ value: String) -> CGFloat {

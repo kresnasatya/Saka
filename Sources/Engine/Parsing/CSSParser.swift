@@ -181,9 +181,12 @@ class CSSParser {
     private static let boxSides: [String] = ["top", "right", "bottom", "left"]
 
     private static func expand(shorthand: String, tokens: [String]) -> [String: String]? {
+        // CSS Cascading 4 §3.2: Saka keeps no earlier origin, so it does not take "all: revert", which would wipe the styles of the browser away.
+        if shorthand == "all", tokens.count != 1 || !["initial", "inherit", "unset"].contains(tokens[0].lowercased()) { return [:] }
         // CSS Cascading 4 §3: a keyword for all properties goes to every longhand of a shorthand.
         if tokens.count == 1, WideKeyword(tokens[0]) != nil, isShortHand(shorthand) {
-            return Dictionary(uniqueKeysWithValues: longhandNames(of: shorthand).map({ ($0, tokens[0]) }))
+            let names: [String] = longhandNames(of: shorthand)
+            return Dictionary(uniqueKeysWithValues: (names.isEmpty ? [shorthand] : names).map({ ($0, tokens[0]) }))
         }
         switch shorthand {
         case "background": return expandBackground(tokens)
@@ -251,7 +254,7 @@ class CSSParser {
     }
 
     private static let shorthands: Set<String> = [
-        "border", "outline", "margin", "padding", "background", "transition", "animation",
+        "all", "border", "outline", "margin", "padding", "background", "transition", "animation",
         "border-top", "border-right", "border-bottom", "border-left",
         "border-width", "border-style", "border-color",
     ]
@@ -263,6 +266,7 @@ class CSSParser {
     static func longhandNames(of shorthand: String) -> [String] {
         let edges: [String] = ["width", "style", "color"]
         switch shorthand {
+        case "all": return StyleText.resetByAll
         case "background": return ["background-color", "background-image"]
         case "border": return boxSides.flatMap({ side in edges.map({ "border-\(side)-\($0)" }) })
         case "border-top", "border-right", "border-bottom", "border-left":
