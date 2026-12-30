@@ -461,6 +461,8 @@ public class Browser {
             accessibility: AccessibilityBounds(hoveredBounds: hoveredA11yNode?.absoluteBounds(), readBounds: accessibilityFocusNode?.absoluteBounds())
         )
         if signature == activePresentation.render.signature && !needsTileContinuation {
+            needsComposite = false
+            needsRaster = false
             needsDraw = false
             frameStartTime = .distantPast
             return
