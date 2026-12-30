@@ -369,7 +369,11 @@ class Frame {
             self.browser?.measure.stop("BrowserTab.load.iframes")
 
             self.browser?.measure.start("BrowserTab.load.exec")
-            self.execScripts(url: target, bodies: scriptBodies)
+            let scripts: [ScriptTiming: [PageScript]] = self.prepareScripts(scriptBodies)
+            self.js.defineIDs()
+            for timing: ScriptTiming in [.inOrder, .deferred, .async] { self.runScripts(scripts[timing] ?? []) }
+            self.setNeedsRender()
+            if let fragment: String = target.fragment { self.scrollToFragment(fragment) }
             self.browser?.measure.stop("BrowserTab.load.exec")
             guard isShowing(runtime) else { return }
 
@@ -577,51 +581,14 @@ class Frame {
         return result
     }
 
-    private func execScripts(
-        url: WebURL,
-        bodies: [(index: Int, url: WebURL, body: String)]
-    ) {
-        let elements: [ElementRef] = treeToList(nodes).compactMap({ $0.element })
-        let externalScripts: [ElementRef] = Self.externalScripts(in: elements)
-        let inlineScripts: [ElementRef] = elements.filter({ Self.isInlineScript($0) && !Self.scriptText(of: $0).isEmpty })
-        state.document.resources.scripts.started.formUnion((externalScripts + inlineScripts).map(\.id))
-        noteParserScripts((externalScripts + inlineScripts).map(\.id))
-        noteIdleScripts(elements.filter({ $0.tag == "script" }).map(\.id))
-        let fetched: [Int: (index: Int, url: WebURL, body: String)] = Dictionary(uniqueKeysWithValues: bodies.map({ ($0.index, $0) }))
-        // HTML §4.12.1.1 "execute the script element": a script that could not be fetched
-        // gets an error event, any other external script gets a load event once it has run.
-        for (index, element) in externalScripts.enumerated() where !hasReplacedPage {
-            guard let script: (index: Int, url: WebURL, body: String) = fetched[index] else {
-                js.dispatchError(element.ref)
-                continue
-            }
-            let address: String = script.url.toString()
-            js.run(script: address, code: script.body, element: element.id, source: address)
-            state.document.resources.scripts.loaded.insert(address)
-            js.dispatchLoad(element.ref)
-        }
-
-        js.defineIDs()
-
-        for element in inlineScripts where dom.isConnected(element.id) {
-            runInlineScript(element)
-        }
-
-        setNeedsRender()
-
-        if let fragment = url.fragment {
-            scrollToFragment(fragment)
-        }
-    }
-
-    private func runInlineScript(_ element: ElementRef) {
+    func runInlineScript(_ element: ElementRef) {
         let code: String = Self.scriptText(of: element)
         let kind: InlineScriptKind = .element(nonce: dom.nonce(of: element.id))
         guard allowsInline(code, as: kind, by: element.id) else { return }
         js.run(script: "inline", code: code, element: element.id, source: url.toString())
     }
 
-    private static func isInlineScript(_ element: ElementRef) -> Bool {
+    static func isInlineScript(_ element: ElementRef) -> Bool {
         return element.tag == "script" && element.attributes["src"] == nil && ScriptType.isClassic(element.attributes)
     }
 
@@ -630,7 +597,7 @@ class Frame {
         return element.children.compactMap({ $0.text }).map(\.text).joined()
     }
 
-    private static func externalScripts(in elements: [ElementRef]) -> [ElementRef] {
+    static func externalScripts(in elements: [ElementRef]) -> [ElementRef] {
         return elements.filter({ $0.tag == "script" && $0.attributes["src"] != nil && ScriptType.isClassic($0.attributes) })
     }
 
