@@ -9,6 +9,7 @@ var __scope = {
 
   addResource: __resourceBuffer.add,
   adoptedSheetText: __adoptedSheets.textOf,
+  announceParsed: __announceParsed,
   crossMouse: __mouse.cross,
   defineFrames: __defineFrames,
   defineIDs: __defineIDs,

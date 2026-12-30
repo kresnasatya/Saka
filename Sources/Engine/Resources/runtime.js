@@ -77,10 +77,14 @@ function __openBlankDocument() {
   __readyState = "complete";
 }
 
-// HTML §13.2.7 "the end": the page is interactive once its scripts have run.
+// HTML §13.2.7 "the end": the page is interactive before its deferred scripts run.
 function __finishParsing() {
   __navigationState.domInteractive = _performanceNow();
   __setReadyState("interactive");
+}
+
+// HTML §13.2.7 "the end"
+function __announceParsed() {
   __navigationState.domContentLoadedEventStart = _performanceNow();
   __fire(document, new Event("DOMContentLoaded", { bubbles: true }));
   __navigationState.domContentLoadedEventEnd = _performanceNow();

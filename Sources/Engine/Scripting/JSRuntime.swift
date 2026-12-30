@@ -234,7 +234,11 @@ class JSRuntime: @unchecked Sendable {
     }
 
     func finishParsing() {
-        call("finishParsing", for: "DOMContentLoaded event")
+        call("finishParsing", for: "readystatechange event")
+    }
+
+    func announceParsed() {
+        call("announceParsed", for: "DOMContentLoaded event")
     }
 
     func finishLoading() {

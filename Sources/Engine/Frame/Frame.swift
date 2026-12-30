@@ -371,7 +371,7 @@ class Frame {
             self.browser?.measure.start("BrowserTab.load.exec")
             let scripts: [ScriptTiming: [PageScript]] = self.prepareScripts(scriptBodies)
             self.js.defineIDs()
-            for timing: ScriptTiming in [.inOrder, .deferred, .async] { self.runScripts(scripts[timing] ?? []) }
+            self.runScripts(scripts[.inOrder] ?? [])
             self.setNeedsRender()
             if let fragment: String = target.fragment { self.scrollToFragment(fragment) }
             self.browser?.measure.stop("BrowserTab.load.exec")
@@ -379,6 +379,14 @@ class Frame {
 
             self.announceBlankFrames(blankFrames)
             self.js.finishParsing()
+            guard isShowing(runtime) else { return }
+            self.runScripts(scripts[.deferred] ?? [])
+            guard isShowing(runtime) else { return }
+            self.js.announceParsed()
+            guard isShowing(runtime) else { return }
+            // HTML §13.2.7 "the end": only the load event waits for these. Saka runs them after
+            // DOMContentLoaded, as if they had arrived late.
+            self.runScripts(scripts[.async] ?? [])
             guard isShowing(runtime) else { return }
             self.announceStylesheets()
             for (load, _) in images { self.announceImage(load) }
