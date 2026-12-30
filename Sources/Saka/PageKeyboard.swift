@@ -32,7 +32,7 @@ struct PageKeyboard {
         if isEditingText(event) {
             if event.keyCode == KeyCode.tab {
                 addressFocus.blur()
-                _ = browser.activeTab?.advanceTab()
+                _ = browser.activeTab?.advanceTab(isBackward: event.modifierFlags.contains(.shift))
                 return true
             }
             guard hasCommand, event.keyCode == KeyCode.r else { return false }

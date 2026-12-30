@@ -385,21 +385,25 @@ public class BrowserTab: Identifiable {
         taskRunner.scheduleTask(task)
     }
 
+    // HTML §6.6.5: without a focus, the way back starts at the end.
     @discardableResult
-    public func advanceTab() -> Bool {
+    public func advanceTab(isBackward: Bool = false) -> Bool {
         let targets: [FocusTarget] = focusOrder(of: rootFrame)
-        var start: Int = 0
-        if let focused = focusedFrame.focus,
-            let idx = targets.firstIndex(where: { $0.frame == focusedFrameID && $0.element == focused }) {
-            start = idx + 1
-        } else if let idx = targets.firstIndex(where: { $0.frame == focusedFrameID }) {
-            start = idx
+        let isInFrame: (FocusTarget) -> Bool = { [focusedFrameID] (target: FocusTarget) -> Bool in target.frame == focusedFrameID }
+        let focused: Int? = focusedFrame.focus.flatMap({ (id: NodeID) -> Int? in targets.firstIndex(where: { isInFrame($0) && $0.element == id }) })
+        let next: Int
+        if let focused {
+            next = focused + (isBackward ? -1 : 1)
+        } else if isBackward {
+            next = (focusedFrameID == rootFrameID ? nil : targets.lastIndex(where: isInFrame)) ?? targets.count - 1
+        } else {
+            next = targets.firstIndex(where: isInFrame) ?? 0
         }
-        guard start < targets.count else {
+        guard targets.indices.contains(next) else {
             focusedFrame.focusElement(nil)
             return false
         }
-        let target: FocusTarget = targets[start]
+        let target: FocusTarget = targets[next]
         guard let frame: Frame = framesByID[target.frame],
             let element: ElementRef = frame.dom.ref(target.element).element
         else {

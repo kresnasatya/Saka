@@ -38,7 +38,6 @@ extension Frame {
         return js.dispatchKey(PageKeyEvent(kind: kind, input: input), to: keyTarget)
     }
 
-    // A handler can open another page or move the focus into another frame.
     private func takesKeys(for page: DOMTree) -> Bool {
         return dom === page && tab?.focusedFrame === self
     }
@@ -57,7 +56,7 @@ extension Frame {
             tab?.pressedByKey = PointerTarget(frame: self, node: focused, position: .zero)
         case "ArrowDown": hasScrollElement ? scrollElementDown() : scrollDown()
         case "ArrowUp": hasScrollElement ? scrollElementUp() : scrollUp()
-        case "Tab": return tab?.advanceTab() ?? false
+        case "Tab": return tab?.advanceTab(isBackward: input.modifiers.contains(.shift)) ?? false
         case "Backspace": edit(.deleteBackward)
         default:
             guard let text: String = input.text else { return false }

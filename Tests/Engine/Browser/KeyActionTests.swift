@@ -43,6 +43,30 @@ struct KeyActionTests {
         #expect(Self.value("document.activeElement.id", tab) == "t")
     }
 
+    @Test func shiftAndTabGoBack() {
+        let tab: BrowserTab = Self.open(nil)
+        let back: KeyInput = KeyInput(key: "Tab", code: "Tab", modifiers: .shift)
+        var order: [String] = []
+        while order.count < 20, tab.pressKey(back) { order.append(Self.value("document.activeElement.id", tab) ?? "?") }
+        #expect(order == ["z", "a", "r", "c", "n", "s", "b", "t"])
+        #expect(Self.value("document.activeElement.nodeName", tab) == "BODY")
+        _ = Self.value("e.s.focus()", tab)
+        tab.pressKey(KeyInput(key: "Tab", code: "Tab"))
+        tab.pressKey(back)
+        #expect(Self.value("document.activeElement.id", tab) == "s")
+    }
+
+    @Test func shiftAndTabGoThroughAFrame() async throws {
+        let html: String = "<html><body><input id=x><iframe src='/inner'></iframe><input id=y></body></html>"
+        try await ScriptedSite(files: ["/": html, "/inner": "<html><body><input id=p><input id=q></body></html>"]).open { tab in
+            try #require(await ScriptedSite.wait({ tab.allFrames.count == 2 && !tab.isLoading && tab.allFrames.allSatisfy({ $0.loaded }) }))
+            tab.browser?.advanceFrame()
+            var order: [String] = []
+            while order.count < 20, tab.pressKey(KeyInput(key: "Tab", code: "Tab", modifiers: .shift)) { order.append(tab.focus?.attributes["id"] ?? "?") }
+            #expect(order == ["y", "q", "p", "x"])
+        }
+    }
+
     @Test(arguments: ["Escape", "F5", "Home", "ArrowLeft", "Shift"])
     func otherKeysDoNothingButReachThePage(key: String) {
         let tab: BrowserTab = Self.open("t")
