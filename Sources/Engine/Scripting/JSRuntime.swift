@@ -398,6 +398,24 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
+        functions.define("_documentElementsByClassName", {
+            [weak self] (names: String) -> [Int] in
+            guard let self, let frame = self.frame else { return [] }
+            return MainActor.assumeIsolated({
+                frame.dom.elements(withClasses: names, among: [frame.dom.root]).map({ self.getHandle(frame.dom.ref($0)) })
+            })
+        })
+
+        functions.define("_getElementsByClassName", {
+            [weak self] (handle: Int, names: String) -> [Int] in
+            guard let self, let frame = self.frame,
+                let id = self.nodeID(handle)
+            else { return [] }
+            return MainActor.assumeIsolated({
+                frame.dom.elements(withClasses: names, among: frame.dom.children(of: id)).map({ self.getHandle(frame.dom.ref($0)) })
+            })
+        })
+
         functions.define("_getNonce", {
             [weak self] (handle: Int) -> String in
             guard let self, let frame = self.frame,

@@ -24,6 +24,17 @@ function __elementsNamed(owner, name) {
   return __nodeLists.elements(function () { return owner === __document ? _documentElementsByTagName(name) : _getElementsByTagName(__handleOf(owner), name); });
 }
 
+// DOM §4.5 "getElementsByClassName()"
+Document.prototype.getElementsByClassName = function getElementsByClassName(classNames) {
+  __needDocument(this);
+  __needArguments(arguments, 1);
+  var owner = this;
+  classNames = String(classNames);
+  return __nodeLists.elementsByAttribute(function () {
+    return owner === __document ? _documentElementsByClassName(classNames) : _getElementsByClassName(__handleOf(owner), classNames);
+  });
+};
+
 // HTML §3.1.7 "getElementsByName()"
 Document.prototype.getElementsByName = function getElementsByName(name) {
   __needDocument(this);
@@ -182,6 +193,15 @@ Element.prototype.getElementsByTagName = function getElementsByTagName(name) {
   name = String(name);
   __handleOf(element);
   return __nodeLists.elements(function () { return _getElementsByTagName(__adoption.handleHere(element), name); });
+};
+
+// DOM §4.9 "getElementsByClassName()"
+Element.prototype.getElementsByClassName = function getElementsByClassName(classNames) {
+  var element = this;
+  __handleOf(element);
+  __needArguments(arguments, 1);
+  classNames = String(classNames);
+  return __nodeLists.elementsByAttribute(function () { return _getElementsByClassName(__adoption.handleHere(element), classNames); });
 };
 
 Element.prototype.setAttribute = function setAttribute(attr, value) {
