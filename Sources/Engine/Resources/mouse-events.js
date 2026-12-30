@@ -204,7 +204,7 @@ var __mouse = (function () {
   return {
     send: function (handle, message, isTrusted) {
       var more = /move$/.test(message.type) ? movement(message) : {};
-      if (message.type === "click") more = isTrusted ? { pointerId: 1, pointerType: "mouse" } : { pointerId: -1 };
+      if (message.type === "click") more = isTrusted && message.detail ? { pointerId: 1, pointerType: "mouse" } : { pointerId: -1 };
       var event = make(message.type, message, more);
       return isTrusted ? __fire(__nodes.get(handle), event) : __dispatch(__nodes.get(handle), event);
     },

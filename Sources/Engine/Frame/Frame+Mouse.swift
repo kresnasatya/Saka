@@ -38,6 +38,11 @@ extension Frame {
         sendClick(to: dom.ref(node), MouseInput(position: .zero, clickCount: 0), isTrusted: false)
     }
 
+    func clickFromKeyboard(_ node: NodeID) {
+        sendClick(to: dom.ref(node), MouseInput(position: .zero, clickCount: 0), isTrusted: true)
+        setNeedsPaint()
+    }
+
     // HTML §4.10.5.4 "legacy-pre-activation behavior": a checkbox or radio button changes before its click event, and back if that is canceled.
     private func sendClick(to source: DOMRef, _ input: MouseInput, isTrusted: Bool) {
         // HTML §4.10.19.5: a disabled field gets no click events.

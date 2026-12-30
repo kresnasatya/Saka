@@ -12,7 +12,11 @@ public class Browser {
             activeTab?.visibilityChanged()
         }
     }
-    public var hasSystemFocus: Bool = true
+    public var hasSystemFocus: Bool = true {
+        didSet {
+            if !hasSystemFocus { activeTab?.pressedByKey = nil }
+        }
+    }
     public private(set) var activeTab: BrowserTab? {
         willSet { onWillChange?() }
         didSet {

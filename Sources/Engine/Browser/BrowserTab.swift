@@ -69,6 +69,7 @@ public class BrowserTab: Identifiable {
     }
     var pendingHover: Point? = nil
     var pointer: PointerState = PointerState()
+    var pressedByKey: PointerTarget?
     public private(set) var cursor: CursorKind = .auto
     var presentation: TabPresentation = .empty
     private(set) var accessibilityTree: AccessibilityNode? = nil
