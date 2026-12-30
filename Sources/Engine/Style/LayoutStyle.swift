@@ -18,6 +18,11 @@ struct LayoutStyle: Hashable {
         set { arrangement.items = newValue }
     }
 
+    var contentVisibility: ContentVisibility {
+        get { return arrangement.contentVisibility }
+        set { arrangement.contentVisibility = newValue }
+    }
+
     var placesOwnChildren: Bool {
         return display.inner == .grid || display.inner == .flex
     }
@@ -61,6 +66,7 @@ struct PaintLevel: Comparable {
 extension LayoutStyle {
     struct Arrangement: Hashable {
         var display: Display
+        var contentVisibility: ContentVisibility = .visible
         private var sharedItems: SharedItemsStyle?
 
         init(display: Display, items: ItemsStyle) {

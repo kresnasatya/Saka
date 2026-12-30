@@ -10,7 +10,7 @@ extension Frame {
             return PointerTarget(frame: self, node: dom.root, position: point)
         }
         let source: DOMRef = dom.ref(hit.dom)
-        if source.element?.tag == "iframe" {
+        if source.element?.tag == "iframe", !dom.skipsContents(source.id) {
             guard let child: Frame = source.element?.frame, child.loaded, let layoutID: LayoutID = source.layoutID else { return nil }
             let origin: Point = CommittedGeometry.read({ tree.absoluteContentOrigin(layoutID) })
             return child.pointerTarget(at: Point(x: max(0, point.x - origin.x), y: max(0, point.y + scroll - origin.y)))

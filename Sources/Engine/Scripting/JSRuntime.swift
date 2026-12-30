@@ -885,6 +885,11 @@ class JSRuntime: @unchecked Sendable {
     }
 
     private func registerStyles(on functions: any ScriptFunctions) {
+        functions.define("_skipsContents", {
+            [weak self] (handle: Int, countsAncestors: Bool) -> Bool in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return false }
+            return MainActor.assumeIsolated({ frame.dom.skipsContents(id) || countsAncestors && frame.dom.isSkipped(id) })
+        })
         functions.define("_styleNames", {
             () -> String in
             return (StyleText.longhands + StyleText.shorthands + StyleText.writeOnly).joined(separator: " ")

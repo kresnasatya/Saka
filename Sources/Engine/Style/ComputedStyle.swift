@@ -37,6 +37,7 @@ extension ComputedStyle {
         case .clear: return layout.position.floating.clear == other.layout.position.floating.clear
         case .overflow: return layout.overflow == other.layout.overflow
         case .zIndex: return layout.zIndex == other.layout.zIndex
+        case .contentVisibility: return layout.contentVisibility == other.layout.contentVisibility
         case .gridTemplateColumns, .rowGap, .columnGap, .gridColumnStart, .gridColumnEnd, .gridRowStart, .gridRowEnd,
             .alignItems, .justifyItems, .alignSelf, .justifySelf,
             .flexDirection, .flexWrap, .justifyContent, .alignContent, .flexGrow, .flexShrink, .flexBasis, .order,

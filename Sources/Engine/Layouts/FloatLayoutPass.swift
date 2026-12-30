@@ -137,7 +137,7 @@ extension LayoutTree {
         markMoved(inner + readers)
     }
 
-    static let formattingContextProperties: Set<StyleProperty> = [.overflow, .display]
+    static let formattingContextProperties: Set<StyleProperty> = [.overflow, .display, .contentVisibility]
 
     // CSS 2.1 §9.4.1: a box whose overflow becomes "visible", or stops being so, lets floats out or keeps them in.
     // CSS Grid 1 §5.1: so does a box that starts or stops being a grid.
@@ -191,6 +191,8 @@ extension LayoutTree {
             || layout.position.kind == .absolute
             || layout.position.kind == .fixed
             || layout.overflow != .visible
+            // CSS Containment 2 §3.3: layout containment
+            || layout.skipsContents(tag: inputs.tag(domID(of: id)))
             || inputs.isInlineBox(domID(of: id))
     }
 

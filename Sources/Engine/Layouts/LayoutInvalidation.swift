@@ -9,7 +9,7 @@ enum LayoutInvalidation {
 
     static func childrenAppend(_ parent: DOMRef, _ child: DOMRef) {
         guard !child.dom.isComment(child.id), parent.shadowRoot == nil, let parent: DOMRef = shownOwner(of: parent) else { return }
-        guard let block = ownBlock(parent) else {
+        guard let block = ownBlock(parent), !parent.dom.skipsContents(parent.id) else {
             childrenChanged(parent)
             return
         }
@@ -23,7 +23,7 @@ enum LayoutInvalidation {
         before reference: DOMRef
     ) {
         guard !child.dom.isComment(child.id), parent.shadowRoot == nil, let parent: DOMRef = shownOwner(of: parent) else { return }
-        guard let block = ownBlock(parent) else {
+        guard let block = ownBlock(parent), !parent.dom.skipsContents(parent.id) else {
             childrenChanged(parent)
             return
         }

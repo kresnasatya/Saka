@@ -53,7 +53,8 @@ struct LayoutInputs {
     }
 
     func allChildren(_ id: NodeID) -> [NodeID] {
-        return input(id)?.node.children ?? []
+        guard let input: LayoutInput = input(id), !input.style.computed.layout.skipsContents(tag: input.content.tag) else { return [] }
+        return input.node.children
     }
 
     func isDisplayNone(_ id: NodeID) -> Bool {

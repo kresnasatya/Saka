@@ -32,10 +32,16 @@ struct InnerTextTests {
     @Test(arguments: [
         ("  a \\\\n b  <b>c</b> ", "a b c"), ("one<br>two", "one\ntwo"), ("<div>a</div><div>b</div>c", "a\nb\nc"), ("<p>a</p><p>b</p>", "a\n\nb"),
         ("a<span style='display:none'>x</span>b", "ab"), ("a<span style='visibility:hidden'>x</span>b", "ab"), ("<pre>a  b\\\\n c</pre>", "a  b\n c"),
+        ("a<div style='content-visibility:hidden'>x<b>y</b></div>b", "a\nb"), ("a<b style='content-visibility:hidden'>x</b>b", "axb"),
         ("<script>var x;<\\/script><style>p{}</style>y", "y"), ("<div><div>a</div></div><div></div>b", "a\nb"),
     ])
     func onlyShownTextIsRead(html: String, expected: String) {
         #expect(Self.evaluate("d.innerHTML = \"\(html)\"; d.innerText") == expected)
+    }
+
+    // CSS Containment 2 §4.5
+    @Test func skippedContentsHaveNoText() {
+        #expect(Self.evaluate("d.innerHTML = '<div style=\\\"content-visibility:hidden\\\"><p>x</p></div>'; d.firstChild.innerText + '|' + d.firstChild.firstChild.innerText + '|' + d.textContent") == "||x")
     }
 
     @Test func aHiddenElementGivesAllItsText() {

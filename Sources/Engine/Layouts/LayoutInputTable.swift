@@ -361,6 +361,6 @@ enum LayoutInputTable {
     }
 
     private static func sizedByAttributeKeys(_ dom: NodeID) -> [FieldKey] {
-        return [.style(dom, .boxSizing)] + boxEdgeKeys(dom)
+        return [.style(dom, .boxSizing), .style(dom, .contentVisibility)] + boxEdgeKeys(dom)
     }
 }

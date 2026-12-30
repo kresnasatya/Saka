@@ -2,9 +2,11 @@
 func isFocusable(_ node: DOMRef) -> Bool {
     // HTML §6.6.2: a disabled element is not a focusable area.
     guard let el = node.element, !node.dom.isDisabledField(node.id) else { return false }
-    return ["input", "button", "a", "textarea"].contains(el.tag)
+    let takesFocus: Bool = ["input", "button", "a", "textarea"].contains(el.tag)
         || el.attributes["tabindex"] != nil
         || el.attributes["contenteditable"] != nil
+    // CSS Containment 2 §4: skipped contents are not focusable.
+    return takesFocus && !node.dom.isSkipped(node.id)
 }
 
 @MainActor
@@ -54,7 +56,7 @@ private func inDocumentOrder(of frame: Frame) -> [FocusTarget] {
         if isTabFocusable(node) {
             targets.append(FocusTarget(frame: frame.links.id, element: node.id))
         }
-        if let element = node.element, element.tag == "iframe", let child = element.frame {
+        if let element = node.element, element.tag == "iframe", let child = element.frame, !frame.dom.skipsContents(node.id), !frame.dom.isSkipped(node.id) {
             targets.append(contentsOf: inDocumentOrder(of: child))
         }
     }

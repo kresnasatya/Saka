@@ -132,8 +132,13 @@ class AccessibilityNode {
         return parts.joined(separator: " ")
     }
 
+    // CSS Containment 2 §4: skipped contents are not there for the user.
+    private static func shownChildren(of node: DOMRef) -> [DOMRef] {
+        return node.dom.skipsContents(node.id) ? [] : node.flatChildren
+    }
+
     func build() {
-        for childNode in node.flatChildren {
+        for childNode in Self.shownChildren(of: node) {
             buildInternal(childNode)
         }
 
@@ -152,12 +157,12 @@ class AccessibilityNode {
             return
         }
         guard childNode.inheritedStyleOwner.style.computed.text.isVisible else {
-            for grandchild in childNode.flatChildren { buildInternal(grandchild) }
+            for grandchild in Self.shownChildren(of: childNode) { buildInternal(grandchild) }
             return
         }
         let child: AccessibilityNode
         if let el = childNode.element, el.tag == "iframe",
-            let frame = el.frame, frame.loaded, childNode.layoutID != nil
+            let frame = el.frame, frame.loaded, childNode.layoutID != nil, !childNode.dom.skipsContents(childNode.id)
         {
             child = FrameAccessibilityNode(node: childNode, parent: self)
         } else {
@@ -167,7 +172,7 @@ class AccessibilityNode {
             children.append(child)
             child.build()
         } else {
-            for grandchild in childNode.flatChildren {
+            for grandchild in Self.shownChildren(of: childNode) {
                 buildInternal(grandchild)
             }
         }

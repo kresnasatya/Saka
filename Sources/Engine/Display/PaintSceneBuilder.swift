@@ -231,7 +231,7 @@ struct PaintSceneBuilder {
             tree.blockPaintCaret(id, into: &trailing)
             let node: DOMRef = tree.domRef(id)
             let isVisible: Bool = node.style.computed.text.isVisible
-            if isVisible, case .listItem = node.style.computed.layout.display, !tree.hasExtraNodes(id) {
+            if isVisible, case .listItem = node.style.computed.layout.display, !tree.hasExtraNodes(id), !node.dom.skipsContents(node.id) {
                 addMarker(of: id, node, in: tree, to: &trailing)
             }
             return .block(PaintBlock(
@@ -311,26 +311,27 @@ struct PaintSceneBuilder {
         _ data: EmbedData
     ) -> PaintEmbed {
         let element: ElementRef? = tree.domRef(id).element
+        let isSkipping: Bool = tree.dom.skipsContents(tree.domID(of: id))
         switch data {
         case .image(let image):
             return .image(PaintImage(
-                image: element?.image,
+                image: isSkipping ? nil : element?.image,
                 height: image.imageHeight
             ))
         case .input:
             return .input(PaintInput(
-                text: inputText(element),
+                text: isSkipping ? "" : inputText(element),
                 toggle: element?.toggle,
                 isChecked: element?.isChecked ?? false
             ))
         case .button:
             return .button
         case .iframe:
-            return .iframe(makeIframe(tree, id, element))
+            return .iframe(makeIframe(tree, id, isSkipping ? nil : element))
         case .canvas:
             let context: CanvasRenderingContext2D? = element?.canvasContext
             return .canvas(PaintCanvas(
-                image: context?.image(),
+                image: isSkipping ? nil : context?.image(),
                 revision: context?.revision ?? 0
             ))
         }

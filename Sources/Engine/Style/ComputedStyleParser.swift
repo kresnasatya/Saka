@@ -103,6 +103,7 @@ enum ComputedStyleParser {
         }
         style.layout.overflow = LayoutStyle.Overflow(css: take("overflow"))
         style.layout.zIndex = take("z-index").flatMap({ Int($0) })
+        style.layout.contentVisibility = take("content-visibility").flatMap({ ContentVisibility(rawValue: $0.lowercased()) }) ?? .visible
         if css.keys.contains(where: { GridDeclaration.isGridName($0) || FlexDeclaration.isFlexName($0) || TableDeclaration.names.contains($0) }) {
             style.layout.items = itemsStyle(take, units: units)
         }

@@ -1258,6 +1258,7 @@ class Frame {
                 {
                     markStructureChanged()
                 }
+                if old.layout.contentVisibility != new.layout.contentVisibility { LayoutInvalidation.childrenChanged(node) }
                 let newAnimations: [StyleProperty: any Animation] = StyleTransitions.diff(
                     node: node,
                     oldStyle: old,

@@ -333,9 +333,10 @@ extension LayoutTree {
         guard sizeDirty else { return }
         guard let el = domView(id).element else { return }
         let size: (width: CGFloat, height: CGFloat) = canvasContentSize(attributes: el.attributes)
+        let metrics: EmbedMetrics = EmbedMetrics(el)
         let used: (width: CGFloat, height: CGFloat) = replacedUsedSize(
-            size,
-            metrics: EmbedMetrics(el),
+            metrics.canvasSize,
+            metrics: metrics,
             zoom: zoom(id),
             edges: embedEdges(id)
         )
@@ -362,11 +363,17 @@ struct EmbedMetrics {
 
 extension EmbedMetrics {
     init(_ el: LayoutElementView) {
-        self.init(image: el.image, style: el.style.computed, attributes: el.attributes)
+        let style: ComputedStyle = el.style.computed
+        self.init(image: style.layout.contentVisibility == .hidden ? nil : el.image, style: style, attributes: el.attributes)
     }
 }
 
 extension EmbedMetrics {
+    // CSS Containment 2 §3.1: a replaced element that skips its contents has no natural size.
+    var canvasSize: (width: CGFloat, height: CGFloat) {
+        return style.layout.contentVisibility == .hidden ? (width: 0, height: 0) : canvasContentSize(attributes: attributes)
+    }
+
     /// HTML's width and height attributes are presentational hints for the CSS
     /// properties, and CSS Sizing 3 §3.3 box-sizing applies to every element that accepts
     /// width or height, so it applies to them too.
@@ -470,7 +477,7 @@ extension LayoutTree {
             let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containing: available, zoom: ownZoom, edges: edges)
             return iframeUsedSize(sizing).width + edges.horizontal
         case "canvas":
-            content = canvasContentSize(attributes: node.attributes).width * ownZoom
+            content = metrics.canvasSize.width * ownZoom
         default:
             return 0
         }
@@ -510,7 +517,7 @@ extension LayoutTree {
             return InlineExtent(ascent: size.height + edges.vertical, descent: 0)
         case "canvas":
             let size: (width: CGFloat, height: CGFloat) = replacedUsedSize(
-                canvasContentSize(attributes: node.attributes),
+                metrics.canvasSize,
                 metrics: metrics,
                 zoom: embedZoom,
                 edges: edges
@@ -555,6 +562,7 @@ func iframeDisplaySize(_ metrics: EmbedMetrics) -> (width: CGFloat, height: CGFl
     let ratio: AspectRatio? = metrics.style.box.size.constraints.aspectRatio
     let widthAttr: Double? = metrics.attributes["width"].flatMap({ Double($0) })
     let heightAttr: Double? = metrics.attributes["height"].flatMap({ Double($0) })
+    if metrics.style.layout.contentVisibility == .hidden { return (CGFloat(widthAttr ?? 0), CGFloat(heightAttr ?? 0)) }
     let content: (width: Double, height: Double)
     if let w = widthAttr, let h = heightAttr {
         content = (w, h)

@@ -4,6 +4,8 @@
 __defineOn([HTMLElement], "innerText", {
   get: function () {
     if (this.getRootNode({ composed: true }) !== __document || getComputedStyle(this).display === "none") return this.textContent;
+    // CSS Containment 2 §4.5
+    if (_skipsContents(__handleOf(this), true)) return "";
     var pieces = [];
     __childNodesOf(this).forEach(function (child) { __renderedText(child, this, pieces); }, this);
     return __joinRendered(pieces);
@@ -31,7 +33,7 @@ function __renderedText(node, parent, pieces) {
   if (display === "none") return;
   var breaks = node instanceof HTMLParagraphElement ? 2 : /^(block|flex|grid|table|list-item|flow-root)$/.test(display) ? 1 : 0;
   if (breaks) pieces.push(breaks);
-  __childNodesOf(node).forEach(function (child) { __renderedText(child, node, pieces); });
+  if (!_skipsContents(__handleOf(node), false)) __childNodesOf(node).forEach(function (child) { __renderedText(child, node, pieces); });
   if (breaks) pieces.push(breaks);
 }
 

@@ -3,7 +3,7 @@ import Foundation
 // MARK: - StyleProperty
 
 enum StyleProperty: CaseIterable, Hashable {
-    case display, position, float, clear, overflow, zIndex
+    case display, position, float, clear, overflow, zIndex, contentVisibility
     case gridTemplateColumns, rowGap, columnGap
     case gridColumnStart, gridColumnEnd, gridRowStart, gridRowEnd
     case alignItems, justifyItems, alignSelf, justifySelf
@@ -27,6 +27,7 @@ enum StyleProperty: CaseIterable, Hashable {
         case "clear": self = .clear
         case "overflow": self = .overflow
         case "z-index": self = .zIndex
+        case "content-visibility": self = .contentVisibility
         case "grid-template-columns": self = .gridTemplateColumns
         case "row-gap": self = .rowGap
         case "column-gap": self = .columnGap
@@ -119,6 +120,7 @@ enum StyleProperty: CaseIterable, Hashable {
         case .clear: return "clear"
         case .overflow: return "overflow"
         case .zIndex: return "z-index"
+        case .contentVisibility: return "content-visibility"
         case .gridTemplateColumns: return "grid-template-columns"
         case .rowGap: return "row-gap"
         case .columnGap: return "column-gap"
@@ -212,7 +214,7 @@ extension StyleProperty {
         .color, .visibility, .filter, .imageRendering, .mixBlendMode,
         .objectFit, .opacity,
         .outlineColor, .outlineStyle, .outlineWidth,
-        .transform, .zIndex, .listStyleType, .listStylePosition,
+        .transform, .zIndex, .listStyleType, .listStylePosition, .contentVisibility,
     ]
 
     static let all: Set<StyleProperty> = Set(allCases)

@@ -108,6 +108,7 @@ enum StyleText {
         case .clear: return String(describing: style.layout.position.floating.clear)
         case .overflow: return text(style.layout.overflow)
         case .zIndex: return style.layout.zIndex.map({ String($0) }) ?? "auto"
+        case .contentVisibility: return style.layout.contentVisibility.rawValue
         case .top: return style.layout.position.insets.top.map(length) ?? "auto"
         case .right: return style.layout.position.insets.right.map(length) ?? "auto"
         case .bottom: return style.layout.position.insets.bottom.map(length) ?? "auto"
