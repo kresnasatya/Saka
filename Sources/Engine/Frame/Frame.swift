@@ -2309,30 +2309,28 @@ class Frame {
         dom.setFlag(\.isFocused, false, of: previous)
         dom.setFlag(\.isFocusVisible, false, of: previous)
         setNeedsStyleSubtree(ref)
-        _ = js?.dispatchEvent(type: "blur", el: ref)
         focus = nil
+        _ = js?.dispatchEvent(type: "blur", el: ref)
     }
 
     func focusElement(_ node: ElementRef?, showRing: Bool = true) {
         tab?.setFocusedFrame(self)
         if node?.id == focus { return }
-        if let previous = focus {
-            let ref: DOMRef = dom.ref(previous)
-            dom.setFlag(\.isFocused, false, of: previous)
-            dom.setFlag(\.isFocusVisible, false, of: previous)
-            setNeedsStyleSubtree(ref)
-            _ = js?.dispatchEvent(type: "blur", el: ref)
-        }
-        focus = node?.id
-        if let node {
-            let ref: DOMRef = node.ref
-            dom.setFlag(\.isFocused, true, of: node.id)
-            dom.setFlag(\.isFocusVisible, showRing, of: node.id)
-            setNeedsStyleSubtree(ref)
-            state.runtime.interaction.needsFocusScroll = true
-            _ = js?.dispatchEvent(type: "focus", el: ref)
-        }
+        clearFocus()
         setNeedsLayout()
+        guard let node, canStillFocus(node) else { return }
+        focus = node.id
+        let ref: DOMRef = node.ref
+        dom.setFlag(\.isFocused, true, of: node.id)
+        dom.setFlag(\.isFocusVisible, showRing, of: node.id)
+        setNeedsStyleSubtree(ref)
+        state.runtime.interaction.needsFocusScroll = true
+        _ = js?.dispatchEvent(type: "focus", el: ref)
+    }
+
+    private func canStillFocus(_ node: ElementRef) -> Bool {
+        guard focus == nil, tab == nil || tab?.focusedFrame === self else { return false }
+        return node.dom === dom && dom.isConnected(node.id) && !dom.isDisabledField(node.id)
     }
 
     func noteScrollFocus(_ node: NodeID) {

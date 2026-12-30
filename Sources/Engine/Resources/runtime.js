@@ -517,6 +517,14 @@ __defineOn(__pageElements, "focus", {
   },
 });
 
+// HTML §6.6.6
+__defineOn(__pageElements, "blur", {
+  writable: true,
+  value: function blur() {
+    _blurElement(__handleOf(this));
+  },
+});
+
 var __location = {};
 
 Object.defineProperty(__location, "href", {

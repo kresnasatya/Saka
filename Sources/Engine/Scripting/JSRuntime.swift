@@ -792,6 +792,14 @@ class JSRuntime: @unchecked Sendable {
             })
         })
 
+        functions.define("_blurElement", {
+            [weak self] (handle: Int) -> Void in
+            guard let self, let frame = self.frame, let id: NodeID = self.nodeID(handle) else { return }
+            MainActor.assumeIsolated({
+                if frame.focus == id { frame.blur() }
+            })
+        })
+
         registerStyles(on: functions)
         registerStylesheets(on: functions)
         registerMouse(on: functions)
