@@ -62,7 +62,7 @@ struct ScriptRequest: Sendable {
     private func prepareForOtherOrigin() async throws {
         guard url.scheme == "http" || url.scheme == "https" else { throw URLError(.noPermissionsToReadFile) }
         switch content.modes.access {
-        case .sameOrigin:
+        case .sameOrigin, .navigate:
             throw URLError(.noPermissionsToReadFile)
         case .noCORS:
             guard HTTPMethod.isSafelisted(content.method) else { throw URLError(.noPermissionsToReadFile) }

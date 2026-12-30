@@ -6,4 +6,6 @@ struct RequestModes: Sendable {
     var initiator: RequestInitiator
     var access: RequestMode = .cors
     var redirect: RedirectMode = .follow
+    var origin: DocumentOrigin? = nil
+    var destination: RequestDestination = .empty
 }

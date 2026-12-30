@@ -5,4 +5,5 @@ enum RequestMode: String, Sendable {
     case cors
     case noCORS = "no-cors"
     case sameOrigin = "same-origin"
+    case navigate
 }
