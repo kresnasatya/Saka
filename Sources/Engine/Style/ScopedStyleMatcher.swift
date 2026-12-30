@@ -85,7 +85,7 @@ struct ScopedStyleMatcher {
                 return true
             }
         }
-        let classes: [Substring] = content.attributes["class"]?.split(separator: " ") ?? []
+        let classes: [Substring] = content.attributes["class"]?.classNames ?? []
         for name in classes {
             for ruleIndex in buckets.byClass[String(name)] ?? []
             where selectors[ruleIndex].matches(snapshot, index) {

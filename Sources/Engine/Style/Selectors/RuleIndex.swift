@@ -44,7 +44,7 @@ struct RuleIndex {
                 result.append(index)
             }
         }
-        for cls in content.attributes["class"]?.split(separator: " ") ?? [] {
+        for cls in content.attributes["class"]?.classNames ?? [] {
             for index in buckets.byClass[String(cls)] ?? [] where requirementsMet(index, ancestorKeys) {
                 result.append(index)
             }

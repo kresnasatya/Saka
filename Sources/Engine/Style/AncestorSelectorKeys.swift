@@ -27,7 +27,7 @@ final class AncestorSelectorKeys {
         var keys: [SelectorKey] = [.tag(tag)]
         if let id = content.attributes["id"] { keys.append(.id(id)) }
         if let cls = content.attributes["class"] {
-            for name in cls.split(separator: " ") {
+            for name in cls.classNames {
                 keys.append(.className(String(name)))
             }
         }

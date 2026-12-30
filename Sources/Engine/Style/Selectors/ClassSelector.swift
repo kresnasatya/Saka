@@ -6,9 +6,6 @@ struct ClassSelector: CSSSelector {
     var key: SelectorKey { .className(cls) }
 
     func matches(_ snapshot: StyleSnapshot, _ index: Int) -> Bool {
-        let classes: [String] =
-            snapshot.node(index).content.attributes["class"]?
-            .split(separator: " ").map(String.init) ?? []
-        return classes.contains(cls)
+        return snapshot.node(index).content.attributes["class"]?.classNames.contains(where: { $0 == cls }) == true
     }
 }

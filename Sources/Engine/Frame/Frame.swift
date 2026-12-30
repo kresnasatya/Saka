@@ -2503,7 +2503,7 @@ class Frame {
         case .tag(let tag):
             return element.tag == tag
         case .className(let cls):
-            return element.attributes["class"]?.split(separator: " ").contains(where: { $0 == cls }) == true
+            return element.attributes["class"]?.classNames.contains(where: { $0 == cls }) == true
         case .id(let id):
             return element.attributes["id"] == id
         case .host:
