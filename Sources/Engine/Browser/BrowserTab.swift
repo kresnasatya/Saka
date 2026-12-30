@@ -74,7 +74,6 @@ public class BrowserTab: Identifiable {
     var presentation: TabPresentation = .empty
     private(set) var accessibilityTree: AccessibilityNode? = nil
     var needsAccessibility: Bool = false
-    public var hasScrollElement: Bool { focusedFrame.hasScrollElement }
 
     init(tabHeight: CGFloat, tabWidth: CGFloat) {
         self.tabHeight = tabHeight
@@ -310,14 +309,6 @@ public class BrowserTab: Identifiable {
         rootFrame.setNeedsViewportResize()
     }
 
-    public func scrollDown() {
-        focusedFrame.scrollDown()
-    }
-
-    public func scrollUp() {
-        focusedFrame.scrollUp()
-    }
-
     public func scrollAt(x: CGFloat, y: CGFloat, deltaY: CGFloat) {
         browser?.measure.span("BrowserTab.scrollAt", category: .input) {
             let zoom: CGFloat = rootFrame.pageZoom
@@ -335,14 +326,6 @@ public class BrowserTab: Identifiable {
         browser?.measure.span("BrowserTab.scrollTo", category: .input) {
             rootFrame.scrollTo(offset: offset / rootFrame.pageZoom)
         }
-    }
-
-    public func scrollElementDown() {
-        focusedFrame.scrollElementDown()
-    }
-
-    public func scrollElementUp() {
-        focusedFrame.scrollElementUp()
     }
 
     public func reload() {

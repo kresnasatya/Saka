@@ -17,14 +17,3 @@ extension MouseInput {
         )
     }
 }
-
-// MARK: - KeyModifiers from AppKit
-
-private extension KeyModifiers {
-    init(_ flags: NSEvent.ModifierFlags) {
-        let pairs: [(NSEvent.ModifierFlags, KeyModifiers)] = [(.shift, .shift), (.control, .control), (.option, .option), (.command, .command)]
-        self = pairs.reduce(into: [], { (result: inout KeyModifiers, pair: (NSEvent.ModifierFlags, KeyModifiers)) in
-            if flags.contains(pair.0) { result.insert(pair.1) }
-        })
-    }
-}

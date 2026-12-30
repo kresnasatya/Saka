@@ -128,94 +128,13 @@ public struct BrowserView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { noteFocus(from: $0) }
         .onAppear {
             NSEvent.addLocalMonitorForEvents(
-                matching: .keyDown,
+                matching: [.keyDown, .keyUp, .flagsChanged],
                 handler: { [weak app, addressFocus] event in
-                    guard event.window === browserWindow else { return event }
-                    guard let app else { return event }
-                    let flags: NSEvent.ModifierFlags = event.modifierFlags
-                    let isBrowserShortcut: Bool =
-                        flags.contains(.control)
-                        || (flags.contains(.command) && [KeyCode.n, KeyCode.w, KeyCode.r].contains(event.keyCode))
-                        || event.keyCode == KeyCode.tab
-                    let isEditingText: Bool = event.window?.firstResponder is NSTextView
-                    if isEditingText && !isBrowserShortcut {
-                        return event
+                    guard event.window === browserWindow, let app else { return event }
+                    let isUsed: Bool = MainActor.assumeIsolated {
+                        PageKeyboard(browser: app, addressFocus: addressFocus, openWindow: { openWindow(id: "browser", value: UUID()) }).handle(event)
                     }
-                    Task { @MainActor in
-                        if flags.contains(.command) && event.keyCode == KeyCode.n {
-                            openWindow(id: "browser", value: UUID())
-                        } else if flags.contains(.command) && event.keyCode == KeyCode.w {
-                            if let tab: BrowserTab = app.activeTab {
-                                app.closeTab(tab)
-                            }
-                        } else if flags.contains(.command) && event.keyCode == KeyCode.r {
-                            app.activeTab?.reload()
-                        } else if flags.contains(.command) && event.keyCode == KeyCode.c {
-                            if let text: String = app.activeTab?.selectedText, !text.isEmpty {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(text, forType: .string)
-                            }
-                        } else if flags.contains(.command) && event.keyCode == KeyCode.leftArrow {
-                            app.activeTab?.goBack()
-                        } else if event.keyCode == KeyCode.downArrow {
-                            if let tab = app.activeTab, tab.hasScrollElement {
-                                tab.scrollElementDown()
-                            } else {
-                                app.activeTab?.scrollDown()
-                            }
-                        } else if event.keyCode == KeyCode.upArrow {
-                            if let tab = app.activeTab, tab.hasScrollElement {
-                                tab.scrollElementUp()
-                            } else {
-                                app.activeTab?.scrollUp()
-                            }
-                        } else if event.keyCode == KeyCode.returnKey {
-                            app.activeTab?.pressKey(KeyInput(key: "Enter", code: "Enter"))
-                        } else if event.keyCode == KeyCode.delete {
-                            app.activeTab?.pressKey(KeyInput(key: "Backspace", code: "Backspace"))
-                        } else if event.keyCode == KeyCode.tab {
-                            if flags.contains(.control) {
-                                app.cycleTabs()
-                            } else if isEditingText {
-                                addressFocus.blur()
-                                _ = app.activeTab?.advanceTab()
-                            } else if !(app.activeTab?.advanceTab() ?? false) {
-                                addressFocus.focus()
-                            }
-                        } else if flags.contains(.control) {
-                            switch event.keyCode {
-                            case KeyCode.a:
-                                app.toggleAccessibility()
-                            case KeyCode.s:
-                                app.advanceAccessibility()
-                            case KeyCode.d:
-                                app.togglePrefersDark()
-                            case KeyCode.h:
-                                app.toggleForcedColors()
-                            case KeyCode.q:
-                                NSApplication.shared.terminate(nil)
-                            case KeyCode.t:
-                                app.newTab(WebURL("about:blank"))
-                            case KeyCode.equal:
-                                app.incrementZoom(true)
-                            case KeyCode.minus:
-                                app.incrementZoom(false)
-                            case KeyCode.zero:
-                                app.resetZoom()
-                            case KeyCode.l:
-                                addressFocus.focus()
-                            default:
-                                break
-                            }
-                        } else if let char = event.characters, !char.isEmpty {
-                            let functionKeys: ClosedRange<UInt32> = 0xF700...0xF8FF
-                            let isText: Bool = char.unicodeScalars.allSatisfy({ (scalar: Unicode.Scalar) -> Bool in
-                                scalar.properties.generalCategory != .control && !functionKeys.contains(scalar.value)
-                            })
-                            if isText { for character: Character in char { app.activeTab?.pressKey(KeyInput(typing: character)) } }
-                        }
-                    }
-                    return nil
+                    return isUsed ? nil : event
                 }
             )
             NSEvent.addLocalMonitorForEvents(

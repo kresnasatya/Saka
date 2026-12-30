@@ -15,10 +15,6 @@ enum KeyCode {
     static let equal: UInt16 = UInt16(kVK_ANSI_Equal)
     static let minus: UInt16 = UInt16(kVK_ANSI_Minus)
     static let zero: UInt16 = UInt16(kVK_ANSI_0)
-    static let returnKey: UInt16 = UInt16(kVK_Return)
-    static let delete: UInt16 = UInt16(kVK_Delete)
     static let tab: UInt16 = UInt16(kVK_Tab)
     static let leftArrow: UInt16 = UInt16(kVK_LeftArrow)
-    static let downArrow: UInt16 = UInt16(kVK_DownArrow)
-    static let upArrow: UInt16 = UInt16(kVK_UpArrow)
 }
