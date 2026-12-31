@@ -14,6 +14,12 @@ struct StylesheetResources {
         addresses[link] = StylesheetAddress(href: href, url: url)
         return url
     }
+
+    mutating func forget(_ freed: [NodeID]) {
+        announced.subtract(freed)
+        edits.forget(freed)
+        for id: NodeID in freed { addresses[id] = nil }
+    }
 }
 
 // MARK: - FetchedStylesheet
@@ -48,8 +54,11 @@ struct StylesheetEdits {
     }
 
     mutating func forget(_ freed: [NodeID]) {
-        guard !adopted.isEmpty else { return }
-        for id: NodeID in freed { adopted[id] = nil }
+        pending.subtract(freed)
+        for id: NodeID in freed {
+            adopted[id] = nil
+            texts[id] = nil
+        }
     }
 
     mutating func takePending() -> Set<NodeID> {

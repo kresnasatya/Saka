@@ -47,14 +47,20 @@ struct DOMNodeStore {
     // MARK: - Changes
 
     mutating func add(_ node: DOMNode) -> NodeID {
-        let id: NodeID = NodeID(raw: UInt32(nodes.count))
+        occupancy.count += 1
+        revision += 1
+        if let index: Int = occupancy.vacant.take() {
+            nodes[index] = node
+            lookup.styles[index] = node.base.style
+            lookup.isElement[index] = node.element != nil
+            lookup.changedAt[index] = revision
+            return NodeID(index: index)
+        }
         nodes.append(node)
         lookup.styles.append(node.base.style)
         lookup.isElement.append(node.element != nil)
-        revision += 1
         lookup.changedAt.append(revision)
-        occupancy.count += 1
-        return id
+        return NodeID(index: nodes.count - 1)
     }
 
     mutating func mutate(_ id: NodeID, _ body: (inout DOMNode) -> Void) {
@@ -72,6 +78,11 @@ struct DOMNodeStore {
         revision += 1
         lookup.changedAt[Int(id.raw)] = revision
         occupancy.count -= 1
+        occupancy.vacant.rest(id.index)
+    }
+
+    mutating func reuseRested() {
+        occupancy.vacant.reuseRested()
     }
 
     mutating func scheduleNextRelease() {
@@ -86,6 +97,27 @@ struct DOMOccupancy {
 
     var count: Int = 1
     var limit: Int = Self.smallestLimit
+    var vacant: VacantSlots = VacantSlots()
+}
+
+// MARK: - VacantSlots
+
+struct VacantSlots {
+    private var ready: [UInt32] = []
+    private var resting: [UInt32] = []
+
+    mutating func take() -> Int? {
+        return ready.popLast().map({ Int($0) })
+    }
+
+    mutating func rest(_ index: Int) {
+        resting.append(UInt32(index))
+    }
+
+    mutating func reuseRested() {
+        ready += resting
+        resting.removeAll(keepingCapacity: true)
+    }
 }
 
 // MARK: - DOMNodeLookup

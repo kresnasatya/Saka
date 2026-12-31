@@ -40,6 +40,11 @@ struct DocumentSecurityPolicy {
         earlier[element] = nil
     }
 
+    mutating func forget(_ freed: [NodeID]) {
+        guard !earlier.isEmpty else { return }
+        for id: NodeID in freed { earlier[id] = nil }
+    }
+
     // HTML §4.2.5.3 "Content security policy state": only a child of the head element with a
     // content attribute counts, and its whole value is one policy.
     @MainActor

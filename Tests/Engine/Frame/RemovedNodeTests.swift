@@ -21,9 +21,9 @@ struct RemovedNodeTests {
 
     @Test func aPageThatKeepsReplacingItsContentDoesNotGrow() {
         let page: LayoutTestPage = open(#"<div id="list"></div><p>after</p>"#)
-        for _ in 0..<15 { change(page, Self.replaceList) }
+        for _ in 0..<60 { change(page, Self.replaceList) }
 
-        #expect(page.frame.dom.nodeCount > 800)
+        #expect(page.frame.dom.nodeCount < 1_200)
         #expect(page.frame.dom.liveCount < 400)
         #expect(page.frame.document.map({ $0.inputs.nodes.compactMap({ $0 }).count < 400 }) == true)
         expectIncrementalMatchesFull(page)
@@ -43,8 +43,58 @@ struct RemovedNodeTests {
             collectGarbage(page.frame.js)
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
-        #expect(page.frame.dom.nodeCount > 1_600)
         #expect(page.frame.dom.liveCount < 1_300)
+        expectIncrementalMatchesFull(page)
+    }
+
+    // HTML §4.12.1 "already started"
+    @Test func whatWasKnownOfAFreedScriptDoesNotStickToTheNextOne() async {
+        let page: LayoutTestPage = open(#"<div id="list"></div>"#)
+        page.frame.setURL(WebURL("https://site.example/"))
+        change(page, "var ran = 0;")
+        for round in 1...40 {
+            change(page, """
+                (function () {
+                    var list = document.getElementById('list');
+                    list.innerHTML = '';
+                    for (var i = 0; i < 15; i++) {
+                        var script = document.createElement('script');
+                        script.textContent = 'ran++';
+                        list.appendChild(script);
+                        list.appendChild(document.createElement('p')).textContent = 'row';
+                    }
+                })();
+                """)
+            collectGarbage(page.frame.js)
+            try? await Task.sleep(nanoseconds: 5_000_000)
+            #expect(page.frame.js.evaluate("String(ran)") == "\(round * 15)")
+        }
+        #expect(page.frame.dom.nodeCount < 40 * 45)
+        expectIncrementalMatchesFull(page)
+    }
+
+    @Test func aShadowTreeInAReusedPlaceHasItsOwnLook() async {
+        let page: LayoutTestPage = open(#"<div id="list"></div>"#)
+        for round in 0..<40 {
+            let isRed: Bool = round % 2 == 0
+            let style: String = isRed ? "<style>b { background-color: red }</style>" : ""
+            change(page, """
+                (function () {
+                    var list = document.getElementById('list');
+                    list.innerHTML = '';
+                    for (var i = 0; i < 12; i++) {
+                        var host = list.appendChild(document.createElement('div'));
+                        host.attachShadow({ mode: 'open' }).innerHTML = '\(style)<b>shadow</b>';
+                    }
+                })();
+                """)
+            collectGarbage(page.frame.js)
+            try? await Task.sleep(nanoseconds: 5_000_000)
+            let looks: [Bool] = shadowIncludingTree(page.frame.nodes).filter({ $0.element?.tag == "b" })
+                .map({ $0.style.computed.visual.background.color == BrowserColor(cssName: "red") })
+            #expect(looks.count == 12 && looks.allSatisfy({ $0 == isRed }), "round \(round)")
+        }
+        #expect(page.frame.dom.nodeCount < 40 * 48)
         expectIncrementalMatchesFull(page)
     }
 
@@ -118,7 +168,6 @@ struct RemovedNodeTests {
                 if round % 3 == 0 { tab.rootFrame.js.sweepNodes() }
                 #expect(await ScriptedSite.wait({ !tab.rootFrame.isLayoutInFlight }))
             }
-            #expect(tab.rootFrame.dom.nodeCount > 800)
             #expect(tab.rootFrame.dom.liveCount < 400)
             #expect(tab.rootFrame.js.evaluate("document.querySelectorAll('b').length") == 12)
         }

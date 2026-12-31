@@ -964,6 +964,14 @@ public class Browser {
         scheduleRasterAndDraw()
     }
 
+    func forgetSpoken(_ freed: [NodeID], in dom: DOMTree) {
+        guard !liveRegionTexts.isEmpty || !spokenAlerts.isEmpty || lastFocus != nil else { return }
+        let gone: Set<NodeID> = Set(freed)
+        liveRegionTexts = liveRegionTexts.filter({ !gone.contains($0.key) })
+        spokenAlerts.removeAll(where: { $0.node.dom === dom && gone.contains($0.node.id) })
+        if let last: NodeID = lastFocus, gone.contains(last) { lastFocus = nil }
+    }
+
     private func speakNode(_ node: AccessibilityNode, _ prefix: String) {
         let text: String = prefix + node.text
         if !text.isEmpty { speakText(text) }

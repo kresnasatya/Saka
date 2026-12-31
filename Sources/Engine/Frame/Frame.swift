@@ -1796,23 +1796,41 @@ class Frame {
         guard isLayoutSettled, let box: LayoutBox = state.layout.tree.box else { return }
         let dom: DOMTree = self.dom
         var held: [NodeID] = reachable + state.runtime.interaction.pointed.hovered + state.runtime.interaction.pointed.active + dom.side.embeds.frames.keys
-        held += state.document.resources.images.requests.loading
+        held += state.document.resources.images.requests.loading + (js?.runningScripts.compactMap({ $0 }) ?? [])
         held += [focus, state.runtime.interaction.scrollFocus].compactMap({ $0 }) + (tab?.pointer.nodes(in: self) ?? [])
         if let selection: TextSelection = textSelection {
             held += [selection.anchor, selection.focus].flatMap({ [$0.start.node, $0.end.node] })
         }
         dom.forEachNode({ if box.tree.primaryLayout(for: $0) != nil { held.append($0) } })
 
+        if canReuseRestedNodes { dom.reuseRestedNodes() }
         let freed: [NodeID] = dom.release(keeping: held)
         guard !freed.isEmpty else { return }
         profiler.count("dom.nodes.freed", by: freed.count)
         box.tree.forgetInputs(of: freed)
-        state.document.resources.stylesheets.edits.forget(freed)
+        forgetFreedNodes(freed)
         snapshots = FrameSnapshots()
         if !state.document.sheets.index.relations.isEmpty { _ = cachedStyleSnapshot() }
         transformedNodes = transformedNodes.filter({ dom.contains($0) })
         state.document.resources.images.lazy.removeAll(where: { !dom.contains($0) })
-        for id: NodeID in freed { state.document.resources.images.requests.forget(id) }
+    }
+
+    private var canReuseRestedNodes: Bool {
+        guard tab?.isLoading != true, js?.runningScripts.isEmpty != false, state.document.resources.scripts.writing.page == nil else { return false }
+        state.document.resources.scripts.writing.besideScripts = [:]
+        return true
+    }
+
+    private func forgetFreedNodes(_ freed: [NodeID]) {
+        state.document.resources.scripts.forget(freed)
+        state.document.resources.stylesheets.forget(freed)
+        state.document.resources.network.contentSecurityPolicy.forget(freed)
+        for id: NodeID in freed {
+            state.document.resources.images.requests.forget(id)
+            state.document.sheets.index.shadows.trees[id] = nil
+            state.display.composite.updates[id] = nil
+        }
+        tab?.browser?.forgetSpoken(freed, in: dom)
     }
 
     // CSSOM View §6: a script that asks for a size gets the one its latest changes lead to.

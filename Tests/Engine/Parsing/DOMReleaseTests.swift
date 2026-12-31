@@ -39,12 +39,39 @@ struct DOMReleaseTests {
         #expect(dom.revision == revision)
     }
 
-    @Test func aFreedNumberIsNeverUsedAgain() {
+    @Test func aFreedNumberRestsBeforeItIsUsedAgain() {
         let dom: DOMTree = DOMTree()
-        let loose: NodeID = tree(in: dom, parent: nil)
+        let loose: NodeID = dom.createElement(tag: "i", attributes: ["id": "old"])
+        let animation: any Animation = NumericAnimation(animatedProperty: .opacity, oldValue: 1, newValue: 0, timing: FrameTiming(totalFrames: 9, easing: .linear))
+        dom.setAnimations([.property(.opacity): animation], of: loose)
+        dom.ref(loose).element?.scrollOffsetY = 5
+        dom.style(of: loose).apply(["color": "red"])
         _ = dom.release(keeping: [])
         let next: NodeID = dom.createElement(tag: "b", attributes: [:])
         #expect(next.raw > loose.raw && !dom.contains(loose))
+        let before: UInt64 = dom.revision
+
+        dom.reuseRestedNodes()
+        let again: NodeID = dom.createText("new")
+
+        #expect(again == loose && dom.contains(again))
+        #expect(dom.text(again)?.text == "new" && !dom.isElement(again) && dom.children(of: again).isEmpty && dom.parent(of: again) == nil)
+        #expect(dom.animations(of: again).isEmpty && dom.side.scrollOffsets.isEmpty && dom.element(withID: "old", in: dom.root) == nil)
+        #expect(dom.style(of: again).computed == .initial)
+        #expect(dom.changeRevision(of: again) > before)
+        #expect(dom.createElement(tag: "u", attributes: [:]).raw > next.raw)
+    }
+
+    @Test func aPageThatKeepsReplacingNodesDoesNotGrow() {
+        let dom: DOMTree = DOMTree()
+        for _ in 0..<200 {
+            dom.setChildren((0..<20).map({ _ in tree(in: dom, parent: nil) }), of: dom.root)
+            guard dom.isReleaseDue else { continue }
+            dom.reuseRestedNodes()
+            _ = dom.release(keeping: [])
+        }
+        #expect(dom.nodeCount < 1_000)
+        #expect(dom.children(of: dom.root).count == 20)
     }
 
     @Test func keepingAMissingNodeIsHarmless() {

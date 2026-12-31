@@ -377,6 +377,10 @@ final class DOMTree {
         store.scheduleNextRelease()
     }
 
+    func reuseRestedNodes() {
+        store.reuseRested()
+    }
+
     func release(keeping held: [NodeID]) -> [NodeID] {
         var isKept: [Bool] = Array(repeating: false, count: store.count)
         for node in [root] + [links.documents.pageDoctype, links.documents.ofTemplates].compactMap({ $0 }) + held where contains(node) {
