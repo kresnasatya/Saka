@@ -4,6 +4,6 @@ import Testing
 
 @Suite struct StyleRecordSizeTests {
     @Test func styleNodeStaysSmall() {
-        #expect(MemoryLayout<StyleNode>.stride <= 112)
+        #expect(MemoryLayout<StyleNode>.stride <= 104)
     }
 }

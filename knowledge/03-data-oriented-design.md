@@ -51,16 +51,17 @@ Saka uses an **arena + handle** model. It is pragmatic DOD: not full SoA yet, bu
 ### 1. Integer handles, not references
 
 - `Sources/Engine/Parsing/NodeID.swift`: `NodeID` holds only `raw: UInt32`. It is 4 bytes, needs no ARC retain/release, and is `Sendable`.
-- `Sources/Engine/Layouts/LayoutID.swift`: `LayoutID` is the same idea for layout boxes, but holds an `Int`, so it is 8 bytes.
+- `Sources/Engine/Layouts/LayoutID.swift`: `LayoutID` is the same idea for layout boxes, also in 4 bytes. `index` gives the `Int` that arrays want.
 - `Sources/Engine/Parsing/DOMRef.swift`: `DOMRef` = `id` + `dom`. It is a *view*, not the owner of data. Every property (`style`, `parent`, `isHovered`) forwards to `DOMTree` by id.
 - `Sources/Engine/Parsing/DOMBase.swift`: `parent: NodeID?` and `children: [NodeID]`. The tree is linked by index, so there are no reference cycles and no `weak var parent`.
 
 ### 2. Arena: one array per tree
 
 - `Sources/Engine/Parsing/DOMNodeStore.swift`: `nodes: [DOMNode?]`, owned by `DOMTree`. Reading a node is a bounds check plus an array index.
-- `Sources/Engine/Layouts/LayoutTree.swift`: `nodes: [LayoutNode]`, `reserveCapacity(1024)`, and `LayoutID(raw: nodes.count)`. The id is the position in the array.
+- `Sources/Engine/Layouts/LayoutNodeStore.swift`: `nodes: [LayoutNode]`, owned by `LayoutTree`. The id is the position in the array. `LayoutPayloads` beside it holds one array each for blocks, lines and texts, and `LayoutKind` in the node says which array and which place.
 - Removal uses a **tombstone**, not a free: `LayoutNode.removed` (`Sources/Engine/Layouts/LayoutNode.swift`), and `detached` / `needsSweep` in `LayoutTree` mark nodes to sweep later. An old ID never points at freed memory: `contains(_:)` answers `false` for it, and reading it through `LayoutTree` stops with a clear error.
 - The DOM does the same: `DOMNodeStore.free` sets the slot to `nil`. After a layout, `DOMTree.release(keeping:)` frees the removed elements that nothing uses any more.
+- A place is used again. `SlotList` hands out the places of removed boxes, and counts how often each was used. A reference that outlives a layout pass is a `LayoutHandle`, which has that count and stops working when the place gets a new box. A freed DOM place rests until a later release at which nothing is loading, so work that still has the old number is finished by then.
 
 ### 3. SoA columns for frequently read data
 
@@ -80,7 +81,7 @@ private struct DOMNodeLookup {
 
 `Sources/Engine/Parsing/DOMSideTables.swift`: `images`, `embeds`, `canvases`, and `scrollOffsets` are stored as `[NodeID: …]`. Only `<img>`, `<iframe>`, or `<canvas>` nodes appear, so `DOMNode` does not carry optional fields that are almost always empty. `LayoutTree.textRuns` follows the same idea.
 
-`EmbedTable.iframes` (added in commit `502c344294`) lists every `<iframe>` node, so `Frame.syncIframes` checks only those nodes instead of walking the whole document. See [Case 2](#case-2-iframe-bookkeeping-on-every-appendchild).
+`Sources/Engine/Parsing/NodeIndex.swift` lists nodes by what they are: every `<iframe>` (see [Case 2](#case-2-iframe-bookkeeping-on-every-appendchild)), every animated node, and the elements that have an ID. `Frame.syncIframes`, an animation frame and `getElementById` read those lists instead of walking the document.
 
 ### 5. State as bits, not scattered flags
 
@@ -88,7 +89,7 @@ private struct DOMNodeLookup {
 
 ### 6. The dependency graph is data
 
-`Sources/Engine/Layouts/DependencyIndex.swift`: incremental layout does not use observers or callbacks between objects. "Field A depends on field B" is stored as a `FieldKey → Set<FieldKey>` table. The table is copy-on-write through `isKnownUniquelyReferenced`. Invalidation becomes a table query, not a chain of method calls.
+`Sources/Engine/Layouts/DependencyIndex.swift`: incremental layout does not use observers or callbacks between objects. "Field A depends on field B" is stored as a `FieldKey → FieldKeySet` table. A `FieldKey` packs the box or node and its field into one `UInt32`, and a `FieldKeySet` is a sorted array of them. The table is copy-on-write through `isKnownUniquelyReferenced`. Invalidation becomes a table query, not a chain of method calls.
 
 ### 7. Revisions and effect queues
 
@@ -101,7 +102,7 @@ private struct DOMNodeLookup {
 
 ### 9. Equal values are stored once
 
-`Sources/Engine/Style/StyleTable.swift`: most elements look the same, so each different `ComputedStyle` is stored once as a `SharedStyle`, and every element with that look points to it. A Wikipedia article with 7,680 elements and pieces of text has only 226 different styles (commit `a5574b9`).
+`Sources/Engine/Style/StyleTable.swift`: most elements look the same, so each different `ComputedStyle` is stored once as a `SharedStyle`, and every element with that look points to it. A Wikipedia article with 7,680 elements and pieces of text has only 226 different styles (commit `a5574b9`). `StyleCache` goes one step further back: elements with the same matched rules and the same parent style do not work their style out again.
 
 ## Walking a tree
 
@@ -149,9 +150,9 @@ finish 1 → height of 1
 
 | Where | Now | Cost |
 |---|---|---|
-| `LayoutNode` | geometry, links, and rare data in one struct with a stride of 592 bytes | a loop that needs only `x` and `y` loads far more |
-| `LayoutKind` | an enum of 400 bytes, sized by its largest case | a text box pays for the largest case |
-| `LayoutID` | `Int`, 8 bytes | twice the size of `NodeID` in every list of children |
+| `BlockData` | 440 bytes, with cached styles and sizes next to what layout reads for each block | a pass over blocks loads far more than it needs |
+| `PaintNode` | 888 bytes, sized by the largest content | building the scene copies a lot per box |
+| `InlineItem` | embeds, inline boxes and floats still hold a whole `LayoutInputs` | an old version of the inputs can stay alive |
 | `children` in `DOMBase` and `LayoutLinks` | one array per node | see [Should `DOMTree` use firstChild/nextSibling?](#should-domtree-use-firstchildnextsibling) |
 
 These cost memory and speed, not crashes. Moving to SoA does not fix a stack overflow, see [Case 3](#case-3-recursive-layout-overflows-the-stack).
@@ -166,7 +167,7 @@ These cost memory and speed, not crashes. Moving to SoA does not fix a stack ove
 
 **Gets in the way:**
 
-- **An array inside a struct is not flat.** `children: [NodeID]`, `attributes: [String: String]`, a `String` tag, `Set<Int>` in `DOMFlags`, and `BrowserFont` in `InlineTextFields` are each a pointer to a separate heap buffer. `[LayoutNode]` is contiguous, but its contents still jump to the heap. Every node with children also needs one allocation for them.
+- **An array inside a struct is not flat.** `children: [NodeID]`, `attributes: [String: String]`, a `String` tag, `Set<Int>` in `DOMFlags`, and the shared object of a `BrowserFont` are each a pointer to a separate heap buffer. `[LayoutNode]` is contiguous, but its contents still jump to the heap. Every node with children also needs one allocation for them.
 - **ARC.** Every copy of a struct that holds an `Array`, a `String`, or a class runs retain/release. That is a hidden cost that POD types in C or Rust do not have.
 - **Enum stride.** An enum with payloads is as large as its largest case (see [Stride](#stride)).
 - **O(n) sibling access.** `DOMTree.sibling(of:offset:)` runs `firstIndex(of:)` over the parent's children. Classic DOD keeps `firstChild` / `nextSibling` / `previousSibling` as index columns, which makes sibling access O(1) and traversal linear.
@@ -216,7 +217,7 @@ Reading `[0]` brings the whole cache line into the cache, so `[1]` to `[7]` are 
 
 ```text
 nodes: [LayoutNode]   ◄── this buffer is contiguous ──►
-address: 0x1000                0x1250                0x14A0      (stride 592)
+address: 0x1000                0x1078                0x10F0      (stride 120)
         ┌─────────────────────┬─────────────────────┬─────────────────────┐
         │ node0               │ node1               │ node2               │
         │  kind, dom, state   │  kind, dom, state   │  kind, dom, state   │
@@ -231,7 +232,7 @@ address: 0x1000                0x1250                0x14A0      (stride 592)
                    separate buffers, random addresses, one allocation each
 ```
 
-The next `kind` or `dom` is always at a known address because the buffer is contiguous. But one `LayoutNode` spans about 5 cache lines of 128 bytes, so every node still loads new lines. Once traversal enters `children`, every node also sends the CPU to a new heap address.
+The next `kind` or `dom` is always at a known address because the buffer is contiguous. One `LayoutNode` now fits in one cache line of 128 bytes; it was 632 bytes, about 5 lines, while it held the data of its kind. Once traversal enters `children`, every node also sends the CPU to a new heap address.
 
 **D. DOD version: child and sibling links as index columns**
 
@@ -289,9 +290,17 @@ Measured with `MemoryLayout` and `_isPOD` (Swift, arm64):
 | `String` | 16 | 16 | |
 | enum (`element(String, [String:String])` / `text(String)` / `comment`) | 25 | 32 | |
 | the same enum as optional (`Kind?`) | 25 | 32 | does not grow |
-| `LayoutID` | 8 | 8 | an `Int` |
-| `LayoutKind` | 400 | 400 | sized by its largest case |
-| `LayoutNode` | 590 | 592 | `LayoutKind` is about two thirds of it |
+| `LayoutID` | 4 | 4 | a `UInt32` |
+| `LayoutID?` | 5 | 8 | as `NodeID?` |
+| `LayoutKind` | 9 | 16 | a tag and a place in the array of its kind |
+| `LayoutNode` | 118 | 120 | was 632 with the largest kind inside |
+| `BlockData` | 440 | 440 | in an array of its own |
+| `BrowserFont` | 8 | 8 | one reference to a shared object, was 56 |
+| `FieldKey` | 4 | 4 | was 16 as an enum with two ids and two enums |
+| `InlineTextItem` | 98 | 104 | was 248 |
+| `PaintNode` | 888 | 888 | was 1,952 with a whole `ComputedStyle` inside |
+
+`Tests/Engine/*/…RecordSizeTests.swift` holds upper bounds for these, so a record cannot grow unnoticed.
 
 An array of 10,000 nodes takes **stride × 10,000** bytes, not size × 10,000.
 
@@ -306,6 +315,22 @@ Why an enum's stride is large: the enum reserves room for its **largest case**, 
 - **POD** decides whether each element can be copied cheaply and holds its own data, without heap pointers.
 
 The fastest data to process is a **contiguous array of POD values with a small stride**.
+
+### Nested is fine, fat is not
+
+A struct inside a struct costs nothing. Swift stores it inline, so `node.state.fields.geometry.origin.x` is one fixed offset, the same as a flat field. Do not flatten types for speed.
+
+What costs is a large value inside a record that exists thousands of times. Every copy moves all its bytes and counts every reference in it. Judge a bulk record by its **stride** and its **number of references**, not by how deep it is nested. Never store a whole `LayoutInputs`, `ComputedStyle` or font per node or per word: store an ID or one reference.
+
+### Which integer type
+
+| Use | Type |
+|---|---|
+| IDs stored in bulk | `UInt32` inside a named struct |
+| Revisions and generations | `UInt64`; a per-slot generation that is only compared may be `UInt32` |
+| Local counts and indexes | `Int` |
+| Sets of flags | `OptionSet`, or `StylePropertySet` for the 79 style properties |
+| Geometry | `CGFloat` |
 
 ## Should `DOMTree` use firstChild/nextSibling?
 
@@ -373,7 +398,7 @@ Lesson: in Swift, **value semantics plus a temporary copy can turn O(1) into O(n
 
 ### Case 2: iframe bookkeeping on every `appendChild`
 
-Every DOM change from JS called `Frame.syncIframes`, which flattened the whole document with `treeToList` to find `<iframe>` elements. A script with n appends cost O(n²). A side table of iframe nodes in `EmbedTable.iframes` fixed it (commit `502c344294`):
+Every DOM change from JS called `Frame.syncIframes`, which flattened the whole document with `treeToList` to find `<iframe>` elements. A script with n appends cost O(n²). A side table of iframe nodes (now `NodeIndex.iframes`) fixed it (commit `502c344294`):
 
 | Page | Metric | Before | After |
 |---|---|---|---|
@@ -416,9 +441,22 @@ A float in text interrupts the line being filled: the words after it need its fi
 
 Lesson: **flat storage does not help when the walk over it is recursive.** One level of the call stack took as much memory as all the nodes of the page. When a function must recurse, do the work before and after the recursive call in functions of their own.
 
-### Still open: `markAll()` builds a 57-element `Set`
+### Case 4: large values in small records
 
-After Case 2, `appendChild` costs about 11.4 µs and scales linearly. About 57% of that is `StyleFields.markAll()`, which runs `Set(StyleProperty.allCases)` (57 cases) for the new child and for each ancestor on every append. A DOD-style fix keeps "everything is dirty" as one flag or bitmask instead of building the set.
+Layout boxes took 632 bytes because an enum held the data of the largest kind. Asking a box "are you a line?" copied that enum. Dependency edges were kept in 166,000 hash sets on a Wikipedia article, a quarter of the memory of the page. And 7,000 elements had their style merged and parsed although they had a few hundred looks. Release build, two resizes, 2026-12-31:
+
+| Page | Style | Layout | Peak memory |
+|---|---|---|---|
+| `www/bench/large.html` | 56.4 → 24.4 ms | 194.0 → 110.5 ms | 116.6 → 94.2 MB |
+| Wikipedia, "Web browser" | 143.7 → 118.8 ms | 322.9 → 211.7 ms | 154.5 → 121.2 MB |
+
+Lesson: **measure what the many records hold before looking at the few.** The three largest gains came from the size of a box, the shape of an edge list, and a result that was worked out again.
+
+### Case 5: places that are never used again
+
+Removed boxes and nodes left holes, and new ones were added at the end. A page that replaced 60 rows per frame grew to 2.4 GB after 2,400 frames, because every loop and every copy covered all the boxes there had ever been. With places used again it stays at 58 MB.
+
+Lesson: **an arena needs a free list**, and a free list needs an answer to "who still has the old number?".
 
 ## References
 
