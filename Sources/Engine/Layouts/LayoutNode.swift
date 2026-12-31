@@ -1,9 +1,9 @@
 import Foundation
 
-// MARK: - LayoutNode
+// MARK: - LayoutNodeSeed
 
 struct LayoutNodeSeed {
-    let kind: LayoutKind
+    let payload: LayoutPayload
     let dom: NodeID
     let links: LayoutLinks
     let state: LayoutState
@@ -21,7 +21,7 @@ struct LayoutNode {
 extension LayoutNode {
     static func removed(dom: NodeID) -> LayoutNode {
         return LayoutNode(
-            kind: .document(DocumentData(pageZoom: 1)),
+            kind: .document,
             dom: dom,
             links: LayoutLinks(
                 parent: nil,

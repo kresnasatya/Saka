@@ -1,23 +1,21 @@
 import Foundation
 
+// MARK: - LayoutKind
+
 enum LayoutKind {
-    case document(DocumentData)
+    case document
+    case block(PayloadSlot)
+    case line(PayloadSlot)
+    case text(PayloadSlot)
+    case embed(EmbedData)
+}
+
+// MARK: - LayoutPayload
+
+enum LayoutPayload {
+    case document
     case block(BlockData)
     case line(LineData)
     case text(TextData)
     case embed(EmbedData)
-}
-
-extension LayoutKind {
-    var isBlock: Bool {
-        if case .block = self { return true }
-        return false
-    }
-}
-
-extension LayoutKind {
-    var documentPageZoom: CGFloat {
-        if case .document(let data) = self { return data.pageZoom }
-        return 1
-    }
 }

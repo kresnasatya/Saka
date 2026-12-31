@@ -28,10 +28,8 @@ extension LayoutTree {
     mutating func resetLine(_ id: LayoutID, previous: LayoutID?) -> Bool {
         let oldPrevious: LayoutID? = previousID(of: id)
         var data: LineData = LineData()
-        if case .line = self[node: id].kind {
-            data.paint.generation = self[line: id].paint.generation + 1
-        }
-        setKind(.line(data), at: id)
+        data.paint.generation = self[line: id].paint.generation + 1
+        self[line: id] = data
         setPrevious(previous, of: id)
         for field in [
             LayoutField.zoom,

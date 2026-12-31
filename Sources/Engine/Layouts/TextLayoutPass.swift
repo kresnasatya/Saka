@@ -33,7 +33,7 @@ extension LayoutTree {
             isRemoved: false
         )
         let id: LayoutID = append(
-            LayoutNodeSeed(kind: .text(text), dom: dom, links: links, state: state)
+            LayoutNodeSeed(payload: .text(text), dom: dom, links: links, state: state)
         )
         setPrimary(id, for: dom)
         for field in used {

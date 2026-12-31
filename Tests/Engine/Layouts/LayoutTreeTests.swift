@@ -61,6 +61,45 @@ struct LayoutTreeTests {
         #expect(next.raw > child.raw)
     }
 
+    @Test func aRemovedPayloadIsReleasedAndItsPlaceUsedAgain() throws {
+        var tree: LayoutTree = makeTree()
+        weak var face: NamedFace? = nil
+        let parent: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.dom.root, parent: nil, previous: nil)
+        do {
+            let named: NamedFace = NamedFace()
+            face = named
+            let payload: TextPayload = TextPayload(word: "gone", display: nil, fontOverride: BrowserFont(face: named))
+            let text: LayoutID = tree.append(
+                kind: .text(TextData(payload: payload, fragment: nil, metrics: TextMetrics(width: 0, whiteSpace: .normal))),
+                dom: tree.dom.root, parent: parent, previous: nil
+            )
+            tree.setChildren([text], of: parent)
+        }
+        #expect(face != nil)
+
+        tree.removeSubtree(parent)
+
+        #expect(face == nil)
+        let next: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.dom.root, parent: nil, previous: nil)
+        #expect(tree[block: next].content.inlineItems.isEmpty && tree[block: next].paint.style == nil)
+    }
+
+    @Test func aCopyOfTheTreeDoesNotFollowTheOriginal() {
+        var tree: LayoutTree = makeTree()
+        let block: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.dom.root, parent: nil, previous: nil)
+        let line: LayoutID = tree.append(kind: .line(LineData()), dom: tree.dom.root, parent: block, previous: nil)
+        let copy: LayoutTree = tree
+
+        tree[block: block].sizing.contentHeight = 7
+        tree[line: line].paint.generation = 3
+        tree[document: tree.rootID].pageZoom = 2
+
+        #expect(copy[block: block].sizing.contentHeight == 0)
+        #expect(copy[line: line].paint.generation == 0)
+        #expect(copy[document: copy.rootID].pageZoom == 1)
+        #expect(tree[block: block].sizing.contentHeight == 7)
+    }
+
     @Test func movingAFloatKeepsTheStorageOfItsRegistry() {
         var tree: LayoutTree = makeTree()
         let box: LayoutID = LayoutID(raw: 1)
@@ -105,4 +144,18 @@ struct LayoutTreeTests {
         #expect(tree[node: second].links.parent == parent)
         #expect(tree.children(of: parent) == [first, second])
     }
+}
+
+// MARK: - NamedFace
+
+private final class NamedFace: FontFace {
+    let size: CGFloat = 10
+    let metrics: FontMetrics = FontMetrics(ascent: 8, descent: 2, leading: 0)
+    let xHeight: CGFloat = 5
+
+    func advance(of text: String) -> CGFloat { return 1 }
+    func caretOffsets(_ text: String) -> [CGFloat] { return [] }
+    func inkBounds(of text: String) -> Rect { return Rect(left: 0, top: 0, right: 0, bottom: 0) }
+    func outline(of text: String) -> BrowserPath { return BrowserPath() }
+    func isEqual(to other: any FontFace) -> Bool { return self === other }
 }

@@ -14,6 +14,14 @@ struct TextData {
     var metrics: TextMetrics
 }
 
+extension TextData {
+    static let empty: TextData = TextData(
+        payload: TextPayload(word: "", display: nil, fontOverride: nil),
+        fragment: nil,
+        metrics: TextMetrics(width: 0, whiteSpace: .normal)
+    )
+}
+
 // MARK: - TextMetrics
 
 struct TextMetrics {

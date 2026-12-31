@@ -3,7 +3,7 @@ import Foundation
 // MARK: - LayoutTree
 
 struct LayoutTree: @unchecked Sendable {
-    private(set) var nodes: [LayoutNode]
+    private var store: LayoutNodeStore
     private(set) var primaryByNode: [NodeID: LayoutID]
     var dependencies: DependencyIndex
     private var source: LayoutTreeSource
@@ -65,13 +65,13 @@ struct LayoutTree: @unchecked Sendable {
     }
 
     init(dom: DOMTree, root: NodeID, inputs: LayoutInputs) {
-        self.nodes = []
+        self.store = LayoutNodeStore()
         self.primaryByNode = [:]
         self.dependencies = DependencyIndex()
         self.source = LayoutTreeSource(inputs: inputs, dom: dom)
-        self.nodes.reserveCapacity(1024)
+        self.store.nodes.reserveCapacity(1024)
         let document: LayoutID = append(
-            kind: .document(DocumentData(pageZoom: 1)),
+            kind: .document,
             dom: root,
             parent: nil,
             previous: nil
@@ -96,7 +96,7 @@ struct LayoutTree: @unchecked Sendable {
     // MARK: - Identity
 
     mutating func append(
-        kind: LayoutKind,
+        kind: LayoutPayload,
         dom: NodeID,
         parent: LayoutID?,
         previous: LayoutID?
@@ -112,20 +112,12 @@ struct LayoutTree: @unchecked Sendable {
             isRemoved: false
         )
         return append(
-            LayoutNodeSeed(kind: kind, dom: dom, links: links, state: state)
+            LayoutNodeSeed(payload: kind, dom: dom, links: links, state: state)
         )
     }
 
     mutating func append(_ seed: LayoutNodeSeed) -> LayoutID {
-        let id: LayoutID = LayoutID(index: nodes.count)
-        nodes.append(
-            LayoutNode(
-                kind: seed.kind,
-                dom: seed.dom,
-                links: seed.links,
-                state: seed.state
-            )
-        )
+        let id: LayoutID = store.add(seed)
         detached.insert(id)
         return id
     }
@@ -153,8 +145,8 @@ struct LayoutTree: @unchecked Sendable {
 
     var liveIDs: [LayoutID] {
         var ids: [LayoutID] = []
-        ids.reserveCapacity(nodes.count)
-        for index in nodes.indices where !nodes[index].state.isRemoved {
+        ids.reserveCapacity(store.nodes.count)
+        for index in store.nodes.indices where !store.nodes[index].state.isRemoved {
             ids.append(LayoutID(index: index))
         }
         return ids
@@ -162,21 +154,21 @@ struct LayoutTree: @unchecked Sendable {
 
     subscript(node id: LayoutID) -> LayoutNode {
         _read {
-            guard !nodes[id.index].state.isRemoved else {
+            guard !store.nodes[id.index].state.isRemoved else {
                 preconditionFailure("LayoutID points at a removed node")
             }
-            yield nodes[id.index]
+            yield store.nodes[id.index]
         }
         _modify {
-            guard !nodes[id.index].state.isRemoved else {
+            guard !store.nodes[id.index].state.isRemoved else {
                 preconditionFailure("LayoutID points at a removed node")
             }
-            yield &nodes[id.index]
+            yield &store.nodes[id.index]
         }
     }
 
     func readNode<Value>(_ id: LayoutID, _ project: (UnsafePointer<LayoutNode>) -> Value) -> Value {
-        return nodes.withUnsafeBufferPointer({ (buffer: UnsafeBufferPointer<LayoutNode>) -> Value in
+        return store.nodes.withUnsafeBufferPointer({ (buffer: UnsafeBufferPointer<LayoutNode>) -> Value in
             precondition(id.index < buffer.count, "LayoutID is out of range")
             let node: UnsafePointer<LayoutNode> = buffer.baseAddress! + id.index
             precondition(!node.pointee.state.isRemoved, "LayoutID points at a removed node")
@@ -189,12 +181,8 @@ struct LayoutTree: @unchecked Sendable {
     }
 
     func contains(_ id: LayoutID) -> Bool {
-        guard id.index < nodes.count else { return false }
-        return !nodes[id.index].state.isRemoved
-    }
-
-    mutating func setKind(_ kind: LayoutKind, at id: LayoutID) {
-        self[node: id].kind = kind
+        guard id.index < store.nodes.count else { return false }
+        return !store.nodes[id.index].state.isRemoved
     }
 
     // MARK: - Links
@@ -246,7 +234,7 @@ struct LayoutTree: @unchecked Sendable {
             if let primary: LayoutID = primaryByNode[dom], primary == id {
                 primaryByNode.removeValue(forKey: dom)
             }
-            nodes[id.index] = .removed(dom: dom)
+            store.remove(id)
         }
         if let parent {
             reindexDependencies(parent)
@@ -312,7 +300,7 @@ struct LayoutTree: @unchecked Sendable {
         removeDependencyEdges(for: removed)
         profiler.measure("layout.sweep.nodes", {
             for id in removed {
-                nodes[id.index] = .removed(dom: nodes[id.index].dom)
+                store.remove(id)
             }
         })
         detached.removeAll(keepingCapacity: true)
@@ -623,12 +611,9 @@ struct LayoutTree: @unchecked Sendable {
         let previousChanged: Bool = self[node: id].links.previous != previous
         var metricsChanged: Bool = false
         if let measuredWidth: CGFloat {
-            if case .text(var data) = self[node: id].kind,
-                data.metrics.width != measuredWidth || !data.metrics.measured
-            {
-                data.metrics.width = measuredWidth
-                data.metrics.measured = true
-                self[node: id].kind = .text(data)
+            if isText(id), self[text: id].metrics.width != measuredWidth || !self[text: id].metrics.measured {
+                self[text: id].metrics.width = measuredWidth
+                self[text: id].metrics.measured = true
                 metricsChanged = true
             }
         }
@@ -937,7 +922,7 @@ extension LayoutTree {
     func pageZoom(_ id: LayoutID) -> CGFloat {
         var top: LayoutID = id
         while let parent: LayoutID = parentID(of: top) { top = parent }
-        return kind(top).documentPageZoom
+        return isDocument(top) ? store.document.pageZoom : 1
     }
 
     func resolvedZoom(_ id: LayoutID) -> CGFloat {
@@ -993,79 +978,45 @@ extension LayoutTree {
 
     subscript(document id: LayoutID) -> DocumentData {
         _read {
-            switch kind(id) {
-            case .document(let data):
-                yield data
-            default:
-                preconditionFailure("Not a document node")
-            }
+            precondition(isDocument(id), "Not a document node")
+            yield store.document
         }
         _modify {
-            guard case .document(var data) = self[node: id].kind else {
-                preconditionFailure("Not a document node")
-            }
-            self[node: id].kind = Self.vacatedKind
-            defer { self[node: id].kind = .document(data) }
-            yield &data
+            precondition(isDocument(id), "Not a document node")
+            yield &store.document
         }
     }
 
     subscript(block id: LayoutID) -> BlockData {
         _read {
-            switch kind(id) {
-            case .block(let data):
-                yield data
-            default:
-                preconditionFailure("Not a block node")
-            }
+            guard case .block(let slot) = self[node: id].kind else { preconditionFailure("Not a block node") }
+            yield store.payloads.blocks[slot]
         }
         _modify {
-            guard case .block(var data) = self[node: id].kind else {
-                preconditionFailure("Not a block node")
-            }
-            self[node: id].kind = Self.vacatedKind
-            defer { self[node: id].kind = .block(data) }
-            yield &data
+            guard case .block(let slot) = self[node: id].kind else { preconditionFailure("Not a block node") }
+            yield &store.payloads.blocks[slot]
         }
     }
 
-    private static let vacatedKind: LayoutKind = .document(DocumentData(pageZoom: 1))
-
     subscript(line id: LayoutID) -> LineData {
         _read {
-            switch kind(id) {
-            case .line(let data):
-                yield data
-            default:
-                preconditionFailure("Not a line node")
-            }
+            guard case .line(let slot) = self[node: id].kind else { preconditionFailure("Not a line node") }
+            yield store.payloads.lines[slot]
         }
         _modify {
-            guard case .line(var data) = self[node: id].kind else {
-                preconditionFailure("Not a line node")
-            }
-            self[node: id].kind = Self.vacatedKind
-            defer { self[node: id].kind = .line(data) }
-            yield &data
+            guard case .line(let slot) = self[node: id].kind else { preconditionFailure("Not a line node") }
+            yield &store.payloads.lines[slot]
         }
     }
 
     subscript(text id: LayoutID) -> TextData {
         _read {
-            switch kind(id) {
-            case .text(let data):
-                yield data
-            default:
-                preconditionFailure("Not a text node")
-            }
+            guard case .text(let slot) = self[node: id].kind else { preconditionFailure("Not a text node") }
+            yield store.payloads.texts[slot]
         }
         _modify {
-            guard case .text(var data) = self[node: id].kind else {
-                preconditionFailure("Not a text node")
-            }
-            self[node: id].kind = Self.vacatedKind
-            defer { self[node: id].kind = .text(data) }
-            yield &data
+            guard case .text(let slot) = self[node: id].kind else { preconditionFailure("Not a text node") }
+            yield &store.payloads.texts[slot]
         }
     }
 
@@ -1085,21 +1036,13 @@ extension LayoutTree {
     }
 
     subscript(embed id: LayoutID) -> EmbedData {
-        _read {
-            switch kind(id) {
-            case .embed(let data):
-                yield data
-            default:
-                preconditionFailure("Not an embed node")
-            }
+        get {
+            guard case .embed(let data) = kind(id) else { preconditionFailure("Not an embed node") }
+            return data
         }
-        _modify {
-            guard case .embed(var data) = self[node: id].kind else {
-                preconditionFailure("Not an embed node")
-            }
-            self[node: id].kind = Self.vacatedKind
-            defer { self[node: id].kind = .embed(data) }
-            yield &data
+        set {
+            precondition(isEmbed(id), "Not an embed node")
+            self[node: id].kind = .embed(newValue)
         }
     }
 
