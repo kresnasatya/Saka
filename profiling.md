@@ -285,6 +285,7 @@ pay ~1.5 ms. The `jsc.*` values are inside `load.jsInit`, not additional to it.
 | `style.bodyWrites` | count | declarations applied |
 | `style.applied` | count | nodes whose style was applied |
 | `style.scope.direct`, `style.scope.rules`, `style.flipped.queries` | count | reusable-style scope |
+| `style.cache.hit`, `style.cache.store` | count | nodes whose whole style came from the cache of cascade results, or was added to it. The other applied nodes depend on more than their rules and their parent |
 | `style.snapshot.build` | duration | full copy of every node for selector matching; only when there is no cached snapshot |
 | `style.snapshot.update` | duration | refresh of the cached snapshot after a DOM change |
 | `style.snapshot.nodes.updated` | count | nodes the refresh recopied: those changed since the cached snapshot was made |
