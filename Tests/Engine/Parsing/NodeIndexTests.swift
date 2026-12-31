@@ -43,6 +43,22 @@ struct NodeIndexTests {
         #expect(dom.animatedNodes == [host, inner, child, last])
     }
 
+    @Test func anAnimationIsNotAChangeOfTheNode() {
+        let dom: DOMTree = DOMTree()
+        let box: NodeID = Self.element("a", in: dom)
+        let before: UInt64 = dom.revision
+        let change: UInt64 = dom.changeRevision(of: box)
+
+        _ = dom.addAnimation(Self.animation(), key: Self.key, of: box)
+        _ = dom.animations(of: box)[Self.key]?.nextValue()
+        dom.removeAnimation(Self.key, from: box)
+        dom.setAnimations([Self.key: Self.animation()], of: box)
+
+        #expect(dom.animatedNodes == [box])
+        #expect(dom.revision == before)
+        #expect(dom.changeRevision(of: box) == change)
+    }
+
     @Test func detachedAndFreedNodesAreNotListed() {
         let dom: DOMTree = DOMTree()
         let box: NodeID = Self.element("a", in: dom)
@@ -55,9 +71,9 @@ struct NodeIndexTests {
 
         dom.remove(box, from: dom.root)
         #expect(dom.release(keeping: []) == [box])
-        #expect(dom.side.index.animated.isEmpty)
+        #expect(dom.side.index.animations.isEmpty)
         dom.setAnimations([Self.key: Self.animation()], of: box)
-        #expect(dom.side.index.animated.isEmpty)
+        #expect(dom.side.index.animations.isEmpty)
     }
 
     // MARK: - IDs

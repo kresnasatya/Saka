@@ -5,28 +5,14 @@ import Foundation
 struct DOMBase {
     var parent: NodeID?
     var children: [NodeID]
-    var state: DOMState
+    var flags: DOMFlags
 }
 
 extension DOMBase {
     init() {
         self.parent = nil
         self.children = []
-        self.state = DOMState()
-    }
-}
-
-// MARK: - DOMState
-
-struct DOMState {
-    var flags: DOMFlags
-    var animations: [AnimationKey: Animation]
-}
-
-extension DOMState {
-    init() {
         self.flags = DOMFlags()
-        self.animations = [:]
     }
 }
 

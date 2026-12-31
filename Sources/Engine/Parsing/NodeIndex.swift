@@ -2,7 +2,7 @@
 
 struct NodeIndex {
     private(set) var iframes: [NodeID] = []
-    private(set) var animated: Set<NodeID> = []
+    var animations: AnimationTable = AnimationTable()
     private var named: [String: [NodeID]] = [:]
 
     func holders(of name: String) -> [NodeID] {
@@ -11,10 +11,6 @@ struct NodeIndex {
 
     mutating func addIframe(_ id: NodeID) {
         iframes.append(id)
-    }
-
-    mutating func setAnimated(_ isAnimated: Bool, _ id: NodeID) {
-        if isAnimated { animated.insert(id) } else { animated.remove(id) }
     }
 
     mutating func rename(_ id: NodeID, from old: String?, to new: String?) {
@@ -27,7 +23,7 @@ struct NodeIndex {
     }
 
     mutating func forget(_ freed: [NodeID]) {
-        if !animated.isEmpty { animated.subtract(freed) }
+        animations.forget(freed)
         guard !iframes.isEmpty else { return }
         let gone: Set<NodeID> = Set(freed)
         iframes.removeAll(where: { gone.contains($0) })

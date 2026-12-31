@@ -169,11 +169,11 @@ final class DOMTree {
     }
 
     func flags(of id: NodeID) -> DOMFlags {
-        return node(id)?.base.state.flags ?? DOMFlags()
+        return node(id)?.base.flags ?? DOMFlags()
     }
 
     func animations(of id: NodeID) -> [AnimationKey: Animation] {
-        return node(id)?.base.state.animations ?? [:]
+        return side.index.animations[id]
     }
 
     // MARK: - Shadow trees
@@ -302,11 +302,11 @@ final class DOMTree {
     // MARK: - Lookup
 
     var animatedNodes: [NodeID] {
-        return inTreeOrder(side.index.animated.filter({ isConnected($0) }))
+        return inTreeOrder(side.index.animations.nodes.filter({ isConnected($0) }))
     }
 
     func nodes(animating property: StyleProperty) -> Set<NodeID> {
-        return side.index.animated.filter({ animates(property, $0) })
+        return Set(side.index.animations.nodes.filter({ animates(property, $0) }))
     }
 
     func animates(_ property: StyleProperty, _ id: NodeID) -> Bool {
@@ -574,45 +574,30 @@ final class DOMTree {
     // MARK: - State
 
     func setFlag(_ keyPath: WritableKeyPath<InteractionFlags, Bool>, _ value: Bool, of id: NodeID) {
-        mutate(id) { $0.base.state.flags.interaction[keyPath: keyPath] = value }
+        mutate(id) { $0.base.flags.interaction[keyPath: keyPath] = value }
     }
 
     func setValidity(_ isValid: Bool?, of id: NodeID) {
-        mutate(id) { $0.base.state.flags.isValid = isValid }
+        mutate(id) { $0.base.flags.isValid = isValid }
     }
 
     func setSatisfiedHas(_ satisfied: Set<Int>, of id: NodeID) {
-        mutate(id) { $0.base.state.flags.satisfiedHas = satisfied }
+        mutate(id) { $0.base.flags.satisfiedHas = satisfied }
     }
 
     func setAnimations(_ animations: [AnimationKey: Animation], of id: NodeID) {
-        mutate(id) { $0.base.state.animations = animations }
-        noteAnimations(of: id)
+        guard contains(id) else { return }
+        side.index.animations.set(animations, of: id)
     }
 
     func addAnimation(_ animation: Animation, key: AnimationKey, of id: NodeID) -> Bool {
-        var inserted: Bool = false
-        mutate(id) { node in
-            if node.base.state.animations.updateValue(animation, forKey: key) == nil {
-                inserted = true
-            }
-        }
-        noteAnimations(of: id)
-        return inserted
+        guard contains(id) else { return false }
+        return side.index.animations.add(animation, key: key, to: id)
     }
 
     @discardableResult
     func removeAnimation(_ key: AnimationKey, from id: NodeID) -> Animation? {
-        var removed: Animation? = nil
-        mutate(id) { node in
-            removed = node.base.state.animations.removeValue(forKey: key)
-        }
-        noteAnimations(of: id)
-        return removed
-    }
-
-    private func noteAnimations(of id: NodeID) {
-        side.index.setAnimated(!animations(of: id).isEmpty, id)
+        return side.index.animations.remove(key, from: id)
     }
 
     // MARK: - Layout
