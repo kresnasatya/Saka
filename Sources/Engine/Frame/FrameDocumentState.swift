@@ -12,4 +12,11 @@ struct FrameDocumentState {
         self.sheets = StylesheetState()
         self.resources = ResourceState()
     }
+
+    func replaced(by newDOM: DOMTree) -> FrameDocumentState {
+        var next: FrameDocumentState = FrameDocumentState(dom: newDOM)
+        next.meta = meta
+        next.resources.network = resources.network
+        return next
+    }
 }

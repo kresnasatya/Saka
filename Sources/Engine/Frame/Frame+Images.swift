@@ -4,9 +4,6 @@ import Foundation
 
 extension Frame {
     func imagesOfNewPage(_ elements: [ElementRef]) -> [ImageLoad] {
-        state.document.resources.images.requests.abortAll()
-        state.document.resources.images.requests = ImageRequests()
-        state.document.resources.images.lazy = []
         return elements.compactMap({ (element: ElementRef) -> ImageLoad? in
             guard let load: ImageLoad = beginImage(element.id) else {
                 showImage(nil, in: element)

@@ -47,13 +47,14 @@ class Frame {
         dom.layout = nil
         newDOM.setTab(tab)
         newDOM.scheduleNextRelease()
-        state.document.dom = newDOM
-        state.document.resources.scripts.writing = DocumentWriting()
+        state.document.resources.images.requests.abortAll()
+        state.document = state.document.replaced(by: newDOM)
+        state.runtime.interaction = FrameInteractionState()
+        state.runtime.animation = FrameAnimationState()
         snapshots = FrameSnapshots()
         transformedNodes = []
         state.layout.tree.isDirty = true
         state.layout.targets.clear()
-        state.runtime.interaction.scrollFocus = nil
         textSelection = nil
         state.display.composite.updates.removeAll()
         state.runtime.schedule.needsRender = true
@@ -466,7 +467,6 @@ class Frame {
         case .success(let (_, headers, body)):
             state.document.meta.isSecure = url.scheme == "https"
             state.layout.scroll.offset = 0
-            state.runtime.animation.tween = nil
             state.layout.scroll.interestTop = 0
             let left: DocumentOrigin? = self.url == nil ? nil : origin
             setURL(url)
@@ -485,8 +485,6 @@ class Frame {
                     HTMLParser(body: body).parse()
                 })
             )
-            state.runtime.animation.activeCount = 0
-            state.runtime.interaction.pointed = PointedElements()
 
             let timing: NavigationTiming = NavigationTiming(
                 kind: navigation.kind, address: url, resource: navigation.timer.finish(for: origin),
@@ -496,8 +494,6 @@ class Frame {
 
             profiler.measure("load.title", { showDocumentTitle() })
 
-            state.document.resources.stylesheets = StylesheetResources()
-            state.document.resources.scripts = ScriptResources()
             if url.scheme == "about", let parentFrame {
                 inheritPolicies(of: parentFrame)
             } else {
@@ -665,6 +661,7 @@ class Frame {
             let content: RequestContent = request(for: .image)
             let timer: ResourceTimer? = ResourceTimer.make(for: resolved, initiator: "css")
             let runtime: JSRuntime? = js
+            let page: DOMTree = dom
             tab.loadStarted()
             Task { @MainActor [weak tab] in
                 defer { tab?.loadEnded() }
@@ -672,7 +669,7 @@ class Frame {
                     await self.decodeImage(url: resolved, content, referrer: referrer, timer: timer)?.image
                 })
                 self.report(timer, to: runtime)
-                guard let image else { return }
+                guard let image, self.dom === page else { return }
                 self.state.document.resources.images.backgroundCache[key] = image
                 for el in elements where el.dom.contains(el.id) { el.dom.setBackgroundImage(image, of: el.id) }
                 self.setNeedsPaint()

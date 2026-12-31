@@ -12,6 +12,7 @@ final class LocalPageServer: @unchecked Sendable {
         case bytes(Data, type: String)
         case hangUp
         case silence
+        case held
     }
 
     struct Request: Equatable {
@@ -29,6 +30,7 @@ final class LocalPageServer: @unchecked Sendable {
     private struct Traffic {
         var incoming: [Incoming] = []
         var tlsAttempts: Int = 0
+        var held: [(incoming: Incoming, connection: NWConnection)] = []
     }
 
     private let listener: NWListener
@@ -47,7 +49,12 @@ final class LocalPageServer: @unchecked Sendable {
     }
 
     func setReply(_ newReply: Reply) {
-        lock.withLock({ reply = newReply })
+        let held: [(incoming: Incoming, connection: NWConnection)] = lock.withLock({
+            reply = newReply
+            defer { traffic.held = [] }
+            return traffic.held
+        })
+        for (incoming, connection) in held { answer(incoming, with: newReply, on: connection) }
     }
 
     func start() async throws -> String {
@@ -99,10 +106,17 @@ final class LocalPageServer: @unchecked Sendable {
     private func respond(to incoming: Incoming, on connection: NWConnection) {
         let current: Reply = lock.withLock({
             traffic.incoming.append(incoming)
+            if case .held = reply { traffic.held.append((incoming, connection)) }
             return reply
         })
         if incoming.head.hasPrefix("GET /hop/") { return sendRedirect(to: "/landed", cookies: [], on: connection) }
-        switch current {
+        answer(incoming, with: current, on: connection)
+    }
+
+    private func answer(_ incoming: Incoming, with reply: Reply, on connection: NWConnection) {
+        switch reply {
+        case .held:
+            break
         case .hangUp:
             connection.cancel()
         case .silence:

@@ -1,4 +1,3 @@
-import Foundation
 import Testing
 
 @testable import Engine
@@ -92,21 +91,7 @@ struct OverlappingNavigationTests {
     // MARK: - Helpers
 
     private func open(_ body: (BrowserTab, SlowSite) async throws -> Void) async throws {
-        let site: SlowSite = SlowSite(pages: Self.pages)
-        try await PageSourceOverride.with({ (_: String, path: String) in await site.reply(path) }) {
-            let browser: Browser = Browser(tracePath: NSTemporaryDirectory() + "overlap-\(UUID().uuidString).trace")
-            browser.usesAsyncLayout = false
-            browser.resize(to: Size(width: 400, height: 300))
-            defer {
-                site.release()
-                browser.stopAnimationTimer()
-            }
-            browser.newTab(site.address("/"))
-            browser.pauseAnimationTimer()
-            let tab: BrowserTab = try #require(browser.activeTab)
-            try #require(await ScriptedSite.wait({ tab.isLoaded && !tab.isLoading }))
-            try await body(tab, site)
-        }
+        try await SlowSite.open(Self.pages, body)
     }
 
     private static func text(_ tab: BrowserTab) -> String {
@@ -115,40 +100,5 @@ struct OverlappingNavigationTests {
             .flatMap({ treeToList($0) })
             .compactMap({ $0.text?.text })
             .joined()
-    }
-}
-
-// MARK: - SlowSite
-
-private final class SlowSite: @unchecked Sendable {
-    private let host: String = "overlap-\(UUID().uuidString.lowercased()).example"
-    private let pages: [String: String]
-    private let lock: NSLock = NSLock()
-    private var asked: Set<String> = []
-    private var isReleased: Bool = false
-
-    init(pages: [String: String]) {
-        self.pages = pages
-    }
-
-    func address(_ path: String) -> WebURL {
-        return WebURL("https://\(host)\(path)")
-    }
-
-    func wasAsked(_ path: String) -> Bool {
-        return lock.withLock({ asked.contains(path) })
-    }
-
-    func release() {
-        lock.withLock({ isReleased = true })
-    }
-
-    func reply(_ path: String) async -> (status: Int, headers: [String: String], content: String)? {
-        guard let page: String = pages[path] else { return nil }
-        lock.withLock({ _ = asked.insert(path) })
-        while path.hasPrefix("/slow"), !lock.withLock({ isReleased }), !Task.isCancelled {
-            try? await Task.sleep(nanoseconds: 1_000_000)
-        }
-        return (200, ["content-type": path.hasSuffix(".js") ? "text/javascript" : "text/html"], page)
     }
 }
