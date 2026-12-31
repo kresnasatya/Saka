@@ -5,16 +5,16 @@ import Foundation
 struct DOMSideTables {
     var images: ImageTable
     var embeds: EmbedTable
-    var canvases: CanvasTable
     var scrollOffsets: [NodeID: CGFloat]
+    var index: NodeIndex
 }
 
 extension DOMSideTables {
     init() {
         self.images = ImageTable()
         self.embeds = EmbedTable()
-        self.canvases = CanvasTable()
         self.scrollOffsets = [:]
+        self.index = NodeIndex()
     }
 
     mutating func forget(_ freed: [NodeID]) {
@@ -25,14 +25,11 @@ extension DOMSideTables {
             images.backgroundSources[id] = nil
             embeds.frames[id] = nil
             embeds.frameSources[id] = nil
-            canvases.contexts[id] = nil
+            embeds.canvases.contexts[id] = nil
             scrollOffsets[id] = nil
         }
         embeds.forms.forget(freed)
-        if !embeds.iframes.isEmpty {
-            let gone: Set<NodeID> = Set(freed)
-            embeds.iframes.removeAll(where: { gone.contains($0) })
-        }
+        index.forget(freed)
     }
 }
 
@@ -59,7 +56,7 @@ extension ImageTable {
 struct EmbedTable {
     var frames: [NodeID: FrameID]
     var frameSources: [NodeID: String]
-    var iframes: [NodeID]
+    var canvases: CanvasTable
     var forms: FormTable
 }
 
@@ -67,7 +64,7 @@ extension EmbedTable {
     init() {
         self.frames = [:]
         self.frameSources = [:]
-        self.iframes = []
+        self.canvases = CanvasTable()
         self.forms = FormTable()
     }
 }

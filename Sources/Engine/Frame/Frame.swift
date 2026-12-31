@@ -692,7 +692,7 @@ class Frame {
         var live: Set<NodeID> = []
         var added: [IframeSource] = []
         var changed: [IframeSource] = []
-        for id in dom.side.embeds.iframes {
+        for id in dom.side.index.iframes {
             profiler.count("iframes.examined")
             guard dom.isConnected(id), let iframe: ElementRef = dom.ref(id).element else { continue }
             let source: IframeSource = iframeSource(of: iframe)
@@ -1509,7 +1509,7 @@ class Frame {
         var needsLayoutUpdate: Bool = false
         var animationFallbacks: Int = 0
         browser?.measure.start("BrowserTab.animScan")
-        let animated: [DOMRef] = state.runtime.animation.activeCount > 0 ? shadowIncludingTree(nodes) : []
+        let animated: [DOMRef] = state.runtime.animation.activeCount > 0 ? dom.animatedNodes.map({ dom.ref($0) }) : []
         for node in animated {
             for (key, animation) in node.animations {
                 let property: StyleProperty = animation.animatedProperty

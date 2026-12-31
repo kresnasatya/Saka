@@ -77,8 +77,8 @@ extension ElementRef {
     }
 
     var canvasContext: CanvasRenderingContext2D? {
-        get { dom.side.canvases.contexts[id] }
-        nonmutating set { dom.side.canvases.contexts[id] = newValue }
+        get { dom.side.embeds.canvases.contexts[id] }
+        nonmutating set { dom.side.embeds.canvases.contexts[id] = newValue }
     }
 
     var scrollOffsetY: CGFloat {

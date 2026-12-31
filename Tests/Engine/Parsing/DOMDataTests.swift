@@ -31,6 +31,7 @@ struct DOMDataTests {
         #expect(storedPropertyCount(ImageTable()) <= 4)
         #expect(storedPropertyCount(EmbedTable()) <= 4)
         #expect(storedPropertyCount(CanvasTable()) <= 4)
+        #expect(storedPropertyCount(NodeIndex()) <= 4)
     }
 
     @Test func sideTablesStartEmptyAndStoreByNodeID() throws {
@@ -40,7 +41,7 @@ struct DOMDataTests {
         #expect(tables.images.backgroundSources.isEmpty)
         #expect(tables.embeds.frames.isEmpty)
         #expect(tables.embeds.frameSources.isEmpty)
-        #expect(tables.canvases.contexts.isEmpty)
+        #expect(tables.embeds.canvases.contexts.isEmpty)
         #expect(tables.scrollOffsets.isEmpty)
 
         let id: NodeID = NodeID(raw: 7)
@@ -55,14 +56,14 @@ struct DOMDataTests {
         tables.images.backgroundSources[id] = "background.png"
         tables.embeds.frames[id] = frameID
         tables.embeds.frameSources[id] = "frame.html"
-        tables.canvases.contexts[id] = canvas
+        tables.embeds.canvases.contexts[id] = canvas
         tables.scrollOffsets[id] = 42
 
         #expect(tables.images.images[id]?.image === image)
         #expect(tables.images.backgroundSources[id] == "background.png")
         #expect(tables.embeds.frames[id] == frameID)
         #expect(tables.embeds.frameSources[id] == "frame.html")
-        #expect(tables.canvases.contexts[id] === canvas)
+        #expect(tables.embeds.canvases.contexts[id] === canvas)
         #expect(tables.scrollOffsets[id] == 42)
     }
 

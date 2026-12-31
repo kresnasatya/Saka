@@ -71,9 +71,9 @@ struct DOMReleaseTests {
     @Test func aFreedIframeIsNoLongerLookedFor() {
         let dom: DOMTree = DOMTree()
         let loose: NodeID = dom.createElement(tag: "iframe", attributes: [:])
-        #expect(dom.side.embeds.iframes == [loose])
+        #expect(dom.side.index.iframes == [loose])
         _ = dom.release(keeping: [])
-        #expect(dom.side.embeds.iframes.isEmpty)
+        #expect(dom.side.index.iframes.isEmpty)
     }
 
     private func tree(in dom: DOMTree, parent: NodeID?) -> NodeID {

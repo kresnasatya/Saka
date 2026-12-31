@@ -291,6 +291,33 @@ final class DOMTree {
         return path
     }
 
+    private func inTreeOrder(_ ids: [NodeID]) -> [NodeID] {
+        guard ids.count > 1 else { return ids }
+        return ids.map({ (id: $0, path: treeIndexPath(of: $0)) })
+            .sorted(by: { $0.path.lexicographicallyPrecedes($1.path) })
+            .map({ $0.id })
+    }
+
+    // MARK: - Lookup
+
+    var animatedNodes: [NodeID] {
+        return inTreeOrder(side.index.animated.filter({ isConnected($0) }))
+    }
+
+    // DOM §4.2.4: the first element in tree order among the descendants of the scope.
+    func element(withID name: String, in scope: NodeID) -> NodeID? {
+        return inTreeOrder(side.index.holders(of: name).filter({ isDescendant($0, of: scope) })).first
+    }
+
+    private func isDescendant(_ id: NodeID, of ancestor: NodeID) -> Bool {
+        var current: NodeID? = parent(of: id)
+        while let candidate: NodeID = current {
+            if candidate == ancestor { return true }
+            current = parent(of: candidate)
+        }
+        return false
+    }
+
     // MARK: - Create
 
     func createElement(tag: String, attributes: [String: String]) -> NodeID {
@@ -304,8 +331,9 @@ final class DOMTree {
                 base: DOMBase(epoch: styleEpoch)
             )
         )
+        side.index.rename(id, from: nil, to: list.values["id"])
         if tag == "iframe" {
-            side.embeds.iframes.append(id)
+            side.index.addIframe(id)
         }
         if tag == "template" { addTemplateContents(to: id) }
         return id
@@ -364,7 +392,10 @@ final class DOMTree {
         }
         var freed: [NodeID] = []
         forEachNode({ if !isKept[Int($0.raw)] { freed.append($0) } })
-        for id in freed { store.free(id) }
+        for id in freed {
+            side.index.rename(id, from: attribute("id", of: id), to: nil)
+            store.free(id)
+        }
         side.forget(freed)
         links.documents.forget(freed)
         store.scheduleNextRelease()
@@ -448,37 +479,35 @@ final class DOMTree {
     // MARK: - Payload
 
     func setAttributes(_ attributes: [String: String], of id: NodeID) {
-        mutate(id) { node in
-            guard case .element(var data) = node.kind else { return }
-            data.list.replace(with: attributes)
-            node.kind = .element(data)
-        }
+        changeAttributes(of: id) { $0.list.replace(with: attributes) }
     }
 
     func setAttributeList(_ list: AttributeList, of id: NodeID) {
-        mutate(id) { node in
-            guard case .element(var data) = node.kind else { return }
-            data.list = list
-            node.kind = .element(data)
-        }
+        changeAttributes(of: id) { $0.list = list }
     }
 
     func setAttribute(_ name: String, _ value: String, of id: NodeID) {
-        mutate(id) { node in
-            guard case .element(var data) = node.kind else { return }
+        changeAttributes(of: id) { data in
             data.list.set(name, value)
             if name == "nonce" { data.slots.nonce = nil }
-            node.kind = .element(data)
         }
     }
 
     func removeAttribute(_ name: String, of id: NodeID) {
-        mutate(id) { node in
-            guard case .element(var data) = node.kind else { return }
+        changeAttributes(of: id) { data in
             data.list.remove(name)
             if name == "nonce" { data.slots.nonce = nil }
+        }
+    }
+
+    private func changeAttributes(of id: NodeID, _ change: (inout ElementData) -> Void) {
+        let old: String? = attribute("id", of: id)
+        mutate(id) { node in
+            guard case .element(var data) = node.kind else { return }
+            change(&data)
             node.kind = .element(data)
         }
+        side.index.rename(id, from: old, to: attribute("id", of: id))
     }
 
     func setNonce(_ nonce: String, of id: NodeID) {
@@ -545,6 +574,7 @@ final class DOMTree {
 
     func setAnimations(_ animations: [AnimationKey: Animation], of id: NodeID) {
         mutate(id) { $0.base.state.animations = animations }
+        noteAnimations(of: id)
     }
 
     func addAnimation(_ animation: Animation, key: AnimationKey, of id: NodeID) -> Bool {
@@ -554,6 +584,7 @@ final class DOMTree {
                 inserted = true
             }
         }
+        noteAnimations(of: id)
         return inserted
     }
 
@@ -563,7 +594,12 @@ final class DOMTree {
         mutate(id) { node in
             removed = node.base.state.animations.removeValue(forKey: key)
         }
+        noteAnimations(of: id)
         return removed
+    }
+
+    private func noteAnimations(of id: NodeID) {
+        side.index.setAnimated(!animations(of: id).isEmpty, id)
     }
 
     // MARK: - Layout
