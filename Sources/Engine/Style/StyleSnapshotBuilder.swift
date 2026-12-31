@@ -10,8 +10,8 @@ enum StyleSnapshotBuilder {
 
     static func build(dom: DOMTree) -> StyleSnapshot {
         var nodes: [StyleNode?] = Array(repeating: nil, count: dom.nodeCount)
-        dom.forEachNode { id in nodes[Int(id.raw)] = makeNode(id, dom: dom) }
-        var snapshot: StyleSnapshot = StyleSnapshot(nodes: nodes, root: Int(dom.root.raw), revision: dom.revision)
+        dom.forEachNode { id in nodes[id.index] = makeNode(id, dom: dom) }
+        var snapshot: StyleSnapshot = StyleSnapshot(nodes: nodes, root: dom.root.index, revision: dom.revision)
         for index: Int in snapshot.nodes.indices where snapshot.nodes[index] != nil { snapshot.linkChildren(of: index) }
         return snapshot
     }
@@ -23,11 +23,11 @@ enum StyleSnapshotBuilder {
         if added > 0 { snapshot.nodes.append(contentsOf: repeatElement(nil, count: added)) }
         var updated: [Int] = []
         for index in 0..<dom.nodeCount {
-            let id: NodeID = NodeID(raw: UInt32(index))
+            let id: NodeID = NodeID(index: index)
             guard dom.changeRevision(of: id) > baseline else { continue }
             let old: StyleNode? = snapshot.nodes[index]
             var new: StyleNode? = makeNode(id, dom: dom)
-            if let parent: Int = new?.identity.parent, parent == old?.identity.parent { new?.previousElement = old?.previousElement }
+            if let parent: NodeID = new?.identity.parent, parent == old?.identity.parent { new?.previousElement = old?.previousElement }
             snapshot.nodes[index] = new
             updated.append(index)
         }
@@ -42,11 +42,13 @@ enum StyleSnapshotBuilder {
         guard dom.node(id) != nil else { return nil }
         let node: DOMRef = dom.ref(id)
         let element: ElementRef? = node.element
-        let parent: Int? = dom.parent(of: id).map({ Int($0.raw) })
-        let children: [Int] = dom.children(of: id).map({ Int($0.raw) })
-        let border: Int? = (dom.shadowRoot(of: id) ?? dom.fragment(id)?.host).map({ Int($0.raw) })
         return StyleNode(
-            identity: StyleIdentity(id: id, parent: parent, children: children, border: border),
+            identity: StyleIdentity(
+                id: id,
+                parent: dom.parent(of: id),
+                children: dom.children(of: id),
+                border: dom.shadowRoot(of: id) ?? dom.fragment(id)?.host
+            ),
             content: StyleContent(
                 tag: element?.tag,
                 attributes: element?.attributes ?? [:],

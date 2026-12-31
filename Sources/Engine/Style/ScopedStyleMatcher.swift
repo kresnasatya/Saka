@@ -40,7 +40,7 @@ struct ScopedStyleMatcher {
             matches.insert(node.identity.id)
         }
         for child in node.identity.children {
-            collect(from: child, snapshot: snapshot, into: &matches)
+            collect(from: child.index, snapshot: snapshot, into: &matches)
         }
     }
 

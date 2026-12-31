@@ -8,8 +8,7 @@ struct StyleSnapshot {
     var revision: UInt64
 
     func index(of id: NodeID) -> Int? {
-        let index: Int = Int(id.raw)
-        return index < nodes.count && nodes[index] != nil ? index : nil
+        return id.index < nodes.count && nodes[id.index] != nil ? id.index : nil
     }
 
     func node(_ index: Int) -> StyleNode {
@@ -20,27 +19,27 @@ struct StyleSnapshot {
     }
 
     func parent(of index: Int) -> Int? {
-        return node(index).identity.parent
+        return node(index).identity.parent?.index
     }
 
     func previousElement(of index: Int) -> Int? {
-        return node(index).previousElement
+        return node(index).previousElement?.index
     }
 
-    func children(of index: Int) -> [Int] {
+    func children(of index: Int) -> [NodeID] {
         return node(index).identity.children
     }
 
     func host(of index: Int) -> Int? {
         let node: StyleNode = node(index)
-        return node.content.tag == nil ? node.identity.border : nil
+        return node.content.tag == nil ? node.identity.border?.index : nil
     }
 
     mutating func linkChildren(of index: Int) {
-        var previous: Int? = nil
-        for child: Int in children(of: index) {
-            nodes[child]?.previousElement = previous
-            if nodes[child]?.content.tag != nil { previous = child }
+        var previous: NodeID? = nil
+        for child: NodeID in children(of: index) {
+            nodes[child.index]?.previousElement = previous
+            if nodes[child.index]?.content.tag != nil { previous = child }
         }
     }
 
@@ -48,9 +47,9 @@ struct StyleSnapshot {
         var pending: [Int] = [index]
         while let index: Int = pending.popLast() {
             order.append(index)
-            pending.append(contentsOf: children(of: index).reversed())
-            if let root: Int = node(index).identity.border, host(of: index) == nil {
-                pending.append(root)
+            pending.append(contentsOf: children(of: index).reversed().lazy.map({ $0.index }))
+            if let root: NodeID = node(index).identity.border, host(of: index) == nil {
+                pending.append(root.index)
             }
         }
     }
@@ -62,15 +61,15 @@ struct StyleNode {
     var identity: StyleIdentity
     var content: StyleContent
     var state: StyleState
-    var previousElement: Int?
+    var previousElement: NodeID?
 }
 
 struct StyleIdentity {
     var id: NodeID
-    var parent: Int?
-    var children: [Int]
+    var parent: NodeID?
+    var children: [NodeID]
     // DOM §4.8: from a host to its shadow root, and from a shadow root to its host.
-    var border: Int?
+    var border: NodeID?
 }
 
 struct StyleContent {

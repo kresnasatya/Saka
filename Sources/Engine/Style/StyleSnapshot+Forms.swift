@@ -38,7 +38,7 @@ extension StyleSnapshot {
         var child: Int = index
         while let parent: Int = parent(of: child) {
             if node(parent).content.tag == "fieldset", has("disabled", parent),
-                children(of: parent).first(where: { node($0).content.tag == "legend" }) != child
+                children(of: parent).first(where: { node($0.index).content.tag == "legend" })?.index != child
             {
                 return true
             }
@@ -63,9 +63,9 @@ extension StyleSnapshot {
     }
 
     private func options(of select: Int) -> [Int] {
-        return children(of: select).flatMap({ (child: Int) -> [Int] in
-            node(child).content.tag == "optgroup" ? children(of: child) : [child]
-        }).filter({ node($0).content.tag == "option" })
+        return children(of: select).flatMap({ (child: NodeID) -> [NodeID] in
+            node(child.index).content.tag == "optgroup" ? children(of: child.index) : [child]
+        }).map({ $0.index }).filter({ node($0).content.tag == "option" })
     }
 
     private func has(_ attribute: String, _ index: Int) -> Bool {

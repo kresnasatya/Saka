@@ -26,7 +26,7 @@ enum TextDirectionResolver {
     }
 
     private static func autoDirection(_ snapshot: StyleSnapshot, _ index: Int) -> TextDirection? {
-        var pending: [Int] = snapshot.children(of: index).reversed()
+        var pending: [Int] = snapshot.children(of: index).reversed().map({ $0.index })
         while let descendant: Int = pending.popLast() {
             let content: StyleContent = snapshot.node(descendant).content
             if let text: String = content.text {
@@ -34,7 +34,7 @@ enum TextDirectionResolver {
                 continue
             }
             if let tag: String = content.tag, content.attributes["dir"] != nil || skippedTags.contains(tag) { continue }
-            pending.append(contentsOf: snapshot.children(of: descendant).reversed())
+            pending.append(contentsOf: snapshot.children(of: descendant).reversed().lazy.map({ $0.index }))
         }
         return nil
     }

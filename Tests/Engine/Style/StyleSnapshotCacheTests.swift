@@ -85,8 +85,8 @@ struct StyleSnapshotCacheTests {
         dom.forEachNode({ (id: NodeID) -> Void in
             let node: StyleNode? = snapshot.index(of: id).flatMap({ snapshot.nodes[$0] })
             #expect(node?.identity.id == id)
-            #expect(node?.identity.parent == dom.parent(of: id).flatMap({ snapshot.index(of: $0) }))
-            #expect(node?.identity.children == dom.children(of: id).compactMap({ snapshot.index(of: $0) }))
+            #expect(node?.identity.parent == dom.parent(of: id))
+            #expect(node?.identity.children == dom.children(of: id))
         })
     }
 
@@ -104,6 +104,15 @@ struct StyleSnapshotCacheTests {
         #expect(StyleSnapshotBuilder.build(dom: dom).index(of: gone) == nil)
         #expect(snapshot.index(of: NodeID(raw: UInt32(dom.nodeCount))) == nil)
         dom.forEachNode({ #expect(snapshot.index(of: $0) == Int($0.raw)) })
+    }
+
+    @Test func childrenAreSharedWithThePage() {
+        let dom: DOMTree = HTMLParser(body: "<div><p>one</p><p>two</p></div>").parse()
+        let snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: dom)
+        dom.forEachNode({ (id: NodeID) -> Void in
+            let own: [NodeID] = snapshot.node(id.index).identity.children
+            #expect(unsafeBitCast(own, to: UInt.self) == unsafeBitCast(dom.children(of: id), to: UInt.self))
+        })
     }
 
     @Test func textEditUpdatesOneSnapshotNode() throws {

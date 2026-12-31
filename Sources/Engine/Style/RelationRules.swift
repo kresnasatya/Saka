@@ -26,24 +26,25 @@ struct RelationRules {
             if old.state.satisfiedHas != new.state.satisfiedHas, holders.contains(where: { $0.matches(before, index) != $0.matches(after, index) }) {
                 affected.append(new.identity.id)
             }
-            guard let parent: Int = new.identity.parent, parent == old.identity.parent else { continue }
+            guard let parent: NodeID = new.identity.parent, parent == old.identity.parent else { continue }
             if old.previousElement != new.previousElement {
                 moved.insert(index)
-                parents.insert(parent)
+                parents.insert(parent.index)
             }
             let isEdited: Bool = old.state != new.state || old.content.attributes != new.content.attributes
             if isEdited, anchors.contains(where: { $0.matches(before, index) != $0.matches(after, index) }) {
                 changed.insert(index)
-                parents.insert(parent)
+                parents.insert(parent.index)
             }
         }
 
         for parent: Int in parents {
             var remaining: Int = 0
-            for child: Int in after.children(of: parent) where after.node(child).content.tag != nil {
+            for id: NodeID in after.children(of: parent) where after.node(id.index).content.tag != nil {
+                let child: Int = id.index
                 if moved.contains(child) { remaining = reach }
                 if remaining > 0 {
-                    affected.append(after.node(child).identity.id)
+                    affected.append(id)
                     remaining -= 1
                 }
                 if changed.contains(child) { remaining = reach }

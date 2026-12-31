@@ -30,7 +30,7 @@ func fillHas(_ snapshot: inout StyleSnapshot, selectors: [HasSelector]) {
                 fillSiblingHas(&snapshot, selector: selector, parent: index)
                 continue
             }
-            for child in snapshot.children(of: index) {
+            for child: Int in snapshot.children(of: index).lazy.map({ $0.index }) {
                 let matched: Bool = selector.inner.matches(snapshot, child)
                     || (selector.combinator == .descendant && snapshot.node(child).state.satisfiedHas.contains(selector.id))
                 if matched {
@@ -44,7 +44,7 @@ func fillHas(_ snapshot: inout StyleSnapshot, selectors: [HasSelector]) {
 
 private func fillSiblingHas(_ snapshot: inout StyleSnapshot, selector: HasSelector, parent: Int) {
     var isSatisfied: Bool = false
-    for child: Int in snapshot.children(of: parent).reversed() where snapshot.node(child).content.tag != nil {
+    for child: Int in snapshot.children(of: parent).reversed().lazy.map({ $0.index }) where snapshot.node(child).content.tag != nil {
         if isSatisfied { snapshot.nodes[child]?.state.satisfiedHas.insert(selector.id) }
         if isSatisfied && selector.combinator == .laterSibling { continue }
         isSatisfied = selector.inner.matches(snapshot, child)
