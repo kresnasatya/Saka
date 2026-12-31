@@ -14,7 +14,7 @@ struct PaintSceneBuilder {
     private(set) var sink: PaintBuildSink = PaintBuildSink()
     private var window: PaintWindow = .full
     private var highlights: [LayoutID: [Rect]] = [:]
-    private var keptByTransforms: Set<NodeID>? = nil
+    private var keptByTransforms: Set<LayoutID> = []
     private var numbering: ListNumbering = ListNumbering()
 
     mutating func build(
@@ -32,11 +32,11 @@ struct PaintSceneBuilder {
         scene.nodes.reserveCapacity(64)
         scene.revisions.reserveCapacity(64)
         let parentHighlights: [LayoutID: [Rect]] = highlights
-        let parentKept: Set<NodeID>? = keptByTransforms
+        let parentKept: Set<LayoutID> = keptByTransforms
         let parentNumbering: ListNumbering = numbering
         numbering = ListNumbering()
         highlights = frame.selectionHighlights(in: tree)
-        keptByTransforms = frame.nodesKeptByTransforms()
+        keptByTransforms = frame.boxesKeptByTransforms(in: tree)
         appendNodes(tree, root, into: &scene)
         highlights = parentHighlights
         keptByTransforms = parentKept
@@ -83,6 +83,9 @@ struct PaintSceneBuilder {
             childIDs.removeAll(where: { tree.isText($0) })
         }
         let outerWindow: PaintWindow = window
+        if keptByTransforms.contains(id), !tree.isLine(id) {
+            window = effects(of: tree.domRef(id), isAnonymous: tree.isAnonymousBox(id)).windowInside(window)
+        }
         let scrollport: PaintWindow? = scrollport(tree, id)
         if tree.isBlock(id) {
             window = window.scrolled(by: tree.blockScrollOffset(id))
@@ -134,18 +137,14 @@ struct PaintSceneBuilder {
     }
 
     private func culledAtBuild(_ tree: LayoutTree, _ id: LayoutID) -> Bool {
-        guard window != .full else { return false }
+        guard window != .full, !keptByTransforms.contains(id) else { return false }
         switch tree.kind(id) {
         case .line:
             return !window.intersects(tree.lineInk(id))
         case .text:
             return !window.intersects(tree.selfRect(id))
         case .block:
-            guard let kept: Set<NodeID> = keptByTransforms,
-                let ink: InkExtent = tree[block: id].paint.ink,
-                !kept.contains(tree.domID(of: id))
-            else { return false }
-            return !window.intersects(ink)
+            return tree[block: id].paint.ink.map({ !window.intersects($0) }) ?? false
         case .document, .embed:
             return false
         }
@@ -163,8 +162,6 @@ struct PaintSceneBuilder {
         let shared: SharedStyle = isAnonymous
             ? anonymousStyle(in: node, holdsReplaced: tree.holdsReplacedElement(id))
             : node.style.shared
-        let animatedTransform: Bool = !isAnonymous && node.animates(.transform)
-        let animatedOpacity: Bool = !isAnonymous && node.animates(.opacity)
         return PaintNode(
             geometry: PaintGeometry(
                 rect: tree.selfRect(id),
@@ -180,13 +177,7 @@ struct PaintSceneBuilder {
             surface: PaintSurface(
                 shared: shared,
                 font: font(of: tree, id),
-                effects: PaintEffects(
-                    style: paintEffectStyle(
-                        shared.value,
-                        animated: animatedTransform || animatedOpacity
-                    ),
-                    animatedTransform: animatedTransform
-                ),
+                effects: effects(of: node, isAnonymous: isAnonymous),
                 state: PaintState(
                     forcedColors: usesForcedColors(node),
                     isFocusVisible: node.isFocusVisible,
@@ -200,6 +191,15 @@ struct PaintSceneBuilder {
                 parent: parent,
                 children: children
             )
+        )
+    }
+
+    private func effects(of node: DOMRef, isAnonymous: Bool) -> PaintEffects {
+        guard !isAnonymous else { return PaintEffects(style: nil, animatedTransform: false) }
+        let movesNow: Bool = node.animates(.transform)
+        return PaintEffects(
+            style: paintEffectStyle(node.style.computed, animated: movesNow || node.animates(.opacity)),
+            animatedTransform: movesNow
         )
     }
 

@@ -161,7 +161,7 @@ struct PaintCullingTests {
         #expect(!colorRects(page.frame.displayList, "orange").isEmpty)
     }
 
-    @Test func aTransformAnimationBesideAnotherKeepsEveryBlock() throws {
+    @Test func aTransformAnimationKeepsOnlyItsOwnElement() throws {
         let page: LayoutTestPage = try animatedPage(.width)
         let far: ElementRef = try #require(page.firstElement(id: "far"))
         let animated: ElementRef = try #require(page.firstElement(id: "spacer"))
@@ -173,13 +173,11 @@ struct PaintCullingTests {
             newPoint: Point(x: 0, y: 50),
             timing: FrameTiming(totalFrames: 60, easing: .linear)
         ), to: animated.ref)
-        #expect(sceneNodes(page).contains(far.id))
-
-        page.frame.dom.removeAnimation(.property(.transform), from: animated.id)
+        #expect(sceneNodes(page).contains(animated.id))
         #expect(!sceneNodes(page).contains(far.id))
     }
 
-    @Test func noBlockIsLeftOutWhileATransformAnimates() throws {
+    @Test func anAnimatedTransformKeepsItsElementInTheScene() throws {
         let page: LayoutTestPage = scrolledPage(
             child: #"<div id="moved"></div>"#,
             rules: "#moved { height: 100px; background-color: orange; }"

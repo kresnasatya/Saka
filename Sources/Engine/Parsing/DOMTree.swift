@@ -304,8 +304,8 @@ final class DOMTree {
         return inTreeOrder(side.index.animated.filter({ isConnected($0) }))
     }
 
-    var hasTransformAnimation: Bool {
-        return side.index.animated.contains(where: { animates(.transform, $0) })
+    func nodes(animating property: StyleProperty) -> Set<NodeID> {
+        return side.index.animated.filter({ animates(property, $0) })
     }
 
     func animates(_ property: StyleProperty, _ id: NodeID) -> Bool {

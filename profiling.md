@@ -404,10 +404,11 @@ The paint window is the viewport plus two viewport heights above and below. The
 scene leaves out lines and text outside it, and blocks whose ink extent misses it.
 Layout records that extent (`InkLayoutPass`): the block's box plus everything
 inside it, which includes floats and positioned children that hang outside it.
-Two exceptions keep blocks in the scene, because a transform moves painting after
-layout. Ancestors of a transformed node always stay, and while a transform animates
-no block is left out. So `paint.scene.nodes` tracks the window, not the page. A
-fading element that is left out has no layer, and its updates draw nothing.
+A transform moves painting after layout. A box with a transform and the boxes around
+it always stay, and the window moves along with what is inside. Everything inside a
+box whose transform animates stays too, because it is not painted again on its way.
+So `paint.scene.nodes` tracks the window, not the page. A fading element that is
+left out has no layer, and its updates draw nothing.
 
 ### Profiler counts outside a window
 

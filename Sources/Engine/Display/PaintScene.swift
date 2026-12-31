@@ -44,6 +44,13 @@ struct PaintSurface {
 struct PaintEffects {
     var style: PaintEffectStyle?
     var animatedTransform: Bool
+
+    // CSS Transforms 1 §2: a transform also applies to everything inside the element. Saka does not paint a
+    // moving element again on its way, so it paints all of the contents.
+    func windowInside(_ window: PaintWindow) -> PaintWindow {
+        guard !animatedTransform else { return .full }
+        return window.scrolled(by: -(style?.translation?.y ?? 0))
+    }
 }
 
 struct PaintState {

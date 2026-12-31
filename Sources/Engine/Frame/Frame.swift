@@ -1482,13 +1482,12 @@ class Frame {
         return document.map({ $0.selfRect($0.rootID).bottom }) ?? 0
     }
 
-    func nodesKeptByTransforms() -> Set<NodeID>? {
-        guard !dom.hasTransformAnimation else { return nil }
-        var kept: Set<NodeID> = []
-        for node in transformedNodes {
-            var current: NodeID? = node
-            while let id: NodeID = current, kept.insert(id).inserted {
-                current = dom.flatParent(of: id)
+    func boxesKeptByTransforms(in tree: LayoutTree) -> Set<LayoutID> {
+        var kept: Set<LayoutID> = []
+        for node: NodeID in transformedNodes.union(dom.nodes(animating: .transform)) {
+            var current: LayoutID? = tree.primaryLayout(for: node)
+            while let id: LayoutID = current, kept.insert(id).inserted {
+                current = tree.parentID(of: id)
             }
         }
         return kept

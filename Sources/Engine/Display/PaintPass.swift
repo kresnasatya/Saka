@@ -45,7 +45,7 @@ struct PaintPass {
 
         switch node.content {
         case .line, .text:
-            guard session.window.intersects(rect) || holdsBlocks(node, frame: frame) else {
+            guard session.window.intersects(rect) || holdsBoxes(node, frame: frame) else {
                 profiler.count("paint.nodes.culled")
                 return nil
             }
@@ -102,7 +102,9 @@ struct PaintPass {
         }
         profiler.count("paint.own.items", by: ops.count - ownStart)
 
-        let contents: OpenPaintContents = openContents(node, frame: frame, into: &ops, session: &session)
+        var inside: PaintSession = session
+        if !opened.isEmpty { inside = session.with(epoch: epoch, window: node.surface.effects.windowInside(session.window)) }
+        let contents: OpenPaintContents = openContents(node, frame: frame, into: &ops, session: &inside)
         let closes: Bool = !opened.isEmpty || contents.scope != .none || hasClosingContent(node)
         let open: OpenPaintNode = OpenPaintNode(
             place: place,
@@ -114,10 +116,12 @@ struct PaintPass {
         return nil
     }
 
-    private func holdsBlocks(_ node: PaintNode, frame: Int) -> Bool {
+    private func holdsBoxes(_ node: PaintNode, frame: Int) -> Bool {
         return node.links.children.contains(where: { (child: Int) -> Bool in
-            if case .block = scene.frames[frame].nodes[child].content { return true }
-            return false
+            switch scene.frames[frame].nodes[child].content {
+            case .block, .embed: return true
+            case .document, .line, .text: return false
+            }
         })
     }
 
