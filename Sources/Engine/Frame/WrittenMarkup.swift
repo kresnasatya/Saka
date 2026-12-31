@@ -3,7 +3,7 @@
 // HTML §8.4.3: written text goes on where the last one stopped, also inside of a tag. Saka reads the whole text
 // again each time and adds only what is new, so nodes that are there already stay the same.
 @MainActor
-final class WrittenMarkup {
+struct WrittenMarkup {
     struct Place {
         let parent: NodeID
         let end: NodeID?
@@ -35,7 +35,7 @@ final class WrittenMarkup {
         self.place = place
     }
 
-    func append(_ more: String, to dom: DOMTree) -> Change {
+    mutating func append(_ more: String, to dom: DOMTree) -> Change {
         text += more
         var now: Reading = read(in: dom)
         now.nodes[now.root] = place.parent
@@ -53,7 +53,7 @@ final class WrittenMarkup {
     }
 
     // HTML §13.2.6.4.7: while only the body is open, nothing that follows can change what is there already.
-    private func forgetFinishedText(in dom: DOMTree) {
+    private mutating func forgetFinishedText(in dom: DOMTree) {
         guard let now: Reading = last, let rest: Substring = now.rest, !rest.contains("<"),
             let body: NodeID = place.isPage ? now.tree.children(of: now.root).last(where: { now.tree.tag(of: $0) == "body" }) : now.root,
             let parent: NodeID = now.nodes[body]

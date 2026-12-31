@@ -43,20 +43,24 @@ extension Frame {
     }
 
     func writeToDocument(_ text: String) -> Bool {
-        guard let markup: WrittenMarkup = writtenMarkup() else { return false }
+        let script: NodeID? = writingScript
+        guard var markup: WrittenMarkup = writtenMarkup(behind: script) else { return false }
         let change: WrittenMarkup.Change = markup.append(text, to: dom)
+        keep(markup, behind: script)
         let added: [DOMRef] = change.added.flatMap({ treeToList(dom.ref($0)) })
         show(change, hasTitle: added.contains(where: { dom.tag(of: $0.id) == "title" }) || change.changed.contains(where: { dom.tag(of: $0) == "title" }))
         return added.contains(where: { dom.attribute("id", of: $0.id) != nil })
     }
 
-    private func writtenMarkup() -> WrittenMarkup? {
-        guard let script: NodeID = writingScript else { return writing.page }
+    private func writtenMarkup(behind script: NodeID?) -> WrittenMarkup? {
+        guard let script: NodeID else { return writing.page }
         if let known: WrittenMarkup = writing.besideScripts[script] { return known }
         guard let parent: NodeID = dom.parent(of: script) else { return nil }
-        let made: WrittenMarkup = WrittenMarkup(at: WrittenMarkup.Place(parent: parent, end: dom.nextSibling(of: script), isPage: false))
-        writing.besideScripts[script] = made
-        return made
+        return WrittenMarkup(at: WrittenMarkup.Place(parent: parent, end: dom.nextSibling(of: script), isPage: false))
+    }
+
+    private func keep(_ markup: WrittenMarkup, behind script: NodeID?) {
+        if let script: NodeID { writing.besideScripts[script] = markup } else { writing.page = markup }
     }
 
     private func show(_ change: WrittenMarkup.Change, hasTitle: Bool) {

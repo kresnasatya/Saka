@@ -75,6 +75,13 @@ struct DocumentWriteTests {
         }
     }
 
+    @Test func aWriteFromALoadEventInTheMiddleOfAWriteIsKept() async throws {
+        try await open { js in
+            js.run(script: "test", code: Self.frame + "d.write('<iframe onload=\"document.write(\\'<i>2</i>\\')\"></iframe><i>1</i>'); d.write('<i>3</i>'); d.write('<i>4</i>'); d.close();")
+            #expect(js.evaluate("Array.from(d.querySelectorAll('i')).map(function (i) { return i.textContent; }).join()") == "1,2,3,4")
+        }
+    }
+
     @Test func writelnAddsALineBreak() async throws {
         try await open { js in
             js.run(script: "test", code: Self.frame + "d.writeln('<pre>a', 'b'); d.write('c</pre>'); d.close();")
