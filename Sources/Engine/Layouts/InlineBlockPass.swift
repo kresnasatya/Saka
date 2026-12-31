@@ -50,13 +50,13 @@ extension LayoutTree {
         index: Int,
         in placement: inout InlinePlacement
     ) -> LayoutID {
-        if let cached: LayoutID = placement.object(at: index), contains(cached), isBlock(cached), !hasExtraNodes(cached),
+        if let cached: LayoutID = resolve(placement.object(at: index)), contains(cached), isBlock(cached), !hasExtraNodes(cached),
             domID(of: cached) == element.id, blockAround(cached) == id
         {
             return cached
         }
         let box: LayoutID = makeBlock(dom: element.id, parent: id, previous: nil)
-        placement.setObject(box, at: index)
+        placement.setObject(handle(box), at: index)
         return box
     }
 

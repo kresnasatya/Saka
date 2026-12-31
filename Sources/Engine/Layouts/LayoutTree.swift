@@ -143,6 +143,8 @@ struct LayoutTree: @unchecked Sendable {
         return documentLayoutNeeded(rootID, counting: counting)
     }
 
+    var slotCount: Int { return store.nodes.count }
+
     var liveIDs: [LayoutID] {
         var ids: [LayoutID] = []
         ids.reserveCapacity(store.nodes.count)
@@ -227,15 +229,7 @@ struct LayoutTree: @unchecked Sendable {
         if let parent {
             self[node: parent].links.children.removeAll(where: { $0 == id })
         }
-        let removed: [LayoutID] = subtreeIDs(id)
-        removeDependencyEdges(for: Set(removed))
-        for id in removed {
-            let dom: NodeID = self[node: id].dom
-            if let primary: LayoutID = primaryByNode[dom], primary == id {
-                primaryByNode.removeValue(forKey: dom)
-            }
-            store.remove(id)
-        }
+        release(Set(subtreeIDs(id)))
         if let parent {
             reindexDependencies(parent)
         }
@@ -268,9 +262,7 @@ struct LayoutTree: @unchecked Sendable {
         })
         profiler.measure("layout.sweep.edges.keys", {
             for id in ids {
-                guard contains(id) else { continue }
-                let mask: UInt16 = self[node: id].state.fields.state.usedBits
-                for field in LayoutField.allCases where mask & field.mask != 0 {
+                for field in LayoutField.allCases {
                     dependencies.removeInputKey(.layout(id, field))
                 }
             }
@@ -290,21 +282,38 @@ struct LayoutTree: @unchecked Sendable {
         #if DEBUG
         assertSweepMatchesReachability(removed)
         #endif
+        release(removed)
+        detached.removeAll(keepingCapacity: true)
+        return removed
+    }
+
+    private mutating func release(_ removed: Set<LayoutID>) {
         for id in removed {
             let dom: NodeID = self[node: id].dom
             if let primary: LayoutID = primaryByNode[dom], primary == id {
                 primaryByNode.removeValue(forKey: dom)
             }
+            textRuns[id] = nil
         }
         self[document: rootID].floats.forget(removed)
+        self[document: rootID].absolutes.forget(removed)
         removeDependencyEdges(for: removed)
+        detached.subtract(removed)
         profiler.measure("layout.sweep.nodes", {
-            for id in removed {
+            for id in removed.sorted(by: { $0.raw > $1.raw }) {
                 store.remove(id)
             }
         })
-        detached.removeAll(keepingCapacity: true)
-        return removed
+    }
+
+    // MARK: - Handles
+
+    func handle(_ id: LayoutID) -> LayoutHandle {
+        return store.handle(id)
+    }
+
+    func resolve(_ handle: LayoutHandle?) -> LayoutID? {
+        return handle.flatMap({ store.resolve($0) })
     }
 
     private func collectDetachedSubtree(

@@ -1274,7 +1274,7 @@ extension LayoutTree {
     mutating private func nextLineBlock(_ lines: inout OpenLines) -> LayoutID? {
         let id: LayoutID = lines.placement.parent
         let items: [InlineItem] = self[block: id].content.inlineItems
-        if let index: Int = lines.last, let block: LayoutID = lines.placement.object(at: index) {
+        if let index: Int = lines.last, let block: LayoutID = resolve(lines.placement.object(at: index)) {
             if case .box = items[index] {
                 placeInlineBox(block, of: id, at: index, into: &lines.placement)
             } else {
@@ -1359,7 +1359,7 @@ extension LayoutTree {
         }
         var boxes: [LayoutID] = []
         for (index, item) in items.enumerated() where item.isOutOfFlow {
-            if let box: LayoutID = placement.object(at: index) { boxes.append(box) }
+            if let box: LayoutID = resolve(placement.object(at: index)) { boxes.append(box) }
         }
         profiler.measure("layout.inline.place.parentChildren", {
             setInlineChildrenField(placement.lines + boxes, of: id)
@@ -1373,13 +1373,13 @@ extension LayoutTree {
         index: Int,
         in placement: inout InlinePlacement
     ) -> LayoutID {
-        if let cached: LayoutID = placement.object(at: index), contains(cached), isBlock(cached),
+        if let cached: LayoutID = resolve(placement.object(at: index)), contains(cached), isBlock(cached),
             !hasExtraNodes(cached), domID(of: cached) == element.id, parentID(of: cached) == id
         {
             return cached
         }
         let block: LayoutID = makeBlock(dom: element.id, parent: id, previous: nil)
-        placement.setObject(block, at: index)
+        placement.setObject(handle(block), at: index)
         return block
     }
 
@@ -1419,8 +1419,8 @@ extension LayoutTree {
             || placement.cursorX + marginBoxWidth <= placement.lineWidth(blockWidth)
         let top: CGFloat = fitsOnLine ? placement.lineTop : placement.lineBottom
         var own: [FloatBox] = []
-        for (itemIndex, object) in placement.objects
-        where itemIndex < index && contains(object) && parentID(of: object) == id {
+        for (itemIndex, handle) in placement.objects where itemIndex < index {
+            guard let object: LayoutID = resolve(handle), parentID(of: object) == id else { continue }
             if let box: FloatBox = self[document: rootID].floats.boxes[object] {
                 own.append(box)
             }
@@ -2006,7 +2006,7 @@ extension LayoutTree {
         let previous: LayoutID? = placement.children.last
         let text: LayoutID
         if let index,
-            let object: LayoutID = placement.object(at: index),
+            let object: LayoutID = resolve(placement.object(at: index)),
             let cached: LayoutID = cachedText(object, node: item.run.node, word: item.word)
         {
             text = cached
@@ -2044,7 +2044,7 @@ extension LayoutTree {
                 for: text
             )
             if let index {
-                placement.setObject(text, at: index)
+                placement.setObject(handle(text), at: index)
             }
         }
         setTextExtent(item.run.lineFont.extent, for: text)
@@ -2074,14 +2074,14 @@ extension LayoutTree {
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
         let input: LayoutID
-        if let object: LayoutID = placement.object(at: index),
+        if let object: LayoutID = resolve(placement.object(at: index)),
             let cached: LayoutID = cachedEmbed(object, .input, node: node)
         {
             input = cached
             attachEmbed(cached, to: lineID, previous: previous)
         } else {
             input = makeEmbed(dom: node.ref.id, data: .input, parent: lineID, previous: previous)
-            placement.setObject(input, at: index)
+            placement.setObject(handle(input), at: index)
         }
         let advance: InlineAdvance = InlineAdvance(width: w, space: spaceAfterEmbed(id, at: index))
         placement.append(input, advance)
@@ -2100,7 +2100,7 @@ extension LayoutTree {
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
         let button: LayoutID
-        if let object: LayoutID = placement.object(at: index),
+        if let object: LayoutID = resolve(placement.object(at: index)),
             let cached: LayoutID = cachedEmbed(object, .button, node: node)
         {
             button = cached
@@ -2112,7 +2112,7 @@ extension LayoutTree {
                 parent: lineID,
                 previous: previous
             )
-            placement.setObject(button, at: index)
+            placement.setObject(handle(button), at: index)
         }
         let advance: InlineAdvance = InlineAdvance(width: w, space: spaceAfterEmbed(id, at: index))
         placement.append(button, advance)
@@ -2131,7 +2131,7 @@ extension LayoutTree {
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
         let image: LayoutID
-        if let object: LayoutID = placement.object(at: index),
+        if let object: LayoutID = resolve(placement.object(at: index)),
             let cached: LayoutID = cachedEmbed(object, .image, node: node)
         {
             image = cached
@@ -2143,7 +2143,7 @@ extension LayoutTree {
                 parent: lineID,
                 previous: previous
             )
-            placement.setObject(image, at: index)
+            placement.setObject(handle(image), at: index)
         }
         let advance: InlineAdvance = InlineAdvance(width: w, space: spaceAfterEmbed(id, at: index))
         placement.append(image, advance)
@@ -2162,7 +2162,7 @@ extension LayoutTree {
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
         let iframe: LayoutID
-        if let object: LayoutID = placement.object(at: index),
+        if let object: LayoutID = resolve(placement.object(at: index)),
             let cached: LayoutID = cachedEmbed(object, .iframe, node: node)
         {
             iframe = cached
@@ -2174,7 +2174,7 @@ extension LayoutTree {
                 parent: lineID,
                 previous: previous
             )
-            placement.setObject(iframe, at: index)
+            placement.setObject(handle(iframe), at: index)
         }
         let advance: InlineAdvance = InlineAdvance(width: w, space: spaceAfterEmbed(id, at: index))
         placement.append(iframe, advance)
@@ -2193,7 +2193,7 @@ extension LayoutTree {
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
         let canvas: LayoutID
-        if let object: LayoutID = placement.object(at: index),
+        if let object: LayoutID = resolve(placement.object(at: index)),
             let cached: LayoutID = cachedEmbed(object, .canvas, node: node)
         {
             canvas = cached
@@ -2205,7 +2205,7 @@ extension LayoutTree {
                 parent: lineID,
                 previous: previous
             )
-            placement.setObject(canvas, at: index)
+            placement.setObject(handle(canvas), at: index)
         }
         let advance: InlineAdvance = InlineAdvance(width: w, space: spaceAfterEmbed(id, at: index))
         placement.append(canvas, advance)
@@ -2488,7 +2488,7 @@ private enum InlineStep {
 
 private struct InlinePlacementContext {
     let parent: LayoutID
-    var objects: [Int: LayoutID]
+    var objects: [Int: LayoutHandle]
     var objectsChanged: Bool = false
     var boxes: InlineBoxPlacement = InlineBoxPlacement()
 }
@@ -2639,7 +2639,7 @@ struct InlinePlacement {
     init(
         parent: LayoutID,
         reusableLines: [LayoutID],
-        objects: [Int: LayoutID],
+        objects: [Int: LayoutHandle],
         collectsBoxes: Bool = false
     ) {
         self.context = InlinePlacementContext(parent: parent, objects: objects)
@@ -2652,15 +2652,15 @@ struct InlinePlacement {
     var currentLine: LayoutID? { state.currentLine }
     var children: [LayoutID] { state.content.children }
     var buildsBoxes: Bool { collectsBoxes }
-    var objects: [Int: LayoutID] { context.objects }
+    var objects: [Int: LayoutHandle] { context.objects }
     var objectsChanged: Bool { context.objectsChanged }
 
-    func object(at index: Int) -> LayoutID? {
+    func object(at index: Int) -> LayoutHandle? {
         return context.objects[index]
     }
 
-    mutating func setObject(_ id: LayoutID, at index: Int) {
-        context.objects[index] = id
+    mutating func setObject(_ object: LayoutHandle, at index: Int) {
+        context.objects[index] = object
         context.objectsChanged = true
     }
     var cursorX: CGFloat {

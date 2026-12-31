@@ -21,7 +21,7 @@ struct BlockData {
 struct BlockContent {
     var extraNodes: [NodeID]
     var inlineItems: [InlineItem]
-    var inlineObjects: [Int: LayoutID]
+    var inlineObjects: [Int: LayoutHandle]
     var inlineLinePlan: InlineLinePlan?
 
     init() {

@@ -23,4 +23,12 @@ struct AbsoluteRegistry {
         containers[box] = container
         if let container { boxes[container, default: []].append(box) }
     }
+
+    mutating func forget(_ removed: Set<LayoutID>) {
+        guard !isEmpty else { return }
+        for id: LayoutID in removed {
+            set(nil, for: id)
+            for box: LayoutID in boxes(in: id) { set(nil, for: box) }
+        }
+    }
 }

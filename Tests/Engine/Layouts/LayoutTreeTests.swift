@@ -31,7 +31,7 @@ struct LayoutTreeTests {
         #expect(tree.primaryLayout(for: tree.dom.root)?.raw == 0)
     }
 
-    @Test func removeSubtreeLeavesAHoleThatIsNeverReused() {
+    @Test func aRemovedPlaceIsUsedAgainByAnotherBox() {
         var tree: LayoutTree = makeTree()
         let parent: LayoutID = tree.append(
             kind: .block(BlockData()),
@@ -46,6 +46,7 @@ struct LayoutTreeTests {
             previous: nil
         )
         tree.setChildren([child], of: parent)
+        let before: LayoutHandle = tree.handle(parent)
 
         tree.removeSubtree(parent)
 
@@ -58,7 +59,9 @@ struct LayoutTreeTests {
             parent: nil,
             previous: nil
         )
-        #expect(next.raw > child.raw)
+        #expect(next == parent || next == child)
+        #expect(tree.resolve(before) == nil)
+        #expect(tree.resolve(tree.handle(next)) == next)
     }
 
     @Test func aRemovedPayloadIsReleasedAndItsPlaceUsedAgain() throws {

@@ -114,7 +114,10 @@ struct DependencyIndex {
     }
 
     mutating func removeInputKey(_ key: FieldKey) {
-        dependents.removeValue(forKey: key)
+        guard !dependents[key].isEmpty else { return }
+        for dependent in dependents.removeValue(forKey: key) {
+            inputsByDependent.remove(key, from: dependent)
+        }
     }
 
     mutating func removeLayoutEdges(for id: LayoutID) {
@@ -141,6 +144,16 @@ struct DependencyIndex {
                 }
             }
         })
+    }
+
+    var namedBoxes: Set<LayoutID> {
+        var boxes: Set<LayoutID> = []
+        for (key, others) in dependents.pairs + inputsByDependent.pairs {
+            for named: FieldKey in [key] + others {
+                if case .layout(let id, _) = named.target { boxes.insert(id) }
+            }
+        }
+        return boxes
     }
 
     func count(of key: FieldKey) -> Int {
