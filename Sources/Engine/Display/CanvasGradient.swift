@@ -1,7 +1,7 @@
 import Foundation
 
 // MARK: - CanvasGradient
-final class CanvasGradient {
+struct CanvasGradient {
     let id: Int
     let shape: BrowserGradient.Shape
     private(set) var stops: [CanvasGradientStop] = []
@@ -11,7 +11,7 @@ final class CanvasGradient {
         self.shape = shape
     }
 
-    func addStop(_ stop: CanvasGradientStop) {
+    mutating func addStop(_ stop: CanvasGradientStop) {
         stops.append(stop)
     }
 

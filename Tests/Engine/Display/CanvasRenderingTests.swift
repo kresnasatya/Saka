@@ -138,6 +138,72 @@ import Testing
         #expect(pixels.isClear(x: 20, y: 20))
     }
 
+    // MARK: - Stops that come late
+
+    // HTML §4.12.5.1.10: a change to a gradient affects what is filled or stroked after it.
+    @Test func aStopAddedAfterAFillLeavesThatFillAlone() throws {
+        let pixels: PagePixels = try Self.draw({ context in
+            let id: Int = Self.gradient(in: context, colors: ["red", "red"])
+            context.setStyle("fillStyle", "\(gradientMarker)\(id)")
+            context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 20))
+            _ = context.addColorStop(id: id, offset: 0.5, color: "blue")
+            context.setScale(2)
+        })
+        #expect(pixels.matches(Self.red, x: 20, y: 10))
+    }
+
+    @Test func readingPixelsShowsAFillWithTheStopsItHad() throws {
+        let area: PixelArea = PixelArea(left: 0, top: 0, width: 40, height: 1)
+        let plain: CanvasRenderingContext2D = try #require(CanvasRenderingContext2D(width: Self.size, height: Self.size, scale: 2))
+        let changed: CanvasRenderingContext2D = try #require(CanvasRenderingContext2D(width: Self.size, height: Self.size, scale: 2))
+        for context: CanvasRenderingContext2D in [plain, changed] {
+            let id: Int = Self.gradient(in: context, colors: ["red", "red"])
+            context.setStyle("fillStyle", "\(gradientMarker)\(id)")
+            context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 40))
+            if context === changed { _ = context.addColorStop(id: id, offset: 0.5, color: "blue") }
+        }
+        #expect(changed.pixels(area) == plain.pixels(area))
+    }
+
+    @Test(arguments: ["fillRect", "fill", "strokeRect", "stroke"])
+    func stopsAddedAfterTheStyleWasSetAreUsed(drawing: String) throws {
+        let pixels: PagePixels = try Self.draw({ context in
+            let id: Int = Self.gradient(in: context, colors: [])
+            context.setStyle("fillStyle", "\(gradientMarker)\(id)")
+            context.setStyle("strokeStyle", "\(gradientMarker)\(id)")
+            context.setStyle("lineWidth", "20")
+            context.save()
+            _ = context.addColorStop(id: id, offset: 0, color: "red")
+            _ = context.addColorStop(id: id, offset: 1, color: "blue")
+            context.restore()
+            let band: Rect = Rect(left: 0, top: 10, right: 40, bottom: 30)
+            context.beginPath()
+            context.rect(band)
+            switch drawing {
+            case "fillRect": context.fillRect(band)
+            case "fill": context.fill()
+            case "strokeRect": context.strokeRect(band)
+            default: context.stroke()
+            }
+        })
+        #expect(pixels.matches(Self.red, x: 1, y: 12))
+        #expect(pixels.matches(Self.blue, x: 38, y: 12))
+    }
+
+    @Test func aSeeThroughStopAddedLateKeepsWhatIsBelow() throws {
+        let pixels: PagePixels = try Self.draw({ context in
+            context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 40))
+            let id: Int = Self.gradient(in: context, colors: ["blue", "blue"])
+            context.setStyle("fillStyle", "\(gradientMarker)\(id)")
+            _ = context.addColorStop(id: id, offset: 0.4, color: "rgba(0, 0, 255, 0)")
+            _ = context.addColorStop(id: id, offset: 0.6, color: "rgba(0, 0, 255, 0)")
+            context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 40))
+            context.setScale(2)
+        })
+        #expect(pixels.matches(Self.red, x: 20, y: 20))
+        #expect(pixels.matches(Self.blue, x: 1, y: 20))
+    }
+
     @Test func clearRectErasesInsideTheTransform() throws {
         let pixels: PagePixels = try Self.draw({ context in
             context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 40))
@@ -201,6 +267,14 @@ import Testing
     }
 
     // MARK: - Helpers
+
+    private static func gradient(in context: CanvasRenderingContext2D, colors: [String]) -> Int {
+        let id: Int = context.createGradient(kind: "linear", nums: [0, 0, 40, 0])
+        for (index, color): (Int, String) in colors.enumerated() {
+            _ = context.addColorStop(id: id, offset: Double(index) / Double(colors.count - 1), color: color)
+        }
+        return id
+    }
 
     private static func context() throws -> CanvasRenderingContext2D {
         return try #require(CanvasRenderingContext2D(width: size, height: size, scale: 1))

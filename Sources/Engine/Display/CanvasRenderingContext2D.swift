@@ -18,6 +18,8 @@ final class CanvasRenderingContext2D {
     var transform: CanvasTransform { drawing.state.transform }
 
     private var state: CanvasState { drawing.state }
+    private var fillPaint: CanvasPaint { gradients.current(state.style.fillStyle) }
+    private var strokePaint: CanvasPaint { gradients.current(state.style.strokeStyle) }
 
     // MARK: - Bitmap
 
@@ -73,7 +75,8 @@ final class CanvasRenderingContext2D {
     // MARK: - Rectangles, text and images
 
     func fillRect(_ rect: Rect) {
-        draw(.fillRect(rect, state.style.fillStyle), hidesOthers: state.transform.isIdentity && state.style.fillStyle.isOpaque && coversWholeCanvas(rect))
+        let paint: CanvasPaint = fillPaint
+        draw(.fillRect(rect, paint), hidesOthers: state.transform.isIdentity && paint.isOpaque && coversWholeCanvas(rect))
     }
 
     func clearRect(_ rect: Rect) {
@@ -81,17 +84,17 @@ final class CanvasRenderingContext2D {
     }
 
     func strokeRect(_ rect: Rect) {
-        draw(.strokeRect(rect, state.style.strokeStyle, state.style.lineWidth))
+        draw(.strokeRect(rect, strokePaint, state.style.lineWidth))
     }
 
     func fillText(_ text: String, at point: Point) {
-        draw(.fillText(text, point, state.style.fillStyle, state.style.font.font))
+        draw(.fillText(text, point, fillPaint, state.style.font.font))
     }
 
     func strokeText(_ text: String, at point: Point) {
         guard !text.isEmpty else { return }
         let outline: BrowserPath = state.style.font.font.face.outline(of: text).transformed(by: AffineTransform(translationByX: point.x, byY: point.y))
-        draw(.strokePath(outline, state.style.strokeStyle, state.style.lineWidth))
+        draw(.strokePath(outline, strokePaint, state.style.lineWidth))
     }
 
     func measureText(_ text: String) -> CanvasTextMetrics {
@@ -116,13 +119,13 @@ final class CanvasRenderingContext2D {
     func arc(_ arc: CanvasArc) { drawing.path.addArc(arc, transform: state.transform.matrix) }
 
     func stroke() {
-        if let path: BrowserPath = pathToPaint() { draw(.strokePath(path, state.style.strokeStyle, state.style.lineWidth)) }
+        if let path: BrowserPath = pathToPaint() { draw(.strokePath(path, strokePaint, state.style.lineWidth)) }
     }
 
     func fill(rule: FillRule = .nonZero) {
         guard var path: BrowserPath = pathToPaint() else { return }
         path.fillRule = rule
-        draw(.fillPath(path, state.style.fillStyle))
+        draw(.fillPath(path, fillPaint))
     }
 
     private func placed(_ point: Point) -> Point {
@@ -162,7 +165,7 @@ final class CanvasRenderingContext2D {
     func addColorStop(id: Int, offset: Double, color: String) -> String {
         guard offset.isFinite, offset >= 0, offset <= 1 else { return "IndexSizeError" }
         guard BrowserColor.parse(color) != nil else { return "SyntaxError" }
-        gradients[id]?.addStop(CanvasGradientStop(offset: offset, color: color))
+        gradients.addStop(CanvasGradientStop(offset: offset, color: color), to: id)
         return ""
     }
 
