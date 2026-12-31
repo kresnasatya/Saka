@@ -160,6 +160,8 @@ class AccessibilityNode {
         if let el = childNode.element, el.tag == "style" || el.tag == "script" || el.tag == "noscript" {
             return
         }
+        // CSS Display 3 §2.5: an element with display: none generates no boxes, nor do its descendants.
+        if childNode.element?.style.computed.layout.display == LayoutStyle.Display.none { return }
         guard childNode.inheritedStyleOwner.style.computed.text.isVisible else {
             for grandchild in Self.shownChildren(of: childNode) { buildInternal(grandchild, boxes: boxes) }
             return
