@@ -40,9 +40,7 @@ import Testing
     }
 
     private static func text(_ word: String) -> InlineItem {
-        let dom: DOMTree = HTMLParser(body: "<p>x</p>").parse()
-        let node: LayoutDOMView = LayoutDOMView(inputs: LayoutInputsBuilder.build(dom: dom), id: dom.root)
-        let run: InlineTextRun = InlineTextRun(node: node, lineFont: LineFont(font: inlineDefaultFont, extent: InlineExtent(inlineDefaultFont)), whiteSpace: .normal, isAbbr: false)
+        let run: InlineTextRun = InlineTextRun(node: NodeID(raw: 0), lineFont: LineFont(font: inlineDefaultFont, extent: InlineExtent(inlineDefaultFont)), whiteSpace: .normal, isAbbr: false)
         return .text(InlineTextItem(run: run, payload: TextPayload(word: word, display: nil, fontOverride: nil), spacing: InlineSpacing(space: .own, breaksBefore: true)))
     }
 }

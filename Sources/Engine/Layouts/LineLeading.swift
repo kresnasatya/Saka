@@ -55,7 +55,7 @@ extension LayoutTree {
         guard !holdsReplacedElement(block) else { return .none }
         let owner: NodeID = lineStyleOwner(of: block)
         guard inputs.mode == .standards || inputs.style(owner).layout.display == .listItem else { return .none }
-        if case .text(let item)? = self[block: block].content.inlineItems.first, inputs.inheritedStyleOwner(item.run.node.id) == owner {
+        if case .text(let item)? = self[block: block].content.inlineItems.first, inputs.inheritedStyleOwner(item.run.node) == owner {
             return item.run.lineFont.extent
         }
         return lineExtent(of: owner, zoom: zoom(block))
@@ -93,7 +93,7 @@ extension LayoutTree {
             case .embed(_, let after), .box(_, let after): spacing = after
             }
             guard case .of(let node) = spacing.space else { return nil }
-            if case .text(let item) = items[index], item.run.node.id == node { return nil }
+            if case .text(let item) = items[index], item.run.node == node { return nil }
             return node
         }
         return nil

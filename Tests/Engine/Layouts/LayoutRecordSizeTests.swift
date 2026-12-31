@@ -8,7 +8,7 @@ import Testing
     }
 
     @Test func inlineTextItemStaysSmall() {
-        #expect(MemoryLayout<InlineTextItem>.stride <= 248)
+        #expect(MemoryLayout<InlineTextItem>.stride <= 200)
     }
 
     @Test func fontStaysSmall() {

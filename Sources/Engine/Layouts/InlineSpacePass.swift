@@ -37,11 +37,11 @@ extension LayoutTree {
     }
 
     func noteSpace(before run: InlineTextRun, in items: inout [InlineItem]) {
-        changeLastSpacing(in: &items, { $0.add(.of(run.node.id), wraps: run.whiteSpace.wraps) })
+        changeLastSpacing(in: &items, { $0.add(.of(run.node), wraps: run.whiteSpace.wraps) })
     }
 
     func noteSpace(betweenWordsOf run: InlineTextRun, in items: inout [InlineItem]) {
-        guard let index: Int = lastPiece(in: items), case .text(let item) = items[index], item.run.node.id == run.node.id else { return }
+        guard let index: Int = lastPiece(in: items), case .text(let item) = items[index], item.run.node == run.node else { return }
         changeLastSpacing(in: &items, { $0.add(.own, wraps: run.whiteSpace.wraps) })
     }
 

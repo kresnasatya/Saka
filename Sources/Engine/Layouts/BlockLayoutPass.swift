@@ -1639,7 +1639,7 @@ extension LayoutTree {
             var scales: [NodeID: CGFloat] = [:]
             for index in items.indices {
                 guard case .text(let item) = items[index] else { continue }
-                let node: NodeID = item.run.node.id
+                let node: NodeID = item.run.node
                 let font: LineFont
                 if let cached: LineFont = fonts[node] {
                     font = cached
@@ -1874,7 +1874,7 @@ extension LayoutTree {
         let owner: NodeID = inputs.inheritedStyleOwner(textNode.ref.id)
         let mode: WhiteSpaceMode = inputs.style(owner).text.whiteSpace
         let run: InlineTextRun = InlineTextRun(
-            node: textNode.ref,
+            node: textNode.ref.id,
             lineFont: lineFont(of: textNode.ref.id, in: id),
             whiteSpace: mode,
             isAbbr: isInsideAbbr(textNode.ref),
@@ -2044,7 +2044,7 @@ extension LayoutTree {
                         measured: item.measuredWidth != nil
                     )
                 ),
-                dom: item.run.node.id,
+                dom: item.run.node,
                 parent: lineID,
                 previous: previous
             )
@@ -2269,9 +2269,7 @@ extension LayoutTree {
             }
         }
 
-        let node: LayoutDOMView = run.node
-        let owner: LayoutDOMView = node.inheritedStyleOwner
-        let fontSpec: TextStyle.Font = owner.style.computed.text.font
+        let fontSpec: TextStyle.Font = inputs.style(inputs.inheritedStyleOwner(run.node)).text.font
         let weight: String = fontSpec.weight.cssValue
         let styleStr: String = fontSpec.style.browserFontStyle
         let sizeInt: Int = Int(fontSpec.size)
@@ -2294,12 +2292,12 @@ extension LayoutTree {
 
     private func cachedText(
         _ id: LayoutID,
-        node: LayoutDOMView,
+        node: NodeID,
         word: String
     ) -> LayoutID? {
         guard contains(id) else { return nil }
         guard isText(id),
-            domID(of: id) == node.id,
+            domID(of: id) == node,
             self[text: id].payload.word == word
         else { return nil }
         return id
@@ -2833,7 +2831,7 @@ struct InlinePlacement {
 
     mutating func appendText(_ item: InlineTextItem, _ advance: InlineAdvance, index: Int, in tree: inout LayoutTree) {
         let font: BrowserFont = item.font
-        let style: PendingTextStyle = PendingTextStyle(node: item.run.node.id, font: font, extent: item.run.lineFont.extent)
+        let style: PendingTextStyle = PendingTextStyle(node: item.run.node, font: font, extent: item.run.lineFont.extent)
         if var pending: PendingText = state.content.pending,
             pending.style.node == style.node,
             pending.style.font == style.font,

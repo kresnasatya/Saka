@@ -3,7 +3,7 @@ import Foundation
 // MARK: - InlineTextRun
 
 struct InlineTextRun {
-    let node: LayoutDOMView
+    let node: NodeID
     let lineFont: LineFont
     let whiteSpace: WhiteSpaceMode
     let isAbbr: Bool
