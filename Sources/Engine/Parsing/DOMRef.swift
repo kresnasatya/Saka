@@ -9,7 +9,10 @@ struct DOMRef {
 extension DOMRef {
     var node: DOMNode? { dom.node(id) }
 
-    var style: StyleFields { dom[style: id] }
+    var style: StyleFields {
+        _read { yield dom[style: id] }
+        nonmutating _modify { yield &dom[style: id] }
+    }
 
     var animations: [AnimationKey: Animation] {
         get { dom.animations(of: id) }

@@ -96,7 +96,7 @@ enum LayoutInputsBuilder {
                 dom: ObjectIdentifier(dom),
                 domRevision: dom.revision,
                 imageRevision: dom.side.images.revision,
-                styleEpoch: dom.styleEpoch.value
+                styleEpoch: dom.styleEpoch
             ),
             mode: dom.mode
         )

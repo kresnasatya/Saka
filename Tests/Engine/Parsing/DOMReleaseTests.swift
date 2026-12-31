@@ -62,6 +62,17 @@ struct DOMReleaseTests {
         #expect(dom.createElement(tag: "u", attributes: [:]).raw > next.raw)
     }
 
+    @Test func freedNodesDoNotShareAStyle() {
+        let dom: DOMTree = DOMTree()
+        let first: NodeID = tree(in: dom, parent: nil)
+        let second: NodeID = tree(in: dom, parent: nil)
+        _ = dom.release(keeping: [])
+
+        dom[style: first].apply(["color": "red"])
+
+        #expect(dom[style: second].computed == .initial)
+    }
+
     @Test func aPageThatKeepsReplacingNodesDoesNotGrow() {
         let dom: DOMTree = DOMTree()
         for _ in 0..<200 {

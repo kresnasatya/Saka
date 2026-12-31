@@ -8,25 +8,6 @@ import Testing
 @MainActor
 struct StyleInvalidationTests {
 
-    @Test func styleObjectIsNotReplaced() throws {
-        let page: LayoutTestPage = LayoutTestPage(
-            html: #"<div id="box">text</div>"#,
-            rules: """
-                html { width: 600px; }
-                body { display: block; }
-                div { display: block; }
-                """
-        )
-        let box: ElementRef = try #require(page.firstElement(tag: "div"))
-        let fields: StyleFields = box.style
-
-        setInlineStyle(box, property: "width", value: "120px")
-        page.frame.setNeedsRender()
-        page.frame.render()
-
-        #expect(box.style === fields)
-    }
-
     @Test func fontResolutionReadsTheParentElement() throws {
         let page: LayoutTestPage = LayoutTestPage(
             html: #"<p id="p">hello</p>"#,

@@ -2,19 +2,15 @@
 
 @MainActor
 struct DOMNodeStore {
-    private static let freedStyle: StyleFields = StyleFields(epoch: StyleEpoch())
-
     private var nodes: [DOMNode?]
     private var lookup: DOMNodeLookup
     private(set) var revision: UInt64
     private(set) var occupancy: DOMOccupancy
 
     init(root: DOMNode) {
-        let epoch: StyleEpoch = StyleEpoch()
         self.nodes = [root]
-        self.lookup = DOMNodeLookup(
-            epoch: epoch, styles: [StyleFields(epoch: epoch)], isElement: [root.element != nil], changedAt: [0]
-        )
+        self.lookup = DOMNodeLookup(styles: StyleStore(), isElement: [root.element != nil], changedAt: [0])
+        self.lookup.styles.append()
         self.revision = 0
         self.occupancy = DOMOccupancy()
     }
@@ -23,7 +19,7 @@ struct DOMNodeStore {
 
     var count: Int { nodes.count }
 
-    var styleEpoch: StyleEpoch { lookup.epoch }
+    var styleEpoch: UInt64 { lookup.styles.epoch }
 
     subscript(id: NodeID) -> DOMNode? {
         guard id.raw < nodes.count else { return nil }
@@ -39,10 +35,18 @@ struct DOMNodeStore {
     }
 
     subscript(style id: NodeID) -> StyleFields {
-        guard id.raw < nodes.count else {
-            preconditionFailure("NodeID points at a missing node")
+        _read {
+            precondition(id.raw < nodes.count, "NodeID points at a missing node")
+            yield lookup.styles[Int(id.raw)]
         }
-        return lookup.styles[Int(id.raw)]
+        _modify {
+            guard contains(id) else {
+                var ignored: StyleFields = StyleFields()
+                yield &ignored
+                return
+            }
+            yield &lookup.styles[Int(id.raw)]
+        }
     }
 
     func changeRevision(of id: NodeID) -> UInt64 {
@@ -54,16 +58,15 @@ struct DOMNodeStore {
     mutating func add(_ node: DOMNode) -> NodeID {
         occupancy.count += 1
         revision += 1
-        let style: StyleFields = StyleFields(epoch: lookup.epoch)
         if let index: Int = occupancy.vacant.take() {
             nodes[index] = node
-            lookup.styles[index] = style
+            lookup.styles.reset(at: index)
             lookup.isElement[index] = node.element != nil
             lookup.changedAt[index] = revision
             return NodeID(index: index)
         }
         nodes.append(node)
-        lookup.styles.append(style)
+        lookup.styles.append()
         lookup.isElement.append(node.element != nil)
         lookup.changedAt.append(revision)
         return NodeID(index: nodes.count - 1)
@@ -79,7 +82,7 @@ struct DOMNodeStore {
     mutating func free(_ id: NodeID) {
         guard contains(id) else { return }
         nodes[Int(id.raw)] = nil
-        lookup.styles[Int(id.raw)] = Self.freedStyle
+        lookup.styles.reset(at: Int(id.raw))
         lookup.isElement[Int(id.raw)] = false
         revision += 1
         lookup.changedAt[Int(id.raw)] = revision
@@ -129,8 +132,7 @@ struct VacantSlots {
 // MARK: - DOMNodeLookup
 
 private struct DOMNodeLookup {
-    let epoch: StyleEpoch
-    var styles: [StyleFields]
+    var styles: StyleStore
     var isElement: [Bool]
     var changedAt: [UInt64]
 }

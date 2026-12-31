@@ -286,11 +286,11 @@ private func canCacheStyle(of node: DOMRef, cascade: StyleCascade) -> Bool {
 
 @MainActor
 private func reuseStyle(for matched: [Int], of node: DOMRef, cascade: StyleCascade) -> Bool {
-    guard let parent: StyleFields = node.flatParent?.style else { return false }
-    let key: StyleCacheKey = StyleCacheKey(rules: matched, parent: ObjectIdentifier(parent.shared), isElement: node.element != nil)
+    guard let parent: DOMRef = node.flatParent else { return false }
+    let key: StyleCacheKey = StyleCacheKey(rules: matched, parent: ObjectIdentifier(parent.style.shared), isElement: node.element != nil)
     guard let known: ResolvedStyle = cascade.rules.document.styles.style(for: key, in: cascade.document) else { return false }
     profiler.count("style.cache.hit")
-    node.style.customProperties = parent.customProperties
+    node.style.customProperties = parent.style.customProperties
     node.style.adopt(known)
     return true
 }

@@ -50,7 +50,7 @@ final class DOMTree {
         return store[style: id].revision
     }
 
-    var styleEpoch: StyleEpoch { store.styleEpoch }
+    var styleEpoch: UInt64 { store.styleEpoch }
 
     var nodeCount: Int { store.count }
 
@@ -164,7 +164,8 @@ final class DOMTree {
     }
 
     subscript(style id: NodeID) -> StyleFields {
-        return store[style: id]
+        _read { yield store[style: id] }
+        _modify { yield &store[style: id] }
     }
 
     func flags(of id: NodeID) -> DOMFlags {

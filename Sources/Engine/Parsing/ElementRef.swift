@@ -17,7 +17,10 @@ extension ElementRef {
         return element.tag
     }
 
-    var style: StyleFields { ref.style }
+    var style: StyleFields {
+        _read { yield ref.style }
+        nonmutating _modify { yield &ref.style }
+    }
 
     var children: [DOMRef] { ref.children }
 
