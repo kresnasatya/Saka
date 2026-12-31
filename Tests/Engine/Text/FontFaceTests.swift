@@ -27,6 +27,18 @@ import Testing
         #expect(font.measure("") == 0)
     }
 
+    @Test func copiesOfAFontShareWhatWasMeasured() {
+        let face: FixedWidthFace = FixedWidthFace()
+        let font: BrowserFont = BrowserFont(face: face)
+        let copy: BrowserFont = font
+        let before: Int = face.advanceCalls
+
+        #expect(font.measure("abc") == 18)
+        #expect(copy.measure("abc") == 18)
+        #expect(face.advanceCalls == before + 1)
+        #expect(copy == font)
+    }
+
     @Test func familiesThatFallBackToTheSameFontAreEqual() {
         let serif: BrowserFont = getFont(size: 16, weight: "normal", style: "roman", family: "serif")
         let unknown: BrowserFont = getFont(size: 16, weight: "normal", style: "roman", family: "no-such-family")

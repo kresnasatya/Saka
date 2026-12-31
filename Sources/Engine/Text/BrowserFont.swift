@@ -2,18 +2,15 @@ import Foundation
 
 // MARK: - BrowserFont
 public struct BrowserFont: Sendable {
-    package let face: any FontFace
-    let spaceWidth: CGFloat
-    private let metrics: FontMetrics
-    private let cache: FontMeasureCache
+    private let storage: FontStorage
 
     init(face: any FontFace) {
-        self.face = face
-        self.spaceWidth = face.advance(of: " ")
-        self.metrics = face.metrics
-        self.cache = FontMeasureCache()
+        self.storage = FontStorage(face: face)
     }
 
+    package var face: any FontFace { storage.face }
+    var spaceWidth: CGFloat { storage.spaceWidth }
+    private var metrics: FontMetrics { storage.metrics }
     package var ascent: CGFloat { metrics.ascent }
     var descent: CGFloat { metrics.descent }
     public var linespace: CGFloat { metrics.ascent + metrics.descent + metrics.leading }
@@ -22,7 +19,7 @@ public struct BrowserFont: Sendable {
 
     public func measure(_ text: String) -> CGFloat {
         profiler.count("text.measureCalls")
-        return cache.width(for: text) {
+        return storage.cache.width(for: text) {
             profiler.count("text.measureMisses")
             return profiler.measure("text.measure", { face.advance(of: text) })
         }
@@ -35,7 +32,22 @@ public struct BrowserFont: Sendable {
 
 extension BrowserFont: Equatable {
     public static func == (lhs: BrowserFont, rhs: BrowserFont) -> Bool {
-        return lhs.face === rhs.face || lhs.face.isEqual(to: rhs.face)
+        return lhs.storage === rhs.storage || lhs.face === rhs.face || lhs.face.isEqual(to: rhs.face)
+    }
+}
+
+// MARK: - FontStorage
+
+private final class FontStorage: Sendable {
+    let face: any FontFace
+    let spaceWidth: CGFloat
+    let metrics: FontMetrics
+    let cache: FontMeasureCache = FontMeasureCache()
+
+    init(face: any FontFace) {
+        self.face = face
+        self.spaceWidth = face.advance(of: " ")
+        self.metrics = face.metrics
     }
 }
 

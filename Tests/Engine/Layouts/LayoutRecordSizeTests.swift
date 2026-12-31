@@ -4,15 +4,15 @@ import Testing
 
 @Suite struct LayoutRecordSizeTests {
     @Test func layoutNodeStaysSmall() {
-        #expect(MemoryLayout<LayoutNode>.stride <= 616)
+        #expect(MemoryLayout<LayoutNode>.stride <= 552)
     }
 
     @Test func inlineTextItemStaysSmall() {
-        #expect(MemoryLayout<InlineTextItem>.stride <= 200)
+        #expect(MemoryLayout<InlineTextItem>.stride <= 104)
     }
 
     @Test func fontStaysSmall() {
-        #expect(MemoryLayout<BrowserFont>.stride <= 56)
+        #expect(MemoryLayout<BrowserFont>.stride <= 8)
     }
 
     @Test func dependencyKeyStaysSmall() {
