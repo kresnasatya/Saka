@@ -25,12 +25,12 @@ import Testing
     }
 
     private static func both(focus: NodeKey) -> AnnouncedContent {
-        return AnnouncedContent(liveTexts: [page: "page", frame: "frame"], alerts: [page, frame], focus: focus)
+        return AnnouncedContent(liveTexts: [page: "page", frame: "frame"], alerts: [page: "page", frame: "frame"], focus: focus)
     }
 
     private static func expectOnlyFrame(_ announced: AnnouncedContent) {
         #expect(announced.liveTexts == [frame: "frame"])
-        #expect(announced.alerts == [frame])
+        #expect(announced.alerts == [frame: "frame"])
         #expect(announced.focus == nil)
     }
 }

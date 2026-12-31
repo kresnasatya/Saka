@@ -12,7 +12,7 @@ struct AnnouncementTests {
     @Test func anAlertInThePageAndOneInAnIframeAreBothAnnounced() async throws {
         try await open(Self.alert("page"), inner: Self.alert("frame")) { (listener: Listener) in
             try listener.requireSameNumber("div")
-            #expect(listener.update() == ["New alertpage", "New alertframe"])
+            #expect(listener.update() == ["New alert page", "New alert frame"])
             #expect(listener.update().isEmpty)
         }
     }
@@ -57,7 +57,7 @@ struct AnnouncementTests {
             _ = listener.update()
             listener.tab.rootFrame.js.run(script: "test", code: "location.href = '/inner'")
             try #require(await ScriptedSite.wait({ listener.tab.rootFrame.url.path == "/inner" && !listener.tab.isLoading }))
-            #expect(listener.update() == ["New alertnext"])
+            #expect(listener.update() == ["New alert next"])
         }
     }
 
@@ -91,6 +91,64 @@ struct AnnouncementTests {
         }
     }
 
+    // MARK: - Plain text
+
+    @Test func anAlertIsAnnouncedWithTheTextInIt() async throws {
+        try await open(#"<div role="alert"><b>Saved</b> <span>just now</span><p style="display: none">draft</p></div>"#) { (listener: Listener) in
+            #expect(listener.update() == ["New alert Saved just now"])
+            #expect(listener.update().isEmpty)
+        }
+    }
+
+    @Test func anEmptyAlertIsAnnouncedOnceItHasText() async throws {
+        try await open(#"<div role="alert" id="it"></div>"#) { (listener: Listener) in
+            #expect(listener.update().isEmpty)
+            #expect(listener.update(after: "it.textContent = 'Saved'") == ["New alert Saved"])
+            #expect(listener.update(after: "it.textContent = 'Failed'") == ["New alert Failed"])
+            #expect(listener.update(after: "it.textContent = ''").isEmpty)
+            #expect(listener.update(after: "it.textContent = 'Failed'") == ["New alert Failed"])
+        }
+    }
+
+    @Test func aHiddenAlertIsAnnouncedOnceItIsShown() async throws {
+        try await open(#"<div role="alert" id="it" style="display: none">Saved</div>"#) { (listener: Listener) in
+            #expect(listener.update().isEmpty)
+            #expect(listener.update(after: "it.style.display = 'block'") == ["New alert Saved"])
+            #expect(listener.update(after: "it.style.display = 'none'").isEmpty)
+            #expect(listener.update(after: "it.style.display = 'block'") == ["New alert Saved"])
+        }
+    }
+
+    @Test(arguments: ["polite", "assertive"])
+    func aLiveRegionIsAnnouncedWhenTheTextInItChanges(live: String) async throws {
+        try await open(#"<div aria-live="\#(live)" id="it"><p>one</p></div>"#) { (listener: Listener) in
+            #expect(listener.update().isEmpty)
+            #expect(listener.update(after: "it.firstChild.textContent = 'two'") == ["two"])
+            #expect(listener.update().isEmpty)
+        }
+    }
+
+    @Test func aLabelIsAnnouncedInPlaceOfTheText() async throws {
+        try await open(#"<div role="alert" aria-label="label">text</div>"#) { (listener: Listener) in
+            #expect(listener.update() == ["New alert label"])
+        }
+    }
+
+    @Test func anAlertThatIsAlsoALiveRegionIsAnnouncedOnce() async throws {
+        try await open(#"<div role="alert" aria-live="assertive" id="it">one</div>"#) { (listener: Listener) in
+            #expect(listener.update() == ["New alert one"])
+            #expect(listener.update(after: "it.textContent = 'two'") == ["New alert two"])
+        }
+    }
+
+    @Test func thePageIsReadWithoutSayingTheTextOfAnAlertTwice() async throws {
+        try await open(#"<div role="alert">Saved</div>"#) { (listener: Listener) in
+            _ = listener.update()
+            for _ in 0..<2 { listener.browser.advanceAccessibility() }
+            #expect(listener.heard() == ["Saved", "End of document"])
+        }
+    }
+
     // MARK: - Helpers
 
     private static func alert(_ text: String) -> String {
@@ -103,6 +161,12 @@ struct AnnouncementTests {
 
     private static func field(_ text: String) -> String {
         return #"<input id="it" aria-label="\#(text)">"#
+    }
+
+    private func open(_ body: String, _ check: (Listener) async throws -> Void) async throws {
+        try await ScriptedSite(files: ["/": "<!doctype html>" + body]).open({ (tab: BrowserTab) in
+            try await check(Listener(browser: try #require(tab.browser), tab: tab))
+        })
     }
 
     private func open(_ body: String, inner: String, _ check: (Listener) async throws -> Void) async throws {
@@ -141,6 +205,11 @@ private final class Listener {
     func requireSameNumber(_ tag: String) throws {
         let ids: [NodeID] = tab.allFrames.compactMap({ (frame: Frame) -> NodeID? in frame.dom.descendants(of: frame.dom.root, tag: tag).first })
         try #require(ids.count == 2 && ids[0] == ids[1])
+    }
+
+    func update(after script: String) -> [String] {
+        tab.rootFrame.js.run(script: "test", code: "{ const it = document.getElementById('it'); \(script); }")
+        return update()
     }
 
     func update() -> [String] {

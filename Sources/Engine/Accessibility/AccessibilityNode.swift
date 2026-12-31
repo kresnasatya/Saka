@@ -132,6 +132,11 @@ class AccessibilityNode {
         return parts.joined(separator: " ")
     }
 
+    var announcement: String {
+        guard text.isEmpty else { return text }
+        return children.map(\.announcement).filter({ !$0.isEmpty }).joined(separator: " ")
+    }
+
     // CSS Containment 2 §4: skipped contents are not there for the user.
     private static func shownChildren(of node: DOMRef) -> [DOMRef] {
         return node.dom.skipsContents(node.id) ? [] : node.flatChildren

@@ -979,10 +979,10 @@ public class Browser {
         let allNodes: [AccessibilityNode] = treeToList(tree)
         announced.keepOnly(Set(tab.allFrames.map(\.dom.id) + allNodes.map(\.node.dom.id)))
 
-        let liveNodes: [AccessibilityNode] = allNodes.filter({ $0.live != "off" })
+        let liveNodes: [AccessibilityNode] = allNodes.filter({ $0.live != "off" && $0.role != "alert" })
         for node in liveNodes {
             let key: NodeKey = node.node.key
-            let newText: String = node.text
+            let newText: String = node.announcement
             guard let oldText = announced.liveTexts[key] else {
                 announced.liveTexts[key] = newText
                 continue
@@ -999,11 +999,13 @@ public class Browser {
             }
         }
 
-        let activeAlerts: [AccessibilityNode] = allNodes.filter({ $0.role == "alert" })
-        for alert in activeAlerts {
-            if announced.alerts.insert(alert.node.key).inserted { speakNode(alert, "New alert") }
+        var alerts: [NodeKey: String] = [:]
+        for alert: AccessibilityNode in allNodes where alert.role == "alert" {
+            let text: String = alert.announcement
+            if !text.isEmpty, text != announced.alerts[alert.node.key] { speakText("New alert " + text) }
+            alerts[alert.node.key] = text
         }
-        announced.alerts.formIntersection(activeAlerts.map(\.node.key))
+        announced.alerts = alerts
 
         let currentFocus: NodeKey? = tab.focus?.ref.key
         if currentFocus != announced.focus {
