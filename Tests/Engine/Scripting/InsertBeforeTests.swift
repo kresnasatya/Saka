@@ -52,7 +52,7 @@ struct InsertBeforeTests {
         #expect(children[3] == threeLayout)
 
         let inserted: LayoutID = children[1]
-        #expect(page.tree.domRef(inserted).element?.tag == "p")
+        #expect(page.laidOut.domRef(inserted).element?.tag == "p")
         #expect(page.tree.previousID(of: inserted) == oneLayout)
         #expect(page.tree.previousID(of: twoLayout) == inserted)
         #expect(page.tree.previousID(of: threeLayout) == twoLayout)

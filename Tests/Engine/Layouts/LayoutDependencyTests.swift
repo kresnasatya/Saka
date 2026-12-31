@@ -419,7 +419,7 @@ private func dependencySnapshot(_ tree: LayoutTree) -> [FieldKey: Set<FieldKey>]
 @MainActor
 private func consumeStyles(_ page: LayoutTestPage) {
     page.withTree({ tree in
-        tree.refreshInputs(LayoutInputsBuilder.build(dom: tree.dom))
+        tree.refreshInputs(LayoutInputsBuilder.build(dom: page.frame.dom))
         tree.consumeStyleChanges()
     })
 }

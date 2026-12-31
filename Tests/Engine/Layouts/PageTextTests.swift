@@ -21,11 +21,11 @@ struct PageTextTests {
         _ unit: TextUnit,
         at point: Point
     ) throws -> TextRange {
-        return try #require(PageText(tree: page.tree).range(of: unit, atX: point.x, y: point.y))
+        return try #require(PageText(page.laidOut).range(of: unit, atX: point.x, y: point.y))
     }
 
     private func string(_ page: LayoutTestPage, covering ranges: [TextRange]) throws -> String {
-        let text: PageText = PageText(tree: page.tree)
+        let text: PageText = PageText(page.laidOut)
         return text.string(in: try #require(text.span(covering: ranges)))
     }
 
@@ -172,7 +172,7 @@ struct PageTextTests {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>hello world</p>", rules: Self.rules)
         let gone: TextPosition = TextPosition(node: NodeID(raw: 999_999), offset: 0)
 
-        #expect(PageText(tree: page.tree).span(covering: [TextRange(start: gone, end: gone)]) == nil)
+        #expect(PageText(page.laidOut).span(covering: [TextRange(start: gone, end: gone)]) == nil)
     }
 
     @Test func textIsFoundWhereScrollingAndTransformsShowIt() throws {
@@ -189,7 +189,7 @@ struct PageTextTests {
                 """
         )
         let box: ElementRef = try #require(page.firstElement(id: "box"))
-        page.tree.dom.side.scrollOffsets[box.id] = 30
+        page.frame.dom.side.scrollOffsets[box.id] = 30
 
         for (id, word, shift): (String, String, Point) in [
             ("a", "inside", Point(x: 40, y: -20)), ("b", "beside", Point(x: 0, y: -30)), ("c", "after", Point(x: 0, y: 0)),
@@ -237,7 +237,7 @@ struct PageTextTests {
         tree.nestContents(of: try #require(box.ref.layoutID), depth: depth)
         var found: TextRange? = nil
         withStackUsed(mostOfTheStack, {
-            CommittedGeometry.read({ found = PageText(tree: tree).range(of: .character, atX: point.x, y: point.y) })
+            CommittedGeometry.read({ found = PageText(LaidOutDocument(dom: page.frame.dom, tree: tree)).range(of: .character, atX: point.x, y: point.y) })
         })
         #expect(found?.start.offset == 2)
     }
@@ -245,6 +245,6 @@ struct PageTextTests {
     @Test func pageWithoutTextHasNoPositions() throws {
         let page: LayoutTestPage = LayoutTestPage(html: "<p></p>", rules: Self.rules)
 
-        #expect(PageText(tree: page.tree).range(of: .character, atX: 10, y: 10) == nil)
+        #expect(PageText(page.laidOut).range(of: .character, atX: 10, y: 10) == nil)
     }
 }

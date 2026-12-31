@@ -21,7 +21,7 @@ struct PointerEventsTests {
     func boxesCanLetTheMouseThrough(html: String, expected: String) {
         let page: LayoutTestPage = LayoutTestPage(html: "<html><body class=\(expected == "none" ? "none" : "auto")>\(html)</body></html>", rules: Self.rules)
         let point: Point = page.textPoint("word", offset: 1)
-        var node: DOMRef? = page.tree.hitTest(page.tree.rootID, x: point.x, y: point.y).map({ page.ref(of: $0.dom) })
+        var node: DOMRef? = page.laidOut.hitTest(page.tree.rootID, x: point.x, y: point.y).map({ page.ref(of: $0.dom) })
         while let current: DOMRef = node, current.element?.attributes["id"] == nil { node = current.parent }
         #expect(node?.element?.attributes["id"] ?? "none" == expected)
     }

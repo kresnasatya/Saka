@@ -234,7 +234,7 @@ struct PaintCullingTests {
         let last: ElementRef = try #require(page.firstElement(id: "last"))
         let tree: LayoutTree = page.tree
 
-        var builder: PaintSceneBuilder = PaintSceneBuilder()
+        var builder: PaintSceneBuilder = PaintSceneBuilder(dom: page.frame.dom)
         let index: Int = builder.build(
             root: tree.rootID,
             tree: tree,
@@ -297,7 +297,7 @@ private func animatedPage(_ property: StyleProperty) throws -> LayoutTestPage {
 
 @MainActor
 private func sceneNodes(_ page: LayoutTestPage) -> [NodeID] {
-    var builder: PaintSceneBuilder = PaintSceneBuilder()
+    var builder: PaintSceneBuilder = PaintSceneBuilder(dom: page.frame.dom)
     let index: Int = builder.build(
         root: page.tree.rootID,
         tree: page.tree,

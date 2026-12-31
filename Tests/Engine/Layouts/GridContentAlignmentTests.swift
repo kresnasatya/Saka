@@ -101,9 +101,9 @@ struct GridContentAlignmentTests {
         expectSettled(page)
         let area: Rect = page.tree.selfRect(page.box("a"))
         page.setStyle("c", "grid-area", "1 / 1")
-        #expect(page.tree.hitTest(page.tree.rootID, x: area.left + 5, y: area.top + 5)?.dom == page.element("a").id)
+        #expect(page.laidOut.hitTest(page.tree.rootID, x: area.left + 5, y: area.top + 5)?.dom == page.element("a").id)
         page.setStyle("c", "order", "2")
-        #expect(page.tree.hitTest(page.tree.rootID, x: area.left + 5, y: area.top + 5)?.dom == page.element("c").id)
+        #expect(page.laidOut.hitTest(page.tree.rootID, x: area.left + 5, y: area.top + 5)?.dom == page.element("c").id)
         expectSettled(page)
     }
 

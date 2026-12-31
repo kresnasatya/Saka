@@ -140,7 +140,7 @@ struct DeepNestingLayoutTests {
         var chain: [LayoutID] = [tree.rootID]
         for _ in 0..<depth {
             let parent: LayoutID = chain[chain.count - 1]
-            let id: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.dom.root, parent: parent, previous: nil)
+            let id: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.domID(of: tree.rootID), parent: parent, previous: nil)
             tree.setChildren([id], of: parent)
             chain.append(id)
         }

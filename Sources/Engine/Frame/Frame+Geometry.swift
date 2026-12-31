@@ -44,39 +44,39 @@ extension Frame {
 
     // CSSOM View §5 "elementFromPoint()": nothing outside the viewport, and the root element where no other is hit.
     func element(at point: Point) -> NodeID? {
-        guard let tree: LayoutTree = tree(shownAt: point) else { return nil }
-        guard let hit: LayoutHit = tree.hitTest(tree.rootID, x: point.x, y: point.y + scroll) else { return dom.root }
+        guard let shown: LaidOutDocument = laidOut(shownAt: point) else { return nil }
+        guard let hit: LayoutHit = shown.hitTest(shown.tree.rootID, x: point.x, y: point.y + scroll) else { return dom.root }
         return element(of: hit)
     }
 
     // CSSOM View §5 "elementsFromPoint()": every box counts, as if nothing were on top of it.
     func elements(at point: Point) -> [NodeID] {
-        guard let tree: LayoutTree = tree(shownAt: point) else { return [] }
+        guard let shown: LaidOutDocument = laidOut(shownAt: point) else { return [] }
         var found: [NodeID] = []
-        for hit: LayoutHit in tree.hits(tree.rootID, x: point.x, y: point.y + scroll) {
+        for hit: LayoutHit in shown.hits(shown.tree.rootID, x: point.x, y: point.y + scroll) {
             guard let element: NodeID = element(of: hit) else { continue }
-            for id: NodeID in [element] + inlineBoxes(around: element, at: point, in: tree) where !found.contains(id) { found.append(id) }
+            for id: NodeID in [element] + inlineBoxes(around: element, at: point, in: shown) where !found.contains(id) { found.append(id) }
         }
         return found.contains(dom.root) ? found : found + [dom.root]
     }
 
-    private func tree(shownAt point: Point) -> LayoutTree? {
+    private func laidOut(shownAt point: Point) -> LaidOutDocument? {
         let size: Size = windowSize
         settleLayout()
         guard point.x >= 0, point.y >= 0, point.x <= size.width, point.y <= size.height else { return nil }
-        return document
+        return laidOut
     }
 
     private func element(of hit: LayoutHit) -> NodeID? {
         return dom.isElement(hit.dom) ? hit.dom : dom.flatParent(of: hit.dom)
     }
 
-    private func inlineBoxes(around element: NodeID, at point: Point, in tree: LayoutTree) -> [NodeID] {
-        guard tree.primaryLayout(for: element) == nil else { return [] }
+    private func inlineBoxes(around element: NodeID, at point: Point, in shown: LaidOutDocument) -> [NodeID] {
+        guard shown.tree.primaryLayout(for: element) == nil else { return [] }
         var boxes: [NodeID] = []
         var current: NodeID? = dom.flatParent(of: element)
-        while let id: NodeID = current, tree.primaryLayout(for: id) == nil {
-            if tree.canBeHit(id), clientRects(of: id).contains(where: { $0.containsPoint(point.x, point.y) }) { boxes.append(id) }
+        while let id: NodeID = current, shown.tree.primaryLayout(for: id) == nil {
+            if shown.canBeHit(id), clientRects(of: id).contains(where: { $0.containsPoint(point.x, point.y) }) { boxes.append(id) }
             current = dom.flatParent(of: id)
         }
         return boxes
@@ -100,9 +100,9 @@ extension Frame {
     private func shownRects(of node: NodeID) -> [[Rect]] {
         guard dom.isConnected(node) else { return [] }
         settleLayout()
-        guard let tree: LayoutTree = document else { return [] }
-        let offset: Point = tree.shownOffset(of: dom.ref(node))
-        return tree.boxRects(of: dom.ref(node)).map({ (rects: [Rect]) -> [Rect] in rects.map({ $0.translated(dx: offset.x, dy: offset.y - scroll) }) })
+        guard let laidOut: LaidOutDocument else { return [] }
+        let offset: Point = laidOut.shownOffset(of: dom.ref(node))
+        return laidOut.tree.boxRects(of: dom.ref(node)).map({ (rects: [Rect]) -> [Rect] in rects.map({ $0.translated(dx: offset.x, dy: offset.y - scroll) }) })
     }
 }
 
@@ -152,8 +152,7 @@ private extension LayoutTree {
     }
 }
 
-@MainActor
-extension LayoutTree {
+extension LaidOutDocument {
     func shownOffset(of node: DOMRef) -> Point {
         var offset: Point = Point(x: 0, y: 0)
         var current: DOMRef? = node
@@ -161,8 +160,8 @@ extension LayoutTree {
             if let translation: Point = step.style.computed.visual.effects.translation {
                 offset = Point(x: offset.x + translation.x, y: offset.y + translation.y)
             }
-            if step.id != node.id, let id: LayoutID = primaryLayout(for: step.id), isBlock(id) {
-                offset = Point(x: offset.x, y: offset.y - blockScrollOffset(id))
+            if step.id != node.id, let id: LayoutID = tree.primaryLayout(for: step.id), tree.isBlock(id) {
+                offset = Point(x: offset.x, y: offset.y - scrollOffset(id))
             }
             current = step.flatParent
         }

@@ -134,7 +134,7 @@ struct InlineBlockTests {
 
     @Test func copiedTextRunsThroughABox() throws {
         let page: BoxPage = page("aa <bdi>bb cc</bdi>dd <bdi><p>ee</p><p>ff</p></bdi>")
-        let text: PageText = PageText(tree: page.page.tree)
+        let text: PageText = PageText(page.page.laidOut)
         let start: Point = page.page.textPoint("aa", offset: 0)
         let end: Point = page.page.textPoint("ff", offset: 2)
         let first: Engine.TextRange = try #require(text.range(of: .character, atX: start.x, y: start.y))

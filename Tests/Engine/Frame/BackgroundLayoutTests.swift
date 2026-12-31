@@ -170,7 +170,7 @@ struct BackgroundLayoutTests {
         for line in treeToList(doc, doc.rootID) where doc.isLine(line) {
             guard let boxes: [InlineBox] = doc.currentInlineBoxes(line) else { continue }
             for box in boxes {
-                let owner: DOMRef = DOMRef(id: box.dom, dom: doc.dom).inheritedStyleOwner
+                let owner: DOMRef = DOMRef(id: box.dom, dom: page.frame.dom).inheritedStyleOwner
                 let expected: CGFloat = owner.style.computed.text.font.size
                 if abs(box.text.font.size - expected) > 0.01 {
                     stale.append("\(Int(box.text.font.size)) vs \(Int(expected))")

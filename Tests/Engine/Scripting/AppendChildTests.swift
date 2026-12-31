@@ -129,7 +129,7 @@ struct AppendChildTests {
         #expect(children[4] == beforeChildren[4])
 
         let appended: LayoutID = try #require(page.tree.childrenIDs(of: boxLayout).last)
-        #expect(page.tree.domRef(appended).element?.tag == "p")
+        #expect(page.laidOut.domRef(appended).element?.tag == "p")
         #expect(profiler.snapshot()["layout.children.rebuilt"] == nil)
         #expect((profiler.snapshot()["layout.children.appended"]?.count ?? 0) == 1)
         expectIncrementalMatchesFull(page)

@@ -101,7 +101,7 @@ struct BorderLayoutTests {
         let box: LayoutID = try #require(element.ref.layoutID)
         let rect: Rect = page.tree.selfRect(box)
 
-        #expect(page.tree.hitTest(box, x: rect.left + 2, y: rect.top + 2)?.dom == element.id)
+        #expect(page.laidOut.hitTest(box, x: rect.left + 2, y: rect.top + 2)?.dom == element.id)
     }
 
     @Test func eachSideTakesItsOwnWidth() throws {

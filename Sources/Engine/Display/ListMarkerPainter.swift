@@ -15,8 +15,7 @@ struct ListMarkerPainter {
         return style.text.list.marker != .none && (style.layout.overflow == .visible || style.layout.overflow == .auto)
     }
 
-    func emit(number: Int, into items: inout [DisplayOp]) {
-        let style: TextStyle = tree.domRef(item).style.computed.text
+    func emit(_ style: TextStyle, number: Int, into items: inout [DisplayOp]) {
         let zoom: CGFloat = tree.zoom(item)
         let font: BrowserFont = tree.fontFor(item, zoom: zoom)
         let baseline: CGFloat = firstLine.map({ tree.y($0) + tree.ascent($0) }) ?? tree.y(item) + font.ascent

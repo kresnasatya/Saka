@@ -125,7 +125,7 @@ struct AbsoluteHeightTests {
         let page: LayoutTestPage = page(#"<label id="c"><input id="x" type="checkbox"><span>some text</span></label>"#, "#c { display: block; } #x { inset: 0; width: 100%; height: 100%; opacity: 0; }")
         let box: Rect = try rect(page, "x")
         for point: Point in [Point(x: box.left + 2, y: box.top + 2), Point(x: box.right - 2, y: box.bottom - 2)] {
-            #expect(page.tree.hitTest(page.tree.rootID, x: point.x, y: point.y)?.dom == page.firstElement(id: "x")?.id)
+            #expect(page.laidOut.hitTest(page.tree.rootID, x: point.x, y: point.y)?.dom == page.firstElement(id: "x")?.id)
         }
         #expect(try box == rect(page, "c"))
     }

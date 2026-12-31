@@ -14,7 +14,7 @@ struct InlineBoxTests {
             rules: "body { display: block; font-size: 20px; } p { display: block; }"
         )
         let tree: LayoutTree = page.tree
-        var builder: PaintSceneBuilder = PaintSceneBuilder()
+        var builder: PaintSceneBuilder = PaintSceneBuilder(dom: page.frame.dom)
         _ = builder.build(root: tree.rootID, tree: tree, frame: page.frame)
         let nodes: [PaintNode] = try #require(builder.sink.scenes.first?.nodes)
         let lineWithBoxes: Bool = nodes.contains { node in
@@ -43,10 +43,10 @@ struct InlineBoxTests {
         let box: InlineBox = try #require(InlineBoxIndex(tree).boxes(of: textNode.id).first)
         let x: CGFloat = box.geometry.x + 1
         let y: CGFloat = box.geometry.y + 1
-        let hit: LayoutHit? = tree.hitTest(tree.rootID, x: x, y: y)
+        let hit: LayoutHit? = page.laidOut.hitTest(tree.rootID, x: x, y: y)
 
         #expect(hit?.dom == textNode.id)
-        #expect(tree.linkHref(tree.rootID, x: x, y: y) == "/x")
+        #expect(page.laidOut.linkHref(tree.rootID, x: x, y: y) == "/x")
 
         let node: AccessibilityNode = AccessibilityNode(node: textNode)
         #expect(abs(node.bounds.left - box.geometry.x) < 0.01)

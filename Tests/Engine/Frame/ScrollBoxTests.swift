@@ -175,7 +175,7 @@ struct ScrollBoxTests {
         """
 
     private static func hitParagraph(_ page: LayoutTestPage, x: CGFloat, y: CGFloat) -> NodeID? {
-        guard let hit: LayoutHit = page.tree.hitTest(page.tree.rootID, x: x, y: y) else { return nil }
+        guard let hit: LayoutHit = page.laidOut.hitTest(page.tree.rootID, x: x, y: y) else { return nil }
         var node: DOMRef? = DOMRef(id: hit.dom, dom: page.frame.dom)
         while let current = node, current.element?.tag != "p" {
             node = current.parent

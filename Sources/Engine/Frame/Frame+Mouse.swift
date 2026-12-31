@@ -5,14 +5,14 @@ import Foundation
 extension Frame {
     // An iframe hands the mouse over to its own page.
     func pointerTarget(at point: Point) -> PointerTarget? {
-        guard js != nil, point.x >= 0, point.y >= 0, point.x <= frameWidth, point.y <= frameHeight, let tree: LayoutTree = document else { return nil }
-        guard let hit: LayoutHit = tree.hitTest(tree.rootID, x: point.x, y: point.y + scroll) else {
+        guard js != nil, point.x >= 0, point.y >= 0, point.x <= frameWidth, point.y <= frameHeight, let laidOut: LaidOutDocument else { return nil }
+        guard let hit: LayoutHit = laidOut.hitTest(laidOut.tree.rootID, x: point.x, y: point.y + scroll) else {
             return PointerTarget(frame: self, node: dom.root, position: point)
         }
         let source: DOMRef = dom.ref(hit.dom)
         if source.element?.tag == "iframe", !dom.skipsContents(source.id) {
             guard let child: Frame = source.element?.frame, child.loaded, let layoutID: LayoutID = source.layoutID else { return nil }
-            let origin: Point = CommittedGeometry.read({ tree.absoluteContentOrigin(layoutID) })
+            let origin: Point = CommittedGeometry.read({ laidOut.tree.absoluteContentOrigin(layoutID) })
             return child.pointerTarget(at: Point(x: max(0, point.x - origin.x), y: max(0, point.y + scroll - origin.y)))
         }
         guard let node: NodeID = dom.isElement(hit.dom) ? hit.dom : dom.flatParent(of: hit.dom) else { return nil }

@@ -10,22 +10,22 @@ struct StyleFieldsTests {
     @Test func sameValueDoesNotMark() {
         var (node, tree, block) = makeStyleFixture()
         node.style.apply(["width": "10px"])
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
         tree.setFieldClean(.width, 10, for: block)
 
         node.style.set(.length(10), for: .width)
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
         #expect(!tree.isDirty(.width, at: block))
     }
 
     @Test func differentValueMarks() {
         var (node, tree, block) = makeStyleFixture()
         node.style.apply(["width": "10px"])
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
         tree.setFieldClean(.width, 10, for: block)
 
         node.style.set(.length(20), for: .width)
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
         #expect(tree.isDirty(.width, at: block))
     }
 
@@ -35,7 +35,7 @@ struct StyleFieldsTests {
         #expect(node.style.computed.box.size.width == nil)
 
         node.style.set(.length(20), for: .width)
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
 
         #expect(tree.isDirty(.width, at: block))
     }
@@ -43,11 +43,11 @@ struct StyleFieldsTests {
     @Test func removingAPropertyMarksTheLayoutField() {
         var (node, tree, block) = makeStyleFixture()
         node.style.apply(["width": "10px"])
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
         tree.setFieldClean(.width, 10, for: block)
 
         node.style.apply(["height": "5px"])
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
         #expect(tree.isDirty(.width, at: block))
     }
 
@@ -56,7 +56,7 @@ struct StyleFieldsTests {
         tree.setFieldClean(.width, 10, for: block)
 
         node.style.apply(["color": "red"])
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
 
         #expect(!tree.isDirty(.width, at: block))
     }
@@ -64,12 +64,12 @@ struct StyleFieldsTests {
     @Test func identicalApplyDoesNotMark() {
         var (node, tree, block) = makeStyleFixture()
         node.style.apply(["width": "10px"])
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
         tree.setFieldClean(.width, 10, for: block)
 
         profiler.reset()
         node.style.apply(["width": "10px"])
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
 
         #expect(!tree.isDirty(.width, at: block))
         #expect((profiler.snapshot()["style.fields.changed"]?.count ?? 0) == 0)
@@ -80,7 +80,7 @@ struct StyleFieldsTests {
         tree.setFieldClean(.width, 10, for: block)
 
         node.style.mutate { $0.box.size.width = .px(30) }
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
 
         #expect(tree.isDirty(.width, at: block))
     }
@@ -88,10 +88,10 @@ struct StyleFieldsTests {
     @Test func aRevisionIsAppliedOnce() {
         var (node, tree, block) = makeStyleFixture()
         node.style.set(.length(20), for: .width)
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
         tree.setFieldClean(.width, 20, for: block)
 
-        consumeStyle(&tree)
+        consumeStyle(&tree, of: node.dom)
 
         #expect(!tree.isDirty(.width, at: block))
     }
@@ -109,8 +109,8 @@ struct StyleFieldsTests {
     }
 
     @Test func rebuildDoesNotDuplicateDependents() {
-        var (_, tree, _) = makeStyleFixture()
-        let key: FieldKey = .style(tree.dom.root, .width)
+        var (node, tree, _) = makeStyleFixture()
+        let key: FieldKey = .style(node.id, .width)
 
         tree.dependencies.rebuild(from: tree)
         let first: Int = tree.dependencies.count(of: key)
@@ -183,7 +183,7 @@ private func makeStyleFixture() -> (DOMRef, LayoutTree, LayoutID) {
 }
 
 @MainActor
-private func consumeStyle(_ tree: inout LayoutTree) {
-    tree.refreshInputs(LayoutInputsBuilder.build(dom: tree.dom))
+private func consumeStyle(_ tree: inout LayoutTree, of dom: DOMTree) {
+    tree.refreshInputs(LayoutInputsBuilder.build(dom: dom))
     tree.consumeStyleChanges()
 }

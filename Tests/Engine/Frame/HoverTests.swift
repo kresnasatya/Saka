@@ -22,7 +22,7 @@ struct HoverTests {
         let target: NodeID = element.id
         return try #require(
             treeToList(doc, doc.rootID).filter({ doc.isText($0) })
-                .first(where: { doc.domRef($0).parent?.id == target })
+                .first(where: { page.frame.dom.ref(doc.domID(of: $0)).parent?.id == target })
         )
     }
 

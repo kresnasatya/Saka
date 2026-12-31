@@ -300,7 +300,7 @@ struct AsyncResizeRestartTests {
         try await Self.settle(page)
 
         let id: LayoutID = try #require(box.ref.layoutID)
-        #expect(page.tree.blockScrollOffset(id) == 30, "the install moved the box back")
+        #expect(page.laidOut.scrollOffset(id) == 30, "the install moved the box back")
         #expect(browser.usesAsyncLayout)
     }
 

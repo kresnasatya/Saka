@@ -76,7 +76,7 @@ struct VisibilityTests {
 
     private static func hit(_ word: String, in page: LayoutTestPage) throws -> String? {
         let point: Point = page.textPoint(word, offset: 1)
-        var node: DOMRef? = page.tree.hitTest(page.tree.rootID, x: point.x, y: point.y).map({ page.ref(of: $0.dom) })
+        var node: DOMRef? = page.laidOut.hitTest(page.tree.rootID, x: point.x, y: point.y).map({ page.ref(of: $0.dom) })
         while let current: DOMRef = node, current.element?.attributes["id"] == nil { node = current.parent }
         return node?.element?.attributes["id"]
     }

@@ -8,10 +8,10 @@ struct PageText {
     private let piecesByNode: [NodeID: [Int]]
 
     @MainActor
-    init(tree: LayoutTree) {
-        var collector: TextPieceCollector = TextPieceCollector(tree: tree)
-        collector.collect(from: tree.rootID)
-        self.tree = tree
+    init(_ document: LaidOutDocument) {
+        var collector: TextPieceCollector = TextPieceCollector(document: document)
+        collector.collect(from: document.tree.rootID)
+        self.tree = document.tree
         self.pieces = collector.pieces
         self.piecesByNode = collector.piecesByNode
     }
@@ -305,7 +305,7 @@ private struct ShiftedBox {
 
 @MainActor
 private struct TextPieceCollector {
-    let tree: LayoutTree
+    let document: LaidOutDocument
     var pieces: [TextPiece] = []
     var piecesByNode: [NodeID: [Int]] = [:]
     var starts: PieceStarts = PieceStarts()
@@ -315,45 +315,45 @@ private struct TextPieceCollector {
         var pending: [ShiftedBox] = [ShiftedBox(id: root, shift: Point(x: 0, y: 0))]
         while let box: ShiftedBox = pending.popLast() {
             guard let shift: Point = visit(box.id, shift: box.shift) else { continue }
-            for child in tree.childrenIDs(of: box.id).reversed() {
+            for child in document.tree.childrenIDs(of: box.id).reversed() {
                 pending.append(ShiftedBox(id: child, shift: shift))
             }
         }
     }
 
     private mutating func visit(_ id: LayoutID, shift: Point) -> Point? {
-        if tree.isEmbed(id) { return nil }
-        if tree.isBlock(id), let line: LayoutID = tree.parentID(of: id), tree.isLine(line) {
+        if document.tree.isEmbed(id) { return nil }
+        if document.tree.isBlock(id), let line: LayoutID = document.tree.parentID(of: id), document.tree.isLine(line) {
             hasOpenSpace = hasOpenSpace || hasSpace(before: id, on: line)
         }
         var shift: Point = shift
-        if let t: Point = tree.translation(of: id) {
+        if let t: Point = document.tree.translation(of: id) {
             shift = Point(x: shift.x + t.x, y: shift.y + t.y)
         }
-        if tree.isText(id), let line: LayoutID = tree.parentID(of: id) {
-            let node: NodeID = tree.domID(of: id)
-            let rect: Rect = tree.textSelfRect(id)
+        if document.tree.isText(id), let line: LayoutID = document.tree.parentID(of: id) {
+            let node: NodeID = document.tree.domID(of: id)
+            let rect: Rect = document.tree.textSelfRect(id)
             append(TextPiece(
                 line: line,
                 node: node,
-                text: TextPieceText(string: tree.textString(id), font: tree.font(id), start: starts.next(in: node, of: tree), hasSpaceBefore: hasOpenSpace || hasSpace(before: id, on: line)),
+                text: TextPieceText(string: document.tree.textString(id), font: document.tree.font(id), start: starts.next(in: node, of: document.tree), hasSpaceBefore: hasOpenSpace || hasSpace(before: id, on: line)),
                 bounds: TextPieceBounds(layout: rect, shown: rect.translated(dx: shift.x, dy: shift.y))
             ))
             return nil
         }
-        if tree.isLine(id), let boxes: [InlineBox] = tree.currentInlineBoxes(id) {
+        if document.tree.isLine(id), let boxes: [InlineBox] = document.tree.currentInlineBoxes(id) {
             for index in boxes.indices {
                 addBox(at: index, of: boxes, on: id, shift: shift)
             }
             return nil
         }
-        let scroll: CGFloat = tree.isBlock(id) ? tree.blockScrollOffset(id) : 0
+        let scroll: CGFloat = document.tree.isBlock(id) ? document.scrollOffset(id) : 0
         return Point(x: shift.x, y: shift.y - scroll)
     }
 
     private mutating func addBox(at index: Int, of boxes: [InlineBox], on line: LayoutID, shift: Point) {
         let box: InlineBox = boxes[index]
-        let top: CGFloat = tree.y(line) + box.geometry.y
+        let top: CGFloat = document.tree.y(line) + box.geometry.y
         let rect: Rect = Rect(
             left: box.geometry.x,
             top: top,
@@ -363,18 +363,18 @@ private struct TextPieceCollector {
         append(TextPiece(
             line: line,
             node: box.dom,
-            text: TextPieceText(string: tree.inlineText(box), font: box.text.font, start: starts.next(in: box.dom, of: tree), hasSpaceBefore: hasOpenSpace || index > 0 && tree.spaceAfter(childAt: index - 1, in: line) > 0),
+            text: TextPieceText(string: document.tree.inlineText(box), font: box.text.font, start: starts.next(in: box.dom, of: document.tree), hasSpaceBefore: hasOpenSpace || index > 0 && document.tree.spaceAfter(childAt: index - 1, in: line) > 0),
             bounds: TextPieceBounds(layout: rect, shown: rect.translated(dx: shift.x, dy: shift.y))
         ))
     }
 
     private func hasSpace(before id: LayoutID, on line: LayoutID) -> Bool {
-        let children: [LayoutID] = tree.childrenIDs(of: line)
+        let children: [LayoutID] = document.tree.childrenIDs(of: line)
         var index: Int = children.firstIndex(of: id) ?? 0
         while index > 0 {
             index -= 1
-            if tree.spaceAfter(childAt: index, in: line) > 0 { return true }
-            if tree.isText(children[index]) || tree.isBlock(children[index]) && !tree.childrenIDs(of: children[index]).isEmpty { return false }
+            if document.tree.spaceAfter(childAt: index, in: line) > 0 { return true }
+            if document.tree.isText(children[index]) || document.tree.isBlock(children[index]) && !document.tree.childrenIDs(of: children[index]).isEmpty { return false }
         }
         return false
     }

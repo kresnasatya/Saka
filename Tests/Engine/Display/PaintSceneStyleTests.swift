@@ -36,7 +36,7 @@ import Testing
     // MARK: - Helpers
 
     private static func scene(of page: LayoutTestPage) -> [PaintNode] {
-        var builder: PaintSceneBuilder = PaintSceneBuilder()
+        var builder: PaintSceneBuilder = PaintSceneBuilder(dom: page.frame.dom)
         let index: Int = builder.build(root: page.tree.rootID, tree: page.tree, frame: page.frame)
         return builder.sink.scenes[index].nodes
     }

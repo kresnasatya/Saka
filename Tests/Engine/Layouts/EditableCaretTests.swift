@@ -20,7 +20,7 @@ struct EditableCaretTests {
 
     private func caret(_ tree: LayoutTree, _ id: LayoutID) throws -> Point {
         var items: [DisplayOp] = []
-        CommittedGeometry.read({ tree.blockPaintCaret(id, into: &items) })
+        CommittedGeometry.read({ tree.blockPaintCaret(id, scrolledBy: 0, into: &items) })
         try #require(items.count == 1)
         guard case .line(let from, _, _, _) = items[0] else { throw CaretMissing() }
         return from
@@ -66,7 +66,7 @@ struct EditableCaretTests {
         tree.nestContents(of: edit, depth: depth)
         var items: [DisplayOp] = []
         withStackUsed(mostOfTheStack, {
-            CommittedGeometry.read({ tree.blockPaintCaret(edit, into: &items) })
+            CommittedGeometry.read({ tree.blockPaintCaret(edit, scrolledBy: 0, into: &items) })
         })
         guard case .line(let from, _, _, _) = try #require(items.first) else { throw CaretMissing() }
         #expect(from == expected)

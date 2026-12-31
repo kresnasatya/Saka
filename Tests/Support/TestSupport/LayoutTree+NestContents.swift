@@ -8,7 +8,7 @@ extension LayoutTree {
         let contents: [LayoutID] = childrenIDs(of: block)
         var parent: LayoutID = block
         for _ in 0..<depth {
-            let id: LayoutID = append(kind: .block(BlockData()), dom: dom.root, parent: parent, previous: nil)
+            let id: LayoutID = append(kind: .block(BlockData()), dom: domID(of: rootID), parent: parent, previous: nil)
             setChildren([id], of: parent)
             parent = id
         }

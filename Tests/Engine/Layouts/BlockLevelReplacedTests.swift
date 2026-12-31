@@ -110,7 +110,7 @@ struct BlockLevelReplacedTests {
         let x: ElementRef = try #require(page.firstElement(id: "x"))
         let box: Rect = try rect(page, "x")
         func hits(_ dx: CGFloat, _ dy: CGFloat) -> Bool {
-            var node: NodeID? = page.tree.hitTest(page.tree.rootID, x: box.left + 3 + dx, y: box.top + 3 + dy)?.dom
+            var node: NodeID? = page.laidOut.hitTest(page.tree.rootID, x: box.left + 3 + dx, y: box.top + 3 + dy)?.dom
             while let current: NodeID = node, current != x.id { node = page.tree.inputs.parent(current) }
             return node != nil
         }
@@ -125,6 +125,6 @@ struct BlockLevelReplacedTests {
             rules: "html, body, div { display: block; } #x { display: block; position: relative; z-index: 2; } #over { height: 40px; transform: translate(0px, -40px); }"
         )
         let box: Rect = try rect(page, "x")
-        #expect(page.tree.hitTest(page.tree.rootID, x: box.left + 5, y: box.top + 5)?.dom == page.firstElement(id: "x")?.id)
+        #expect(page.laidOut.hitTest(page.tree.rootID, x: box.left + 5, y: box.top + 5)?.dom == page.firstElement(id: "x")?.id)
     }
 }

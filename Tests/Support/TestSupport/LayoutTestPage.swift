@@ -52,6 +52,8 @@ struct LayoutTestPage {
         return tree
     }
 
+    var laidOut: LaidOutDocument { LaidOutDocument(dom: frame.dom, tree: tree) }
+
     func layoutID(of element: ElementRef) -> LayoutID? {
         return element.ref.layoutID
     }

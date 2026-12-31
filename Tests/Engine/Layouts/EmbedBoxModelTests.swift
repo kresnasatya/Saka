@@ -51,9 +51,9 @@ struct EmbedBoxModelTests {
         let image: ElementRef = try #require(page.firstElement(id: "a"))
         let a: LayoutID = try embed(page, id: "a")
         let box: Rect = page.tree.selfRect(a)
-        let document: LayoutTree = page.tree
+        let document: LaidOutDocument = page.laidOut
 
-        #expect(document.hitTest(document.rootID, x: box.left + 2, y: box.top + 2)?.dom == image.id)
+        #expect(document.hitTest(document.tree.rootID, x: box.left + 2, y: box.top + 2)?.dom == image.id)
     }
 
     @Test func borderBoxShrinksAnImageInsideItsSizeAttributes() throws {

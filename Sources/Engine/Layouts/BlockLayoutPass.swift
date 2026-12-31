@@ -2324,12 +2324,12 @@ extension LayoutTree {
     }
 
     @MainActor
-    func blockPaintCaret(_ id: LayoutID, into items: inout [DisplayOp]) {
+    func blockPaintCaret(_ id: LayoutID, scrolledBy offset: CGFloat, into items: inout [DisplayOp]) {
         guard let el = domView(id).element, el.isFocused,
             el.attributes["contenteditable"] != nil || el.tag == "textarea"
         else { return }
         if el.tag == "textarea" {
-            let caret: Rect = textAreaCaret(id).translated(dx: 0, dy: -blockScrollOffset(id))
+            let caret: Rect = textAreaCaret(id).translated(dx: 0, dy: -offset)
             guard caret.top > y(id) - 1, caret.bottom < y(id) + height(id) + 1 else { return }
             return items.append(drawCursor(origin: Point(x: caret.left, y: caret.top), height: caret.bottom - caret.top, offset: 0))
         }
@@ -2364,7 +2364,7 @@ extension LayoutTree {
     }
 
     @MainActor
-    func blockPaintScrollbar(_ id: LayoutID) -> [DisplayOp] {
+    func blockPaintScrollbar(_ id: LayoutID, scrolledBy offset: CGFloat) -> [DisplayOp] {
         let contentHeight: CGFloat = blockContentHeight(id)
         guard domView(id).style.computed.layout.overflow == .scroll,
             contentHeight > height(id)
@@ -2372,7 +2372,7 @@ extension LayoutTree {
         let barWidth: CGFloat = 8
         let ratio: CGFloat = height(id) / contentHeight
         let barHeight: CGFloat = ratio * height(id)
-        let barTop: CGFloat = y(id) + (blockScrollOffset(id) / contentHeight) * height(id)
+        let barTop: CGFloat = y(id) + (offset / contentHeight) * height(id)
         let barRect: Rect = Rect(
             left: x(id) + width(id) - barWidth, top: barTop,
             right: x(id) + width(id), bottom: barTop + barHeight)
@@ -2418,7 +2418,7 @@ extension LayoutTree {
     // MARK: - Scroll
 
     @MainActor
-    func blockScrollOffset(_ id: LayoutID) -> CGFloat {
+    func blockScrollOffset(_ id: LayoutID, in dom: DOMTree) -> CGFloat {
         guard domView(id).element != nil,
             domView(id).style.computed.layout.overflow == .scroll
         else { return 0 }

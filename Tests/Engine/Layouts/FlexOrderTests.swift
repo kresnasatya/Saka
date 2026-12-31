@@ -53,12 +53,12 @@ struct FlexOrderTests {
         #expect(painted(sorted) == painted(written))
         #expect(painted(sorted).count == 2)
         let area: Rect = sorted.tree.selfRect(sorted.box("a"))
-        #expect(sorted.tree.hitTest(sorted.tree.rootID, x: area.left + 5, y: area.top + 5)?.dom == sorted.element("a").id)
+        #expect(sorted.laidOut.hitTest(sorted.tree.rootID, x: area.left + 5, y: area.top + 5)?.dom == sorted.element("a").id)
         sorted.setStyle("a", "order", "-1")
         sorted.setStyle("a", "margin-left", "0")
         sorted.setStyle("b", "margin-left", "-30px")
         let other: Rect = sorted.tree.selfRect(sorted.box("b"))
-        #expect(sorted.tree.hitTest(sorted.tree.rootID, x: other.left + 5, y: other.top + 5)?.dom == sorted.element("b").id)
+        #expect(sorted.laidOut.hitTest(sorted.tree.rootID, x: other.left + 5, y: other.top + 5)?.dom == sorted.element("b").id)
         expectSettled(sorted)
     }
 

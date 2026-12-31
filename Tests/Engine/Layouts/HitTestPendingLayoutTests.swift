@@ -29,7 +29,7 @@ struct HitTestPendingLayoutTests {
         })
         try #require(page.tree.isDirty(.width, at: box))
 
-        let hit: LayoutHit? = page.tree.hitTest(
+        let hit: LayoutHit? = page.laidOut.hitTest(
             page.tree.rootID,
             x: painted.right - 4,
             y: painted.top + 4
@@ -52,6 +52,6 @@ struct HitTestPendingLayoutTests {
         })
         try #require(page.tree.isDirty(.width, at: box))
 
-        #expect(page.tree.linkHref(page.tree.rootID, x: point.x, y: point.y) == "/next")
+        #expect(page.laidOut.linkHref(page.tree.rootID, x: point.x, y: point.y) == "/next")
     }
 }

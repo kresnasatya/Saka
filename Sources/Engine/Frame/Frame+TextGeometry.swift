@@ -7,8 +7,9 @@ extension Frame {
     func textRects(of node: NodeID, in chosen: Range<Int>) -> [Rect] {
         guard dom.isConnected(node), let text: String = dom.text(node)?.text else { return [] }
         settleLayout()
-        guard let tree: LayoutTree = document, let block: LayoutID = LayoutInvalidation.nearestBlock(dom.ref(node))?.id else { return [] }
-        let offset: Point = tree.shownOffset(of: dom.ref(node))
+        guard let laidOut: LaidOutDocument, let block: LayoutID = LayoutInvalidation.nearestBlock(dom.ref(node))?.id else { return [] }
+        let tree: LayoutTree = laidOut.tree
+        let offset: Point = laidOut.shownOffset(of: dom.ref(node))
         var source: RenderedTextSource = RenderedTextSource(text)
         let lines: [[TextPieceCarets]] = treeToList(tree, block).filter({ tree.isLine($0) }).map({ (line: LayoutID) -> [TextPieceCarets] in
             tree.textPieces(in: line, of: node).map({ TextPieceCarets($0, places: source.places(of: $0.string)) })

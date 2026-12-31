@@ -31,11 +31,11 @@ extension Frame {
         var current: DOMRef? = dom.ref(target).flatParent
         while let node: DOMRef = current {
             current = node.flatParent
-            guard node.style.computed.layout.overflow == .scroll, let tree: LayoutTree = document, let id: LayoutID = tree.primaryLayout(for: node.id), tree.isBlock(id),
+            guard node.style.computed.layout.overflow == .scroll, let laidOut: LaidOutDocument, let id: LayoutID = laidOut.tree.primaryLayout(for: node.id), laidOut.tree.isBlock(id),
                 let box: Rect = paddingRect(of: node.id)
             else { continue }
-            let old: CGFloat = tree.blockScrollOffset(id)
-            let new: CGFloat = max(0, min(old + request.alignment.distance(from: span, to: box.top...box.bottom), tree.blockScrollRange(id)))
+            let old: CGFloat = laidOut.scrollOffset(id)
+            let new: CGFloat = max(0, min(old + request.alignment.distance(from: span, to: box.top...box.bottom), laidOut.tree.blockScrollRange(id)))
             if new != old {
                 dom.side.scrollOffsets[node.id] = new
                 setNeedsPaint()

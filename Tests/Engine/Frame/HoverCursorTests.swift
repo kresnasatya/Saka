@@ -284,7 +284,7 @@ struct HoverCursorTests {
         )
         let text: LayoutID = try #require(
             treeToList(doc, doc.rootID).filter({ doc.isText($0) })
-                .first(where: { doc.domRef($0).parent?.id == element.id })
+                .first(where: { frame.dom.ref(doc.domID(of: $0)).parent?.id == element.id })
         )
         return center(doc.absoluteBounds(text))
     }

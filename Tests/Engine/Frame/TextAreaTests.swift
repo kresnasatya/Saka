@@ -132,7 +132,7 @@ struct TextAreaTests {
         let box: NodeID = try #require(page.firstElement(id: "t")?.id)
         let layout: LayoutID = try #require(page.tree.primaryLayout(for: box))
         #expect(page.tree.blockScrollRange(layout) > 0)
-        #expect(page.tree.blockScrollOffset(layout) == page.tree.blockScrollRange(layout))
+        #expect(page.laidOut.scrollOffset(layout) == page.tree.blockScrollRange(layout))
     }
 
     @Test func theCaretIsOnTheNewLine() throws {
@@ -175,7 +175,7 @@ struct TextAreaTests {
         let box: NodeID = try #require(page.firstElement(id: "t")?.id)
         let layout: LayoutID = try #require(page.tree.primaryLayout(for: box))
         var items: [DisplayOp] = []
-        CommittedGeometry.read({ page.tree.blockPaintCaret(layout, into: &items) })
+        CommittedGeometry.read({ page.tree.blockPaintCaret(layout, scrolledBy: page.laidOut.scrollOffset(layout), into: &items) })
         guard items.count == 1, case .line(let from, _, _, _) = items[0] else { throw CaretMissing() }
         return from
     }

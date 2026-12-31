@@ -81,7 +81,7 @@ struct DeepNestingPaintTests {
     private static func buildScene(depth: Int) throws {
         let page: LayoutTestPage = nestedPage(.blocks, depth: depth)
         let tree: LayoutTree = page.tree
-        var builder: PaintSceneBuilder = PaintSceneBuilder()
+        var builder: PaintSceneBuilder = PaintSceneBuilder(dom: page.frame.dom)
         var index: Int = 0
         withStackUsed(mostOfTheStack, { index = builder.build(root: tree.rootID, tree: tree, frame: page.frame) })
 

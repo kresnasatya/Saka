@@ -88,7 +88,7 @@ struct InlineSpaceTests {
     ])
     func copiedTextHasTheSpacesOfThePage(html: String, expected: String) throws {
         let page: BoxPage = page(html)
-        let text: PageText = PageText(tree: page.page.tree)
+        let text: PageText = PageText(page.page.laidOut)
         let middle: CGFloat = page.page.textPoint("a", offset: 0).y
         let all: Engine.TextRange = try #require(text.range(of: .paragraph, atX: 20, y: middle))
         let span: TextSpan = try #require(text.span(covering: [all]))

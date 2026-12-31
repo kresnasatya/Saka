@@ -16,6 +16,7 @@ struct GridPage {
     }
 
     var tree: LayoutTree { page.tree }
+    var laidOut: LaidOutDocument { page.laidOut }
 
     func element(_ id: String) -> ElementRef {
         guard let element: ElementRef = page.firstElement(id: id) else { preconditionFailure("no element \(id)") }

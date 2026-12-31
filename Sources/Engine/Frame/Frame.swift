@@ -154,6 +154,10 @@ class Frame {
         return tree
     }
 
+    var laidOut: LaidOutDocument? {
+        return document.map({ LaidOutDocument(dom: dom, tree: $0) })
+    }
+
     func withLayoutTree(_ body: (inout LayoutTree) -> Void) {
         guard let box: LayoutBox = state.layout.tree.box else { return }
         body(&box.tree)
@@ -1326,16 +1330,12 @@ class Frame {
             ).inputs
             let box: LayoutBox = profiler.measure("layout.prepare", {
                 let box: LayoutBox
-                if let existing = state.layout.tree.box, existing.tree.dom === dom,
+                if let existing = state.layout.tree.box, existing === dom.layoutBox,
                     browser?.forceFullLayout != true
                 {
                     box = existing
                 } else {
-                    box = LayoutBox(LayoutTree(
-                        dom: dom,
-                        root: dom.root,
-                        inputs: inputs
-                    ))
+                    box = LayoutBox(LayoutTree(root: dom.root, inputs: inputs))
                     box.tree[document: box.tree.rootID].page.margin = pageMargin
                     state.layout.targets.invalidate()
                     state.display.caches = PaintCacheStore()
@@ -1378,7 +1378,7 @@ class Frame {
             state.layout.tree.forced = false
             #if DEBUG
             if state.runtime.schedule.debugDumpDependencies {
-                dumpDependencies(box.tree, box.tree.rootID)
+                dumpDependencies(LaidOutDocument(dom: dom, tree: box.tree), box.tree.rootID)
             }
             #endif
             browser?.measure.start("BrowserTab.rebuildScrollTargets")
@@ -1449,7 +1449,7 @@ class Frame {
             epoch: state.display.paint.epoch,
             window: window
         )
-        var builder: PaintSceneBuilder = PaintSceneBuilder()
+        var builder: PaintSceneBuilder = PaintSceneBuilder(dom: dom)
         let rootFrame: Int = profiler.measure("paint.scene.build", {
             builder.build(root: doc.rootID, tree: doc, frame: self, window: window)
         })
@@ -1662,10 +1662,10 @@ class Frame {
         layoutJobMovesViewportOnly = resolved.reused
         browser?.measure.start("layout.async.start.tree")
         let box: LayoutBox
-        if let existing: LayoutBox = state.layout.tree.box, existing.tree.dom === dom {
+        if let existing: LayoutBox = state.layout.tree.box, existing === dom.layoutBox {
             box = existing
         } else {
-            box = LayoutBox(LayoutTree(dom: dom, root: dom.root, inputs: resolved.inputs))
+            box = LayoutBox(LayoutTree(root: dom.root, inputs: resolved.inputs))
             box.tree[document: box.tree.rootID].page.margin = pageMargin
             state.layout.targets.invalidate()
         }
@@ -1729,7 +1729,7 @@ class Frame {
         layoutInFlight = false
         let job: LayoutJobKey? = layoutJobKey
         layoutJobKey = nil
-        guard let job, let box: LayoutBox = state.layout.tree.box, box.tree.dom === dom else {
+        guard let job, let box: LayoutBox = state.layout.tree.box, box === dom.layoutBox else {
             return false
         }
         let viewportMoved: Bool = job.isStale(
@@ -1794,7 +1794,8 @@ class Frame {
     }
 
     private var isLayoutSettled: Bool {
-        return !layoutInFlight && !state.layout.tree.isDirty && state.layout.tree.box?.tree.dom === dom
+        guard let box: LayoutBox = state.layout.tree.box else { return false }
+        return !layoutInFlight && !state.layout.tree.isDirty && box === dom.layoutBox
     }
 
     func releaseRemovedNodes(keeping reachable: [NodeID]) {
@@ -1939,7 +1940,7 @@ class Frame {
                 )
             }
             if doc.isBlock(object),
-                doc.domRef(object).style.computed.layout.overflow == .scroll
+                dom.ref(doc.domID(of: object)).style.computed.layout.overflow == .scroll
             {
                 blocks.append(
                     ScrollBlockTarget(
@@ -1997,7 +1998,7 @@ class Frame {
         guard let doc = document else { return }
         let node: NodeID = elt.id
         let objs: [LayoutID] = treeToList(doc, doc.rootID).filter({
-            doc.domID(of: $0) == node || doc.domRef($0).flatParent?.id == node
+            doc.domID(of: $0) == node || dom.ref(doc.domID(of: $0)).flatParent?.id == node
         })
         guard let obj = objs.first else { return }
         let y: CGFloat = doc.y(obj)
@@ -2010,7 +2011,7 @@ class Frame {
     private func scrollToFragment(_ id: String) {
         guard let doc = document else { return }
         let target: LayoutID? = treeToList(doc, doc.rootID).first(where: {
-            doc.domRef($0).element?.attributes["id"] == id
+            dom.ref(doc.domID(of: $0)).element?.attributes["id"] == id
         })
         if let target = target {
             state.layout.scroll.offset = max(0, min(doc.y(target), maxScroll))
@@ -2081,8 +2082,8 @@ class Frame {
     }
 
     func linkURL(at x: CGFloat, y: CGFloat) -> WebURL? {
-        guard let doc = document,
-            let href = doc.linkHref(doc.rootID, x: x, y: y + scroll)
+        guard let laidOut: LaidOutDocument,
+            let href = laidOut.linkHref(laidOut.tree.rootID, x: x, y: y + scroll)
         else { return nil }
         return baseURL?.resolve(href)
     }
@@ -2187,7 +2188,7 @@ class Frame {
         var current: LayoutID? = obj
         while let c = current {
             if doc.isBlock(c),
-                let el = doc.domRef(c).element,
+                let el = dom.ref(doc.domID(of: c)).element,
                 el.style.computed.layout.overflow == .scroll
             {
                 return el.id
@@ -2256,17 +2257,17 @@ class Frame {
     private func resolveHover() {
         guard parentFrame == nil,
             let pending = tab?.pendingHover,
-            let doc = document
+            let laidOut: LaidOutDocument
         else { return }
         tab?.pendingHover = nil
 
         browser?.measure.start("BrowserTab.hover", category: .input)
         defer { browser?.measure.stop("BrowserTab.hover") }
 
-        let hit: LayoutHit? = doc.hitTest(doc.rootID, x: pending.x, y: pending.y + scroll)
-        hoversText = hit.map({ doc.showsTextCursor(at: $0) }) ?? false
+        let hit: LayoutHit? = laidOut.hitTest(laidOut.tree.rootID, x: pending.x, y: pending.y + scroll)
+        hoversText = hit.map({ laidOut.tree.showsTextCursor(at: $0) }) ?? false
         var chain: [NodeID] = []
-        var current: DOMRef? = hit.map({ DOMRef(id: $0.dom, dom: doc.dom) })
+        var current: DOMRef? = hit.map({ DOMRef(id: $0.dom, dom: dom) })
         while let node = current {
             if node.element != nil {
                 chain.append(node.id)
@@ -2369,16 +2370,16 @@ class Frame {
 
     func pressText(x: CGFloat, y: CGFloat, clickCount: Int) {
         let unit: TextUnit = TextUnit(clickCount: clickCount)
-        let range: TextRange? = document.flatMap({ tree in
-            PageText(tree: tree).range(of: unit, atX: x, y: y + scroll)
+        let range: TextRange? = laidOut.flatMap({ (document: LaidOutDocument) -> TextRange? in
+            PageText(document).range(of: unit, atX: x, y: y + scroll)
         })
         setTextSelection(range.map({ TextSelection(anchor: $0, focus: $0, unit: unit) }))
     }
 
     func dragText(x: CGFloat, y: CGFloat) {
         guard var selection: TextSelection = textSelection,
-            let tree: LayoutTree = document,
-            let focus: TextRange = PageText(tree: tree).range(of: selection.unit, atX: x, y: y + scroll)
+            let laidOut: LaidOutDocument,
+            let focus: TextRange = PageText(laidOut).range(of: selection.unit, atX: x, y: y + scroll)
         else { return }
         selection.focus = focus
         setTextSelection(selection)
@@ -2386,16 +2387,16 @@ class Frame {
 
     var selectedText: String {
         guard let selection: TextSelection = textSelection, !selection.isCollapsed,
-            let tree: LayoutTree = document
+            let laidOut: LaidOutDocument
         else { return "" }
-        let text: PageText = PageText(tree: tree)
+        let text: PageText = PageText(laidOut)
         guard let span: TextSpan = text.span(covering: [selection.anchor, selection.focus]) else { return "" }
         return text.string(in: span)
     }
 
-    func selectionHighlights(in tree: LayoutTree) -> [LayoutID: [Rect]] {
+    func selectionHighlights(in document: LaidOutDocument) -> [LayoutID: [Rect]] {
         guard let selection: TextSelection = textSelection, !selection.isCollapsed else { return [:] }
-        let text: PageText = PageText(tree: tree)
+        let text: PageText = PageText(document)
         guard let span: TextSpan = text.span(covering: [selection.anchor, selection.focus]) else { return [:] }
         return text.highlights(in: span)
     }

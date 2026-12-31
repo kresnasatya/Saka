@@ -20,7 +20,7 @@ struct HitTestOrderTests {
     private func hit(_ page: LayoutTestPage, _ x: CGFloat, _ y: CGFloat, from id: String = "body") throws -> String? {
         let start: ElementRef = try #require(page.firstElement(id: id))
         let origin: Rect = page.tree.selfRect(try #require(start.ref.layoutID))
-        var node: NodeID? = page.tree.hitTest(page.tree.rootID, x: origin.left + x, y: origin.top + y)?.dom
+        var node: NodeID? = page.laidOut.hitTest(page.tree.rootID, x: origin.left + x, y: origin.top + y)?.dom
         while let current: NodeID = node {
             if let name: String = page.tree.inputs.attributes(current)["id"] { return name }
             node = page.tree.inputs.parent(current)
@@ -106,10 +106,10 @@ struct HitTestOrderTests {
         #expect(try hit(page, 10, 150) == "body")
 
         let box: ElementRef = try #require(page.firstElement(id: "box"))
-        page.tree.dom.side.scrollOffsets[box.id] = 60
+        page.frame.dom.side.scrollOffsets[box.id] = 60
         #expect(try hit(page, 10, 10) == "one")
         #expect(try hit(page, 10, 30) == "two")
-        page.tree.dom.side.scrollOffsets[box.id] = 300
+        page.frame.dom.side.scrollOffsets[box.id] = 300
         #expect(try hit(page, 10, 50) == "three")
         #expect(try hit(page, 150, 50) == "box")
         #expect(try hit(page, 10, 150) == "body")
@@ -124,7 +124,7 @@ struct HitTestOrderTests {
             """
         )
         let box: ElementRef = try #require(page.firstElement(id: "box"))
-        page.tree.dom.side.scrollOffsets[box.id] = 40
+        page.frame.dom.side.scrollOffsets[box.id] = 40
         #expect(try hit(page, 210, 100) == "one")
         #expect(try hit(page, 210, 120) == "two")
         #expect(try hit(page, 10, 20) == "body")
@@ -138,12 +138,12 @@ struct HitTestOrderTests {
         let still: LayoutTestPage = page(html, "")
         let moved: LayoutTestPage = page(html, ".moved { transform: translate(150px, 100px); }")
         let word: Point = still.textPoint("word", offset: 1)
-        let expected: NodeID = try #require(still.tree.hitTest(still.tree.rootID, x: word.x, y: word.y)).dom
+        let expected: NodeID = try #require(still.laidOut.hitTest(still.tree.rootID, x: word.x, y: word.y)).dom
         try #require(still.tree.inputs.text(expected) != nil)
 
         let shown: Point = Point(x: word.x + 150 * CGFloat(moves), y: word.y + 100 * CGFloat(moves))
-        #expect(moved.tree.hitTest(moved.tree.rootID, x: shown.x, y: shown.y)?.dom == expected)
-        #expect(moved.tree.hitTest(moved.tree.rootID, x: word.x, y: word.y)?.dom != expected)
+        #expect(moved.laidOut.hitTest(moved.tree.rootID, x: shown.x, y: shown.y)?.dom == expected)
+        #expect(moved.laidOut.hitTest(moved.tree.rootID, x: word.x, y: word.y)?.dom != expected)
     }
 
     // CSS Transforms 1 §2: transforms apply to transformable elements, and an inline box that is
@@ -154,7 +154,7 @@ struct HitTestOrderTests {
             "#s { transform: translate(150px, 100px); }"
         )
         let word: Point = page.textPoint("word", offset: 1)
-        let hit: LayoutHit = try #require(page.tree.hitTest(page.tree.rootID, x: word.x, y: word.y))
+        let hit: LayoutHit = try #require(page.laidOut.hitTest(page.tree.rootID, x: word.x, y: word.y))
         #expect(page.tree.inputs.parent(hit.dom) == page.firstElement(id: "s")?.id)
     }
 
@@ -164,7 +164,7 @@ struct HitTestOrderTests {
             "#p { transform: translate(150px, 100px); }"
         )
         let link: Point = page.textPoint("link", offset: 1)
-        #expect(page.tree.linkHref(page.tree.rootID, x: link.x + 150, y: link.y + 100) == "/there")
+        #expect(page.laidOut.linkHref(page.tree.rootID, x: link.x + 150, y: link.y + 100) == "/there")
     }
 
     @Test func aBoxFiveThousandLevelsDownIsHit() async {
@@ -183,7 +183,7 @@ struct HitTestOrderTests {
         tree.nestContents(of: try #require(box.ref.layoutID), depth: depth)
         var hit: LayoutHit? = nil
         withStackUsed(mostOfTheStack, {
-            hit = tree.hitTest(tree.rootID, x: rect.left + 5, y: rect.top + 5)
+            hit = LaidOutDocument(dom: page.frame.dom, tree: tree).hitTest(tree.rootID, x: rect.left + 5, y: rect.top + 5)
         })
         #expect(hit?.dom == target.id)
     }

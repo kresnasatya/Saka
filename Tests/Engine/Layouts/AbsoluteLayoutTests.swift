@@ -140,8 +140,8 @@ struct AbsoluteLayoutTests {
         let page: LayoutTestPage = page(#"<div id="c"><p>text</p><div id="x"></div><div id="tall"></div></div>"#, "#c { overflow: scroll; } #tall { height: 900px; } #x { left: 10px; top: 150px; }")
         let c: ElementRef = try #require(page.firstElement(id: "c"))
         let box: Rect = try rect(page, "x")
-        page.tree.dom.side.scrollOffsets[c.id] = 100
-        #expect(page.tree.hitTest(page.tree.rootID, x: box.left + 5, y: box.top + 5 - 100)?.dom == page.firstElement(id: "x")?.id)
+        page.frame.dom.side.scrollOffsets[c.id] = 100
+        #expect(page.laidOut.hitTest(page.tree.rootID, x: box.left + 5, y: box.top + 5 - 100)?.dom == page.firstElement(id: "x")?.id)
     }
 
     @Test(arguments: [("left: 20px; width: 100%", [20, 300]), ("right: 0; width: 60px", [240, 60]), ("left: 0; right: 0; width: 60px", [0, 60])] as [(String, [CGFloat])])
@@ -161,7 +161,7 @@ struct AbsoluteLayoutTests {
             if case .rect(let rect, let color) = op { return rect == box && color == BrowserColor(cssName: "purple") }
             return false
         }))
-        #expect(page.tree.hitTest(page.tree.rootID, x: box.left + 5, y: box.top + 5)?.dom == page.firstElement(id: "x")?.id)
+        #expect(page.laidOut.hitTest(page.tree.rootID, x: box.left + 5, y: box.top + 5)?.dom == page.firstElement(id: "x")?.id)
     }
 
     @Test func aChainOfFiveThousandIsLaidOut() async {

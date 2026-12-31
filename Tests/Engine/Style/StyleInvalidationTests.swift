@@ -92,7 +92,7 @@ struct StyleInvalidationTests {
 
         p.style.mutate { $0.text.font.size = 32 }
         page.withTree { tree in
-            tree.refreshInputs(LayoutInputsBuilder.build(dom: tree.dom))
+            tree.refreshInputs(LayoutInputsBuilder.build(dom: page.frame.dom))
             tree.consumeStyleChanges()
         }
 

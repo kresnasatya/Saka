@@ -92,7 +92,7 @@ struct AbsoluteInTextTests {
     @Test func itIsHitWhereItShows() throws {
         let found: LayoutTestPage = page(#"<p id="p">one <span id="x" class="abs">note</span></p>"#)
         let note: Point = found.textPoint("note", offset: 1)
-        let hit: LayoutHit = try #require(found.tree.hitTest(found.tree.rootID, x: note.x, y: note.y))
+        let hit: LayoutHit = try #require(found.laidOut.hitTest(found.tree.rootID, x: note.x, y: note.y))
         #expect(found.tree.inputs.parent(hit.dom) == found.firstElement(id: "x")?.id)
     }
 

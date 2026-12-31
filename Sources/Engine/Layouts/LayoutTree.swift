@@ -17,7 +17,6 @@ struct LayoutTree: @unchecked Sendable {
         set { source.effects = newValue }
     }
 
-    var dom: DOMTree { return source.dom }
     var inputs: LayoutInputs { return source.inputs }
 
     func domView(_ id: LayoutID) -> LayoutDOMView {
@@ -64,11 +63,11 @@ struct LayoutTree: @unchecked Sendable {
         return effects
     }
 
-    init(dom: DOMTree, root: NodeID, inputs: LayoutInputs) {
+    init(root: NodeID, inputs: LayoutInputs) {
         self.store = LayoutNodeStore()
         self.primaryByNode = [:]
         self.dependencies = DependencyIndex()
-        self.source = LayoutTreeSource(inputs: inputs, dom: dom)
+        self.source = LayoutTreeSource(inputs: inputs)
         self.store.nodes.reserveCapacity(1024)
         let document: LayoutID = append(
             kind: .document,
@@ -86,11 +85,7 @@ struct LayoutTree: @unchecked Sendable {
 
     @MainActor
     init(dom: DOMTree) {
-        self.init(
-            dom: dom,
-            root: dom.root,
-            inputs: LayoutInputsBuilder.build(dom: dom)
-        )
+        self.init(root: dom.root, inputs: LayoutInputsBuilder.build(dom: dom))
     }
 
     // MARK: - Identity
@@ -906,11 +901,6 @@ extension LayoutTree {
         }
     }
 
-    @MainActor
-    func domRef(_ id: LayoutID) -> DOMRef {
-        return DOMRef(id: domID(of: id), dom: dom)
-    }
-
     func absoluteBounds(_ id: LayoutID) -> Rect {
         var rect: Rect = selfRect(id)
         var current: NodeID? = domID(of: id)
@@ -1158,6 +1148,5 @@ extension LayoutTree {
 
 struct LayoutTreeSource {
     var inputs: LayoutInputs
-    let dom: DOMTree
     var effects: [LayoutEffect] = []
 }

@@ -57,7 +57,7 @@ struct ShadowTreeLayoutTests {
     @Test func aPointFindsTheNodeInside() throws {
         let page: LayoutTestPage = Self.page(script: "root.innerHTML = '<p id=target>target</p>'")
         let point: Point = page.textPoint("target", offset: 1)
-        let hit: LayoutHit = try #require(page.tree.hitTest(page.tree.rootID, x: point.x, y: point.y))
+        let hit: LayoutHit = try #require(page.laidOut.hitTest(page.tree.rootID, x: point.x, y: point.y))
         let node: DOMRef = page.ref(of: hit.dom)
         #expect((node.element ?? node.parent?.element)?.attributes["id"] == "target")
     }

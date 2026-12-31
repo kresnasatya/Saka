@@ -222,7 +222,7 @@ struct InlineBoxModelTests {
         let x: CGFloat = page.tree.x(line) + fragment.rect.left + 2
         let y: CGFloat = page.tree.y(line) + (fragment.rect.top + fragment.rect.bottom) / 2
 
-        #expect(page.tree.hitTest(page.tree.rootID, x: x, y: y)?.dom == span.id)
+        #expect(page.laidOut.hitTest(page.tree.rootID, x: x, y: y)?.dom == span.id)
     }
 
     @Test func addingSpanPaddingRelaysOutIncrementally() throws {

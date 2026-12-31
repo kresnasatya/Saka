@@ -57,7 +57,7 @@ struct AsyncResizeStyleChangeTests {
             for box in boxes {
                 boxSizes.insert(box.text.font.size)
                 ownerSizes.insert(
-                    DOMRef(id: box.dom, dom: doc.dom)
+                    DOMRef(id: box.dom, dom: page.frame.dom)
                         .inheritedStyleOwner.style.computed.text.font.size
                 )
             }

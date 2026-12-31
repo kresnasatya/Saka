@@ -10,17 +10,30 @@ struct LayoutTreeTests {
         return LayoutTree(dom: DOMTree())
     }
 
+    @Test func aTreeDoesNotKeepItsDOMAlive() {
+        weak var released: DOMTree?
+        let tree: LayoutTree
+        do {
+            let dom: DOMTree = DOMTree()
+            released = dom
+            tree = LayoutTree(dom: dom)
+        }
+
+        #expect(released == nil)
+        #expect(tree.primaryLayout(for: tree.domID(of: tree.rootID)) == tree.rootID)
+    }
+
     @Test func appendGivesUniqueMonotonicIDs() {
         var tree: LayoutTree = makeTree()
         let first: LayoutID = tree.append(
             kind: .block(BlockData()),
-            dom: tree.dom.root,
+            dom: tree.domID(of: tree.rootID),
             parent: nil,
             previous: nil
         )
         let second: LayoutID = tree.append(
             kind: .block(BlockData()),
-            dom: tree.dom.root,
+            dom: tree.domID(of: tree.rootID),
             parent: nil,
             previous: nil
         )
@@ -28,20 +41,20 @@ struct LayoutTreeTests {
         #expect(first.raw == 1)
         #expect(second.raw == 2)
         #expect(first != second)
-        #expect(tree.primaryLayout(for: tree.dom.root)?.raw == 0)
+        #expect(tree.primaryLayout(for: tree.domID(of: tree.rootID))?.raw == 0)
     }
 
     @Test func aRemovedPlaceIsUsedAgainByAnotherBox() {
         var tree: LayoutTree = makeTree()
         let parent: LayoutID = tree.append(
             kind: .block(BlockData()),
-            dom: tree.dom.root,
+            dom: tree.domID(of: tree.rootID),
             parent: nil,
             previous: nil
         )
         let child: LayoutID = tree.append(
             kind: .text(TextData(payload: TextPayload(word: "hello", display: nil, fontOverride: nil), fragment: nil, metrics: TextMetrics(width: 0, whiteSpace: .normal))),
-            dom: tree.dom.root,
+            dom: tree.domID(of: tree.rootID),
             parent: parent,
             previous: nil
         )
@@ -55,7 +68,7 @@ struct LayoutTreeTests {
 
         let next: LayoutID = tree.append(
             kind: .block(BlockData()),
-            dom: tree.dom.root,
+            dom: tree.domID(of: tree.rootID),
             parent: nil,
             previous: nil
         )
@@ -67,14 +80,14 @@ struct LayoutTreeTests {
     @Test func aRemovedPayloadIsReleasedAndItsPlaceUsedAgain() throws {
         var tree: LayoutTree = makeTree()
         weak var face: NamedFace? = nil
-        let parent: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.dom.root, parent: nil, previous: nil)
+        let parent: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.domID(of: tree.rootID), parent: nil, previous: nil)
         do {
             let named: NamedFace = NamedFace()
             face = named
             let payload: TextPayload = TextPayload(word: "gone", display: nil, fontOverride: BrowserFont(face: named))
             let text: LayoutID = tree.append(
                 kind: .text(TextData(payload: payload, fragment: nil, metrics: TextMetrics(width: 0, whiteSpace: .normal))),
-                dom: tree.dom.root, parent: parent, previous: nil
+                dom: tree.domID(of: tree.rootID), parent: parent, previous: nil
             )
             tree.setChildren([text], of: parent)
         }
@@ -83,14 +96,14 @@ struct LayoutTreeTests {
         tree.removeSubtree(parent)
 
         #expect(face == nil)
-        let next: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.dom.root, parent: nil, previous: nil)
+        let next: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.domID(of: tree.rootID), parent: nil, previous: nil)
         #expect(tree[block: next].content.inlineItems.isEmpty && tree[block: next].paint.style == nil)
     }
 
     @Test func aCopyOfTheTreeDoesNotFollowTheOriginal() {
         var tree: LayoutTree = makeTree()
-        let block: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.dom.root, parent: nil, previous: nil)
-        let line: LayoutID = tree.append(kind: .line(LineData()), dom: tree.dom.root, parent: block, previous: nil)
+        let block: LayoutID = tree.append(kind: .block(BlockData()), dom: tree.domID(of: tree.rootID), parent: nil, previous: nil)
+        let line: LayoutID = tree.append(kind: .line(LineData()), dom: tree.domID(of: tree.rootID), parent: block, previous: nil)
         let copy: LayoutTree = tree
 
         tree[block: block].sizing.contentHeight = 7
@@ -123,19 +136,19 @@ struct LayoutTreeTests {
         var tree: LayoutTree = makeTree()
         let parent: LayoutID = tree.append(
             kind: .block(BlockData()),
-            dom: tree.dom.root,
+            dom: tree.domID(of: tree.rootID),
             parent: nil,
             previous: nil
         )
         let first: LayoutID = tree.append(
             kind: .line(LineData()),
-            dom: tree.dom.root,
+            dom: tree.domID(of: tree.rootID),
             parent: parent,
             previous: nil
         )
         let second: LayoutID = tree.append(
             kind: .line(LineData()),
-            dom: tree.dom.root,
+            dom: tree.domID(of: tree.rootID),
             parent: parent,
             previous: nil
         )
