@@ -42,23 +42,17 @@ enum LayoutInputsBuilder {
                 continue
             }
             touched += 1
-            let changes: StylePropertySet = node.base.style.takeLayoutChanges()
+            let changes: StylePropertySet = dom[style: id].takeLayoutChanges()
             if !changes.isEmpty { styleChanges[id, default: []].formUnion(changes) }
             if node.element != nil { restyled.append(id) }
-            let font: TextStyle.Font
-            if node.text != nil, let parent: NodeID = dom.flatParent(of: id),
-                let parentNode: DOMNode = dom.node(parent)
-            {
-                font = parentNode.base.style.computed.text.font
-            } else {
-                font = node.base.style.computed.text.font
-            }
+            var fontOwner: NodeID = id
+            if node.text != nil, let parent: NodeID = dom.flatParent(of: id), dom.contains(parent) { fontOwner = parent }
+            let style: LayoutInputStyle = LayoutInputStyle(
+                shared: dom[style: id].shared,
+                font: dom[style: fontOwner].computed.text.font,
+                revision: dom.styleRevision(of: id)
+            )
             if unchanged, let old: LayoutInput = nodes[index] {
-                let style: LayoutInputStyle = LayoutInputStyle(
-                    shared: node.base.style.shared,
-                    font: font,
-                    revision: node.base.style.revision
-                )
                 nodes[index] = old.restyled(style, forcedColors: usesForcedColors(dom.ref(id)))
                 profiler.count("layout.inputs.style")
                 continue
@@ -80,11 +74,7 @@ enum LayoutInputsBuilder {
                     text: node.text?.text,
                     isChecked: element?.isChecked ?? false
                 ),
-                style: LayoutInputStyle(
-                    shared: node.base.style.shared,
-                    font: font,
-                    revision: node.base.style.revision
-                ),
+                style: style,
                 media: LayoutInputMedia(
                     image: elementRef?.image,
                     isIframe: element?.tag == "iframe",

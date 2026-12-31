@@ -27,7 +27,7 @@ public enum CursorKind: Equatable, Sendable {
     @MainActor
     static func inherited(along chain: [NodeID], in dom: DOMTree) -> CursorKind {
         for id in chain {
-            if let raw: String = dom.style(of: id).unknownValue("cursor"),
+            if let raw: String = dom[style: id].unknownValue("cursor"),
                 let kind: CursorKind = CursorKind(css: raw)
             {
                 return kind

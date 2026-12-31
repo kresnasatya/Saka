@@ -10,8 +10,11 @@ struct DOMNodeStore {
     private(set) var occupancy: DOMOccupancy
 
     init(root: DOMNode) {
+        let epoch: StyleEpoch = StyleEpoch()
         self.nodes = [root]
-        self.lookup = DOMNodeLookup(styles: [root.base.style], isElement: [root.element != nil], changedAt: [0])
+        self.lookup = DOMNodeLookup(
+            epoch: epoch, styles: [StyleFields(epoch: epoch)], isElement: [root.element != nil], changedAt: [0]
+        )
         self.revision = 0
         self.occupancy = DOMOccupancy()
     }
@@ -19,6 +22,8 @@ struct DOMNodeStore {
     // MARK: - Reads
 
     var count: Int { nodes.count }
+
+    var styleEpoch: StyleEpoch { lookup.epoch }
 
     subscript(id: NodeID) -> DOMNode? {
         guard id.raw < nodes.count else { return nil }
@@ -33,7 +38,7 @@ struct DOMNodeStore {
         return id.raw < nodes.count && lookup.isElement[Int(id.raw)]
     }
 
-    func style(of id: NodeID) -> StyleFields {
+    subscript(style id: NodeID) -> StyleFields {
         guard id.raw < nodes.count else {
             preconditionFailure("NodeID points at a missing node")
         }
@@ -49,15 +54,16 @@ struct DOMNodeStore {
     mutating func add(_ node: DOMNode) -> NodeID {
         occupancy.count += 1
         revision += 1
+        let style: StyleFields = StyleFields(epoch: lookup.epoch)
         if let index: Int = occupancy.vacant.take() {
             nodes[index] = node
-            lookup.styles[index] = node.base.style
+            lookup.styles[index] = style
             lookup.isElement[index] = node.element != nil
             lookup.changedAt[index] = revision
             return NodeID(index: index)
         }
         nodes.append(node)
-        lookup.styles.append(node.base.style)
+        lookup.styles.append(style)
         lookup.isElement.append(node.element != nil)
         lookup.changedAt.append(revision)
         return NodeID(index: nodes.count - 1)
@@ -123,6 +129,7 @@ struct VacantSlots {
 // MARK: - DOMNodeLookup
 
 private struct DOMNodeLookup {
+    let epoch: StyleEpoch
     var styles: [StyleFields]
     var isElement: [Bool]
     var changedAt: [UInt64]

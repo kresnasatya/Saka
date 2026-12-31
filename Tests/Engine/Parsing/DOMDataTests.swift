@@ -22,7 +22,7 @@ struct DOMDataTests {
     }
 
     @Test func payloadsStayWithinFourStoredProperties() {
-        #expect(storedPropertyCount(DOMBase(epoch: StyleEpoch())) <= 4)
+        #expect(storedPropertyCount(DOMBase()) == 3)
         #expect(storedPropertyCount(DOMState()) <= 4)
         #expect(storedPropertyCount(DOMFlags()) <= 4)
         #expect(storedPropertyCount(ElementData(tag: "p", attributes: [:])) <= 4)

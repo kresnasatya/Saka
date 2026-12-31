@@ -14,7 +14,7 @@ final class DOMTree {
     init() {
         self.store = DOMNodeStore(root: DOMNode(
             kind: .element(ElementData(tag: "html", attributes: [:])),
-            base: DOMBase(epoch: StyleEpoch())
+            base: DOMBase()
         ))
         self.root = NodeID(raw: 0)
         self.side = DOMSideTables()
@@ -47,10 +47,10 @@ final class DOMTree {
     }
 
     func styleRevision(of id: NodeID) -> UInt64 {
-        return store.style(of: id).revision
+        return store[style: id].revision
     }
 
-    var styleEpoch: StyleEpoch { store.style(of: root).epoch }
+    var styleEpoch: StyleEpoch { store.styleEpoch }
 
     var nodeCount: Int { store.count }
 
@@ -163,8 +163,8 @@ final class DOMTree {
         return node(id)?.element?.isChecked ?? false
     }
 
-    func style(of id: NodeID) -> StyleFields {
-        return store.style(of: id)
+    subscript(style id: NodeID) -> StyleFields {
+        return store[style: id]
     }
 
     func flags(of id: NodeID) -> DOMFlags {
@@ -336,7 +336,7 @@ final class DOMTree {
         let id: NodeID = store.add(
             DOMNode(
                 kind: .element(ElementData(tag: tag, list: list)),
-                base: DOMBase(epoch: styleEpoch)
+                base: DOMBase()
             )
         )
         side.index.rename(id, from: nil, to: list.values["id"])
@@ -359,22 +359,22 @@ final class DOMTree {
 
     func createText(_ text: String) -> NodeID {
         return store.add(
-            DOMNode(kind: .text(DOMTextData(text: text)), base: DOMBase(epoch: styleEpoch))
+            DOMNode(kind: .text(DOMTextData(text: text)), base: DOMBase())
         )
     }
 
     func createComment(_ data: String) -> NodeID {
         return store.add(
-            DOMNode(kind: .comment(DOMCommentData(data: data)), base: DOMBase(epoch: styleEpoch))
+            DOMNode(kind: .comment(DOMCommentData(data: data)), base: DOMBase())
         )
     }
 
     func createFragment(_ data: DOMFragmentData) -> NodeID {
-        return store.add(DOMNode(kind: .fragment(data), base: DOMBase(epoch: styleEpoch)))
+        return store.add(DOMNode(kind: .fragment(data), base: DOMBase()))
     }
 
     func createDoctype(_ data: DOMDoctypeData) -> NodeID {
-        return store.add(DOMNode(kind: .doctype(data), base: DOMBase(epoch: styleEpoch)))
+        return store.add(DOMNode(kind: .doctype(data), base: DOMBase()))
     }
 
     // MARK: - Release

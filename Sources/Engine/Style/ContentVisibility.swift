@@ -23,7 +23,7 @@ extension LayoutStyle {
 
 extension DOMTree {
     func skipsContents(_ id: NodeID) -> Bool {
-        return isElement(id) && style(of: id).computed.layout.skipsContents(tag: tag(of: id))
+        return isElement(id) && self[style: id].computed.layout.skipsContents(tag: tag(of: id))
     }
 
     func isSkipped(_ id: NodeID) -> Bool {

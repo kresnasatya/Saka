@@ -45,7 +45,7 @@ struct DOMReleaseTests {
         let animation: any Animation = NumericAnimation(animatedProperty: .opacity, oldValue: 1, newValue: 0, timing: FrameTiming(totalFrames: 9, easing: .linear))
         dom.setAnimations([.property(.opacity): animation], of: loose)
         dom.ref(loose).element?.scrollOffsetY = 5
-        dom.style(of: loose).apply(["color": "red"])
+        dom[style: loose].apply(["color": "red"])
         _ = dom.release(keeping: [])
         let next: NodeID = dom.createElement(tag: "b", attributes: [:])
         #expect(next.raw > loose.raw && !dom.contains(loose))
@@ -57,7 +57,7 @@ struct DOMReleaseTests {
         #expect(again == loose && dom.contains(again))
         #expect(dom.text(again)?.text == "new" && !dom.isElement(again) && dom.children(of: again).isEmpty && dom.parent(of: again) == nil)
         #expect(dom.animations(of: again).isEmpty && dom.side.scrollOffsets.isEmpty && dom.element(withID: "old", in: dom.root) == nil)
-        #expect(dom.style(of: again).computed == .initial)
+        #expect(dom[style: again].computed == .initial)
         #expect(dom.changeRevision(of: again) > before)
         #expect(dom.createElement(tag: "u", attributes: [:]).raw > next.raw)
     }

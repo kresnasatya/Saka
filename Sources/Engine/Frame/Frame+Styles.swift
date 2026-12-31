@@ -8,7 +8,7 @@ extension Frame {
     func resolvedStyle(_ name: String, of node: NodeID) -> String {
         guard isInFlatTree(node) else { return "" }
         settleLayout()
-        let fields: StyleFields = dom.style(of: node)
+        let fields: StyleFields = dom[style: node]
         switch name {
         case "cursor": return cursorText(of: node)
         case "pointer-events": return PointerEvents.used(by: node, in: dom).rawValue
@@ -35,21 +35,21 @@ extension Frame {
 
     private func usedSize(_ name: String, of node: NodeID) -> String? {
         guard let tree: LayoutTree = document, let id: LayoutID = tree.primaryLayout(for: node), !tree.isText(id), !tree.isLine(id) else { return nil }
-        let box: BoxStyle = dom.style(of: node).computed.box
+        let box: BoxStyle = dom[style: node].computed.box
         let edges: EdgeInsets = box.size.boxSizing == .borderBox ? box.paddingAndBorder : EdgeInsets(top: 0, right: 0, bottom: 0, left: 0)
         return StyleText.px(name == "width" ? tree.width(id) + edges.left + edges.right : tree.height(id) + edges.top + edges.bottom)
     }
 
     // CSS Sizing 3 §3.2: "auto" is given back as zero, except for the items of a grid or a flex box.
     private func minimumSize(_ name: String, of node: NodeID) -> String {
-        let value: String = StyleText.value(name, in: dom.style(of: node).computed) ?? ""
+        let value: String = StyleText.value(name, in: dom[style: node].computed) ?? ""
         guard value == "auto" else { return value }
-        let parent: LayoutStyle.Display? = dom.flatParent(of: node).map({ dom.style(of: $0).computed.layout.display })
+        let parent: LayoutStyle.Display? = dom.flatParent(of: node).map({ dom[style: $0].computed.layout.display })
         return parent?.inner == .grid || parent?.inner == .flex ? value : StyleText.px(0)
     }
 
     private func usedMargin(_ name: String, of node: NodeID) -> String? {
-        let autoMargins: AutoMargins = dom.style(of: node).computed.box.spacing.autoMargins
+        let autoMargins: AutoMargins = dom[style: node].computed.box.spacing.autoMargins
         let sides: [String: AutoMargins] = ["margin-top": .top, "margin-right": .right, "margin-bottom": .bottom, "margin-left": .left]
         guard let side: AutoMargins = sides[name], autoMargins.contains(side), let tree: LayoutTree = document, let id: LayoutID = tree.primaryLayout(for: node) else { return nil }
         return StyleText.px(tree.usedAutoMargin(id, side))

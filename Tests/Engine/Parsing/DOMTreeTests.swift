@@ -26,7 +26,7 @@ struct DOMTreeTests {
         let el: NodeID = dom.createElement(tag: "p", attributes: [:])
         #expect(dom.children(of: el).isEmpty)
         #expect(dom.parent(of: el) == nil)
-        #expect(dom.style(of: el).computed == .initial)
+        #expect(dom[style: el].computed == .initial)
         #expect(!dom.flags(of: el).interaction.isFocused)
     }
 
@@ -49,7 +49,7 @@ struct DOMTreeTests {
         let node: NodeID = dom.createText("Hi")
         #expect(dom.children(of: node).isEmpty)
         #expect(dom.parent(of: node) == nil)
-        #expect(dom.style(of: node).computed == .initial)
+        #expect(dom[style: node].computed == .initial)
         #expect(!dom.flags(of: node).interaction.isFocused)
     }
 

@@ -179,7 +179,7 @@ private func makeStyleFixture() -> (StyleFields, LayoutTree, LayoutID) {
         tree.markUsed(field, at: blockID)
     }
     tree.dependencies.rebuild(from: tree)
-    return (dom.style(of: dom.root), tree, blockID)
+    return (dom[style: dom.root], tree, blockID)
 }
 
 @MainActor

@@ -20,7 +20,7 @@ enum PointerEvents: String {
     static func used(by node: NodeID, in dom: DOMTree) -> PointerEvents {
         var current: NodeID? = node
         while let id: NodeID = current {
-            if let raw: String = dom.style(of: id).unknownValue("pointer-events"), let value: PointerEvents = PointerEvents(css: raw) { return value }
+            if let raw: String = dom[style: id].unknownValue("pointer-events"), let value: PointerEvents = PointerEvents(css: raw) { return value }
             current = dom.flatParent(of: id)
         }
         return .auto

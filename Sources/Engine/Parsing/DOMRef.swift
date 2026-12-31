@@ -9,7 +9,7 @@ struct DOMRef {
 extension DOMRef {
     var node: DOMNode? { dom.node(id) }
 
-    var style: StyleFields { dom.style(of: id) }
+    var style: StyleFields { dom[style: id] }
 
     var animations: [AnimationKey: Animation] {
         get { dom.animations(of: id) }

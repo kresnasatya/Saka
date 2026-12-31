@@ -5,16 +5,13 @@ import Foundation
 struct DOMBase {
     var parent: NodeID?
     var children: [NodeID]
-    var style: StyleFields
     var state: DOMState
 }
 
 extension DOMBase {
-    @MainActor
-    init(epoch: StyleEpoch) {
+    init() {
         self.parent = nil
         self.children = []
-        self.style = StyleFields(epoch: epoch)
         self.state = DOMState()
     }
 }
