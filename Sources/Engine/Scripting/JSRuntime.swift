@@ -321,9 +321,10 @@ class JSRuntime: @unchecked Sendable {
 
     @MainActor
     private func handles(matching selectorText: String, in nodes: some Collection<DOMRef>, scope: NodeID) -> [Int] {
-        guard let dom: DOMTree = nodes.first?.dom else { return [] }
+        guard let frame: Frame, !nodes.isEmpty else { return [] }
+        let dom: DOMTree = frame.dom
         let list: [any CSSSelector] = (try? CSSParser(selectorText).selectorList()) ?? []
-        var snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: dom)
+        var snapshot: StyleSnapshot = frame.querySnapshot()
         let pageRoot: Int = snapshot.root
         if list.contains(where: { $0.readsValidity }) { fillValidity(&snapshot, from: dom) }
         let hasSelectors: [HasSelector] = list.flatMap({ $0.hasSelectors })

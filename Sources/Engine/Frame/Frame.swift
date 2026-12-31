@@ -15,7 +15,7 @@ class Frame {
     let links: FrameLinks
 
     var state: FrameState
-    private var styleSnapshotCache: StyleSnapshot?
+    private var snapshots: FrameSnapshots = FrameSnapshots()
     private var transformedNodes: Set<NodeID> = []
     private var layoutInFlight: Bool = false
     private var layoutInFlightDirty: Bool = false
@@ -47,7 +47,7 @@ class Frame {
         newDOM.scheduleNextRelease()
         state.document.dom = newDOM
         state.document.resources.scripts.writing = DocumentWriting()
-        styleSnapshotCache = nil
+        snapshots = FrameSnapshots()
         transformedNodes = []
         state.layout.tree.box = nil
         state.layout.tree.isDirty = true
@@ -1808,7 +1808,7 @@ class Frame {
         profiler.count("dom.nodes.freed", by: freed.count)
         box.tree.forgetInputs(of: freed)
         state.document.resources.stylesheets.edits.forget(freed)
-        styleSnapshotCache = nil
+        snapshots = FrameSnapshots()
         if !state.document.sheets.index.relations.isEmpty { _ = cachedStyleSnapshot() }
         transformedNodes = transformedNodes.filter({ dom.contains($0) })
         state.document.resources.images.lazy.removeAll(where: { !dom.contains($0) })
@@ -2634,31 +2634,35 @@ class Frame {
 
     private func markRelatedNodes() {
         let rules: RelationRules = state.document.sheets.index.relations
-        guard !rules.isEmpty, let before: StyleSnapshot = styleSnapshotCache, before.revision != dom.revision else { return }
+        guard !rules.isEmpty, let before: StyleSnapshot = snapshots.restyle, before.revision != dom.revision else { return }
         let affected: [NodeID] = rules.affected(from: before, to: cachedStyleSnapshot())
         for id: NodeID in affected { StyleInvalidation.markSubtreeAndAncestors(dom.ref(id)) }
         profiler.count("style.relations.affected", by: affected.count)
     }
 
     private func cachedStyleSnapshot() -> StyleSnapshot {
-        guard var snapshot: StyleSnapshot = styleSnapshotCache else {
+        guard var snapshot: StyleSnapshot = snapshots.restyle else {
             profiler.count("style.snapshot.cacheMiss")
             let snapshot: StyleSnapshot = profiler.measure("style.snapshot.build", {
                 StyleSnapshotBuilder.build(root: nodes)
             })
-            styleSnapshotCache = snapshot
+            snapshots.restyle = snapshot
             return snapshot
         }
         if snapshot.revision == dom.revision {
             profiler.count("style.snapshot.cacheHit")
             return snapshot
         }
-        styleSnapshotCache = nil
+        snapshots.restyle = nil
         profiler.measure("style.snapshot.update", {
             StyleSnapshotBuilder.update(&snapshot, dom: dom)
         })
-        styleSnapshotCache = snapshot
+        snapshots.restyle = snapshot
         return snapshot
+    }
+
+    func querySnapshot() -> StyleSnapshot {
+        return snapshots.forQueries(in: dom)
     }
 
     private static func selectors(of rules: [RuleIndex.Rule], in queries: Set<MediaQuery>) -> [any CSSSelector] {

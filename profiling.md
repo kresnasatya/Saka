@@ -289,6 +289,7 @@ pay ~1.5 ms. The `jsc.*` values are inside `load.jsInit`, not additional to it.
 | `style.snapshot.update` | duration | refresh of the cached snapshot after a DOM change |
 | `style.snapshot.nodes.updated` | count | nodes the refresh recopied: those changed since the cached snapshot was made |
 | `style.snapshot.cacheHit`, `style.snapshot.cacheMiss` | count | snapshot reused as is, or built from nothing |
+| `style.snapshot.query.build`, `style.snapshot.query.update` | duration | the snapshot that `querySelector` and `matches` use: built once, then refreshed after a DOM change. Scripts mostly run outside this window |
 
 The eight `style.apply.*` phases are the measured subset; the enclosing
 `BrowserTab.style` span also contains rules, `:has` precompute, scope, keyframes,
