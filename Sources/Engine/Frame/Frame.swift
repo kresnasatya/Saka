@@ -1586,8 +1586,8 @@ class Frame {
             }
         }
 
-        if let tween = state.runtime.animation.tween {
-            if let value = tween.nextValue() {
+        if state.runtime.animation.tween != nil {
+            if let value: CGFloat = state.runtime.animation.tween?.nextValue() {
                 state.layout.scroll.offset = max(0, min(value, maxScroll))
                 needsAnotherFrame = true
                 checkInterestRegion()
@@ -2101,19 +2101,23 @@ class Frame {
     }
 
     func scrollDown() {
-        if let tween = state.runtime.animation.tween {
-            tween.aim(from: scroll, by: Frame.scrollStep, within: 0...maxScroll)
+        let current: CGFloat = scroll
+        let limit: CGFloat = maxScroll
+        if state.runtime.animation.tween != nil {
+            state.runtime.animation.tween?.aim(from: current, by: Frame.scrollStep, within: 0...limit)
         } else {
-            state.runtime.animation.tween = ScrollTween(from: scroll, to: min(scroll + Frame.scrollStep, maxScroll))
+            state.runtime.animation.tween = ScrollTween(from: current, to: min(current + Frame.scrollStep, limit))
         }
         requestAnimationFrame()
     }
 
     func scrollUp() {
-        if let tween = state.runtime.animation.tween {
-            tween.aim(from: scroll, by: -Frame.scrollStep, within: 0...maxScroll)
+        let current: CGFloat = scroll
+        let limit: CGFloat = maxScroll
+        if state.runtime.animation.tween != nil {
+            state.runtime.animation.tween?.aim(from: current, by: -Frame.scrollStep, within: 0...limit)
         } else {
-            state.runtime.animation.tween = ScrollTween(from: scroll, to: max(scroll - Frame.scrollStep, 0))
+            state.runtime.animation.tween = ScrollTween(from: current, to: max(current - Frame.scrollStep, 0))
         }
         requestAnimationFrame()
     }

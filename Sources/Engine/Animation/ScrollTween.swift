@@ -1,6 +1,6 @@
 import Foundation
 
-class ScrollTween {
+struct ScrollTween {
     private var start: CGFloat
     private var target: CGFloat
     private let duration: TimeInterval
@@ -22,7 +22,7 @@ class ScrollTween {
         self.startedAt = now
     }
 
-    func aim(
+    mutating func aim(
         from current: CGFloat,
         by delta: CGFloat,
         within bounds: ClosedRange<CGFloat>,
@@ -34,7 +34,7 @@ class ScrollTween {
         finished = false
     }
 
-    func nextValue(now: Date = Date()) -> CGFloat? {
+    mutating func nextValue(now: Date = Date()) -> CGFloat? {
         if finished { return nil }
         let elapsed: TimeInterval = now.timeIntervalSince(startedAt)
         let t: Double = min(max(elapsed / duration, 0), 1)
