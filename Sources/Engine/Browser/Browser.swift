@@ -41,16 +41,14 @@ public class Browser {
     private var recentFrameTimes: [TimeInterval] = []
     private let frameHistorySize: Int = 5
     private var estimatedFrameTime: TimeInterval = 1.0 / 60.0
-    private let speech: SpeechQueue = SpeechQueue(synthesizer: PlatformServices.backend.makeSpeechSynthesizer())
+    var speech: SpeechQueue = SpeechQueue(synthesizer: PlatformServices.backend.makeSpeechSynthesizer())
     public var accessibilityIsOn: Bool = false
     private var hasSpokenDocument: Bool = false
-    private var spokenAlerts: [AccessibilityNode] = []
-    private var lastFocus: NodeID? = nil
+    private var announced: AnnouncedContent = AnnouncedContent()
     private var pendingHover: Point? = nil
     private var hoveredA11yNode: AccessibilityNode? = nil
     private var needsSpeakHoveredNode: Bool = false
     private var accessibilityFocusNode: AccessibilityNode? = nil
-    private var liveRegionTexts: [NodeID: String] = [:]
     private var scrollbarPress: ScrollbarPress? = nil
     public var isPressingScrollbar: Bool { scrollbarPress != nil }
 
@@ -400,7 +398,7 @@ public class Browser {
         guard let pending = pendingHover else { return }
         let adjustedY: CGFloat = pending.y / pageZoom + activeTabScroll
         if let hit = activeTab?.accessibilityTree?.hitTest(x: pending.x / pageZoom, y: adjustedY) {
-            if hoveredA11yNode == nil || hit.node.id != hoveredA11yNode!.node.id {
+            if hoveredA11yNode == nil || hit.node.key != hoveredA11yNode!.node.key {
                 needsSpeakHoveredNode = true
             }
             hoveredA11yNode = hit
@@ -908,9 +906,7 @@ public class Browser {
         activeTab = tab
         hoveredA11yNode = nil
         hasSpokenDocument = false
-        spokenAlerts = []
-        liveRegionTexts = [:]
-        lastFocus = nil
+        announced = AnnouncedContent()
         needsComposite = false
         needsRaster = false
         needsDraw = false
@@ -946,7 +942,7 @@ public class Browser {
         guard !readable.isEmpty else { return }
 
         var nextIndex: Int = 0
-        if let current = accessibilityFocusNode, let idx = readable.firstIndex(where: { $0.node.id == current.node.id }) {
+        if let current = accessibilityFocusNode, let idx = readable.firstIndex(where: { $0.node.key == current.node.key }) {
             nextIndex = idx + 1
         }
 
@@ -964,11 +960,7 @@ public class Browser {
     }
 
     func forgetSpoken(_ freed: [NodeID], in dom: DOMTree) {
-        guard !liveRegionTexts.isEmpty || !spokenAlerts.isEmpty || lastFocus != nil else { return }
-        let gone: Set<NodeID> = Set(freed)
-        liveRegionTexts = liveRegionTexts.filter({ !gone.contains($0.key) })
-        spokenAlerts.removeAll(where: { $0.node.dom === dom && gone.contains($0.node.id) })
-        if let last: NodeID = lastFocus, gone.contains(last) { lastFocus = nil }
+        announced.forget(freed, of: dom.id)
     }
 
     private func speakNode(_ node: AccessibilityNode, _ prefix: String) {
@@ -977,7 +969,7 @@ public class Browser {
     }
 
     func updateAccessibility() {
-        guard accessibilityIsOn, let tree = activeTab?.accessibilityTree else { return }
+        guard accessibilityIsOn, let tab: BrowserTab = activeTab, let tree: AccessibilityNode = tab.accessibilityTree else { return }
 
         if !hasSpokenDocument {
             speakDocument()
@@ -985,17 +977,18 @@ public class Browser {
         }
 
         let allNodes: [AccessibilityNode] = treeToList(tree)
+        announced.keepOnly(Set(tab.allFrames.map(\.dom.id) + allNodes.map(\.node.dom.id)))
 
         let liveNodes: [AccessibilityNode] = allNodes.filter({ $0.live != "off" })
         for node in liveNodes {
-            let key: NodeID = node.node.id
+            let key: NodeKey = node.node.key
             let newText: String = node.text
-            guard let oldText = liveRegionTexts[key] else {
-                liveRegionTexts[key] = newText
+            guard let oldText = announced.liveTexts[key] else {
+                announced.liveTexts[key] = newText
                 continue
             }
             if newText != oldText {
-                liveRegionTexts[key] = newText
+                announced.liveTexts[key] = newText
                 if !newText.isEmpty {
                     if node.live == "assertive" {
                         speech.speakUrgent(newText)
@@ -1008,23 +1001,18 @@ public class Browser {
 
         let activeAlerts: [AccessibilityNode] = allNodes.filter({ $0.role == "alert" })
         for alert in activeAlerts {
-            if !spokenAlerts.contains(where: { $0.node.id == alert.node.id }) {
-                speakNode(alert, "New alert")
-                spokenAlerts.append(alert)
-            }
+            if announced.alerts.insert(alert.node.key).inserted { speakNode(alert, "New alert") }
         }
-        spokenAlerts = spokenAlerts.filter({ old in
-            allNodes.contains(where: { $0.node.id == old.node.id && $0.role == "alert" })
-        })
+        announced.alerts.formIntersection(activeAlerts.map(\.node.key))
 
-        let currentFocus: ElementRef? = activeTab?.focus
-        if currentFocus?.id != lastFocus {
-            if let f = currentFocus,
-                let focused = allNodes.first(where: { $0.node.id == f.id })
+        let currentFocus: NodeKey? = tab.focus?.ref.key
+        if currentFocus != announced.focus {
+            if let currentFocus: NodeKey,
+                let focused = allNodes.first(where: { $0.node.key == currentFocus })
             {
                 speakNode(focused, "element focused ")
             }
-            lastFocus = currentFocus?.id
+            announced.focus = currentFocus
         }
 
         if needsSpeakHoveredNode, let hovered = hoveredA11yNode {

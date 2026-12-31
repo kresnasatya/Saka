@@ -84,25 +84,3 @@ import Testing
         #expect(voice.spoken == ["one", "two"])
     }
 }
-
-// MARK: - RecordingVoice
-
-@MainActor
-private final class RecordingVoice: SpeechSynthesizer {
-    private(set) var spoken: [String] = []
-    private(set) var stops: Int = 0
-    private var finishes: [@MainActor @Sendable () -> Void] = []
-
-    func speak(_ text: String, onFinish: @escaping @MainActor @Sendable () -> Void) {
-        spoken.append(text)
-        finishes.append(onFinish)
-    }
-
-    func stop() {
-        stops += 1
-    }
-
-    func finish(_ index: Int) {
-        finishes[index]()
-    }
-}

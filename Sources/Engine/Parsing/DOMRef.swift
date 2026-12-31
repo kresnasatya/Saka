@@ -7,6 +7,8 @@ struct DOMRef {
 }
 
 extension DOMRef {
+    var key: NodeKey { NodeKey(document: dom.id, node: id) }
+
     var node: DOMNode? { dom.node(id) }
 
     var style: StyleFields {
