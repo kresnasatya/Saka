@@ -40,7 +40,7 @@ struct InlineBoxTests {
         let link: ElementRef = try #require(page.firstElement(id: "link"))
         let textNode: DOMRef = try #require(link.children.first(where: { $0.text != nil }))
         let tree: LayoutTree = page.tree
-        let box: InlineBox = try #require(tree.inlineBoxes(for: textNode.id).first)
+        let box: InlineBox = try #require(InlineBoxIndex(tree).boxes(of: textNode.id).first)
         let x: CGFloat = box.geometry.x + 1
         let y: CGFloat = box.geometry.y + 1
         let hit: LayoutHit? = tree.hitTest(tree.rootID, x: x, y: y)

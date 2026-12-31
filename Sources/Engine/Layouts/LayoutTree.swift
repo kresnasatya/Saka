@@ -1078,29 +1078,6 @@ extension LayoutTree {
         return data.payload.display ?? data.payload.word
     }
 
-    func inlineBoxes(for dom: NodeID) -> [InlineBox] {
-        var result: [InlineBox] = []
-        for id in liveIDs where isLine(id) {
-            let boxes: [InlineBox] = currentInlineBoxes(id)
-                ?? self[line: id].content.boxes
-            for box in boxes where box.dom == dom {
-                result.append(
-                    InlineBox(
-                        dom: box.dom,
-                        fragment: box.fragment,
-                        geometry: InlineBoxGeometry(
-                            x: box.geometry.x,
-                            y: y(id) + box.geometry.y,
-                            width: box.geometry.width
-                        ),
-                        text: box.text
-                    )
-                )
-            }
-        }
-        return result
-    }
-
     func inlineText(_ box: InlineBox) -> String {
         if let fragment = box.fragment, let run: TextRun = textRuns[fragment.block] {
             return run.string(start: fragment.start, count: fragment.count)

@@ -10,23 +10,23 @@ class AccessibilityNode {
     var text: String = ""
     var bounds: Rect
 
-    init(node: DOMRef, parent: AccessibilityNode? = nil) {
+    init(node: DOMRef, parent: AccessibilityNode? = nil, boxes: InlineBoxIndex? = nil) {
         self.node = node
         self.parent = parent
-        self.bounds = AccessibilityNode.computeBounds(for: node)
+        self.bounds = AccessibilityNode.computeBounds(for: node, boxes: boxes)
         self.role = AccessibilityNode.computeRole(for: node)
         self.live = AccessibilityNode.computeLive(for: node)
         self.text = AccessibilityNode.computeText(for: node)
     }
 
-    private static func computeBounds(for node: DOMRef) -> Rect {
+    private static func computeBounds(for node: DOMRef, boxes: InlineBoxIndex?) -> Rect {
         guard let tree: LayoutTree = node.dom.layoutBox?.tree else {
             return Rect(left: 0, top: 0, right: 0, bottom: 0)
         }
 
         if node.text != nil {
             var result: Rect? = nil
-            for box in tree.inlineBoxes(for: node.id) {
+            for box in (boxes ?? InlineBoxIndex(tree)).boxes(of: node.id) {
                 let r: Rect = Rect(
                     left: box.geometry.x,
                     top: box.geometry.y,
@@ -138,8 +138,12 @@ class AccessibilityNode {
     }
 
     func build() {
+        build(with: node.dom.layoutBox.map({ InlineBoxIndex($0.tree) }))
+    }
+
+    func build(with boxes: InlineBoxIndex?) {
         for childNode in Self.shownChildren(of: node) {
-            buildInternal(childNode)
+            buildInternal(childNode, boxes: boxes)
         }
 
         if node.layoutID == nil, let first = children.first {
@@ -149,7 +153,7 @@ class AccessibilityNode {
         }
     }
 
-    func buildInternal(_ childNode: DOMRef) {
+    func buildInternal(_ childNode: DOMRef, boxes: InlineBoxIndex?) {
         if let text = childNode.text, text.text.allSatisfy({ $0.isWhitespace }) {
             return
         }
@@ -157,23 +161,23 @@ class AccessibilityNode {
             return
         }
         guard childNode.inheritedStyleOwner.style.computed.text.isVisible else {
-            for grandchild in Self.shownChildren(of: childNode) { buildInternal(grandchild) }
+            for grandchild in Self.shownChildren(of: childNode) { buildInternal(grandchild, boxes: boxes) }
             return
         }
         let child: AccessibilityNode
         if let el = childNode.element, el.tag == "iframe",
             let frame = el.frame, frame.loaded, childNode.layoutID != nil, !childNode.dom.skipsContents(childNode.id)
         {
-            child = FrameAccessibilityNode(node: childNode, parent: self)
+            child = FrameAccessibilityNode(node: childNode, parent: self, boxes: boxes)
         } else {
-            child = AccessibilityNode(node: childNode, parent: self)
+            child = AccessibilityNode(node: childNode, parent: self, boxes: boxes)
         }
         if child.role != "none" || child.live != "off" {
             children.append(child)
-            child.build()
+            child.build(with: boxes)
         } else {
             for grandchild in Self.shownChildren(of: childNode) {
-                buildInternal(grandchild)
+                buildInternal(grandchild, boxes: boxes)
             }
         }
     }

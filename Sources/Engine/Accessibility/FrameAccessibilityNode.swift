@@ -11,9 +11,9 @@ final class FrameAccessibilityNode: AccessibilityNode {
         return tree.zoom(id)
     }
 
-    override func build() {
+    override func build(with boxes: InlineBoxIndex?) {
         guard let frame, frame.loaded else { return }
-        buildInternal(frame.nodes)
+        buildInternal(frame.nodes, boxes: frame.dom.layoutBox.map({ InlineBoxIndex($0.tree) }))
     }
 
     override func hitTest(x: CGFloat, y: CGFloat) -> AccessibilityNode? {
