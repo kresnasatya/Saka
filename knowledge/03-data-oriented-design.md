@@ -87,6 +87,8 @@ A value needs one way in. `dom[style: id]` and `node.style` change the style in 
 
 `Sources/Engine/Parsing/NodeIndex.swift` lists nodes by what they are: every `<iframe>` (see [Case 2](#case-2-iframe-bookkeeping-on-every-appendchild)), every animated node, and the elements that have an ID. `Frame.syncIframes`, an animation frame and `getElementById` read those lists instead of walking the document.
 
+The running animations live there too, in `Sources/Engine/Animation/AnimationTable.swift`: a node is animated when it has an entry. `StyleAnimation` is a struct, so each frame of an animation is a write, and `DOMTree.advanceAnimation` makes it in the table. Inside the node the same write would raise `revision` and make styling and layout look at the node again on every frame.
+
 ### 5. State as bits, not scattered flags
 
 `Sources/Engine/Layouts/LayoutFieldStore.swift`: `usedBits` and `dirtyBits` are `UInt16`. The dirty and used state for every `LayoutField` of a node fits in 4 bytes. Checking, marking, or clearing is a single `|=` or `&= ~mask`. Geometry fields are also split from inline text fields (`GeometryFields` vs `InlineTextFields`), a *hot/cold split* at the struct level.
@@ -371,7 +373,7 @@ Costs: reaching the i-th child (`childNodes[i]` in JS) becomes O(i), counting ch
 - **Now:** each node stores 16 bytes inline (`parent: NodeID?` 8 bytes + the `children` array pointer 8 bytes). Each node with children also owns **its own heap buffer**: a 32-byte Swift array header, 4n bytes of contents, rounded up to 16 bytes by `malloc`, plus spare capacity from doubling growth.
 - **DOD:** exactly 20 bytes per node (5 × 4 bytes) with no headers. Per node, DOD is **larger** (20 B vs 16 B). The saving comes from removing thousands of small buffers with their headers and spare capacity.
 - **Allocations** drop from 2,001 to 5: fewer `malloc`/`free` calls, fewer ARC retain/release, less heap fragmentation. The memory is "absorbed better": the bytes in use are real data, packed and contiguous.
-- **The whole DOM shrinks only a little.** Most DOM memory is text `String`s, `attributes` dictionaries, `StyleFields`, and `animations`. The gain is mostly speed and allocation count.
+- **The whole DOM shrinks only a little.** Most DOM memory is text `String`s, `attributes` dictionaries, and `StyleFields`. The gain is mostly speed and allocation count.
 
 To keep within the four-stored-property limit, use Gecko's `previousOrLastSibling` trick: for the first child, the column points to the parent's last child, so `lastChild` needs no column of its own. The columns become `parent`, `firstChild`, `nextSibling`, `previousOrLastSibling`.
 

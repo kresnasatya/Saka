@@ -1234,7 +1234,7 @@ class Frame {
                     markStructureChanged()
                 }
                 if old.layout.contentVisibility != new.layout.contentVisibility { LayoutInvalidation.childrenChanged(node) }
-                let newAnimations: [StyleProperty: any Animation] = StyleTransitions.diff(
+                let newAnimations: [StyleProperty: StyleAnimation] = StyleTransitions.diff(
                     node: node,
                     oldStyle: old,
                     newStyle: new
@@ -1259,8 +1259,8 @@ class Frame {
                         let playback = KeyframePlayback.parse(animDecl),
                         let frames = keyframes(playback.name, for: node.id)
                     else { continue }
-                    for animation: KeyframeAnimation in KeyframeAnimation.make(frames: frames, playback: playback) {
-                        let property: StyleProperty = animation.animatedProperty
+                    for animation: StyleAnimation in StyleAnimation.make(frames: frames, pace: playback.pace) {
+                        let property: StyleProperty = animation.property
                         let key: AnimationKey = .keyframes(playback.name, property)
                         if node.animations[key] == nil {
                             node.animations[key] = animation
@@ -1516,9 +1516,9 @@ class Frame {
         browser?.measure.start("BrowserTab.animScan")
         let animated: [DOMRef] = state.runtime.animation.activeCount > 0 ? dom.animatedNodes.map({ dom.ref($0) }) : []
         for node in animated {
-            for (key, animation) in node.animations {
-                let property: StyleProperty = animation.animatedProperty
-                if let value = animation.nextValue() {
+            for key: AnimationKey in Array(node.animations.keys) {
+                let property: StyleProperty = key.property
+                if let value: AnimatedValue = dom.advanceAnimation(key, of: node.id) {
                     needsAnotherFrame = true
                     node.style.set(value, for: property)
                     if property.affectsLayout, !layoutInFlight {
@@ -2537,8 +2537,8 @@ class Frame {
         }
     }
 
-    func addAnimation(_ animation: any Animation, to node: DOMRef) {
-        let key: AnimationKey = .property(animation.animatedProperty)
+    func addAnimation(_ animation: StyleAnimation, to node: DOMRef) {
+        let key: AnimationKey = .property(animation.property)
         if dom.addAnimation(animation, key: key, of: node.id) {
             state.runtime.animation.activeCount += 1
         }

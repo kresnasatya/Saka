@@ -1,6 +1,7 @@
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite
 struct AnimationTableTests {
@@ -21,11 +22,30 @@ struct AnimationTableTests {
         #expect(table.nodes == [Self.node])
     }
 
+    @Test func advancingMovesOnlyTheAnimationOfThatKey() {
+        var table: AnimationTable = AnimationTable()
+        table.set([Self.fade: linearAnimation(.opacity, from: .number(1), to: .number(0), frames: 2), Self.grow: Self.animation()], of: Self.node)
+        let before: StyleAnimation? = table[Self.node][Self.fade]
+
+        var values: [AnimatedValue?] = []
+        for _ in 0..<3 { values.append(table.advance(Self.fade, of: Self.node)) }
+        let untouched: AnimatedValue? = table.advance(Self.grow, of: Self.node)
+        let unknown: AnimatedValue? = table.advance(Self.fade, of: NodeID(raw: 9))
+
+        #expect(values == [.number(0.5), .number(0), nil])
+        #expect(untouched == .number(1 - 1.0 / 9))
+        #expect(unknown == nil)
+        #expect(table.nodes == [Self.node])
+        var copy: StyleAnimation? = before
+        let first: AnimatedValue? = copy?.nextValue()
+        #expect(first == .number(0.5))
+    }
+
     @Test func aNodeGoesAwayWithItsLastAnimation() {
         var table: AnimationTable = AnimationTable()
         table.set([Self.fade: Self.animation(), Self.grow: Self.animation()], of: Self.node)
 
-        let removed: (any Animation)? = table.remove(Self.fade, from: Self.node)
+        let removed: StyleAnimation? = table.remove(Self.fade, from: Self.node)
         #expect(removed != nil)
         #expect(table.nodes == [Self.node])
 
@@ -35,9 +55,9 @@ struct AnimationTableTests {
 
     @Test func removingWhatIsNotThereChangesNothing() {
         var table: AnimationTable = AnimationTable()
-        let unknownNode: (any Animation)? = table.remove(Self.fade, from: Self.node)
+        let unknownNode: StyleAnimation? = table.remove(Self.fade, from: Self.node)
         _ = table.add(Self.animation(), key: Self.fade, to: Self.node)
-        let unknownKey: (any Animation)? = table.remove(Self.grow, from: Self.node)
+        let unknownKey: StyleAnimation? = table.remove(Self.grow, from: Self.node)
 
         #expect(unknownNode == nil && unknownKey == nil)
         #expect(table[Self.node].count == 1)
@@ -56,7 +76,7 @@ struct AnimationTableTests {
         #expect(table.isEmpty)
     }
 
-    private static func animation() -> any Animation {
-        return NumericAnimation(animatedProperty: .opacity, oldValue: 1, newValue: 0, timing: FrameTiming(totalFrames: 9, easing: .linear))
+    private static func animation() -> StyleAnimation {
+        return linearAnimation(.opacity, from: .number(1), to: .number(0), frames: 9)
     }
 }

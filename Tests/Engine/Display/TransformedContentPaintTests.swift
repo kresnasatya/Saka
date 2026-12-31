@@ -119,9 +119,7 @@ struct TransformedContentPaintTests {
 
     private static func move(_ id: String, in page: LayoutTestPage, profiled: Bool = false) throws {
         let moving: ElementRef = try #require(page.firstElement(id: id))
-        page.frame.addAnimation(TransformAnimation(
-            animatedProperty: .transform, oldPoint: .zero, newPoint: Point(x: 0, y: -4900), timing: FrameTiming(totalFrames: 60, easing: .linear)
-        ), to: moving.ref)
+        page.frame.addAnimation(linearAnimation(.transform, from: .transform(.zero), to: .transform(Point(x: 0, y: -4900))), to: moving.ref)
         if profiled { profiler.reset() }
         paint(page)
     }

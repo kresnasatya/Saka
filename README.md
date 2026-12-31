@@ -44,7 +44,7 @@ The process divided into 4 parts:
 - **Display**: `DisplayOp` construction, typed colors, effect scopes, PaintTree, scrollbar, focus ring.
 - **Raster**: Turning display list into pixels: compositing layers, tiles/tile store, raster scheduler + worker pool, budgets, invalidation.
 - **Presentation**: The public hand-off of a finished frame to the UI.
-- **Animation**: `AnimatedValue` interpolation, keyframe/numeric/color/transform animations, style transitions, frame timing.
+- **Animation**: `StyleAnimation` for keyframes and transitions, `AnimatedValue` interpolation, the table of running animations, frame timing.
 - **Accessibility**: A11y tree, highlight bounds, and the speech queue.
 - **Networking**: Fetching pages and files, and the browser rules around it: cookies, HSTS, redirects, what a page may ask other sites (CORS), and the response cache. The platform only sends the request.
 - **Text**: `BrowserFont`, the font cache, and measured text widths.

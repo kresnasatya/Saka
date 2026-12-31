@@ -161,12 +161,7 @@ struct LayoutInvalidationTests {
         let beforeID: LayoutID = try #require(page.lineIDs(in: p).first)
         let before: CGFloat = page.tree.height(beforeID)
 
-        page.frame.addAnimation(PixelAnimation(
-            animatedProperty: .fontSize,
-            oldValue: 14,
-            newValue: 28,
-            timing: FrameTiming(totalFrames: 60, easing: .linear)
-        ), to: p.ref)
+        page.frame.addAnimation(linearAnimation(.fontSize, from: .length(14), to: .length(28)), to: p.ref)
 
         page.frame.setNeedsRender()
         page.frame.render()
@@ -186,12 +181,7 @@ struct LayoutInvalidationTests {
 
     @Test func animatingOpacityDoesNotRebuildLayout() {
         let fixture = makeFixture()
-        fixture.frame.addAnimation(NumericAnimation(
-            animatedProperty: .opacity,
-            oldValue: 1,
-            newValue: 0.5,
-            timing: FrameTiming(totalFrames: 60, easing: .linear)
-        ), to: fixture.narrow.ref)
+        fixture.frame.addAnimation(linearAnimation(.opacity, from: .number(1), to: .number(0.5)), to: fixture.narrow.ref)
         fixture.frame.setNeedsRender()
         fixture.frame.render()
 
@@ -205,12 +195,7 @@ struct LayoutInvalidationTests {
 
     @Test func animatingTransformDoesNotRebuiltLayout() {
         let fixture = makeFixture()
-        fixture.frame.addAnimation(TransformAnimation(
-            animatedProperty: .transform,
-            oldPoint: Point.zero,
-            newPoint: Point(x: 20, y: 0),
-            timing: FrameTiming(totalFrames: 60, easing: .linear)
-        ), to: fixture.narrow.ref)
+        fixture.frame.addAnimation(linearAnimation(.transform, from: .transform(.zero), to: .transform(Point(x: 20, y: 0))), to: fixture.narrow.ref)
         fixture.frame.setNeedsRender()
         fixture.frame.render()
 

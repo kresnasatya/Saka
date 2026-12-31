@@ -339,12 +339,7 @@ struct AsyncResizeRestartTests {
             rules: Self.blockRules + " div { display: block; width: 100px; height: 20px; }"
         )
         let box: ElementRef = try #require(page.firstElement(tag: "div"))
-        page.frame.addAnimation(PixelAnimation(
-            animatedProperty: .width,
-            oldValue: 100,
-            newValue: 200,
-            timing: FrameTiming(totalFrames: 2, easing: .linear)
-        ), to: box.ref)
+        page.frame.addAnimation(linearAnimation(.width, from: .length(100), to: .length(200), frames: 2), to: box.ref)
         try Self.startPass(page, width: 400)
         for _ in 0..<3 {
             page.frame.runAnimationFrame()
@@ -369,12 +364,7 @@ struct AsyncResizeRestartTests {
         )
         let box: ElementRef = try #require(page.firstElement(tag: "div"))
         try Self.startPass(page, width: 400)
-        page.frame.addAnimation(PixelAnimation(
-            animatedProperty: .width,
-            oldValue: 100,
-            newValue: 200,
-            timing: FrameTiming(totalFrames: 2, easing: .linear)
-        ), to: box.ref)
+        page.frame.addAnimation(linearAnimation(.width, from: .length(100), to: .length(200), frames: 2), to: box.ref)
         for _ in 0..<3 {
             page.frame.runAnimationFrame()
         }

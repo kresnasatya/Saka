@@ -1,6 +1,7 @@
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite
 @MainActor
@@ -50,10 +51,11 @@ struct NodeIndexTests {
         let change: UInt64 = dom.changeRevision(of: box)
 
         _ = dom.addAnimation(Self.animation(), key: Self.key, of: box)
-        _ = dom.animations(of: box)[Self.key]?.nextValue()
+        let value: AnimatedValue? = dom.advanceAnimation(Self.key, of: box)
         dom.removeAnimation(Self.key, from: box)
         dom.setAnimations([Self.key: Self.animation()], of: box)
 
+        #expect(value != nil)
         #expect(dom.animatedNodes == [box])
         #expect(dom.revision == before)
         #expect(dom.changeRevision(of: box) == change)
@@ -157,7 +159,7 @@ struct NodeIndexTests {
         return node
     }
 
-    private static func animation() -> any Animation {
-        return NumericAnimation(animatedProperty: .opacity, oldValue: 1, newValue: 0, timing: FrameTiming(totalFrames: 60, easing: .linear))
+    private static func animation() -> StyleAnimation {
+        return linearAnimation(.opacity, from: .number(1), to: .number(0))
     }
 }

@@ -167,12 +167,7 @@ struct PaintCullingTests {
         let animated: ElementRef = try #require(page.firstElement(id: "spacer"))
         #expect(!sceneNodes(page).contains(far.id))
 
-        page.frame.addAnimation(TransformAnimation(
-            animatedProperty: .transform,
-            oldPoint: Point.zero,
-            newPoint: Point(x: 0, y: 50),
-            timing: FrameTiming(totalFrames: 60, easing: .linear)
-        ), to: animated.ref)
+        page.frame.addAnimation(linearAnimation(.transform, from: .transform(.zero), to: .transform(Point(x: 0, y: 50))), to: animated.ref)
         #expect(sceneNodes(page).contains(animated.id))
         #expect(!sceneNodes(page).contains(far.id))
     }
@@ -185,12 +180,7 @@ struct PaintCullingTests {
         #expect(colorRects(page.frame.displayList, "orange").isEmpty)
 
         let moved: ElementRef = try #require(page.firstElement(id: "moved"))
-        page.frame.addAnimation(TransformAnimation(
-            animatedProperty: .transform,
-            oldPoint: Point.zero,
-            newPoint: Point(x: 0, y: 3700),
-            timing: FrameTiming(totalFrames: 60, easing: .linear)
-        ), to: moved.ref)
+        page.frame.addAnimation(linearAnimation(.transform, from: .transform(.zero), to: .transform(Point(x: 0, y: 3700))), to: moved.ref)
         page.frame.setNeedsPaint()
         page.frame.paint()
 
@@ -296,12 +286,9 @@ private func animatedPage(_ property: StyleProperty) throws -> LayoutTestPage {
         rules: "#far { height: 10px; background-color: orange; }"
     )
     let animated: ElementRef = try #require(page.firstElement(id: "spacer"))
-    let timing: FrameTiming = FrameTiming(totalFrames: 60, easing: .linear)
-    let animation: any Animation = property == .backgroundColor
-        ? ColorAnimation(
-            animatedProperty: property, oldColor: BrowserColor(cssName: "red"), newColor: BrowserColor(cssName: "blue"), timing: timing
-        )
-        : NumericAnimation(animatedProperty: property, oldValue: 0, newValue: 1, timing: timing)
+    let animation: StyleAnimation = property == .backgroundColor
+        ? linearAnimation(property, from: .color(BrowserColor(cssName: "red")), to: .color(BrowserColor(cssName: "blue")))
+        : linearAnimation(property, from: .number(0), to: .number(1))
     page.frame.addAnimation(animation, to: animated.ref)
     page.frame.setNeedsPaint()
     page.frame.paint()

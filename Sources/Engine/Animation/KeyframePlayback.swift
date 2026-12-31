@@ -1,9 +1,7 @@
 // MARK: - KeyframePlayback
 struct KeyframePlayback {
     let name: String
-    let timing: FrameTiming
-    let infinite: Bool
-    let alternate: Bool
+    let pace: AnimationPace
 }
 
 extension KeyframePlayback {
@@ -35,9 +33,10 @@ extension KeyframePlayback {
         guard let n = name, let tf = totalFrames else { return nil }
         return KeyframePlayback(
             name: n,
-            timing: FrameTiming(totalFrames: tf, easing: easing),
-            infinite: infinite,
-            alternate: alternate
+            pace: AnimationPace(
+                timing: FrameTiming(totalFrames: tf, easing: easing),
+                repetition: infinite ? (alternate ? .alternate : .loop) : .once
+            )
         )
     }
 

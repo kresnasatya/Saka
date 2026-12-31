@@ -14,7 +14,7 @@ extension DOMRef {
         nonmutating _modify { yield &dom[style: id] }
     }
 
-    var animations: [AnimationKey: Animation] {
+    var animations: [AnimationKey: StyleAnimation] {
         get { dom.animations(of: id) }
         nonmutating set { dom.setAnimations(newValue, of: id) }
     }

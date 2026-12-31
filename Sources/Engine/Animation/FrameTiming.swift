@@ -1,3 +1,8 @@
+public let animationFramesPerSecond: Double = 60.0
+let secondsPerFrame: Double = 1.0 / 60.0
+
+// MARK: - FrameTiming
+
 struct FrameTiming {
     let totalFrames: Int
     let easing: Easing

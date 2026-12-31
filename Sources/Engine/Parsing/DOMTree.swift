@@ -172,7 +172,7 @@ final class DOMTree {
         return node(id)?.base.flags ?? DOMFlags()
     }
 
-    func animations(of id: NodeID) -> [AnimationKey: Animation] {
+    func animations(of id: NodeID) -> [AnimationKey: StyleAnimation] {
         return side.index.animations[id]
     }
 
@@ -310,7 +310,7 @@ final class DOMTree {
     }
 
     func animates(_ property: StyleProperty, _ id: NodeID) -> Bool {
-        return animations(of: id).values.contains(where: { (animation: any Animation) -> Bool in animation.animatedProperty == property })
+        return animations(of: id).keys.contains(where: { (key: AnimationKey) -> Bool in key.property == property })
     }
 
     // DOM §4.2.4: the first element in tree order among the descendants of the scope.
@@ -585,18 +585,22 @@ final class DOMTree {
         mutate(id) { $0.base.flags.satisfiedHas = satisfied }
     }
 
-    func setAnimations(_ animations: [AnimationKey: Animation], of id: NodeID) {
+    func setAnimations(_ animations: [AnimationKey: StyleAnimation], of id: NodeID) {
         guard contains(id) else { return }
         side.index.animations.set(animations, of: id)
     }
 
-    func addAnimation(_ animation: Animation, key: AnimationKey, of id: NodeID) -> Bool {
+    func addAnimation(_ animation: StyleAnimation, key: AnimationKey, of id: NodeID) -> Bool {
         guard contains(id) else { return false }
         return side.index.animations.add(animation, key: key, to: id)
     }
 
+    func advanceAnimation(_ key: AnimationKey, of id: NodeID) -> AnimatedValue? {
+        return side.index.animations.advance(key, of: id)
+    }
+
     @discardableResult
-    func removeAnimation(_ key: AnimationKey, from id: NodeID) -> Animation? {
+    func removeAnimation(_ key: AnimationKey, from id: NodeID) -> StyleAnimation? {
         return side.index.animations.remove(key, from: id)
     }
 

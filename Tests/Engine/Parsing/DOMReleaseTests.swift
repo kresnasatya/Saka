@@ -1,6 +1,7 @@
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite
 @MainActor
@@ -42,7 +43,7 @@ struct DOMReleaseTests {
     @Test func aFreedNumberRestsBeforeItIsUsedAgain() {
         let dom: DOMTree = DOMTree()
         let loose: NodeID = dom.createElement(tag: "i", attributes: ["id": "old"])
-        let animation: any Animation = NumericAnimation(animatedProperty: .opacity, oldValue: 1, newValue: 0, timing: FrameTiming(totalFrames: 9, easing: .linear))
+        let animation: StyleAnimation = linearAnimation(.opacity, from: .number(1), to: .number(0), frames: 9)
         dom.setAnimations([.property(.opacity): animation], of: loose)
         dom.ref(loose).element?.scrollOffsetY = 5
         dom[style: loose].apply(["color": "red"])
