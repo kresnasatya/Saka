@@ -10,33 +10,23 @@ enum StyleSnapshotBuilder {
 
     static func build(dom: DOMTree) -> StyleSnapshot {
         var nodes: [StyleNode?] = Array(repeating: nil, count: dom.nodeCount)
-        var indexByID: [NodeID: Int] = [:]
-        dom.forEachNode { id in indexByID[id] = Int(id.raw) }
-        dom.forEachNode { id in
-            guard let index: Int = indexByID[id] else { return }
-            nodes[index] = makeNode(id, dom: dom, indexByID: indexByID)
-        }
-        let root: Int = indexByID[dom.root] ?? 0
-        var snapshot: StyleSnapshot = StyleSnapshot(nodes: nodes, indexByID: indexByID, root: root, revision: dom.revision)
-        for index: Int in nodes.indices where nodes[index] != nil { snapshot.linkChildren(of: index) }
+        dom.forEachNode { id in nodes[Int(id.raw)] = makeNode(id, dom: dom) }
+        var snapshot: StyleSnapshot = StyleSnapshot(nodes: nodes, root: Int(dom.root.raw), revision: dom.revision)
+        for index: Int in snapshot.nodes.indices where snapshot.nodes[index] != nil { snapshot.linkChildren(of: index) }
         return snapshot
     }
 
     static func update(_ snapshot: inout StyleSnapshot, dom: DOMTree) {
         guard snapshot.revision != dom.revision else { return }
         let baseline: UInt64 = snapshot.revision
-        for raw in snapshot.nodes.count..<max(snapshot.nodes.count, dom.nodeCount) {
-            snapshot.indexByID[NodeID(raw: UInt32(raw))] = snapshot.nodes.count
-            snapshot.nodes.append(nil)
-        }
+        let added: Int = dom.nodeCount - snapshot.nodes.count
+        if added > 0 { snapshot.nodes.append(contentsOf: repeatElement(nil, count: added)) }
         var updated: [Int] = []
-        for raw in 0..<dom.nodeCount {
-            let id: NodeID = NodeID(raw: UInt32(raw))
-            guard dom.changeRevision(of: id) > baseline,
-                let index: Int = snapshot.indexByID[id]
-            else { continue }
+        for index in 0..<dom.nodeCount {
+            let id: NodeID = NodeID(raw: UInt32(index))
+            guard dom.changeRevision(of: id) > baseline else { continue }
             let old: StyleNode? = snapshot.nodes[index]
-            var new: StyleNode? = makeNode(id, dom: dom, indexByID: snapshot.indexByID)
+            var new: StyleNode? = makeNode(id, dom: dom)
             if let parent: Int = new?.identity.parent, parent == old?.identity.parent { new?.previousElement = old?.previousElement }
             snapshot.nodes[index] = new
             updated.append(index)
@@ -48,13 +38,13 @@ enum StyleSnapshotBuilder {
         snapshot.revision = dom.revision
     }
 
-    private static func makeNode(_ id: NodeID, dom: DOMTree, indexByID: [NodeID: Int]) -> StyleNode? {
+    private static func makeNode(_ id: NodeID, dom: DOMTree) -> StyleNode? {
         guard dom.node(id) != nil else { return nil }
         let node: DOMRef = dom.ref(id)
         let element: ElementRef? = node.element
-        let parent: Int? = dom.parent(of: id).flatMap({ indexByID[$0] })
-        let children: [Int] = dom.children(of: id).compactMap({ indexByID[$0] })
-        let border: Int? = (dom.shadowRoot(of: id) ?? dom.fragment(id)?.host).flatMap({ indexByID[$0] })
+        let parent: Int? = dom.parent(of: id).map({ Int($0.raw) })
+        let children: [Int] = dom.children(of: id).map({ Int($0.raw) })
+        let border: Int? = (dom.shadowRoot(of: id) ?? dom.fragment(id)?.host).map({ Int($0.raw) })
         return StyleNode(
             identity: StyleIdentity(id: id, parent: parent, children: children, border: border),
             content: StyleContent(

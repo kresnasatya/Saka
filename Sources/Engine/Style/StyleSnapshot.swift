@@ -4,12 +4,12 @@ import Foundation
 
 struct StyleSnapshot {
     var nodes: [StyleNode?]
-    var indexByID: [NodeID: Int]
     var root: Int
     var revision: UInt64
 
     func index(of id: NodeID) -> Int? {
-        return indexByID[id]
+        let index: Int = Int(id.raw)
+        return index < nodes.count && nodes[index] != nil ? index : nil
     }
 
     func node(_ index: Int) -> StyleNode {

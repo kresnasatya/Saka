@@ -90,6 +90,22 @@ struct StyleSnapshotCacheTests {
         })
     }
 
+    @Test func onlyLivingNodesHaveAnIndex() throws {
+        let dom: DOMTree = HTMLParser(body: "<i></i><p>one</p>").parse()
+        let gone: NodeID = try #require(treeToList(dom.ref(dom.root)).compactMap(\.element).first(where: { $0.tag == "i" })?.ref.id)
+        var snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: dom)
+        dom.forEachNode({ #expect(snapshot.index(of: $0) == Int($0.raw)) })
+
+        dom.remove(gone, from: try #require(dom.parent(of: gone)))
+        #expect(dom.release(keeping: []) == [gone])
+        StyleSnapshotBuilder.update(&snapshot, dom: dom)
+
+        #expect(snapshot.index(of: gone) == nil)
+        #expect(StyleSnapshotBuilder.build(dom: dom).index(of: gone) == nil)
+        #expect(snapshot.index(of: NodeID(raw: UInt32(dom.nodeCount))) == nil)
+        dom.forEachNode({ #expect(snapshot.index(of: $0) == Int($0.raw)) })
+    }
+
     @Test func textEditUpdatesOneSnapshotNode() throws {
         let html: String = (0..<20).map({ "<p id=\"p\($0)\">paragraph \($0)</p>" }).joined()
         let page: LayoutTestPage = LayoutTestPage(
