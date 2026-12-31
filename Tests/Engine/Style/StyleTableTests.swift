@@ -40,8 +40,8 @@ struct StyleTableTests {
     @Test func changingOneNodeLeavesTheOthersAlone() {
         let page: LayoutTestPage = list(count: 3)
         let items: [ElementRef] = rows(page)
-        items[0].style.mutate({ $0.text.color = BrowserColor(cssName: "blue") })
-        items[1].style.set(.number(0.5), for: .opacity)
+        items[0].dom[style: items[0].id].mutate({ $0.text.color = BrowserColor(cssName: "blue") })
+        items[1].dom[style: items[1].id].set(.number(0.5), for: .opacity)
 
         #expect(items[0].style.computed.text.color == BrowserColor(cssName: "blue"))
         #expect(items[1].style.computed.visual.effects.opacity == 0.5)

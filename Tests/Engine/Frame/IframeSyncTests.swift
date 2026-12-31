@@ -115,7 +115,7 @@ struct IframeSyncTests {
             let iframe: ElementRef = try #require(element("f", in: tab))
             let child: Frame = try #require(iframe.frame)
 
-            iframe.attributes = ["id": "f"]
+            iframe.dom.setAttributes(["id": "f"], of: iframe.id)
             tab.rootFrame.js.run(
                 script: "append",
                 code: "document.getElementById('box').appendChild(document.createElement('p'));"

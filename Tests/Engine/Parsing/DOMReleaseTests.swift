@@ -24,8 +24,8 @@ struct DOMReleaseTests {
     @Test func aFreedNodeReadsAsMissingAndCannotBeChanged() {
         let dom: DOMTree = DOMTree()
         let loose: NodeID = tree(in: dom, parent: nil)
-        dom.ref(loose).element?.scrollOffsetY = 5
-        dom.ref(loose).element?.backgroundImageSource = "a.png"
+        dom.setScrollOffset(5, of: loose)
+        dom.setBackgroundSource("a.png", of: loose)
         _ = dom.release(keeping: [])
         let revision: UInt64 = dom.revision
 
@@ -45,7 +45,7 @@ struct DOMReleaseTests {
         let loose: NodeID = dom.createElement(tag: "i", attributes: ["id": "old"])
         let animation: StyleAnimation = linearAnimation(.opacity, from: .number(1), to: .number(0), frames: 9)
         dom.setAnimations([.property(.opacity): animation], of: loose)
-        dom.ref(loose).element?.scrollOffsetY = 5
+        dom.setScrollOffset(5, of: loose)
         dom[style: loose].apply(["color": "red"])
         _ = dom.release(keeping: [])
         let next: NodeID = dom.createElement(tag: "b", attributes: [:])

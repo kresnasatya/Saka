@@ -776,7 +776,7 @@ class JSRuntime: @unchecked Sendable {
                 guard let self, let id = self.nodeID(handle),
                     let frame = self.frame, frame.dom.isElement(id)
                 else { return }
-                frame.dom.side.scrollOffsets[id] = CGFloat(value)
+                frame.dom.setScrollOffset(CGFloat(value), of: id)
                 frame.setNeedsPaint()
             })
         })

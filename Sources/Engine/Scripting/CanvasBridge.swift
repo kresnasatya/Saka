@@ -26,7 +26,7 @@ final class CanvasBridge {
                 guard let el = elementForHandle(handle) else { return false }
                 if el.canvasContext == nil {
                     let size: (width: CGFloat, height: CGFloat) = canvasContentSize(attributes: el.attributes)
-                    el.canvasContext = CanvasRenderingContext2D(width: size.width, height: size.height)
+                    el.dom.setCanvasContext(CanvasRenderingContext2D(width: size.width, height: size.height), of: el.id)
                 }
                 return el.canvasContext != nil
             })

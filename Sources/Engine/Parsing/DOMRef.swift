@@ -13,13 +13,9 @@ extension DOMRef {
 
     var style: StyleFields {
         _read { yield dom[style: id] }
-        nonmutating _modify { yield &dom[style: id] }
     }
 
-    var animations: [AnimationKey: StyleAnimation] {
-        get { dom.animations(of: id) }
-        nonmutating set { dom.setAnimations(newValue, of: id) }
-    }
+    var animations: [AnimationKey: StyleAnimation] { dom.animations(of: id) }
 
     func animates(_ property: StyleProperty) -> Bool { dom.animates(property, id) }
 
@@ -29,10 +25,7 @@ extension DOMRef {
 
     var isHovered: Bool { dom.flags(of: id).interaction.isHovered }
 
-    var satisfiedHas: Set<Int> {
-        get { dom.flags(of: id).satisfiedHas }
-        nonmutating set { dom.setSatisfiedHas(newValue, of: id) }
-    }
+    var satisfiedHas: Set<Int> { dom.flags(of: id).satisfiedHas }
 
     var inheritedStyleOwner: DOMRef {
         if dom.isText(id), let flatParent { return flatParent }

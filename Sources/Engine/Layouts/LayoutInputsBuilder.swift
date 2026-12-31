@@ -12,7 +12,7 @@ enum LayoutInputsBuilder {
         let reusable: LayoutInputs?
         let baseline: UInt64
         if let previous, let key: LayoutInputsKey = previous.key,
-            key.dom == ObjectIdentifier(dom),
+            key.document == dom.id,
             key.imageRevision == dom.side.images.revision
         {
             reusable = previous
@@ -93,7 +93,7 @@ enum LayoutInputsBuilder {
             nodes: nodes,
             styleChanges: styleChanges,
             key: LayoutInputsKey(
-                dom: ObjectIdentifier(dom),
+                document: dom.id,
                 domRevision: dom.revision,
                 imageRevision: dom.side.images.revision,
                 styleEpoch: dom.styleEpoch

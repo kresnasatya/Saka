@@ -88,7 +88,7 @@ struct InlineBoxTests {
         let paragraph: ElementRef = try #require(page.firstElement(id: "p"))
         let beforeLine: LayoutID = try #require(page.firstLineID(in: paragraph))
         let before: CGFloat = page.tree[line: beforeLine].content.boxes.reduce(0, { $0 + $1.geometry.width })
-        paragraph.attributes["style"] = "font-size: 32px;"
+        paragraph.dom.setAttribute("style", "font-size: 32px;", of: paragraph.id)
         page.frame.setNeedsRender()
         page.frame.render()
         let afterLine: LayoutID = try #require(page.firstLineID(in: paragraph))
@@ -109,7 +109,7 @@ struct InlineBoxTests {
             })
         )
         let first: ElementRef = try #require(page.firstElement(id: "first"))
-        first.attributes["style"] = "margin-top: 40px;"
+        first.dom.setAttribute("style", "margin-top: 40px;", of: first.id)
         page.frame.setNeedsRender()
         page.frame.render()
         let afterLine: LayoutID = try #require(page.firstLineID(in: second))
@@ -133,7 +133,7 @@ struct InlineBoxTests {
         #expect(!boxesBefore.isEmpty)
 
         let first: ElementRef = try #require(page.firstElement(id: "first"))
-        first.attributes["style"] = "margin-top: 40px;"
+        first.dom.setAttribute("style", "margin-top: 40px;", of: first.id)
         page.frame.setNeedsRender()
         profiler.reset()
         page.frame.render()

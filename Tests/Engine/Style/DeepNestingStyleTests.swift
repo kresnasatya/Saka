@@ -63,7 +63,7 @@ struct DeepNestingStyleTests {
         page.dom.append(page.wrap(inside, in: "div", times: depth)[0], to: outer)
         let after: NodeID = page.element("p", in: root)
         StyleInvalidation.markDocument(page.dom.ref(root))
-        page.dom.ref(root).style.markDirtyDescendants()
+        page.dom[style: root].markDirtyDescendants()
 
         let rules: [RuleIndex.Rule] = CSSParser(
             "html { color: blue; } .outer { color: green; } p { background-color: yellow; } .outer p { background-color: red; }"

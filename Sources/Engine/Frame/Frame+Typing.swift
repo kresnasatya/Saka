@@ -35,7 +35,7 @@ extension Frame {
         if dom.isTextArea(field) {
             dom.noteValueChange(of: field, isByUser: true)
             setTextAreaValue(new, of: field)
-            dom.side.scrollOffsets[field] = .greatestFiniteMagnitude
+            dom.setScrollOffset(.greatestFiniteMagnitude, of: field)
         } else {
             dom.noteValueChange(of: field, isByUser: true)
             dom.setAttribute("value", new, of: field)

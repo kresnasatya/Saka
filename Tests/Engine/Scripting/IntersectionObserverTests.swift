@@ -66,7 +66,7 @@ struct IntersectionObserverTests {
                 == "in:false:0 in:false:0 out:false:0 in:true:20")
             let box: ElementRef = try #require(treeToList(page.tab.rootFrame.nodes).compactMap({ $0.element }).first(where: { $0.attributes["id"] == "box" }))
             page.run("log = []")
-            page.tab.rootFrame.dom.side.scrollOffsets[box.id] = 75
+            page.tab.rootFrame.dom.setScrollOffset(75, of: box.id)
             page.tab.rootFrame.setNeedsPaint()
             await page.draw()
             #expect(page.value("log.join(' ')") == "in:true:50 in:true:50")
@@ -75,7 +75,7 @@ struct IntersectionObserverTests {
 
     @Test func anEntryHasItsRectangles() async throws {
         try await ObservedPage.open(Self.boxes) { page in
-            page.tab.rootFrame.dom.side.scrollOffsets[try #require(treeToList(page.tab.rootFrame.nodes).compactMap({ $0.element }).first(where: { $0.attributes["id"] == "box" })).id] = 75
+            page.tab.rootFrame.dom.setScrollOffset(75, of: try #require(treeToList(page.tab.rootFrame.nodes).compactMap({ $0.element }).first(where: { $0.attributes["id"] == "box" })).id)
             #expect(await page.log(after: """
                 new IntersectionObserver(function (list, o) { var e = list[0]; function r(x) { return [x.x, x.y, x.width, x.height].join(); }
                   log.push([this === o, e instanceof IntersectionObserverEntry, r(e.boundingClientRect), r(e.intersectionRect), r(e.rootBounds), e.time > 0, e.isVisible, o.root === id('box')].join('|')); }, { root: id('box') }).observe(id('in'));

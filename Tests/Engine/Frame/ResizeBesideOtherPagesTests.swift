@@ -26,7 +26,7 @@ struct ResizeBesideOtherPagesTests {
 
     private static func recolor(_ page: LayoutTestPage) throws {
         let paragraph: ElementRef = try #require(page.firstElement(tag: "p"))
-        paragraph.style.mutate({ $0.text.color = BrowserColor(cssName: "blue") })
+        paragraph.dom[style: paragraph.id].mutate({ $0.text.color = BrowserColor(cssName: "blue") })
     }
 
     private func withResizingPage(

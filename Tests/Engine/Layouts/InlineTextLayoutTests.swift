@@ -24,7 +24,7 @@ struct InlineTextLayoutTests {
         let beforeLine: LayoutID = try #require(page.lineIDs(in: p).first)
         let beforeHeight: CGFloat = page.tree.height(beforeLine)
 
-        p.attributes["style"] = "font-size: 32px;"
+        p.dom.setAttribute("style", "font-size: 32px;", of: p.id)
         page.frame.setNeedsRender()
         page.frame.render()
 
@@ -44,7 +44,7 @@ struct InlineTextLayoutTests {
         let linesBefore: Int = page.lineIDs(in: p).count
         #expect(linesBefore > 1)
 
-        p.attributes["style"] = "white-space: nowrap"
+        p.dom.setAttribute("style", "white-space: nowrap", of: p.id)
         page.frame.setNeedsRender()
         page.frame.render()
 
@@ -59,7 +59,7 @@ struct InlineTextLayoutTests {
         )
         let p: ElementRef = try #require(page.firstElement(tag: "p"))
 
-        p.attributes["style"] = "font-size: 32px;"
+        p.dom.setAttribute("style", "font-size: 32px;", of: p.id)
         page.frame.setNeedsRender()
         page.frame.render()
 

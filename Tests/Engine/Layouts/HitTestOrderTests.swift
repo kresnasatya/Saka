@@ -106,10 +106,10 @@ struct HitTestOrderTests {
         #expect(try hit(page, 10, 150) == "body")
 
         let box: ElementRef = try #require(page.firstElement(id: "box"))
-        page.frame.dom.side.scrollOffsets[box.id] = 60
+        page.frame.dom.setScrollOffset(60, of: box.id)
         #expect(try hit(page, 10, 10) == "one")
         #expect(try hit(page, 10, 30) == "two")
-        page.frame.dom.side.scrollOffsets[box.id] = 300
+        page.frame.dom.setScrollOffset(300, of: box.id)
         #expect(try hit(page, 10, 50) == "three")
         #expect(try hit(page, 150, 50) == "box")
         #expect(try hit(page, 10, 150) == "body")
@@ -124,7 +124,7 @@ struct HitTestOrderTests {
             """
         )
         let box: ElementRef = try #require(page.firstElement(id: "box"))
-        page.frame.dom.side.scrollOffsets[box.id] = 40
+        page.frame.dom.setScrollOffset(40, of: box.id)
         #expect(try hit(page, 210, 100) == "one")
         #expect(try hit(page, 210, 120) == "two")
         #expect(try hit(page, 10, 20) == "body")

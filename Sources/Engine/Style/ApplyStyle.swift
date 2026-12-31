@@ -53,7 +53,7 @@ private func enter(
     let inheritsChange: Bool = restyle(node, cascade: cascade, snapshot: snapshot, force: force)
     let children: [DOMRef] = node.flatChildren
     guard !children.isEmpty else {
-        node.style.clearDirtyDescendants()
+        node.dom[style: node.id].clearDirtyDescendants()
         return nil
     }
 
@@ -77,7 +77,7 @@ private func leave(_ open: OpenStyleNode, cascade: StyleCascade) {
     if let pushedKeys: [SelectorKey] = open.pushedKeys {
         profiler.measure("style.apply.pop", { cascade.popAncestor(pushedKeys) })
     }
-    open.node.style.clearDirtyDescendants()
+    open.node.dom[style: open.node.id].clearDirtyDescendants()
 }
 
 // MARK: - One node
@@ -89,6 +89,7 @@ private func restyle(
     snapshot: StyleSnapshot,
     force: Bool
 ) -> Bool {
+    let dom: DOMTree = node.dom
     let direct: Bool = cascade.scope.map({ $0.matches(node) }) ?? true
     let applies: Bool = force || direct || node.style.isDirty
     let oldRevision: UInt64 = node.style.revision
@@ -107,12 +108,12 @@ private func restyle(
         let forceOnly: Bool = force && !direct && !node.style.isDirty
         if forceOnly {
             let oldText: TextStyle = node.style.computed.text
-            let changed: Bool? = node.style.reapplyInherited(
+            let changed: Bool? = dom[style: node.id].reapplyInherited(
                 parent: node.flatParent?.style.computed,
                 document: cascade.document
             )
             if let changed {
-                node.style.customProperties = node.flatParent?.style.customProperties ?? .none
+                dom[style: node.id].customProperties = node.flatParent?.style.customProperties ?? .none
                 if changed {
                     cascade.recordInherited(node, oldText: oldText)
                 }
@@ -138,11 +139,11 @@ private func restyle(
         inheritsChange = inheritsChange || oldCustom != node.style.customProperties
     }
     if placed != node.style.computed.layout.childRule {
-        for child in node.flatChildren { child.style.markAll() }
+        for child in node.flatChildren { dom[style: child.id].markAll() }
     }
     // CSS Cascading 4 §7.3.2: an explicit inherit follows every change of the parent.
     if oldRevision != node.style.revision {
-        for child in node.flatChildren where child.style.dependencies.contains(.parent) { child.style.markAll() }
+        for child in node.flatChildren where child.style.dependencies.contains(.parent) { dom[style: child.id].markAll() }
     }
     if let oldRootFontSize {
         let rootFontSize: CGFloat = node.style.computed.text.font.size
@@ -209,15 +210,16 @@ private func applyNodeStyle(
         }
     })
 
+    let dom: DOMTree = node.dom
     let usesVariables: Bool = profiler.measure("style.apply.variables", {
         let inherited: CustomProperties = node.flatParent?.style.customProperties ?? .none
         guard CustomProperties.usesVariables(newStyle) else {
-            node.style.customProperties = inherited
+            dom[style: node.id].customProperties = inherited
             return false
         }
         let custom: CustomProperties = CustomProperties(declarations: newStyle, inherited: inherited)
         newStyle = custom.substituted(into: newStyle)
-        node.style.customProperties = custom
+        dom[style: node.id].customProperties = custom
         return true
     })
 
@@ -255,13 +257,13 @@ private func applyNodeStyle(
             ? nil
             : newStyle.filter({ inheritedTextKeys.contains($0.key) })
 
-        node.style.apply(
+        dom[style: node.id].apply(
             newStyle,
             parent: node.flatParent?.style.computed,
             textDeclarations: textDeclarations,
             document: cascade.document
         )
-        if takesFromParent || node.element?.tag == "th" || node.element?.tag == "table" || ListHints.isList(node.element?.tag) { node.style.noteParentDependency() }
+        if takesFromParent || node.element?.tag == "th" || node.element?.tag == "table" || ListHints.isList(node.element?.tag) { dom[style: node.id].noteParentDependency() }
         if isCacheable, !usesVariables, let parent: SharedStyle = node.flatParent?.style.shared {
             profiler.count("style.cache.store")
             let key: StyleCacheKey = StyleCacheKey(rules: matched, parent: ObjectIdentifier(parent), isElement: node.element != nil)
@@ -290,8 +292,9 @@ private func reuseStyle(for matched: [Int], of node: DOMRef, cascade: StyleCasca
     let key: StyleCacheKey = StyleCacheKey(rules: matched, parent: ObjectIdentifier(parent.style.shared), isElement: node.element != nil)
     guard let known: ResolvedStyle = cascade.rules.document.styles.style(for: key, in: cascade.document) else { return false }
     profiler.count("style.cache.hit")
-    node.style.customProperties = parent.style.customProperties
-    node.style.adopt(known)
+    let dom: DOMTree = node.dom
+    dom[style: node.id].customProperties = parent.style.customProperties
+    dom[style: node.id].adopt(known)
     return true
 }
 

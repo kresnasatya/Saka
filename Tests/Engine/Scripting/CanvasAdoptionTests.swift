@@ -77,7 +77,7 @@ struct CanvasAdoptionTests {
             page.outer.run(script: "move", code: "d.body.appendChild(c); var i = d.createElement('img'); d.body.appendChild(i); fill('blue');")
             let image: any BrowserImage = try #require(PlatformServices.backend.makeImage(pixels: Array(repeating: 0xFF00_FF00, count: 100), width: 10, height: 10))
             let id: NodeID = try #require(page.child.dom.descendants(of: page.child.dom.root, tag: "img").first)
-            page.child.dom.ref(id).element?.pageImage = PageImage(image: image, isReadable: true)
+            page.child.dom.setPageImage(PageImage(image: image, isReadable: true), of: id)
 
             #expect(value(page, "x.drawImage(i, 0, 0); pixel(x)") == "0,255,0,255")
         }

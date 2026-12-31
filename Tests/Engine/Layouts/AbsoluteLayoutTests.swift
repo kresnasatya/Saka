@@ -140,7 +140,7 @@ struct AbsoluteLayoutTests {
         let page: LayoutTestPage = page(#"<div id="c"><p>text</p><div id="x"></div><div id="tall"></div></div>"#, "#c { overflow: scroll; } #tall { height: 900px; } #x { left: 10px; top: 150px; }")
         let c: ElementRef = try #require(page.firstElement(id: "c"))
         let box: Rect = try rect(page, "x")
-        page.frame.dom.side.scrollOffsets[c.id] = 100
+        page.frame.dom.setScrollOffset(100, of: c.id)
         #expect(page.laidOut.hitTest(page.tree.rootID, x: box.left + 5, y: box.top + 5 - 100)?.dom == page.firstElement(id: "x")?.id)
     }
 

@@ -24,7 +24,7 @@ struct EmbedLayoutTests {
         #expect(page.tree.width(before) == 40)
         let beforeWidth: CGFloat = page.tree.width(before)
 
-        image.attributes["width"] = "80"
+        image.dom.setAttribute("width", "80", of: image.id)
         LayoutInvalidation.attributesChanged(page.ref(of: image))
         page.frame.setNeedsRender()
         page.frame.render()
@@ -44,7 +44,7 @@ struct EmbedLayoutTests {
         #expect(page.tree.height(before) == 80)
         let beforeHeight: CGFloat = page.tree.height(before)
 
-        iframe.attributes["height"] = "120"
+        iframe.dom.setAttribute("height", "120", of: iframe.id)
         LayoutInvalidation.attributesChanged(page.ref(of: iframe))
         page.frame.setNeedsRender()
         page.frame.render()
@@ -64,7 +64,7 @@ struct EmbedLayoutTests {
         #expect(page.tree.height(before) == inlineDefaultFont.linespace)
         let beforeHeight: CGFloat = page.tree.height(before)
 
-        input.attributes["style"] = "font-size: 32px"
+        input.dom.setAttribute("style", "font-size: 32px", of: input.id)
         page.frame.setNeedsRender()
         page.frame.render()
 

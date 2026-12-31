@@ -57,8 +57,9 @@ extension Frame {
     }
 
     private func showImage(_ fetched: FetchedImage?, in element: ElementRef) {
-        element.pageImage = fetched.map({ PageImage(image: $0.image, isReadable: canRead(imageFrom: $0.addresses)) })
+        let shown: PageImage? = fetched.map({ PageImage(image: $0.image, isReadable: canRead(imageFrom: $0.addresses)) })
             ?? BrokenImage.replacement(for: element.attributes).map({ PageImage(image: $0, isReadable: false) })
+        element.dom.setPageImage(shown, of: element.id)
     }
 }
 

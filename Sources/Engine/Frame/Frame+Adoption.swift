@@ -15,7 +15,7 @@ extension Frame {
 
     // HTML §4.12.5: a canvas keeps its context, and only one document has it.
     private func adoptCanvas(_ new: NodeID, from old: NodeID, of source: Frame) {
-        dom.side.embeds.canvases.contexts[new] = source.dom.side.embeds.canvases.contexts.removeValue(forKey: old)
+        dom.setCanvasContext(source.dom.takeCanvasContext(of: old), of: new)
     }
 
     private func isShown(inside node: NodeID, of source: Frame) -> Bool {

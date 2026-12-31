@@ -19,73 +19,33 @@ extension ElementRef {
 
     var style: StyleFields {
         _read { yield ref.style }
-        nonmutating _modify { yield &ref.style }
     }
 
     var children: [DOMRef] { ref.children }
 
-    var isFocused: Bool {
-        get { ref.isFocused }
-        nonmutating set { dom.setFlag(\.isFocused, newValue, of: id) }
-    }
+    var isFocused: Bool { ref.isFocused }
 
-    var isFocusVisible: Bool {
-        get { ref.isFocusVisible }
-        nonmutating set { dom.setFlag(\.isFocusVisible, newValue, of: id) }
-    }
+    var isFocusVisible: Bool { ref.isFocusVisible }
 
-    var isHovered: Bool {
-        get { ref.isHovered }
-        nonmutating set { dom.setFlag(\.isHovered, newValue, of: id) }
-    }
+    var isHovered: Bool { ref.isHovered }
 
-    var attributes: [String: String] {
-        get { dom.attributes(of: id) ?? [:] }
-        nonmutating set { dom.setAttributes(newValue, of: id) }
-    }
+    var attributes: [String: String] { dom.attributes(of: id) ?? [:] }
 
-    var isChecked: Bool {
-        get { dom.isChecked(id) }
-        nonmutating set { dom.setCheckedness(newValue, of: id) }
-    }
+    var isChecked: Bool { dom.isChecked(id) }
 
     var image: (any BrowserImage)? { pageImage?.image }
 
-    var pageImage: PageImage? {
-        get { dom.side.images.images[id] }
-        nonmutating set {
-            dom.side.images.images[id] = newValue
-            dom.side.images.revision &+= 1
-        }
-    }
+    var pageImage: PageImage? { dom.side.images.images[id] }
 
-    var backgroundImage: (any BrowserImage)? {
-        get { dom.side.images.backgrounds[id] }
-        nonmutating set { dom.side.images.backgrounds[id] = newValue }
-    }
+    var backgroundImage: (any BrowserImage)? { dom.side.images.backgrounds[id] }
 
-    var backgroundImageSource: String? {
-        get { dom.side.images.backgroundSources[id] }
-        nonmutating set { dom.side.images.backgroundSources[id] = newValue }
-    }
+    var backgroundImageSource: String? { dom.side.images.backgroundSources[id] }
 
-    var frame: Frame? {
-        get { dom.links.tab?.frame(dom.side.embeds.frames[id]) }
-        nonmutating set { dom.side.embeds.frames[id] = newValue?.links.id }
-    }
+    var frame: Frame? { dom.links.tab?.frame(dom.side.embeds.frames[id]) }
 
-    var frameSource: String? {
-        get { dom.side.embeds.frameSources[id] }
-        nonmutating set { dom.side.embeds.frameSources[id] = newValue }
-    }
+    var frameSource: String? { dom.side.embeds.frameSources[id] }
 
-    var canvasContext: CanvasRenderingContext2D? {
-        get { dom.side.embeds.canvases.contexts[id] }
-        nonmutating set { dom.side.embeds.canvases.contexts[id] = newValue }
-    }
+    var canvasContext: CanvasRenderingContext2D? { dom.side.embeds.canvases.contexts[id] }
 
-    var scrollOffsetY: CGFloat {
-        get { dom.side.scrollOffsets[id] ?? 0 }
-        nonmutating set { dom.side.scrollOffsets[id] = newValue }
-    }
+    var scrollOffsetY: CGFloat { dom.side.scrollOffsets[id] ?? 0 }
 }

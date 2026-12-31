@@ -17,7 +17,7 @@ struct ScrollBeforeLayoutTests {
         page.frame.paint()
         let image: ElementRef = try #require(page.firstElement(tag: "img"))
         page.frame.setScroll(page.tree.y(try #require(page.firstEmbedID(in: image))))
-        image.pageImage = PageImage(image: makeTestImage(width: 64, height: 300), isReadable: true)
+        image.dom.setPageImage(PageImage(image: makeTestImage(width: 64, height: 300), isReadable: true), of: image.id)
         LayoutInvalidation.imageChanged(image.ref)
         page.frame.setNeedsLayout()
 

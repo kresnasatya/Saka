@@ -9,22 +9,22 @@ struct StyleFieldsTests {
 
     @Test func sameValueDoesNotMark() {
         var (node, tree, block) = makeStyleFixture()
-        node.style.apply(["width": "10px"])
+        node.dom[style: node.id].apply(["width": "10px"])
         consumeStyle(&tree, of: node.dom)
         tree.setFieldClean(.width, 10, for: block)
 
-        node.style.set(.length(10), for: .width)
+        node.dom[style: node.id].set(.length(10), for: .width)
         consumeStyle(&tree, of: node.dom)
         #expect(!tree.isDirty(.width, at: block))
     }
 
     @Test func differentValueMarks() {
         var (node, tree, block) = makeStyleFixture()
-        node.style.apply(["width": "10px"])
+        node.dom[style: node.id].apply(["width": "10px"])
         consumeStyle(&tree, of: node.dom)
         tree.setFieldClean(.width, 10, for: block)
 
-        node.style.set(.length(20), for: .width)
+        node.dom[style: node.id].set(.length(20), for: .width)
         consumeStyle(&tree, of: node.dom)
         #expect(tree.isDirty(.width, at: block))
     }
@@ -34,7 +34,7 @@ struct StyleFieldsTests {
         tree.setFieldClean(.width, 0, for: block)
         #expect(node.style.computed.box.size.width == nil)
 
-        node.style.set(.length(20), for: .width)
+        node.dom[style: node.id].set(.length(20), for: .width)
         consumeStyle(&tree, of: node.dom)
 
         #expect(tree.isDirty(.width, at: block))
@@ -42,11 +42,11 @@ struct StyleFieldsTests {
 
     @Test func removingAPropertyMarksTheLayoutField() {
         var (node, tree, block) = makeStyleFixture()
-        node.style.apply(["width": "10px"])
+        node.dom[style: node.id].apply(["width": "10px"])
         consumeStyle(&tree, of: node.dom)
         tree.setFieldClean(.width, 10, for: block)
 
-        node.style.apply(["height": "5px"])
+        node.dom[style: node.id].apply(["height": "5px"])
         consumeStyle(&tree, of: node.dom)
         #expect(tree.isDirty(.width, at: block))
     }
@@ -55,7 +55,7 @@ struct StyleFieldsTests {
         var (node, tree, block) = makeStyleFixture()
         tree.setFieldClean(.width, 10, for: block)
 
-        node.style.apply(["color": "red"])
+        node.dom[style: node.id].apply(["color": "red"])
         consumeStyle(&tree, of: node.dom)
 
         #expect(!tree.isDirty(.width, at: block))
@@ -63,12 +63,12 @@ struct StyleFieldsTests {
 
     @Test func identicalApplyDoesNotMark() {
         var (node, tree, block) = makeStyleFixture()
-        node.style.apply(["width": "10px"])
+        node.dom[style: node.id].apply(["width": "10px"])
         consumeStyle(&tree, of: node.dom)
         tree.setFieldClean(.width, 10, for: block)
 
         profiler.reset()
-        node.style.apply(["width": "10px"])
+        node.dom[style: node.id].apply(["width": "10px"])
         consumeStyle(&tree, of: node.dom)
 
         #expect(!tree.isDirty(.width, at: block))
@@ -79,7 +79,7 @@ struct StyleFieldsTests {
         var (node, tree, block) = makeStyleFixture()
         tree.setFieldClean(.width, 10, for: block)
 
-        node.style.mutate { $0.box.size.width = .px(30) }
+        node.dom[style: node.id].mutate { $0.box.size.width = .px(30) }
         consumeStyle(&tree, of: node.dom)
 
         #expect(tree.isDirty(.width, at: block))
@@ -87,7 +87,7 @@ struct StyleFieldsTests {
 
     @Test func aRevisionIsAppliedOnce() {
         var (node, tree, block) = makeStyleFixture()
-        node.style.set(.length(20), for: .width)
+        node.dom[style: node.id].set(.length(20), for: .width)
         consumeStyle(&tree, of: node.dom)
         tree.setFieldClean(.width, 20, for: block)
 

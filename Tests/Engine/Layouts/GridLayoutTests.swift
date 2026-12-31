@@ -153,7 +153,7 @@ struct GridLayoutTests {
     // CSS Sizing 3 §5.2.1
     @Test func aPercentageImageDoesNotPushItsColumn() throws {
         let page: GridPage = GridPage("<img id=\"a\"><img id=\"b\">", css: "img { max-width: 100%; }", box: "grid-template-columns: 1fr 1fr;")
-        page.element("a").pageImage = PageImage(image: makeTestImage(width: 800, height: 400), isReadable: true)
+        page.page.frame.dom.setPageImage(PageImage(image: makeTestImage(width: 800, height: 400), isReadable: true), of: page.element("a").id)
         page.page.frame.setNeedsLayout()
         LayoutInvalidation.imageChanged(page.element("a").ref)
         page.page.frame.render()

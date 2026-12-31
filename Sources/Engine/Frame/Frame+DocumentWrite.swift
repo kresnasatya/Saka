@@ -29,7 +29,7 @@ extension Frame {
     // HTML §8.4.1 "document open steps"
     func openDocument() {
         cancelPageLoad()
-        dom.links.documents.pageDoctype = nil
+        dom.setPageDoctype(nil)
         dom.setAttributeList(AttributeList(), of: dom.root)
         _ = replaceChildren(of: dom.root, with: [])
         state.document.resources.scripts.loaded = []

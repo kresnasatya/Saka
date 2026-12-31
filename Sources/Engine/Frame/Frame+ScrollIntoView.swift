@@ -37,7 +37,7 @@ extension Frame {
             let old: CGFloat = laidOut.scrollOffset(id)
             let new: CGFloat = max(0, min(old + request.alignment.distance(from: span, to: box.top...box.bottom), laidOut.tree.blockScrollRange(id)))
             if new != old {
-                dom.side.scrollOffsets[node.id] = new
+                dom.setScrollOffset(new, of: node.id)
                 setNeedsPaint()
                 span = span.moved(by: old - new)
             }

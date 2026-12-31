@@ -17,7 +17,7 @@ struct ImageSizingTests {
         let page: LayoutTestPage = LayoutTestPage(html: "<p><img id=\"i\" \(attributes)></p>", rules: Self.baseRules + css)
         guard loaded else { return page }
         let image: ElementRef = try #require(page.firstElement(id: "i"))
-        image.pageImage = PageImage(image: makeTestImage(width: 200, height: 100), isReadable: true)
+        image.dom.setPageImage(PageImage(image: makeTestImage(width: 200, height: 100), isReadable: true), of: image.id)
         LayoutInvalidation.imageChanged(image.ref)
         page.frame.setNeedsRender()
         page.frame.render()
@@ -107,7 +107,7 @@ struct ImageSizingTests {
     func aStyleChangeMovesWhatFollows(property: String, value: String, width: CGFloat, height: CGFloat) throws {
         let page: LayoutTestPage = LayoutTestPage(html: #"<p><img id="i"><img id="b" width="10" height="10"> text</p>"#, rules: Self.baseRules)
         let image: ElementRef = try #require(page.firstElement(id: "i"))
-        image.pageImage = PageImage(image: makeTestImage(width: 200, height: 100), isReadable: true)
+        image.dom.setPageImage(PageImage(image: makeTestImage(width: 200, height: 100), isReadable: true), of: image.id)
         LayoutInvalidation.imageChanged(image.ref)
         page.frame.setNeedsRender()
         page.frame.render()

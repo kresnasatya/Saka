@@ -1,7 +1,7 @@
 import Foundation
 
 struct LayoutInputsKey {
-    let dom: ObjectIdentifier
+    let document: DocumentID
     let domRevision: UInt64
     let imageRevision: UInt64
     let styleEpoch: UInt64

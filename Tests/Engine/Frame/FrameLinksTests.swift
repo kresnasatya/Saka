@@ -25,7 +25,7 @@ struct FrameLinksTests {
         #expect(child.windowID == child.links.id.raw)
 
         let iframeElement: ElementRef = try #require(root.dom.ref(iframe).element)
-        iframeElement.frame = child
+        root.dom.setFrame(child.links.id, of: iframe)
         #expect(iframeElement.frame === child)
         #expect(root.dom.side.embeds.frames[iframe] == child.links.id)
     }

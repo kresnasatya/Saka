@@ -67,7 +67,7 @@ struct ContentVisibilityLayoutTests {
             let page: LayoutTestPage = page("<img id=x style='width: 20px; height: 20px; \(style)'>")
             let image: any BrowserImage = try #require(PlatformServices.backend.makeImage(pixels: [0xFF00_00FF], width: 1, height: 1))
             let element: ElementRef = try #require(page.firstElement(id: "x"))
-            element.pageImage = PageImage(image: image, isReadable: true)
+            element.dom.setPageImage(PageImage(image: image, isReadable: true), of: element.id)
             page.frame.setNeedsRender()
             page.frame.render()
             page.frame.paint()

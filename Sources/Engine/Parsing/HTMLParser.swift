@@ -195,7 +195,7 @@ class HTMLParser {
     // HTML §13.2.6.4.1: only the first DOCTYPE before everything else counts.
     private func noteDoctype(_ tag: String) {
         guard open.count == 1, !progress.sawTag, dom.links.documents.pageDoctype == nil else { return }
-        dom.links.documents.pageDoctype = dom.createDoctype(DOMDoctypeData(markup: tag))
+        dom.setPageDoctype(dom.createDoctype(DOMDoctypeData(markup: tag)))
     }
 
     func addTag(_ tag: String) {

@@ -45,7 +45,7 @@ class Frame {
         guard dom !== newDOM else { return }
         if layoutInFlight { abandonBackgroundLayout() }
         dom.layout = nil
-        newDOM.links.tab = tab
+        newDOM.setTab(tab)
         newDOM.scheduleNextRelease()
         state.document.dom = newDOM
         state.document.resources.scripts.writing = DocumentWriting()
@@ -273,7 +273,7 @@ class Frame {
             display: FrameDisplayState(),
             runtime: FrameRuntimeState()
         )
-        self.state.document.dom.links.tab = tab
+        self.state.document.dom.setTab(tab)
         tab.registerFrame(self)
     }
 
@@ -638,8 +638,7 @@ class Frame {
             else { continue }
 
             if el.backgroundImageSource != raw {
-                el.backgroundImage = nil
-                el.backgroundImageSource = raw
+                dom.setBackgroundSource(raw, of: el.id)
             }
 
             let resolved: WebURL = Self.imageAddress(raw, on: base)
@@ -655,7 +654,7 @@ class Frame {
         for key in order {
             let elements: [ElementRef] = elementsByKey[key] ?? []
             if let cached: any BrowserImage = state.document.resources.images.backgroundCache[key] {
-                for el in elements { el.backgroundImage = cached }
+                for el in elements { dom.setBackgroundImage(cached, of: el.id) }
                 continue
             }
             guard !state.document.resources.images.requestedBackgrounds.contains(key), let resolved = urlByKey[key] else {
@@ -675,7 +674,7 @@ class Frame {
                 self.report(timer, to: runtime)
                 guard let image else { return }
                 self.state.document.resources.images.backgroundCache[key] = image
-                for el in elements where el.dom.contains(el.id) { el.backgroundImage = image }
+                for el in elements where el.dom.contains(el.id) { el.dom.setBackgroundImage(image, of: el.id) }
                 self.setNeedsPaint()
             }
         }
@@ -687,7 +686,7 @@ class Frame {
 
     // HTML §4.8.5: setting src loads the page again, even when the address stays the same.
     func iframeSourceChanged(_ iframe: NodeID) {
-        dom.side.embeds.frameSources[iframe] = nil
+        dom.setFrameSource(nil, of: iframe)
         syncIframes()
     }
 
@@ -733,7 +732,7 @@ class Frame {
             js?.defineFrames()
         }
         for source in changed {
-            source.iframe.frameSource = source.attribute
+            dom.setFrameSource(source.attribute, of: source.iframe.id)
             source.iframe.frame?.load(source.address, navigationSource.request())
         }
         return blank
@@ -760,8 +759,8 @@ class Frame {
         )
         child.pageZoom = pageZoom
         child.setWindowName(source.iframe.attributes["name"] ?? "")
-        source.iframe.frame = child
-        source.iframe.frameSource = source.attribute
+        dom.setFrame(child.links.id, of: source.iframe.id)
+        dom.setFrameSource(source.attribute, of: source.iframe.id)
         child.setURL(source.isBlank ? source.address : WebURL("about:blank"))
         child.replaceDOM(HTMLParser(body: "<html><head></head><body></body></html>").parse())
         child.state.document.resources.network.sandbox = child.sandboxFromContainer
@@ -805,8 +804,7 @@ class Frame {
 
     private func unload(_ frame: Frame) {
         if let element = frame.frameElement, let parentDOM = frame.parentFrame?.dom {
-            parentDOM.side.embeds.frames.removeValue(forKey: element)
-            parentDOM.side.embeds.frameSources.removeValue(forKey: element)
+            parentDOM.removeFrame(of: element)
         }
         frame.discardChildFrames()
         frame.close()
@@ -1245,7 +1243,7 @@ class Frame {
                     newStyle: new
                 )
                 for (property, animation) in newAnimations {
-                    node.animations[.property(property)] = animation
+                    _ = dom.addAnimation(animation, key: .property(property), of: node.id)
                 }
                 noteTransform(of: node)
             }
@@ -1268,11 +1266,11 @@ class Frame {
                         let property: StyleProperty = animation.property
                         let key: AnimationKey = .keyframes(playback.name, property)
                         if node.animations[key] == nil {
-                            node.animations[key] = animation
-                            node.style.set(animation.range.from, for: property)
+                            _ = dom.addAnimation(animation, key: key, of: node.id)
+                            dom[style: node.id].set(animation.range.from, for: property)
                             state.display.paint.isNeeded = true
                         } else if let current: AnimatedValue = cascade.oldStyle(at: appliedIndex).value(for: property) {
-                            node.style.set(current, for: property)
+                            dom[style: node.id].set(current, for: property)
                         }
                     }
                     if node.style.hasLayoutChanges { layoutChanged = true }
@@ -1293,7 +1291,7 @@ class Frame {
                     let isVisited: Bool = tab?.hasVisited(baseURL.resolve(href).toString()) == true
                     guard isVisited != dom.element(node.id)?.slots.isVisitedLink else { continue }
                     dom.setVisitedLink(isVisited, of: node.id)
-                    node.style.noteRepaint()
+                    dom[style: node.id].noteRepaint()
                     state.display.paint.isNeeded = true
                 }
             }
@@ -1509,7 +1507,7 @@ class Frame {
                 let property: StyleProperty = key.property
                 if let value: AnimatedValue = dom.advanceAnimation(key, of: node.id) {
                     needsAnotherFrame = true
-                    node.style.set(value, for: property)
+                    dom[style: node.id].set(value, for: property)
                     if property.affectsLayout, !layoutInFlight {
                         dom.layout?.tree.noteStyleChange(node.id, property)
                         dom.layout?.tree.consumeStyleChanges(for: node.id)
@@ -1602,7 +1600,7 @@ class Frame {
         let previousInputs: LayoutInputs? = dom.layout?.tree.inputs
         let pendingChanges: Bool = !(previousInputs?.styleChanges.isEmpty ?? true)
         let keyChanged: Bool = previousInputs?.key.map({ key in
-            key.dom != ObjectIdentifier(dom)
+            key.document != dom.id
                 || key.domRevision != dom.revision
                 || key.imageRevision != dom.side.images.revision
                 || key.styleEpoch != dom.styleEpoch
@@ -2140,7 +2138,7 @@ class Frame {
             let current: CGFloat = min(el.scrollOffsetY, maxScroll)
             let next: CGFloat = max(0, min(current - deltaY, maxScroll))
             guard next != current else { continue }
-            el.scrollOffsetY = next
+            dom.setScrollOffset(next, of: el.id)
             state.runtime.interaction.scrollFocus = el.id
             setNeedsPaint()
             return true
@@ -2196,7 +2194,7 @@ class Frame {
         let maxScroll: CGFloat = doc.blockScrollRange(block)
         let current: CGFloat = min(dom.side.scrollOffsets[node] ?? 0, maxScroll)
         let next: CGFloat = min(current + Frame.scrollStep, maxScroll)
-        dom.side.scrollOffsets[node] = next
+        dom.setScrollOffset(next, of: node)
         setNeedsPaint()
     }
 
@@ -2207,7 +2205,7 @@ class Frame {
         let maxScroll: CGFloat = doc.blockScrollRange(block)
         let current: CGFloat = min(dom.side.scrollOffsets[node] ?? 0, maxScroll)
         let next: CGFloat = max(current - Frame.scrollStep, 0)
-        dom.side.scrollOffsets[node] = next
+        dom.setScrollOffset(next, of: node)
         setNeedsPaint()
     }
 

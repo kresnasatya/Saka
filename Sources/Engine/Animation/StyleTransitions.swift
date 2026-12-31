@@ -20,7 +20,7 @@ enum StyleTransitions {
                 )
             else { continue }
             animations[key] = animation
-            node.style.set(oldValue, for: key)
+            node.dom[style: node.id].set(oldValue, for: key)
         }
         return animations
     }

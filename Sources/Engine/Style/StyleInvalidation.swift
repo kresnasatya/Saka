@@ -4,7 +4,7 @@ import Foundation
 enum StyleInvalidation {
 
     static func markNodeAndAncestors(_ node: DOMRef) {
-        node.style.markAll()
+        node.dom[style: node.id].markAll()
         markAncestorStyles(node)
     }
 
@@ -14,13 +14,13 @@ enum StyleInvalidation {
     }
 
     static func markNode(_ node: DOMRef) {
-        node.style.markAll()
+        node.dom[style: node.id].markAll()
         setAncestorFlags(node)
     }
 
     static func markDocument(_ root: DOMRef) {
         for node in shadowIncludingTree(root) {
-            node.style.markAll()
+            node.dom[style: node.id].markAll()
         }
     }
 
@@ -36,15 +36,15 @@ enum StyleInvalidation {
     private static func markSubtree(_ node: DOMRef) {
         for target in shadowIncludingTree(node) {
             profiler.count("style.invalidate.subtree.nodes")
-            target.style.markAll()
+            target.dom[style: target.id].markAll()
         }
     }
 
     private static func markAncestorStyles(_ node: DOMRef) {
         var current: DOMRef? = node.flatParent
         while let ancestor = current {
-            ancestor.style.markAll()
-            ancestor.style.markDirtyDescendants()
+            ancestor.dom[style: ancestor.id].markAll()
+            ancestor.dom[style: ancestor.id].markDirtyDescendants()
             current = ancestor.flatParent
         }
     }
@@ -52,7 +52,7 @@ enum StyleInvalidation {
     private static func setAncestorFlags(_ node: DOMRef) {
         var current: DOMRef? = node.flatParent
         while let ancestor = current, !ancestor.style.hasDirtyDescendant {
-            ancestor.style.markDirtyDescendants()
+            ancestor.dom[style: ancestor.id].markDirtyDescendants()
             current = ancestor.flatParent
         }
     }

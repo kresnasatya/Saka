@@ -209,7 +209,7 @@ struct PaintCullingTests {
             content: #"<div id="filler"></div><p>scrolledmarker</p>"#
         )
         let box: ElementRef = try #require(page.firstElement(id: "box"))
-        box.scrollOffsetY = 10_000_000
+        box.dom.setScrollOffset(10_000_000, of: box.id)
         page.frame.setNeedsPaint()
         page.frame.paint()
 
@@ -221,7 +221,7 @@ struct PaintCullingTests {
             content: #"<div id="filler"></div><div id="row"></div>"#
         )
         let box: ElementRef = try #require(page.firstElement(id: "box"))
-        box.scrollOffsetY = 10_000_000
+        box.dom.setScrollOffset(10_000_000, of: box.id)
         page.frame.setNeedsPaint()
         page.frame.paint()
 

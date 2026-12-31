@@ -89,7 +89,7 @@ struct WrittenMarkup {
             change.changed.insert(place.parent)
         }
         if dom.links.documents.pageDoctype == nil, let doctype: DOMDoctypeData = now.tree.links.documents.pageDoctype.flatMap({ now.tree.doctype($0) }) {
-            dom.links.documents.pageDoctype = dom.createDoctype(doctype)
+            dom.setPageDoctype(dom.createDoctype(doctype))
         }
     }
 

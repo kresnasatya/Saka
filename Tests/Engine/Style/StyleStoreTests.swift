@@ -24,11 +24,11 @@ struct StyleStoreTests {
         let node: NodeID = dom.createElement(tag: "p", attributes: [:])
         let before: UInt64 = dom.styleEpoch
 
-        dom.ref(node).style.set(.length(10), for: .width)
+        dom[style: node].set(.length(10), for: .width)
         dom[style: dom.root].apply(["color": "red"])
         #expect(dom.styleEpoch == before + 2)
 
-        dom.ref(node).style.set(.length(10), for: .width)
+        dom[style: node].set(.length(10), for: .width)
         dom[style: node].markAll()
         #expect(dom.styleEpoch == before + 2)
         #expect(other.styleEpoch == 0)

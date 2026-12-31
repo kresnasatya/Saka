@@ -23,6 +23,14 @@ final class DOMTree {
 
     var root: NodeID { NodeID(raw: 0) }
 
+    func setTab(_ tab: BrowserTab?) {
+        links.tab = tab
+    }
+
+    func setPageDoctype(_ doctype: NodeID?) {
+        links.documents.pageDoctype = doctype
+    }
+
     var revision: UInt64 { store.revision }
 
     var treeRevision: UInt64 { links.treeRevision }

@@ -241,7 +241,7 @@ struct LayoutOracleTests {
         )
         #expect(page.tree.width(layout) == 0)
 
-        image.pageImage = PageImage(image: makeTestImage(width: 40, height: 30), isReadable: true)
+        image.dom.setPageImage(PageImage(image: makeTestImage(width: 40, height: 30), isReadable: true), of: image.id)
         LayoutInvalidation.imageChanged(page.ref(of: image))
         page.frame.setNeedsLayout()
         page.frame.render()

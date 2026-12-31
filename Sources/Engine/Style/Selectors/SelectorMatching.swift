@@ -57,7 +57,7 @@ private func writeBack(_ snapshot: inout StyleSnapshot, into root: DOMRef) {
         guard let index: Int = snapshot.index(of: node.id) else { continue }
         let satisfied: Set<Int> = snapshot.node(index).state.satisfiedHas
         guard node.satisfiedHas != satisfied else { continue }
-        node.satisfiedHas = satisfied
+        node.dom.setSatisfiedHas(satisfied, of: node.id)
         StyleInvalidation.markNode(node)
     }
 }

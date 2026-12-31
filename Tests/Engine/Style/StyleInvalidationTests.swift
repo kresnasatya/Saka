@@ -23,7 +23,7 @@ struct StyleInvalidationTests {
         _ = block
         let normal: BrowserFont = getFont(size: 16, weight: "normal", style: "roman")
 
-        p.style.mutate { $0.text.font.size = 32 }
+        p.dom[style: p.id].mutate { $0.text.font.size = 32 }
 
         let inputs: LayoutInputs = LayoutInputsBuilder.build(dom: page.frame.dom)
         let style: TextStyle.Font = inputs.font(text.ref.id)
@@ -90,7 +90,7 @@ struct StyleInvalidationTests {
             treeToList(page.tree, block).first(where: { page.tree.isText($0) })
         )
 
-        p.style.mutate { $0.text.font.size = 32 }
+        p.dom[style: p.id].mutate { $0.text.font.size = 32 }
         page.withTree { tree in
             tree.refreshInputs(LayoutInputsBuilder.build(dom: page.frame.dom))
             tree.consumeStyleChanges()
@@ -186,7 +186,7 @@ struct StyleInvalidationTests {
         let target: ElementRef = try #require(page.firstElement(id: "target"))
         let clean: ElementRef = try #require(page.firstElement(id: "clean"))
 
-        clean.style.mutate { $0.text.color = BrowserColor(cssName: "red") }
+        clean.dom[style: clean.id].mutate { $0.text.color = BrowserColor(cssName: "red") }
 
         page.frame.setNeedsStyle(target.ref)
         #expect(page.frame.nodes.style.hasDirtyDescendant)

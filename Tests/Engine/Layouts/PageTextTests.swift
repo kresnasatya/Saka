@@ -189,7 +189,7 @@ struct PageTextTests {
                 """
         )
         let box: ElementRef = try #require(page.firstElement(id: "box"))
-        page.frame.dom.side.scrollOffsets[box.id] = 30
+        page.frame.dom.setScrollOffset(30, of: box.id)
 
         for (id, word, shift): (String, String, Point) in [
             ("a", "inside", Point(x: 40, y: -20)), ("b", "beside", Point(x: 0, y: -30)), ("c", "after", Point(x: 0, y: 0)),

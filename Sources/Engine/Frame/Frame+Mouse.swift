@@ -69,10 +69,10 @@ extension Frame {
 
     func setChecked(_ isChecked: Bool, of element: ElementRef) {
         let wasChecked: Bool = element.isChecked
-        element.isChecked = isChecked
+        dom.setCheckedness(isChecked, of: element.id)
         if isChecked {
             for other: ElementRef in radioGroup(of: element) where other.isChecked {
-                other.isChecked = false
+                dom.setCheckedness(false, of: other.id)
                 setNeedsStyle(other.ref)
             }
         }

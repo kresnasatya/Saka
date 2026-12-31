@@ -188,7 +188,7 @@ struct DOMTreeTests {
         let dom: DOMTree = DOMTree()
         let el: NodeID = dom.createElement(tag: "p", attributes: [:])
         let ref: DOMRef = dom.ref(el)
-        ref.style.mutate { $0.text.color = BrowserColor(cssName: "red") }
+        ref.dom[style: ref.id].mutate { $0.text.color = BrowserColor(cssName: "red") }
         #expect(ref.style.computed.text.color == BrowserColor(cssName: "red"))
     }
 

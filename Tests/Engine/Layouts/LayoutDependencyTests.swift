@@ -304,7 +304,7 @@ struct LayoutDependencyTests {
         let leaf: ElementRef = try #require(page.firstElement(id: "leaf"))
         let boxID: LayoutID = try #require(page.firstBlockID(in: box))
 
-        leaf.style.mutate({ $0.layout.display = .inline })
+        leaf.dom[style: leaf.id].mutate({ $0.layout.display = .inline })
         consumeStyles(page)
 
         try expectTableMatchesIndex(page.tree)
@@ -312,7 +312,7 @@ struct LayoutDependencyTests {
         #expect(inlineInputs.contains(.style(leaf.id, .fontSize)))
         #expect(inlineInputs.contains(.style(leaf.id, .whiteSpace)))
 
-        leaf.style.mutate({ $0.layout.display = .block })
+        leaf.dom[style: leaf.id].mutate({ $0.layout.display = .block })
         consumeStyles(page)
 
         try expectTableMatchesIndex(page.tree)
@@ -336,10 +336,10 @@ struct LayoutDependencyTests {
         let beforeInputs: Set<FieldKey> = page.tree.dependencies.fieldKeys(for: .layout(boxID, .inlineContent))
         #expect(!beforeInputs.contains(.style(leaf.id, .fontSize)))
 
-        leaf.style.mutate({ $0.layout.display = .inline })
+        leaf.dom[style: leaf.id].mutate({ $0.layout.display = .inline })
         consumeStyles(page)
 
-        leaf.style.mutate({ $0.text.font.size = 32 })
+        leaf.dom[style: leaf.id].mutate({ $0.text.font.size = 32 })
         consumeStyles(page)
 
         try expectTableMatchesIndex(page.tree)
@@ -359,7 +359,7 @@ struct LayoutDependencyTests {
         let box: ElementRef = try #require(page.firstElement(id: "box"))
         let boxID: LayoutID = try #require(page.firstBlockID(in: box))
 
-        box.style.mutate({ $0.text.whiteSpace = .nowrap })
+        box.dom[style: box.id].mutate({ $0.text.whiteSpace = .nowrap })
         consumeStyles(page)
 
         try expectTableMatchesIndex(page.tree)

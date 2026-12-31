@@ -38,7 +38,7 @@ struct LayoutInputsCacheTests {
         )
         let box: ElementRef = try #require(page.firstElement(id: "box"))
 
-        box.style.mutate({ style in
+        box.dom[style: box.id].mutate({ style in
             style.text.color = BrowserColor(cssName: "blue")
         })
         page.frame.setNeedsLayout()
@@ -118,7 +118,7 @@ struct LayoutInputsCacheTests {
         let paragraph: ElementRef = try #require(page.firstElement(id: "p"))
         let text: TextRef = try #require(paragraph.children.first?.text)
 
-        paragraph.style.mutate({ style in
+        paragraph.dom[style: paragraph.id].mutate({ style in
             style.text.font.size = 40
         })
         page.frame.setNeedsLayout()
@@ -138,7 +138,7 @@ struct LayoutInputsCacheTests {
         )
         let image: ElementRef = try #require(page.firstElement(id: "pic"))
 
-        image.pageImage = PageImage(image: makeTestImage(), isReadable: true)
+        image.dom.setPageImage(PageImage(image: makeTestImage(), isReadable: true), of: image.id)
         LayoutInvalidation.imageChanged(image.ref)
         page.frame.setNeedsLayout()
         page.frame.render()

@@ -57,7 +57,8 @@ struct CanvasPixelTests {
     ])
     func anImageOfAnotherSiteCannotBeRead(code: String, isReadable: Bool, expected: String) {
         let value: String? = CanvasPage.value("x.drawImage(document.getElementById('i'), 0, 0); \(code)", prepare: { (page: LayoutTestPage) -> Void in
-            page.firstElement(id: "i")?.pageImage = PageImage(image: makeTestImage(), isReadable: isReadable)
+            guard let image: ElementRef = page.firstElement(id: "i") else { return }
+            image.dom.setPageImage(PageImage(image: makeTestImage(), isReadable: isReadable), of: image.id)
         })
         #expect(value == expected)
     }
