@@ -26,8 +26,7 @@ extension LayoutNode {
             links: LayoutLinks(
                 parent: nil,
                 previous: nil,
-                children: [],
-                versions: LinkVersions(children: 0, previous: 0)
+                children: []
             ),
             state: LayoutState(
                 fields: LayoutFieldStore(),
@@ -44,14 +43,6 @@ struct LayoutLinks {
     var parent: LayoutID?
     var previous: LayoutID?
     var children: [LayoutID]
-    var versions: LinkVersions
-}
-
-// MARK: - LinkVersions
-
-struct LinkVersions {
-    var children: UInt64
-    var previous: UInt64
 }
 
 // MARK: - LayoutState

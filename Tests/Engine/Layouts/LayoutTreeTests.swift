@@ -77,7 +77,7 @@ struct LayoutTreeTests {
         #expect(tree[document: tree.rootID].floats.anchors.count == 64)
     }
 
-    @Test func setChildrenUpdatesParentsAndBumpsTheLinkVersion() {
+    @Test func setChildrenUpdatesParents() {
         var tree: LayoutTree = makeTree()
         let parent: LayoutID = tree.append(
             kind: .block(BlockData()),
@@ -100,11 +100,9 @@ struct LayoutTreeTests {
 
         tree.setChildren([first], of: parent)
         #expect(tree[node: first].links.parent == parent)
-        #expect(tree[node: parent].links.versions.children == 1)
 
         tree.setChildren([first, second], of: parent)
         #expect(tree[node: second].links.parent == parent)
         #expect(tree.children(of: parent) == [first, second])
-        #expect(tree[node: parent].links.versions.children == 2)
     }
 }

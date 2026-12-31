@@ -25,8 +25,7 @@ extension LayoutTree {
         let links: LayoutLinks = LayoutLinks(
             parent: parent,
             previous: previous,
-            children: [],
-            versions: LinkVersions(children: 1, previous: 0)
+            children: []
         )
         let state: LayoutState = LayoutState(
             fields: fields,

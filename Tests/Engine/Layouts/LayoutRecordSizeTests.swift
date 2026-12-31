@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct LayoutRecordSizeTests {
     @Test func layoutNodeStaysSmall() {
-        #expect(MemoryLayout<LayoutNode>.stride <= 632)
+        #expect(MemoryLayout<LayoutNode>.stride <= 616)
     }
 
     @Test func inlineTextItemStaysSmall() {

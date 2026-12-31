@@ -104,8 +104,7 @@ struct LayoutTree: @unchecked Sendable {
         let links: LayoutLinks = LayoutLinks(
             parent: parent,
             previous: previous,
-            children: [],
-            versions: LinkVersions(children: 0, previous: 0)
+            children: []
         )
         let state: LayoutState = LayoutState(
             fields: LayoutFieldStore(),
@@ -220,7 +219,6 @@ struct LayoutTree: @unchecked Sendable {
             }
         }
         self[node: id].links.children = children
-        self[node: id].links.versions.children += 1
         for child in children where self[node: child].links.parent != id {
             self[node: child].links.parent = id
         }
@@ -233,7 +231,6 @@ struct LayoutTree: @unchecked Sendable {
     mutating func setPrevious(_ previous: LayoutID?, of id: LayoutID) {
         guard self[node: id].links.previous != previous else { return }
         self[node: id].links.previous = previous
-        self[node: id].links.versions.previous += 1
     }
 
     mutating func removeSubtree(_ id: LayoutID) {
@@ -241,7 +238,6 @@ struct LayoutTree: @unchecked Sendable {
         let parent: LayoutID? = self[node: id].links.parent
         if let parent {
             self[node: parent].links.children.removeAll(where: { $0 == id })
-            self[node: parent].links.versions.children += 1
         }
         let removed: [LayoutID] = subtreeIDs(id)
         removeDependencyEdges(for: Set(removed))
@@ -646,7 +642,6 @@ struct LayoutTree: @unchecked Sendable {
         }
         if previousChanged {
             self[node: id].links.previous = previous
-            self[node: id].links.versions.previous += 1
         }
         if !wasUsed {
             let dependent: FieldKey = .layout(id, .font)
