@@ -941,6 +941,7 @@ extension LayoutTree {
         var pool: BlockPool = reusableChildren(of: id)
         consumeBlockChildren(id, boxChildren(id), state: &state, pool: &pool)
         finishBlockChildren(id, &state, pool: &pool)
+        restartReorderedFloats(from: childrenIDs(of: id), to: state.built, in: id)
         return state.built
     }
 

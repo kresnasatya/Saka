@@ -116,11 +116,28 @@ extension LayoutTree {
         guard !floats.isEmpty else { return }
         let droppedSet: Set<LayoutID> = Set(dropped)
         guard floats.contains(where: { isInside($0, droppedSet) }) else { return }
-        let layer: LayoutID? = isOutOfFlow(parent) ? parent : absoluteLayer(around: parent)
-        markMoved(floatReaders(where: { reader in
-            guard reader != parent else { return false }
-            return isInside(reader, [parent]) || (precedes(parent, reader) && absoluteLayer(around: reader) == layer)
-        }))
+        markMoved(floatReaders(inOrAfter: parent))
+    }
+
+    // CSS 2.1 §9.5: a float shortens the lines of what comes after it, so a float that changes places with
+    // its siblings changes which lines those are.
+    mutating func restartReorderedFloats(from old: [LayoutID], to new: [LayoutID], in parent: LayoutID) {
+        let floats: Dictionary<LayoutID, FloatBox>.Keys = self[document: rootID].floats.boxes.keys
+        guard !floats.isEmpty else { return }
+        let reordered: Set<LayoutID> = Self.reordered(from: old, to: new)
+        guard !reordered.isEmpty else { return }
+        let inner: [LayoutID] = floats.filter({ isInside($0, reordered) })
+        guard !inner.isEmpty else { return }
+        let readers: [LayoutID] = floatReaders(inOrAfter: parent)
+        for float: LayoutID in inner { self[document: rootID].floats.boxes[float] = nil }
+        markMoved(inner + readers)
+    }
+
+    private static func reordered(from old: [LayoutID], to new: [LayoutID]) -> Set<LayoutID> {
+        let before: Set<LayoutID> = Set(old)
+        let after: Set<LayoutID> = Set(new)
+        let pairs: [(LayoutID, LayoutID)] = Array(zip(old.filter({ after.contains($0) }), new.filter({ before.contains($0) })))
+        return Set(pairs.filter({ $0.0 != $0.1 }).map({ $0.0 }))
     }
 
     // CSS 2.1 §9.4.1: a box that becomes or stops being absolutely positioned changes which
@@ -215,6 +232,14 @@ extension LayoutTree {
             readers.append(reader)
         }
         return readers
+    }
+
+    private func floatReaders(inOrAfter parent: LayoutID) -> [LayoutID] {
+        let layer: LayoutID? = isOutOfFlow(parent) ? parent : absoluteLayer(around: parent)
+        return floatReaders(where: { reader in
+            guard reader != parent else { return false }
+            return isInside(reader, [parent]) || (precedes(parent, reader) && absoluteLayer(around: reader) == layer)
+        })
     }
 
     private mutating func markMoved(_ readers: [LayoutID]) {

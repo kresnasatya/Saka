@@ -47,9 +47,7 @@ struct LayoutSlotReuseTests {
             page.frame.render()
             Self.expectNoStaleIDs(page.tree, "seed \(seed), step \(step)")
         }
-        withKnownIssue("a line beside a float that went away keeps its place", {
-            expectIncrementalMatchesFull(page)
-        }, when: { seed == 8 })
+        expectIncrementalMatchesFull(page)
     }
 
     // MARK: - Helpers

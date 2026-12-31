@@ -234,6 +234,49 @@ struct FloatWrapLayoutTests {
         expectIncrementalMatchesFull(page)
     }
 
+    // MARK: - Floats that move among their siblings
+
+    private func movedPage(_ html: String, _ rules: String = "", _ code: String) -> LayoutTestPage {
+        let page: LayoutTestPage = page(#"<div id="list">\#(html)</div>"#, "#f { float: left; width: 100px; height: 60px; }" + rules)
+        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
+        page.frame.js.run(script: "test", code: "var list = document.getElementById('list'); function el(id) { return document.getElementById(id); } \(code)")
+        page.frame.render()
+        return page
+    }
+
+    @Test func aFloatMovedBehindTheParagraphGivesLinesTheirFullWidthBack() throws {
+        let page: LayoutTestPage = movedPage(#"<div id="f"></div><p id="p">\#(Self.words)</p>"#, "", "list.appendChild(el('f'));")
+        let (block, lines) = try paragraph(page)
+        #expect(lines.allSatisfy({ page.tree.width($0) == page.tree.width(block) }))
+        expectIncrementalMatchesFull(page)
+    }
+
+    @Test func aBlockWithAFloatInsideMovedBehindTheParagraphDoesToo() throws {
+        let page: LayoutTestPage = movedPage(#"<div id="ad"><div id="f"></div></div><p id="p">\#(Self.words)</p>"#, "", "list.appendChild(el('ad'));")
+        let (block, lines) = try paragraph(page)
+        #expect(lines.allSatisfy({ page.tree.width($0) == page.tree.width(block) }))
+        expectIncrementalMatchesFull(page)
+    }
+
+    @Test func aFloatMovedBeforeAParagraphWithoutHeightShortensItsLines() throws {
+        let page: LayoutTestPage = movedPage(
+            #"<p id="p">\#(Self.words)</p><div id="f"></div>"#, "#p { height: 0px; }", "list.insertBefore(el('f'), el('p'));"
+        )
+        let (block, lines) = try paragraph(page)
+        #expect(page.tree.x(lines[0]) == page.tree.x(block) + 100)
+        expectIncrementalMatchesFull(page)
+    }
+
+    @Test func aFloatMovedBehindAClearingBlockLetsItMoveUp() throws {
+        let page: LayoutTestPage = movedPage(
+            #"<div id="f"></div><div id="c"></div>"#, "#c { clear: left; height: 10px; }", "list.appendChild(el('f'));"
+        )
+        let list: LayoutID = try #require(page.firstElement(id: "list")?.ref.layoutID)
+        let clearing: LayoutID = try #require(page.firstElement(id: "c")?.ref.layoutID)
+        #expect(page.tree.y(clearing) == page.tree.y(list))
+        expectIncrementalMatchesFull(page)
+    }
+
     @Test func floatPushedDownByContentAboveItRewrapsAParagraphThatStayed() throws {
         let page: LayoutTestPage = page(
             #"<div id="ad"><div id="top"></div><div id="f"></div></div><p id="p">\#(Self.words)</p>"#,
