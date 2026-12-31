@@ -61,6 +61,22 @@ struct LayoutTreeTests {
         #expect(next.raw > child.raw)
     }
 
+    @Test func movingAFloatKeepsTheStorageOfItsRegistry() {
+        var tree: LayoutTree = makeTree()
+        let box: LayoutID = LayoutID(raw: 1)
+        for raw in 1...64 {
+            tree[document: tree.rootID].floats.anchors[LayoutID(raw: raw)] = Point(x: 0, y: 0)
+        }
+        let before: UInt = unsafeBitCast(tree[document: tree.rootID].floats.anchors, to: UInt.self)
+
+        tree[document: tree.rootID].floats.anchors[box] = Point(x: 5, y: 7)
+
+        let after: UInt = unsafeBitCast(tree[document: tree.rootID].floats.anchors, to: UInt.self)
+        #expect(after == before)
+        #expect(tree[document: tree.rootID].floats.anchors[box] == Point(x: 5, y: 7))
+        #expect(tree[document: tree.rootID].floats.anchors.count == 64)
+    }
+
     @Test func setChildrenUpdatesParentsAndBumpsTheLinkVersion() {
         var tree: LayoutTree = makeTree()
         let parent: LayoutID = tree.append(

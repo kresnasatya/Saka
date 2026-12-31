@@ -1010,6 +1010,7 @@ extension LayoutTree {
             guard case .document(var data) = self[node: id].kind else {
                 preconditionFailure("Not a document node")
             }
+            self[node: id].kind = Self.vacatedKind
             defer { self[node: id].kind = .document(data) }
             yield &data
         }
