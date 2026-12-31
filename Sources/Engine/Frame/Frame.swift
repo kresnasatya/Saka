@@ -1841,14 +1841,9 @@ class Frame {
         render()
     }
 
-    func makeSnapshot() -> FrameSnapshot {
+    private func makeSnapshot(updates: [NodeKey: EffectUpdate]?) -> FrameSnapshot {
         paintedLayoutSize = layoutSize
         let display: FrameDisplayState = state.display
-        let document: DocumentID = dom.id
-        let updates: [NodeKey: EffectUpdate]? =
-            (display.composite.isNeeded || display.composite.isNeededForPaint)
-            ? nil
-            : Dictionary(uniqueKeysWithValues: display.composite.updates.map({ (NodeKey(document: document, node: $0.key), $0.value) }))
         return FrameSnapshot(
             scroll: ScrollState(
                 scroll: scroll,
@@ -1872,10 +1867,19 @@ class Frame {
     func commitFrame() {
         guard let tab else { return }
         state.layout.scroll.offset = min(scroll, maxScroll)
-        let snapshot: FrameSnapshot = makeSnapshot()
-        state.display.composite.updates.removeAll()
-        state.display.composite.isNeededForPaint = false
-        browser?.commit(tab: tab, data: snapshot)
+        browser?.commit(tab: tab, data: makeSnapshot(updates: takeUpdates(of: tab.allFrames)))
+    }
+
+    private func takeUpdates(of frames: [Frame]) -> [NodeKey: EffectUpdate]? {
+        var all: [NodeKey: EffectUpdate]? = [:]
+        for frame: Frame in frames {
+            guard let updates: [NodeKey: EffectUpdate] = frame.state.display.composite.takeUpdates(of: frame.dom.id) else {
+                all = nil
+                continue
+            }
+            all?.merge(updates, uniquingKeysWith: { (_: EffectUpdate, new: EffectUpdate) -> EffectUpdate in new })
+        }
+        return all
     }
 
     private func refreshScrollTargetRects() {
