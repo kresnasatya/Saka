@@ -800,6 +800,11 @@ class Frame {
         js?.detach()
     }
 
+    func closePage() {
+        discardChildFrames()
+        close()
+    }
+
     private func unload(_ frame: Frame) {
         if let element = frame.frameElement, let parentDOM = frame.parentFrame?.dom {
             parentDOM.removeFrame(of: element)

@@ -187,6 +187,7 @@ public class Browser {
         guard let index: Int = tabs.firstIndex(where: { $0 === tab }) else { return }
         tabs.remove(at: index)
         tab.browser = nil
+        defer { tab.rootFrame.closePage() }
         guard tab === activeTab else { return }
         guard !tabs.isEmpty else {
             activeTab = nil
