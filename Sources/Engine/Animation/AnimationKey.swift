@@ -2,5 +2,5 @@
 
 enum AnimationKey: Hashable {
     case property(StyleProperty)
-    case keyframes(String)
+    case keyframes(String, StyleProperty)
 }

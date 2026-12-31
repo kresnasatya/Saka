@@ -26,7 +26,7 @@ enum StyleTransitions {
         return animations
     }
 
-    private static func makeAnimation(
+    nonisolated static func makeAnimation(
         property: StyleProperty,
         oldValue: AnimatedValue,
         newValue: AnimatedValue,

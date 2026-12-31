@@ -17,6 +17,10 @@ enum AnimatedValue: Equatable {
         case .backgroundColor:
             guard let c = BrowserColor.parse(css) else { return nil }
             self = .color(c)
+        case .transform:
+            // CSS Transforms 1 §9: "none" is interpolated as the identity transform.
+            guard let point: Point = css == "none" ? .zero : CSSValueParser.transform(css) else { return nil }
+            self = .transform(point)
         default:
             return nil
         }

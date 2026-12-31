@@ -1254,18 +1254,23 @@ class Frame {
 
             browser?.measure.start("BrowserTab.style.keyframes")
             if !state.document.sheets.keyframes.isEmpty || state.document.sheets.index.shadows.isUsed {
-                for node in cascade.appliedNodes {
+                for (appliedIndex, node) in cascade.appliedNodes.enumerated() {
                     guard let animDecl = node.style.unknownValue("animation"),
                         let playback = KeyframePlayback.parse(animDecl),
                         let frames = keyframes(playback.name, for: node.id)
                     else { continue }
-                    let key: AnimationKey = .keyframes(playback.name)
-                    guard node.animations[key] == nil else { continue }
-                    if let anim = KeyframeAnimation.make(frames: frames, playback: playback)
-                    {
-                        node.animations[key] = anim
-                        state.display.paint.isNeeded = true
+                    for animation: KeyframeAnimation in KeyframeAnimation.make(frames: frames, playback: playback) {
+                        let property: StyleProperty = animation.animatedProperty
+                        let key: AnimationKey = .keyframes(playback.name, property)
+                        if node.animations[key] == nil {
+                            node.animations[key] = animation
+                            node.style.set(animation.range.from, for: property)
+                            state.display.paint.isNeeded = true
+                        } else if let current: AnimatedValue = cascade.oldStyle(at: appliedIndex).value(for: property) {
+                            node.style.set(current, for: property)
+                        }
                     }
+                    if node.style.hasLayoutChanges { layoutChanged = true }
                 }
             }
             browser?.measure.stop("BrowserTab.style.keyframes")

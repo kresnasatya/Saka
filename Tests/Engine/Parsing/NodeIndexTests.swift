@@ -15,12 +15,12 @@ struct NodeIndexTests {
         #expect(dom.animatedNodes.isEmpty)
 
         #expect(dom.addAnimation(Self.animation(), key: Self.key, of: box))
-        #expect(dom.addAnimation(Self.animation(), key: .keyframes("grow"), of: box))
+        #expect(dom.addAnimation(Self.animation(), key: .keyframes("grow", .opacity), of: box))
         #expect(dom.animatedNodes == [box])
 
         dom.removeAnimation(Self.key, from: box)
         #expect(dom.animatedNodes == [box])
-        dom.removeAnimation(.keyframes("grow"), from: box)
+        dom.removeAnimation(.keyframes("grow", .opacity), from: box)
         #expect(dom.animatedNodes.isEmpty)
 
         dom.setAnimations([Self.key: Self.animation()], of: box)
