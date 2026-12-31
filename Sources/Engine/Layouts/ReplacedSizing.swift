@@ -15,7 +15,7 @@ struct ReplacedSizing {
         let specifiedWidth: CGFloat? = content(width: style.width)
         let specifiedHeight: CGFloat? = content(height: style.height).map({ heightLimits.clamp($0) })
         let widthFromHeight: CGFloat? = specifiedHeight.map({ (height: CGFloat) -> CGFloat in
-            ratio.map({ CGFloat($0.width(forHeight: Double(height))) }) ?? height
+            ratio.map({ CGFloat($0.width(forHeight: Double(height))) }) ?? metrics.naturalSize.map({ $0.width * zoom }) ?? height
         })
         // CSS 2.1 §10.4: a limit replaces the width before the height is found.
         let width: CGFloat = widthLimits.clamp(specifiedWidth ?? widthFromHeight ?? naturalWidth)
@@ -25,7 +25,7 @@ struct ReplacedSizing {
     }
 
     private func height(forWidth width: CGFloat, _ ratio: AspectRatio?) -> CGFloat {
-        return ratio.map({ CGFloat($0.height(forWidth: Double(width))) }) ?? width
+        return ratio.map({ CGFloat($0.height(forWidth: Double(width))) }) ?? metrics.naturalSize.map({ $0.height * zoom }) ?? width
     }
 
     // CSS 2.1 §10.4: the table for "auto" in both directions. The size shrinks or grows in its shape
@@ -66,15 +66,15 @@ struct ReplacedSizing {
     private var style: BoxStyle.Size { metrics.style.box.size }
 
     private var naturalWidth: CGFloat {
-        return metrics.image.map({ CGFloat($0.width) * zoom }) ?? 0
+        return metrics.naturalSize.map({ $0.width * zoom }) ?? 0
     }
 
     // HTML §15.4.3: the width and height attributes also give the ratio "auto w / h", which
     // the image's own ratio replaces once it has loaded.
     private var aspectRatio: AspectRatio? {
         if let ratio: AspectRatio = style.constraints.aspectRatio { return ratio }
-        if let image: any BrowserImage = metrics.image {
-            return AspectRatio(intrinsicWidth: Double(image.width), intrinsicHeight: Double(image.height))
+        if let natural: Size = metrics.naturalSize {
+            return AspectRatio(intrinsicWidth: Double(natural.width), intrinsicHeight: Double(natural.height))
         }
         guard let width: CGFloat = metrics.attributes["width"].flatMap({ PresentationalHints.dimension($0)?.fixed }),
             let height: CGFloat = metrics.attributes["height"].flatMap({ PresentationalHints.dimension($0)?.fixed })

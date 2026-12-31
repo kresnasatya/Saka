@@ -253,11 +253,11 @@ enum LayoutInputTable {
         case .children, .x, .y, .previous, .inlineContent:
             return []
         case .width:
-            return embedWidthInputs(id, dom: dom, data: data) + containerWidths(of: id, data: data, in: tree)
+            return embedWidthInputs(id, dom: dom, data: data) + containerWidths(of: id, in: tree)
         case .height:
             var keys: [FieldKey] = embedHeightInputs(id, dom: dom, data: data)
             switch data {
-            case .input, .button: keys += containerWidths(of: id, data: data, in: tree)
+            case .input, .button: keys += containerWidths(of: id, in: tree)
             default: break
             }
             if case .button = data {
@@ -277,8 +277,7 @@ enum LayoutInputTable {
         }
     }
 
-    private static func containerWidths(of id: LayoutID, data: EmbedData, in tree: LayoutTree) -> [FieldKey] {
-        if case .canvas = data { return [] }
+    private static func containerWidths(of id: LayoutID, in tree: LayoutTree) -> [FieldKey] {
         guard let line: LayoutID = tree.parentID(of: id) else { return [] }
         let block: LayoutID = tree.parentID(of: line) ?? line
         let container: LayoutID = tree.embedContainer(in: block)
@@ -292,7 +291,7 @@ enum LayoutInputTable {
         data: EmbedData
     ) -> [FieldKey] {
         switch data {
-        case .image:
+        case .image, .canvas:
             return [
                 .layout(id, .zoom),
                 .style(dom, .aspectRatio),
@@ -305,8 +304,6 @@ enum LayoutInputTable {
             return inputSizeKeys(id, dom) + [.style(dom, .direction), .style(dom, .textAlign)]
         case .iframe:
             return [.layout(id, .zoom), .style(dom, .aspectRatio)] + sizedByAttributeKeys(dom)
-        case .canvas:
-            return [.layout(id, .zoom)] + sizedByAttributeKeys(dom)
         }
     }
 
@@ -316,7 +313,7 @@ enum LayoutInputTable {
         data: EmbedData
     ) -> [FieldKey] {
         switch data {
-        case .image:
+        case .image, .canvas:
             return [
                 .layout(id, .width),
                 .layout(id, .zoom),
@@ -331,8 +328,6 @@ enum LayoutInputTable {
             return inputSizeKeys(id, dom)
         case .iframe:
             return [.layout(id, .zoom), .style(dom, .aspectRatio)] + sizedByAttributeKeys(dom)
-        case .canvas:
-            return [.layout(id, .zoom)] + sizedByAttributeKeys(dom)
         }
     }
 

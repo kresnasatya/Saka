@@ -168,7 +168,7 @@ extension LayoutTree {
     private func widthsWithoutContents(_ node: LayoutDOMView, zoom: CGFloat, available: CGFloat) -> IntrinsicWidths? {
         if inputs.isTableBox(node.id) { return nil }
         let style: ComputedStyle = node.style.computed
-        if let element: LayoutElementView = node.element, LayoutInputs.styleSizedTags.contains(element.tag) || style.box.size.width?.fixed == nil,
+        if let element: LayoutElementView = node.element, LayoutInputs.replacedTags.contains(element.tag) || style.box.size.width?.fixed == nil,
             let widths: IntrinsicWidths = embedWidths(element, available: available, zoom: zoom)
         {
             return widths.widened(by: style.box.spacing.margin.scaled(by: zoom).horizontal)

@@ -665,8 +665,8 @@ extension LayoutTree {
     // CSS 2.1 §10.5: a percentage is of the height of the containing block. Saka knows that height
     // for absolutely positioned boxes only, and takes auto for the others.
     func specifiedHeight(_ id: LayoutID, zoom: CGFloat) -> CGFloat? {
-        guard !isAnonymousRun(id) else { return nil }
-        let size: BoxStyle.Size = holdsReplacedElement(id) ? sizeAround(domID(of: id)) : domView(id).style.computed.box.size
+        guard !isAnonymousBox(id) else { return nil }
+        let size: BoxStyle.Size = domView(id).style.computed.box.size
         guard let height: Length = size.height, height.percent == 0 || isOutOfFlow(id), !isTableBox(id) else { return nil }
         let available: CGFloat = height.percent == 0 ? 0 : containingBox(of: id).height
         return size.boxSizing.contentSize(
@@ -2387,8 +2387,7 @@ extension LayoutTree {
 
     mutating func blockStyle(_ id: LayoutID) -> BlockStyle {
         if isAnonymousBox(id) {
-            let size: BoxStyle.Size = holdsReplacedElement(id) ? sizeAround(domID(of: id)) : BoxStyle.initial.size
-            return BlockStyle(style: domView(id).style.computed, size: size, padding: .zero)
+            return BlockStyle(style: domView(id).style.computed, size: BoxStyle.initial.size, padding: .zero)
         }
         let revision: UInt64 = domView(id).style.revision
         let paint: BlockPaint = self[block: id].paint

@@ -25,12 +25,6 @@ extension LayoutTree {
         return tag != "button" || !inputs.children(domID(of: id)).isEmpty
     }
 
-    func sizeAround(_ node: NodeID) -> BoxStyle.Size {
-        let box: BoxStyle = inputs.style(node).box
-        guard let tag: String = inputs.tag(node), !LayoutInputs.styleSizedTags.contains(tag) else { return BoxStyle.initial.size }
-        return box.outerSize
-    }
-
     func showsTextCursor(at hit: LayoutHit) -> Bool {
         if inputs.text(hit.dom) != nil {
             var current: LayoutID? = hit.layout

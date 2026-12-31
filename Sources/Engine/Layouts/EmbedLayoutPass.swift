@@ -332,15 +332,14 @@ extension LayoutTree {
         layoutEmbedCommon(id)
         guard sizeDirty else { return }
         guard let el = domView(id).element else { return }
-        let metrics: EmbedMetrics = EmbedMetrics(el)
-        let used: (width: CGFloat, height: CGFloat) = replacedUsedSize(
-            metrics.canvasSize,
-            metrics: metrics,
+        let size: Size = ReplacedSizing(
+            metrics: EmbedMetrics(el),
+            containing: embedContainingSize(id),
             zoom: zoom(id),
             edges: embedEdges(id)
-        )
-        setField(.width, used.width, for: id)
-        setField(.height, used.height, for: id)
+        ).usedSize
+        setField(.width, size.width, for: id)
+        setField(.height, size.height, for: id)
         embedSetAscentFromHeight(id)
     }
 }
@@ -348,7 +347,7 @@ extension LayoutTree {
 // MARK: - Embed metrics
 
 struct EmbedMetrics {
-    let image: (any BrowserImage)?
+    let naturalSize: Size?
     let style: ComputedStyle
     let attributes: [String: String]
 }
@@ -356,16 +355,19 @@ struct EmbedMetrics {
 extension EmbedMetrics {
     init(_ el: LayoutElementView) {
         let style: ComputedStyle = el.style.computed
-        self.init(image: style.layout.contentVisibility == .hidden ? nil : el.image, style: style, attributes: el.attributes)
+        // CSS Containment 2 §3.1: a replaced element that skips its contents has no natural size.
+        let isSkipping: Bool = style.layout.contentVisibility == .hidden
+        self.init(naturalSize: isSkipping ? nil : Self.naturalSize(of: el), style: style, attributes: el.attributes)
+    }
+
+    private static func naturalSize(of el: LayoutElementView) -> Size? {
+        guard el.tag == "canvas" else { return el.image.map({ Size(width: CGFloat($0.width), height: CGFloat($0.height)) }) }
+        let size: (width: CGFloat, height: CGFloat) = canvasContentSize(attributes: el.attributes)
+        return Size(width: size.width, height: size.height)
     }
 }
 
 extension EmbedMetrics {
-    // CSS Containment 2 §3.1: a replaced element that skips its contents has no natural size.
-    var canvasSize: (width: CGFloat, height: CGFloat) {
-        return style.layout.contentVisibility == .hidden ? (width: 0, height: 0) : canvasContentSize(attributes: attributes)
-    }
-
     /// HTML's width and height attributes are presentational hints for the CSS
     /// properties, and CSS Sizing 3 §3.3 box-sizing applies to every element that accepts
     /// width or height, so it applies to them too.
@@ -381,7 +383,7 @@ extension EmbedMetrics {
         if limits.minimum.width?.fixed == nil { limits.minimum.width = nil }
         if limits.maximum.width?.fixed == nil { limits.maximum.width = nil }
         style.box.size.constraints.limits = limits
-        return EmbedMetrics(image: image, style: style, attributes: attributes)
+        return EmbedMetrics(naturalSize: naturalSize, style: style, attributes: attributes)
     }
 }
 
@@ -455,9 +457,8 @@ extension LayoutTree {
         let metrics: EmbedMetrics = EmbedMetrics(node)
         let edges: EdgeInsets = metrics.style.box.paddingAndBorder.scaled(by: zoom)
         let ownZoom: CGFloat = zoom * (metrics.style.box.zoom ?? 1)
-        let content: CGFloat
         switch node.tag {
-        case "img":
+        case "img", "canvas":
             let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containing: available, zoom: ownZoom, edges: edges)
             return sizing.usedSize.width + edges.horizontal
         case "input":
@@ -468,13 +469,9 @@ extension LayoutTree {
         case "iframe":
             let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containing: available, zoom: ownZoom, edges: edges)
             return iframeUsedSize(sizing).width + edges.horizontal
-        case "canvas":
-            content = metrics.canvasSize.width * ownZoom
         default:
             return 0
         }
-        let used: CGFloat = metrics.specifiedContent(content, attribute: "width", paddingAndBorder: edges.horizontal)
-        return used + edges.horizontal
     }
 
     func embedExtent(_ node: LayoutElementView, in block: LayoutID) -> InlineExtent {
@@ -486,7 +483,7 @@ extension LayoutTree {
         let metrics: EmbedMetrics = EmbedMetrics(node)
         let containing: ContainingSize = containingSize(inside: block)
         switch node.tag {
-        case "img":
+        case "img", "canvas":
             let size: Size = ReplacedSizing(
                 metrics: metrics,
                 containing: containing,
@@ -506,14 +503,6 @@ extension LayoutTree {
                 zoom: embedZoom,
                 edges: edges
             ))
-            return InlineExtent(ascent: size.height + edges.vertical, descent: 0)
-        case "canvas":
-            let size: (width: CGFloat, height: CGFloat) = replacedUsedSize(
-                metrics.canvasSize,
-                metrics: metrics,
-                zoom: embedZoom,
-                edges: edges
-            )
             return InlineExtent(ascent: size.height + edges.vertical, descent: 0)
         default:
             return .zero

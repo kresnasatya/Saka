@@ -8,19 +8,6 @@ struct BoxStyle: Hashable {
     var decoration: Decoration
     var zoom: CGFloat?
 
-    var outerSize: Size {
-        let edges: EdgeInsets = paddingAndBorder
-        let factor: CGFloat = zoom ?? 1
-        var outer: Size = BoxStyle.initial.size
-        if let width: CGFloat = size.width?.fixed {
-            outer.width = .px(size.boxSizing.contentSize(specified: width * factor, paddingAndBorder: edges.horizontal) + edges.horizontal)
-        }
-        if let height: CGFloat = size.height?.fixed {
-            outer.height = .px(size.boxSizing.contentSize(specified: height * factor, paddingAndBorder: edges.vertical) + edges.vertical)
-        }
-        return outer
-    }
-
     var paddingAndBorder: EdgeInsets {
         return spacing.padding + decoration.border.usedWidths
     }

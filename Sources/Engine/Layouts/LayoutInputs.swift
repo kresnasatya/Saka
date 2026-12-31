@@ -73,7 +73,6 @@ struct LayoutInputs {
     // MARK: - Blocks inside inline elements
 
     static let replacedTags: Set<String> = ["input", "button", "img", "iframe", "canvas"]
-    static let styleSizedTags: Set<String> = ["input", "button", "img", "iframe"]
 
     // CSS 2.1 §9.2.1.1: an inline box that contains an in-flow block is broken around it, so
     // its children become boxes of the block that holds the inline box.
