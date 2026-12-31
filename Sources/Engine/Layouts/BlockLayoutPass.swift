@@ -1581,7 +1581,7 @@ extension LayoutTree {
         return strut
     }
 
-    private static let inlineFontProperties: Set<StyleProperty> = [
+    private static let inlineFontProperties: StylePropertySet = [
         .fontSize, .fontFamily, .fontWeight, .fontStyle, .lineHeight,
     ]
 
@@ -1589,19 +1589,10 @@ extension LayoutTree {
         guard !isDirty(.children, at: id),
             self[block: id].changes.childChanges.isEmpty
         else { return false }
-        if inputs.styleChanges(domID(of: id)).contains(where: {
-            LayoutInputTable.structuralStyleProperties.contains($0)
-        }) {
-            return false
-        }
+        guard inputs.styleChanges(domID(of: id)).isDisjoint(with: LayoutInputTable.structuralStyleProperties) else { return false }
         for leaf in inlineLeaves(id) {
             let owner: LayoutDOMView = leaf.inheritedStyleOwner
-            let changes: Set<StyleProperty> = inputs.styleChanges(owner.id)
-            if changes.contains(where: {
-                LayoutInputTable.structuralStyleProperties.contains($0)
-            }) {
-                return false
-            }
+            guard inputs.styleChanges(owner.id).isDisjoint(with: LayoutInputTable.structuralStyleProperties) else { return false }
             if leaf.text != nil, isInsideAbbr(leaf.ref) {
                 return false
             }
@@ -1610,7 +1601,7 @@ extension LayoutTree {
         var fontChanged: Bool = isDirty(.zoom, at: id)
         for leaf in inlineLeaves(id) {
             let owner: LayoutDOMView = leaf.inheritedStyleOwner
-            let changes: Set<StyleProperty> = inputs.styleChanges(owner.id)
+            let changes: StylePropertySet = inputs.styleChanges(owner.id)
             if !changes.isDisjoint(with: Self.inlineFontProperties) {
                 fontChanged = true
             }
@@ -1619,12 +1610,10 @@ extension LayoutTree {
     }
 
     private func canScaleMeasuredWidths(_ id: LayoutID) -> Bool {
-        let disallowed: Set<StyleProperty> = [.fontFamily, .fontWeight, .fontStyle]
+        let disallowed: StylePropertySet = [.fontFamily, .fontWeight, .fontStyle]
         for leaf in inlineLeaves(id) {
             let owner: LayoutDOMView = leaf.inheritedStyleOwner
-            for change in inputs.styleChanges(owner.id) where disallowed.contains(change) {
-                return false
-            }
+            guard inputs.styleChanges(owner.id).isDisjoint(with: disallowed) else { return false }
         }
         return true
     }

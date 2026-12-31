@@ -23,15 +23,15 @@ final class StyleFields {
         set { storage.custom = newValue }
     }
 
-    func takeLayoutChanges() -> Set<StyleProperty> {
+    func takeLayoutChanges() -> StylePropertySet {
         guard !invalidation.layoutChanges.isEmpty else { return [] }
-        let taken: Set<StyleProperty> = invalidation.layoutChanges
-        invalidation.layoutChanges.removeAll(keepingCapacity: true)
+        let taken: StylePropertySet = invalidation.layoutChanges
+        invalidation.layoutChanges = []
         return taken
     }
 
     var hasLayoutChanges: Bool {
-        return invalidation.layoutChanges.contains(where: { $0.affectsLayout })
+        return !invalidation.layoutChanges.subtracting(StyleProperty.paintOnly).isEmpty
     }
 
     func unknownValue(_ key: String) -> String? {
@@ -79,7 +79,7 @@ final class StyleFields {
         let parsed: (style: ComputedStyle, unknown: [String: String]) =
             ComputedStyleParser.parse(newValues, parent: parent, document: document)
         let new: SharedStyle = profiler.measure("style.table.share", { StyleTable.shared.share(parsed.style) })
-        let changed: Set<StyleProperty> = new === old ? [] : new.value.changed(from: old.value)
+        let changed: StylePropertySet = new === old ? [] : new.value.changed(from: old.value)
 
         storage.shared = new
         storage.unknown = parsed.unknown
@@ -89,7 +89,7 @@ final class StyleFields {
         }) ?? false
         storage.dependencies = StyleDependencies(declarations: newValues)
 
-        invalidation.dirtyKeys.removeAll()
+        invalidation.dirtyKeys = []
         invalidation.needsRestyle = false
         if !changed.isEmpty || parsed.unknown != oldUnknown {
             changes.bump()
@@ -129,15 +129,15 @@ final class StyleFields {
 
     // CSS Transforms 1 §2: a transform makes a box a containing block, as a position does. Saka
     // reports a transform that comes or goes as a change of the position.
-    private func noteLayoutChanges(_ changed: Set<StyleProperty>, from old: ComputedStyle) {
+    private func noteLayoutChanges(_ changed: StylePropertySet, from old: ComputedStyle) {
         invalidation.layoutChanges.formUnion(changed)
         if (old.visual.effects.translation == nil) != (computed.visual.effects.translation == nil) {
             invalidation.layoutChanges.insert(.position)
         }
     }
 
-    private func recordInheritedChanges(_ changed: Set<StyleProperty>) {
-        for property in changed where StyleProperty.inherited.contains(property) {
+    private func recordInheritedChanges(_ changed: StylePropertySet) {
+        for property in changed.intersection(StyleProperty.inherited) {
             profiler.count(named: "style.changed.\(property.cssName)")
         }
     }
@@ -165,7 +165,7 @@ final class StyleFields {
         let old: ComputedStyle = computed
         var style: ComputedStyle = old
         body(&style)
-        let changed: Set<StyleProperty> = style.changed(from: old)
+        let changed: StylePropertySet = style.changed(from: old)
         guard !changed.isEmpty else { return }
         storage.shared = StyleTable.shared.share(style)
         inherited.canReapply = false
@@ -192,10 +192,10 @@ private struct StyleStorage {
 // MARK: - StyleInvalidationState
 
 private struct StyleInvalidationState {
-    var dirtyKeys: Set<StyleProperty> = []
+    var dirtyKeys: StylePropertySet = []
     var needsRestyle: Bool = true
     var descendantsDirty: Bool = false
-    var layoutChanges: Set<StyleProperty> = []
+    var layoutChanges: StylePropertySet = []
 }
 
 // MARK: - InheritedText

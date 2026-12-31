@@ -22,7 +22,7 @@ enum LayoutInputsBuilder {
             baseline = 0
         }
         var nodes: [LayoutInput?] = reusable?.nodes ?? []
-        var styleChanges: [NodeID: Set<StyleProperty>] = reusable?.styleChanges ?? [:]
+        var styleChanges: [NodeID: StylePropertySet] = reusable?.styleChanges ?? [:]
         let count: Int = dom.nodeCount
         if nodes.count < count {
             nodes.append(contentsOf: repeatElement(nil, count: count - nodes.count))
@@ -42,7 +42,7 @@ enum LayoutInputsBuilder {
                 continue
             }
             touched += 1
-            let changes: Set<StyleProperty> = node.base.style.takeLayoutChanges()
+            let changes: StylePropertySet = node.base.style.takeLayoutChanges()
             if !changes.isEmpty { styleChanges[id, default: []].formUnion(changes) }
             if node.element != nil { restyled.append(id) }
             let font: TextStyle.Font

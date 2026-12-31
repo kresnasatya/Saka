@@ -1,7 +1,7 @@
 import Foundation
 
 enum LayoutInputTable {
-    static let structuralStyleProperties: Set<StyleProperty> = [
+    static let structuralStyleProperties: StylePropertySet = [
         .display, .position, .float, .clear, .direction, .textAlign, .whiteSpace, .aspectRatio, .minWidth, .minHeight, .maxWidth, .maxHeight,
     ]
 

@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - StyleProperty
 
-enum StyleProperty: CaseIterable, Hashable {
+enum StyleProperty: UInt8, CaseIterable {
     case display, position, float, clear, overflow, zIndex, contentVisibility
     case gridTemplateColumns, rowGap, columnGap
     case gridColumnStart, gridColumnEnd, gridRowStart, gridRowEnd
@@ -200,7 +200,7 @@ enum StyleProperty: CaseIterable, Hashable {
 // MARK: - Property sets
 
 extension StyleProperty {
-    static let paintOnly: Set<StyleProperty> = [
+    static let paintOnly: StylePropertySet = [
         .color, .visibility, .backgroundColor, .backgroundImage, .backgroundSize,
         .borderColor, .borderRadius,
         .outlineColor, .outlineStyle, .outlineWidth,
@@ -208,7 +208,7 @@ extension StyleProperty {
         .imageRendering, .objectFit, .listStyleType, .listStylePosition,
     ]
 
-    static let paintStyle: Set<StyleProperty> = [
+    static let paintStyle: StylePropertySet = [
         .backgroundColor, .backgroundImage, .backgroundSize,
         .borderColor, .borderStyle, .borderWidth, .borderRadius,
         .color, .visibility, .filter, .imageRendering, .mixBlendMode,
@@ -217,9 +217,9 @@ extension StyleProperty {
         .transform, .zIndex, .listStyleType, .listStylePosition, .contentVisibility,
     ]
 
-    static let all: Set<StyleProperty> = Set(allCases)
+    static let all: StylePropertySet = StylePropertySet(allCases)
 
-    static let inherited: [StyleProperty] = [
+    static let inherited: StylePropertySet = [
         .color, .visibility, .fontFamily, .fontSize, .fontStyle, .fontWeight, .whiteSpace, .direction, .textAlign, .lineHeight, .listStyleType, .listStylePosition,
     ]
 

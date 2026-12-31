@@ -368,8 +368,7 @@ struct LayoutTree: @unchecked Sendable {
         var affected: Set<LayoutID> = []
         profiler.measure("layout.styleChanges.affected", {
             for node in changed {
-                for property in inputs.styleChanges(node)
-                where LayoutInputTable.structuralStyleProperties.contains(property) {
+                for property in inputs.styleChanges(node).intersection(LayoutInputTable.structuralStyleProperties) {
                     for dependent in dependencies.fields(for: .style(node, property)) {
                         guard case .layout(let id, _) = dependent else { continue }
                         affected.insert(id)

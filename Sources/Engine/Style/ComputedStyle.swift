@@ -95,8 +95,8 @@ extension ComputedStyle {
         }
     }
 
-    func changed(from old: ComputedStyle) -> Set<StyleProperty> {
-        var changed: Set<StyleProperty> = []
+    func changed(from old: ComputedStyle) -> StylePropertySet {
+        var changed: StylePropertySet = []
         for property in StyleProperty.allCases where !old.matches(self, for: property) {
             changed.insert(property)
         }

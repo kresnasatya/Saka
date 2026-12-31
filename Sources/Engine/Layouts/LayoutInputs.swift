@@ -4,7 +4,7 @@ import Foundation
 
 struct LayoutInputs {
     var nodes: [LayoutInput?]
-    var styleChanges: [NodeID: Set<StyleProperty>] = [:]
+    var styleChanges: [NodeID: StylePropertySet] = [:]
     var key: LayoutInputsKey? = nil
     var mode: DocumentMode = .standards
 
@@ -189,7 +189,7 @@ struct LayoutInputs {
         return input(id)?.node.parent
     }
 
-    func styleChanges(_ id: NodeID) -> Set<StyleProperty> {
+    func styleChanges(_ id: NodeID) -> StylePropertySet {
         return styleChanges[id] ?? []
     }
 

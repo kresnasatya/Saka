@@ -137,13 +137,13 @@ extension LayoutTree {
         markMoved(inner + readers)
     }
 
-    static let formattingContextProperties: Set<StyleProperty> = [.overflow, .display, .contentVisibility]
+    static let formattingContextProperties: StylePropertySet = [.overflow, .display, .contentVisibility]
 
     // CSS 2.1 §9.4.1: a box whose overflow becomes "visible", or stops being so, lets floats out or keeps them in.
     // CSS Grid 1 §5.1: so does a box that starts or stops being a grid.
     mutating func restartChangedContexts() {
         guard !self[document: rootID].floats.boxes.isEmpty else { return }
-        for (node, changes): (NodeID, Set<StyleProperty>) in inputs.styleChanges where !changes.isDisjoint(with: Self.formattingContextProperties) {
+        for (node, changes): (NodeID, StylePropertySet) in inputs.styleChanges where !changes.isDisjoint(with: Self.formattingContextProperties) {
             guard let box: LayoutID = primaryLayout(for: node).flatMap({ blockBox(of: $0) }) else { continue }
             restartFloats(around: box)
             markField(.y, at: box)

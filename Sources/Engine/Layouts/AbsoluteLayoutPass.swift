@@ -3,7 +3,7 @@ import Foundation
 // MARK: - AbsoluteLayoutPass
 
 extension LayoutTree {
-    static let containingBlockProperties: Set<StyleProperty> = [.position, .display]
+    static let containingBlockProperties: StylePropertySet = [.position, .display]
     static let absoluteHeightProperties: [StyleProperty] = [.top, .bottom, .marginTop, .marginBottom]
 
     func absoluteContainer(of box: LayoutID) -> LayoutID? {
