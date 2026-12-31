@@ -65,7 +65,7 @@ struct LayoutTreeTests {
         var tree: LayoutTree = makeTree()
         let box: LayoutID = LayoutID(raw: 1)
         for raw in 1...64 {
-            tree[document: tree.rootID].floats.anchors[LayoutID(raw: raw)] = Point(x: 0, y: 0)
+            tree[document: tree.rootID].floats.anchors[LayoutID(index: raw)] = Point(x: 0, y: 0)
         }
         let before: UInt = unsafeBitCast(tree[document: tree.rootID].floats.anchors, to: UInt.self)
 

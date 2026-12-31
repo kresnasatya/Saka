@@ -10,7 +10,7 @@ struct FieldKeyMapTests {
     @Test func everyFieldOfTwoNeighbouringNodesKeepsItsOwnReaders() {
         var map: FieldKeyMap = FieldKeyMap()
         var keys: [FieldKey] = []
-        for raw in [4, 5] {
+        for raw: UInt32 in [4, 5] {
             for field in LayoutField.allCases {
                 let key: FieldKey = .layout(LayoutID(raw: raw), field)
                 map[key, default: []].insert(.layout(LayoutID(raw: raw + 100), field))

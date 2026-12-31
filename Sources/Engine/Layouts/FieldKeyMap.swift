@@ -7,7 +7,7 @@ struct FieldKeyMap {
     private static let fieldCount: Int = LayoutField.allCases.count
 
     private static func slot(_ id: LayoutID, _ field: LayoutField) -> Int {
-        return id.raw * fieldCount + Int(field.rawValue)
+        return id.index * fieldCount + Int(field.rawValue)
     }
 
     private mutating func grow(to slot: Int) {
@@ -83,11 +83,12 @@ struct FieldKeyMap {
     var pairs: [(key: FieldKey, value: Set<FieldKey>)] {
         var result: [(key: FieldKey, value: Set<FieldKey>)] = []
         let nodeCount: Int = (layout.count + Self.fieldCount - 1) / Self.fieldCount
-        for raw in 0..<nodeCount {
+        for index in 0..<nodeCount {
+            let id: LayoutID = LayoutID(index: index)
             for field in LayoutField.allCases {
-                let slot: Int = Self.slot(LayoutID(raw: raw), field)
+                let slot: Int = Self.slot(id, field)
                 guard slot < layout.count, !layout[slot].isEmpty else { continue }
-                result.append((key: .layout(LayoutID(raw: raw), field), value: layout[slot]))
+                result.append((key: .layout(id, field), value: layout[slot]))
             }
         }
         for (key, value) in style {

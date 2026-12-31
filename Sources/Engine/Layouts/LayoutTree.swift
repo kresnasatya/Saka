@@ -117,7 +117,7 @@ struct LayoutTree: @unchecked Sendable {
     }
 
     mutating func append(_ seed: LayoutNodeSeed) -> LayoutID {
-        let id: LayoutID = LayoutID(raw: nodes.count)
+        let id: LayoutID = LayoutID(index: nodes.count)
         nodes.append(
             LayoutNode(
                 kind: seed.kind,
@@ -155,30 +155,30 @@ struct LayoutTree: @unchecked Sendable {
         var ids: [LayoutID] = []
         ids.reserveCapacity(nodes.count)
         for index in nodes.indices where !nodes[index].state.isRemoved {
-            ids.append(LayoutID(raw: index))
+            ids.append(LayoutID(index: index))
         }
         return ids
     }
 
     subscript(node id: LayoutID) -> LayoutNode {
         _read {
-            guard !nodes[id.raw].state.isRemoved else {
+            guard !nodes[id.index].state.isRemoved else {
                 preconditionFailure("LayoutID points at a removed node")
             }
-            yield nodes[id.raw]
+            yield nodes[id.index]
         }
         _modify {
-            guard !nodes[id.raw].state.isRemoved else {
+            guard !nodes[id.index].state.isRemoved else {
                 preconditionFailure("LayoutID points at a removed node")
             }
-            yield &nodes[id.raw]
+            yield &nodes[id.index]
         }
     }
 
     func readNode<Value>(_ id: LayoutID, _ project: (UnsafePointer<LayoutNode>) -> Value) -> Value {
         return nodes.withUnsafeBufferPointer({ (buffer: UnsafeBufferPointer<LayoutNode>) -> Value in
-            precondition(id.raw >= 0 && id.raw < buffer.count, "LayoutID is out of range")
-            let node: UnsafePointer<LayoutNode> = buffer.baseAddress! + id.raw
+            precondition(id.index < buffer.count, "LayoutID is out of range")
+            let node: UnsafePointer<LayoutNode> = buffer.baseAddress! + id.index
             precondition(!node.pointee.state.isRemoved, "LayoutID points at a removed node")
             return project(node)
         })
@@ -189,8 +189,8 @@ struct LayoutTree: @unchecked Sendable {
     }
 
     func contains(_ id: LayoutID) -> Bool {
-        guard id.raw >= 0, id.raw < nodes.count else { return false }
-        return !nodes[id.raw].state.isRemoved
+        guard id.index < nodes.count else { return false }
+        return !nodes[id.index].state.isRemoved
     }
 
     mutating func setKind(_ kind: LayoutKind, at id: LayoutID) {
@@ -246,7 +246,7 @@ struct LayoutTree: @unchecked Sendable {
             if let primary: LayoutID = primaryByNode[dom], primary == id {
                 primaryByNode.removeValue(forKey: dom)
             }
-            nodes[id.raw] = .removed(dom: dom)
+            nodes[id.index] = .removed(dom: dom)
         }
         if let parent {
             reindexDependencies(parent)
@@ -312,7 +312,7 @@ struct LayoutTree: @unchecked Sendable {
         removeDependencyEdges(for: removed)
         profiler.measure("layout.sweep.nodes", {
             for id in removed {
-                nodes[id.raw] = .removed(dom: nodes[id.raw].dom)
+                nodes[id.index] = .removed(dom: nodes[id.index].dom)
             }
         })
         detached.removeAll(keepingCapacity: true)
