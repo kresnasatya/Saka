@@ -17,11 +17,7 @@ class Frame {
     var state: FrameState
     private var snapshots: FrameSnapshots = FrameSnapshots()
     private var transformedNodes: Set<NodeID> = []
-    private var layoutInFlight: Bool = false
-    private var layoutInFlightDirty: Bool = false
-    private var layoutJobMovesViewportOnly: Bool = false
-    private var layoutJobID: UInt = 0
-    private var layoutJobKey: LayoutJobKey?
+    private var backgroundLayout: BackgroundLayout = BackgroundLayout()
     private var viewportGeometryPending: Bool = false
     private var hoversText: Bool = false
     private var layoutSize: Size = .zero
@@ -43,7 +39,7 @@ class Frame {
 
     func replaceDOM(_ newDOM: DOMTree) {
         guard dom !== newDOM else { return }
-        if layoutInFlight { abandonBackgroundLayout() }
+        if isLayoutInFlight { abandonBackgroundLayout() }
         dom.layout = nil
         newDOM.setTab(tab)
         newDOM.scheduleNextRelease()
@@ -1136,12 +1132,13 @@ class Frame {
 
     // MARK: - Render
 
-    var isLayoutInFlight: Bool { layoutInFlight }
+    var isLayoutInFlight: Bool { backgroundLayout.pass != nil }
     var installedLayoutSize: Size { layoutSize }
     var needsPaint: Bool { state.display.paint.isNeeded }
 
     var layoutBlocksPaint: Bool {
-        return layoutInFlight && (!layoutJobMovesViewportOnly || layoutInFlightDirty)
+        guard let pass: BackgroundLayout.Pass = backgroundLayout.pass else { return false }
+        return !pass.movesViewportOnly || pass.isDirty
     }
 
     func render(inBackground: Bool = true) {
@@ -1316,7 +1313,7 @@ class Frame {
         }
 
         if inBackground, state.layout.tree.isDirty, browser?.usesAsyncLayout == true {
-            if !layoutInFlight {
+            if !isLayoutInFlight {
                 startAsyncLayout(stylesDirty: stylesDirty, viewportStyle: viewportStyle)
             }
             return
@@ -1514,7 +1511,7 @@ class Frame {
                 if let value: AnimatedValue = dom.advanceAnimation(key, of: node.id) {
                     needsAnotherFrame = true
                     dom[style: node.id].set(value, for: property)
-                    if property.affectsLayout, !layoutInFlight {
+                    if property.affectsLayout, !isLayoutInFlight {
                         dom.layout?.tree.noteStyleChange(node.id, property)
                         dom.layout?.tree.consumeStyleChanges(for: node.id)
                     }
@@ -1532,7 +1529,7 @@ class Frame {
                             )
                         }
                     } else if property.affectsLayout {
-                        if layoutInFlight || document?.documentNeedsLayout() == true {
+                        if isLayoutInFlight || document?.documentNeedsLayout() == true {
                             needsLayoutUpdate = true
                         } else {
                             assertionFailure("Animation for \(property.cssName) did not dirty a layout field")
@@ -1639,10 +1636,6 @@ class Frame {
     private func startAsyncLayout(stylesDirty: Bool, viewportStyle: Bool) {
         browser?.measure.start("layout.async.start")
         defer { browser?.measure.stop("layout.async.start") }
-        layoutJobID &+= 1
-        let jobID: UInt = layoutJobID
-        layoutInFlight = true
-        layoutInFlightDirty = false
 
         browser?.measure.start("layout.async.start.inputs")
         let resolved: (inputs: LayoutInputs, reused: Bool) = resolveLayoutInputs(
@@ -1651,7 +1644,6 @@ class Frame {
             synchronous: false
         )
         browser?.measure.stop("layout.async.start.inputs")
-        layoutJobMovesViewportOnly = resolved.reused
         browser?.measure.start("layout.async.start.tree")
         var layout: PageLayout = dom.layout ?? makeLayout(resolved.inputs)
         browser?.measure.stop("layout.async.start.tree")
@@ -1669,14 +1661,15 @@ class Frame {
         browser?.measure.stop("layout.async.start.refresh")
 
         let viewport: Size = Size(width: frameWidth, height: frameHeight)
-        layoutJobKey = LayoutJobKey(
+        let key: LayoutJobKey = LayoutJobKey(
             size: viewport,
             zoom: pageZoom,
             targetsRevision: state.layout.targets.revision
         )
+        let passID: UInt = backgroundLayout.start(key, movesViewportOnly: resolved.reused)
         let measure: MeasureTime? = browser?.measure
         let jobFrame: Int? = measure?.frame
-        Task.detached(priority: .userInitiated) { [handoff, marksGeometry, viewport, jobID, measure, jobFrame] in
+        Task.detached(priority: .userInitiated) { [handoff, marksGeometry, viewport, passID, measure, jobFrame] in
             var tree: LayoutTree = handoff.take()
             let lane: TraceLane? = measure?.beginThreadLane("browser.layout")
             profiler.reset()
@@ -1693,7 +1686,7 @@ class Frame {
             let result: LayoutTreeHandoff = LayoutTreeHandoff(consume tree)
             await MainActor.run { [weak self] in
                 guard let self,
-                    self.finishAsyncLayout(result.take(), effects: effects, removed: removed, jobID: jobID)
+                    self.finishAsyncLayout(result.take(), effects: effects, removed: removed, passID: passID)
                 else { return }
                 self.continueAfterInstall()
             }
@@ -1704,17 +1697,15 @@ class Frame {
         _ tree: LayoutTree,
         effects: [LayoutEffect],
         removed: Set<LayoutID>,
-        jobID: UInt
+        passID: UInt
     ) -> Bool {
-        guard layoutInFlight, layoutJobID == jobID else { return false }
+        guard let pass: BackgroundLayout.Pass = backgroundLayout.finish(passID) else { return false }
         browser?.measure.start("layout.async.finish")
         defer { browser?.measure.stop("layout.async.finish") }
-        layoutInFlight = false
-        let job: LayoutJobKey? = layoutJobKey
-        layoutJobKey = nil
-        guard let job, let retired: LayoutTree = dom.layout?.install(tree) else {
+        guard let retired: LayoutTree = dom.layout?.install(tree) else {
             return false
         }
+        let job: LayoutJobKey = pass.key
         let viewportMoved: Bool = job.isStale(
             currentSize: Size(width: frameWidth, height: frameHeight),
             currentZoom: pageZoom
@@ -1745,8 +1736,7 @@ class Frame {
         browser?.measure.counter("layout.async.scrollTargets", ["rebuilt": rebuilt ? 1 : 0])
         tab?.needsAccessibility = true
 
-        let needsRelayout: Bool = layoutInFlightDirty || viewportMoved
-        layoutInFlightDirty = false
+        let needsRelayout: Bool = pass.isDirty || viewportMoved
         state.layout.tree.isDirty = needsRelayout
         state.layout.tree.forced = needsRelayout
         if needsRelayout {
@@ -1774,7 +1764,7 @@ class Frame {
     }
 
     private var isLayoutSettled: Bool {
-        return !layoutInFlight && !state.layout.tree.isDirty && dom.layout != nil
+        return !isLayoutInFlight && !state.layout.tree.isDirty && dom.layout != nil
     }
 
     func releaseRemovedNodes(keeping reachable: [NodeID]) {
@@ -1825,23 +1815,20 @@ class Frame {
         parentFrame?.settleLayout()
         let isStale: Bool = nodes.style.isDirty || nodes.style.hasDirtyDescendant || state.layout.tree.isDirty
             || viewportGeometryPending || state.document.sheets.pending.byViewport
-        guard isStale || layoutInFlight else { return }
-        if layoutInFlight { abandonBackgroundLayout() }
+        guard isStale || isLayoutInFlight else { return }
+        if isLayoutInFlight { abandonBackgroundLayout() }
         render(inBackground: false)
     }
 
     private func abandonBackgroundLayout() {
-        layoutInFlight = false
-        layoutInFlightDirty = false
-        layoutJobKey = nil
-        layoutJobID &+= 1
+        backgroundLayout.abandon()
         dom.layout = nil
         state.layout.tree.isDirty = true
         state.layout.tree.forced = true
     }
 
     func startPendingLayout() {
-        guard browser?.usesAsyncLayout == true, !layoutInFlight, state.runtime.schedule.needsRender else { return }
+        guard browser?.usesAsyncLayout == true, !isLayoutInFlight, state.runtime.schedule.needsRender else { return }
         render()
     }
 
@@ -2435,7 +2422,7 @@ class Frame {
     }
 
     private func markDocumentDirty() {
-        if layoutInFlight { layoutInFlightDirty = true }
+        backgroundLayout.noteChange()
         state.layout.tree.isDirty = true
     }
 
@@ -2544,7 +2531,7 @@ class Frame {
         viewportGeometryPending = true
         if mediaFlipped {
             invalidateStyle(fromViewport: true)
-        } else if !layoutInFlight {
+        } else if !isLayoutInFlight {
             setNeedsLayout()
         }
     }
