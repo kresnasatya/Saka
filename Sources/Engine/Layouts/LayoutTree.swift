@@ -358,7 +358,7 @@ struct LayoutTree: @unchecked Sendable {
             for node in changed {
                 for property in inputs.styleChanges(node).intersection(LayoutInputTable.structuralStyleProperties) {
                     for dependent in dependencies.fields(for: .style(node, property)) {
-                        guard case .layout(let id, _) = dependent else { continue }
+                        guard case .layout(let id, _) = dependent.target else { continue }
                         affected.insert(id)
                     }
                 }
@@ -892,7 +892,7 @@ struct LayoutTree: @unchecked Sendable {
 extension LayoutTree {
     mutating func markDependents(of key: FieldKey) {
         for dependent in dependencies.fields(for: key) {
-            guard case .layout(let id, let field) = dependent else { continue }
+            guard case .layout(let id, let field) = dependent.target else { continue }
             markField(field, at: id)
         }
     }

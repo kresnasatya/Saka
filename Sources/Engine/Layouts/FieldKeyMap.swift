@@ -1,8 +1,8 @@
 import Foundation
 
 struct FieldKeyMap {
-    private var layout: [Set<FieldKey>] = []
-    private var style: [FieldKey: Set<FieldKey>] = [:]
+    private var layout: [FieldKeySet] = []
+    private var style: [FieldKey: FieldKeySet] = [:]
 
     private static let fieldCount: Int = LayoutField.allCases.count
 
@@ -10,68 +10,47 @@ struct FieldKeyMap {
         return id.index * fieldCount + Int(field.rawValue)
     }
 
-    private mutating func grow(to slot: Int) {
-        guard slot >= layout.count else { return }
-        layout.append(contentsOf: repeatElement([], count: slot + 1 - layout.count))
-    }
-
-    subscript(key: FieldKey) -> Set<FieldKey>? {
+    subscript(key: FieldKey) -> FieldKeySet {
         get {
-            switch key {
+            switch key.target {
             case .layout(let id, let field):
                 let slot: Int = Self.slot(id, field)
-                guard slot < layout.count, !layout[slot].isEmpty else { return nil }
-                return layout[slot]
+                return slot < layout.count ? layout[slot] : []
             case .style:
-                return style[key]
+                return style[key] ?? []
             }
         }
         _modify {
-            switch key {
+            switch key.target {
             case .layout(let id, let field):
                 let slot: Int = Self.slot(id, field)
-                grow(to: slot)
-                var value: Set<FieldKey>? = layout[slot].isEmpty ? nil : layout[slot]
-                layout[slot] = []
-                defer { layout[slot] = value ?? [] }
-                yield &value
+                if slot >= layout.count {
+                    layout.append(contentsOf: repeatElement([], count: slot + 1 - layout.count))
+                }
+                yield &layout[slot]
             case .style:
-                yield &style[key]
+                yield &style[key, default: []]
             }
         }
     }
 
-    subscript(
-        key: FieldKey,
-        default defaultValue: @autoclosure () -> Set<FieldKey>
-    ) -> Set<FieldKey> {
-        get { return self[key] ?? defaultValue() }
-        _modify {
-            switch key {
-            case .layout(let id, let field):
-                let slot: Int = Self.slot(id, field)
-                grow(to: slot)
-                var value: Set<FieldKey> = layout[slot]
-                layout[slot] = []
-                defer { layout[slot] = value }
-                yield &value
-            case .style:
-                yield &style[key, default: defaultValue()]
-            }
-        }
+    mutating func remove(_ member: FieldKey, from key: FieldKey) {
+        guard !self[key].isEmpty else { return }
+        self[key].remove(member)
+        if self[key].isEmpty { removeValue(forKey: key) }
     }
 
     @discardableResult
-    mutating func removeValue(forKey key: FieldKey) -> Set<FieldKey>? {
-        switch key {
+    mutating func removeValue(forKey key: FieldKey) -> FieldKeySet {
+        switch key.target {
         case .layout(let id, let field):
             let slot: Int = Self.slot(id, field)
-            guard slot < layout.count, !layout[slot].isEmpty else { return nil }
-            let value: Set<FieldKey> = layout[slot]
+            guard slot < layout.count else { return [] }
+            let value: FieldKeySet = layout[slot]
             layout[slot] = []
             return value
         case .style:
-            return style.removeValue(forKey: key)
+            return style.removeValue(forKey: key) ?? []
         }
     }
 
@@ -80,8 +59,8 @@ struct FieldKeyMap {
         style.removeAll(keepingCapacity: keepingCapacity)
     }
 
-    var pairs: [(key: FieldKey, value: Set<FieldKey>)] {
-        var result: [(key: FieldKey, value: Set<FieldKey>)] = []
+    var pairs: [(key: FieldKey, value: FieldKeySet)] {
+        var result: [(key: FieldKey, value: FieldKeySet)] = []
         let nodeCount: Int = (layout.count + Self.fieldCount - 1) / Self.fieldCount
         for index in 0..<nodeCount {
             let id: LayoutID = LayoutID(index: index)
@@ -91,7 +70,7 @@ struct FieldKeyMap {
                 result.append((key: .layout(id, field), value: layout[slot]))
             }
         }
-        for (key, value) in style {
+        for (key, value) in style where !value.isEmpty {
             result.append((key: key, value: value))
         }
         return result

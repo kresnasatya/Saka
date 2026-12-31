@@ -16,7 +16,7 @@ import Testing
     }
 
     @Test func dependencyKeyStaysSmall() {
-        #expect(MemoryLayout<FieldKey>.stride <= 8)
+        #expect(MemoryLayout<FieldKey>.stride <= 4)
     }
 
     @Test func layoutLinkStaysSmall() {

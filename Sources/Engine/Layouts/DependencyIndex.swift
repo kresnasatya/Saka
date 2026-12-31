@@ -11,7 +11,7 @@ struct DependencyIndex {
         }
     }
 
-    private var inputsByDependent: [FieldKey: Set<FieldKey>] {
+    private var inputsByDependent: FieldKeyMap {
         _read { yield storage.inputsByDependent }
         _modify {
             makeUnique()
@@ -42,62 +42,44 @@ struct DependencyIndex {
         }
     }
 
-    func fields(for key: FieldKey) -> Set<FieldKey> {
-        return dependents[key] ?? []
+    func fields(for key: FieldKey) -> FieldKeySet {
+        return dependents[key]
     }
 
     mutating func add(_ dependent: FieldKey, for key: FieldKey) {
-        dependents[key, default: []].insert(dependent)
-        inputsByDependent[dependent, default: []].insert(key)
+        dependents[key].insert(dependent)
+        inputsByDependent[dependent].insert(key)
     }
 
     mutating func removeDependent(
         _ dependent: FieldKey,
         skippingRemoved removed: Set<LayoutID>? = nil
     ) {
-        guard let inputs: Set<FieldKey> = inputsByDependent.removeValue(forKey: dependent) else {
-            return
-        }
-        for key in inputs {
-            if let removed, case .layout(let owner, _) = key, removed.contains(owner) {
+        for key in inputsByDependent.removeValue(forKey: dependent) {
+            if let removed, case .layout(let owner, _) = key.target, removed.contains(owner) {
                 continue
             }
-            dependents[key]?.remove(dependent)
-            if dependents[key]?.isEmpty == true {
-                dependents.removeValue(forKey: key)
-            }
+            dependents.remove(dependent, from: key)
         }
     }
 
     mutating func removeEdge(_ dependent: FieldKey, for input: FieldKey) {
-        inputsByDependent[dependent]?.remove(input)
-        dependents[input]?.remove(dependent)
-        if dependents[input]?.isEmpty == true {
-            dependents.removeValue(forKey: input)
-        }
+        inputsByDependent.remove(input, from: dependent)
+        dependents.remove(dependent, from: input)
     }
 
     mutating func replaceDependent(_ dependent: FieldKey, with inputs: [FieldKey]) {
-        let next: Set<FieldKey> = Set(inputs)
-        guard let current: Set<FieldKey> = inputsByDependent[dependent] else {
-            inputsByDependent[dependent] = next
-            for input in next {
-                dependents[input, default: []].insert(dependent)
-            }
-            return
-        }
+        let next: FieldKeySet = FieldKeySet(inputs)
+        let current: FieldKeySet = inputsByDependent[dependent]
         if current == next {
             profiler.count("layout.dependencies.replaceSkipped")
             return
         }
         for input in current where !next.contains(input) {
-            dependents[input]?.remove(dependent)
-            if dependents[input]?.isEmpty == true {
-                dependents.removeValue(forKey: input)
-            }
+            dependents.remove(dependent, from: input)
         }
         for input in next where !current.contains(input) {
-            dependents[input, default: []].insert(dependent)
+            dependents[input].insert(dependent)
         }
         inputsByDependent[dependent] = next
     }
@@ -112,18 +94,13 @@ struct DependencyIndex {
         new: FieldKey
     ) {
         guard old != new,
-            var inputs: Set<FieldKey> = inputsByDependent[dependent],
-            inputs.contains(old)
+            inputsByDependent[dependent].contains(old)
         else { return }
-        inputs.remove(old)
-        inputs.insert(new)
-        inputsByDependent[dependent] = inputs
+        inputsByDependent[dependent].remove(old)
+        inputsByDependent[dependent].insert(new)
 
-        dependents[old]?.remove(dependent)
-        if dependents[old]?.isEmpty == true {
-            dependents.removeValue(forKey: old)
-        }
-        dependents[new, default: []].insert(dependent)
+        dependents.remove(dependent, from: old)
+        dependents[new].insert(dependent)
     }
 
     mutating func reindex(
@@ -167,7 +144,7 @@ struct DependencyIndex {
     }
 
     func count(of key: FieldKey) -> Int {
-        return dependents[key]?.count ?? 0
+        return dependents[key].count
     }
 
     func fieldKeys(for dependent: FieldKey) -> Set<FieldKey> {
@@ -183,11 +160,11 @@ struct DependencyIndex {
 
 private final class DependencyStorage {
     var dependents: FieldKeyMap
-    var inputsByDependent: [FieldKey: Set<FieldKey>]
+    var inputsByDependent: FieldKeyMap
 
     init(
         dependents: FieldKeyMap = FieldKeyMap(),
-        inputsByDependent: [FieldKey: Set<FieldKey>] = [:]
+        inputsByDependent: FieldKeyMap = FieldKeyMap()
     ) {
         self.dependents = dependents
         self.inputsByDependent = inputsByDependent

@@ -425,7 +425,7 @@ private func consumeStyles(_ page: LayoutTestPage) {
 }
 
 private func isEdgeTo(_ key: FieldKey, _ id: LayoutID) -> Bool {
-    if case .layout(let owner, _) = key, owner == id { return true }
+    if case .layout(let owner, _) = key.target, owner == id { return true }
     return false
 }
 
