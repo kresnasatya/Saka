@@ -38,7 +38,7 @@ extension DOMRef {
     }
 
     var layoutID: LayoutID? {
-        return dom.layoutBox?.tree.primaryLayout(for: id)
+        return dom.layout?.tree.primaryLayout(for: id)
     }
 
     var parent: DOMRef? {

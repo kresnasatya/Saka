@@ -5,7 +5,7 @@ import Foundation
 final class FrameAccessibilityNode: AccessibilityNode {
     private var frame: Frame? { node.element?.frame }
     private var border: CGFloat {
-        guard let tree: LayoutTree = node.dom.layoutBox?.tree,
+        guard let tree: LayoutTree = node.dom.layout?.tree,
             let id: LayoutID = node.layoutID
         else { return 1 }
         return tree.zoom(id)
@@ -13,7 +13,7 @@ final class FrameAccessibilityNode: AccessibilityNode {
 
     override func build(with boxes: InlineBoxIndex?) {
         guard let frame, frame.loaded else { return }
-        buildInternal(frame.nodes, boxes: frame.dom.layoutBox.map({ InlineBoxIndex($0.tree) }))
+        buildInternal(frame.nodes, boxes: frame.dom.layout.map({ InlineBoxIndex($0.tree) }))
     }
 
     override func hitTest(x: CGFloat, y: CGFloat) -> AccessibilityNode? {

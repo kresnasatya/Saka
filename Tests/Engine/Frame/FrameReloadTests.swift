@@ -31,4 +31,25 @@ struct FrameReloadTests {
         #expect(words.contains("two"))
         #expect(!words.contains("one"))
     }
+
+    @Test func aReplacedDocumentLosesItsLayout() throws {
+        let page: LayoutTestPage = LayoutTestPage(html: #"<p id="p">one</p>"#, rules: rules)
+        let old: ElementRef = try #require(page.firstElement(id: "p"))
+        try #require(old.ref.layoutID != nil)
+
+        page.frame.replaceDOM(HTMLParser(body: "<p>two</p>").parse())
+
+        #expect(old.ref.layoutID == nil)
+    }
+
+    @Test func aClosedPageFreesItsDocument() {
+        weak var released: DOMTree?
+        do {
+            let page: LayoutTestPage = LayoutTestPage(html: "<p>one</p>", rules: rules)
+            released = page.frame.dom
+            #expect(page.frame.document != nil)
+        }
+
+        #expect(released == nil)
+    }
 }

@@ -3,25 +3,23 @@ import Foundation
 @MainActor
 final class DOMTree {
     private var store: DOMNodeStore
-    let root: NodeID
     var side: DOMSideTables
     var links: DOMLinks
-    weak var layoutBox: LayoutBox? {
-        get { links.layoutBox }
-        set { links.layoutBox = newValue }
-    }
+    var layout: PageLayout?
 
     init() {
         self.store = DOMNodeStore(root: DOMNode(
             kind: .element(ElementData(tag: "html", attributes: [:])),
             base: DOMBase()
         ))
-        self.root = NodeID(raw: 0)
         self.side = DOMSideTables()
         self.links = DOMLinks()
+        self.layout = nil
     }
 
     // MARK: - Reads
+
+    var root: NodeID { NodeID(raw: 0) }
 
     var revision: UInt64 { store.revision }
 

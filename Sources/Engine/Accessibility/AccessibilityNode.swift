@@ -20,7 +20,7 @@ class AccessibilityNode {
     }
 
     private static func computeBounds(for node: DOMRef, boxes: InlineBoxIndex?) -> Rect {
-        guard let tree: LayoutTree = node.dom.layoutBox?.tree else {
+        guard let tree: LayoutTree = node.dom.layout?.tree else {
             return Rect(left: 0, top: 0, right: 0, bottom: 0)
         }
 
@@ -138,7 +138,7 @@ class AccessibilityNode {
     }
 
     func build() {
-        build(with: node.dom.layoutBox.map({ InlineBoxIndex($0.tree) }))
+        build(with: node.dom.layout.map({ InlineBoxIndex($0.tree) }))
     }
 
     func build(with boxes: InlineBoxIndex?) {

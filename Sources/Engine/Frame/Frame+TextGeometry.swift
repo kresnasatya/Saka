@@ -7,7 +7,7 @@ extension Frame {
     func textRects(of node: NodeID, in chosen: Range<Int>) -> [Rect] {
         guard dom.isConnected(node), let text: String = dom.text(node)?.text else { return [] }
         settleLayout()
-        guard let laidOut: LaidOutDocument, let block: LayoutID = LayoutInvalidation.nearestBlock(dom.ref(node))?.id else { return [] }
+        guard let laidOut: LaidOutDocument, let block: LayoutID = LayoutInvalidation.nearestBlock(dom.ref(node)) else { return [] }
         let tree: LayoutTree = laidOut.tree
         let offset: Point = laidOut.shownOffset(of: dom.ref(node))
         var source: RenderedTextSource = RenderedTextSource(text)

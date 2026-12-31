@@ -44,13 +44,13 @@ class Frame {
     func replaceDOM(_ newDOM: DOMTree) {
         guard dom !== newDOM else { return }
         if layoutInFlight { abandonBackgroundLayout() }
+        dom.layout = nil
         newDOM.links.tab = tab
         newDOM.scheduleNextRelease()
         state.document.dom = newDOM
         state.document.resources.scripts.writing = DocumentWriting()
         snapshots = FrameSnapshots()
         transformedNodes = []
-        state.layout.tree.box = nil
         state.layout.tree.isDirty = true
         state.layout.targets.clear()
         state.runtime.interaction.scrollFocus = nil
@@ -150,7 +150,7 @@ class Frame {
         return runtime
     }
     var document: LayoutTree? {
-        guard let tree: LayoutTree = state.layout.tree.box?.tree, tree.heightIfUsed(at: tree.rootID) != nil else { return nil }
+        guard let tree: LayoutTree = dom.layout?.tree, tree.heightIfUsed(at: tree.rootID) != nil else { return nil }
         return tree
     }
 
@@ -159,15 +159,21 @@ class Frame {
     }
 
     func withLayoutTree(_ body: (inout LayoutTree) -> Void) {
-        guard let box: LayoutBox = state.layout.tree.box else { return }
-        body(&box.tree)
+        dom.layout?.change(body)
     }
 
     func setLayoutTree(_ tree: LayoutTree?) {
-        state.layout.tree.box = tree.map({ LayoutBox($0) })
+        dom.layout = tree.map({ PageLayout($0) })
         state.layout.tree.isDirty = false
-        dom.layoutBox = state.layout.tree.box
     }
+
+    private func makeLayout(_ inputs: LayoutInputs) -> PageLayout {
+        var layout: PageLayout = PageLayout(LayoutTree(root: dom.root, inputs: inputs))
+        layout.tree[document: layout.tree.rootID].page.margin = pageMargin
+        state.layout.targets.invalidate()
+        return layout
+    }
+
     private func fit(width: CGFloat, height: CGFloat) {
         if frameWidth != width {
             setViewport(width: width, height: height)
@@ -1305,7 +1311,7 @@ class Frame {
 
         if state.layout.tree.isDirty && !layoutChanged && !viewportStyle
             && !state.layout.tree.forced && !viewportGeometryPending,
-            state.layout.tree.box?.tree.documentNeedsLayout(counting: false) == false
+            dom.layout?.tree.documentNeedsLayout(counting: false) == false
         {
             state.layout.tree.isDirty = false
             state.layout.tree.forced = false
@@ -1328,42 +1334,30 @@ class Frame {
                 viewportStyle: viewportStyle,
                 synchronous: true
             ).inputs
-            let box: LayoutBox = profiler.measure("layout.prepare", {
-                let box: LayoutBox
-                if let existing = state.layout.tree.box, existing === dom.layoutBox,
-                    browser?.forceFullLayout != true
-                {
-                    box = existing
-                } else {
-                    box = LayoutBox(LayoutTree(root: dom.root, inputs: inputs))
-                    box.tree[document: box.tree.rootID].page.margin = pageMargin
-                    state.layout.targets.invalidate()
+            profiler.measure("layout.prepare", {
+                if dom.layout == nil || browser?.forceFullLayout == true {
+                    dom.layout = makeLayout(inputs)
                     state.display.caches = PaintCacheStore()
                 }
-                state.layout.tree.box = box
-                dom.layoutBox = box
-                box.tree.refreshInputs(inputs)
+                dom.layout?.tree.refreshInputs(inputs)
                 if viewportGeometryPending {
-                    box.tree.markDocumentGeometryDirty()
+                    dom.layout?.tree.markDocumentGeometryDirty()
                     viewportGeometryPending = false
                 }
-                return box
             })
+            let viewport: Size = Size(width: frameWidth, height: frameHeight)
+            let pageZoom: CGFloat = self.pageZoom
             profiler.measure("layout.document", {
-                box.tree.layoutDocument(
-                    viewport: Size(width: frameWidth, height: frameHeight),
-                    zoom: 1.0,
-                    pageZoom: pageZoom
-                )
+                dom.layout?.tree.layoutDocument(viewport: viewport, zoom: 1.0, pageZoom: pageZoom)
             })
-            layoutSize = Size(width: frameWidth, height: frameHeight)
+            layoutSize = viewport
             profiler.measure("layout.effects", {
-                applyLayoutEffects(box.tree.takeEffects())
+                applyLayoutEffects(dom.layout?.tree.takeEffects() ?? [])
             })
             let removed: Set<LayoutID>
-            if box.tree.needsSweep {
+            if dom.layout?.tree.needsSweep == true {
                 removed = profiler.measure("layout.sweep", {
-                    box.tree.sweepUnreachable()
+                    dom.layout?.tree.sweepUnreachable() ?? []
                 })
             } else {
                 profiler.count("layout.sweep.skipped")
@@ -1371,19 +1365,19 @@ class Frame {
             }
             if !removed.isEmpty {
                 state.display.composite.updates = state.display.composite.updates
-                    .filter({ box.tree.primaryLayout(for: $0.key) != nil })
+                    .filter({ dom.layout?.tree.primaryLayout(for: $0.key) != nil })
                 state.display.caches.prune(removing: removed)
             }
             state.layout.tree.isDirty = false
             state.layout.tree.forced = false
             #if DEBUG
-            if state.runtime.schedule.debugDumpDependencies {
-                dumpDependencies(LaidOutDocument(dom: dom, tree: box.tree), box.tree.rootID)
+            if state.runtime.schedule.debugDumpDependencies, let tree: LayoutTree = dom.layout?.tree {
+                dumpDependencies(LaidOutDocument(dom: dom, tree: tree), tree.rootID)
             }
             #endif
             browser?.measure.start("BrowserTab.rebuildScrollTargets")
             let revision: UInt64 = state.layout.targets.revision
-            if updateScrollTargets(box.tree, removed: removed, revision: revision) {
+            if updateScrollTargets(removed: removed, revision: revision) {
                 profiler.count("scrollTargets.rebuilt")
             } else {
                 profiler.count("scrollTargets.reused")
@@ -1523,8 +1517,8 @@ class Frame {
                     needsAnotherFrame = true
                     node.style.set(value, for: property)
                     if property.affectsLayout, !layoutInFlight {
-                        state.layout.tree.box?.tree.noteStyleChange(node.id, property)
-                        state.layout.tree.box?.tree.consumeStyleChanges(for: node.id)
+                        dom.layout?.tree.noteStyleChange(node.id, property)
+                        dom.layout?.tree.consumeStyleChanges(for: node.id)
                     }
                     if property == .transform || property == .opacity {
                         if let doc = document, let layoutID = node.layoutID,
@@ -1611,7 +1605,7 @@ class Frame {
         viewportStyle: Bool,
         synchronous: Bool
     ) -> (inputs: LayoutInputs, reused: Bool) {
-        let previousInputs: LayoutInputs? = state.layout.tree.box?.tree.inputs
+        let previousInputs: LayoutInputs? = dom.layout?.tree.inputs
         let pendingChanges: Bool = !(previousInputs?.styleChanges.isEmpty ?? true)
         let keyChanged: Bool = previousInputs?.key.map({ key in
             key.dom != ObjectIdentifier(dom)
@@ -1661,22 +1655,14 @@ class Frame {
         browser?.measure.stop("layout.async.start.inputs")
         layoutJobMovesViewportOnly = resolved.reused
         browser?.measure.start("layout.async.start.tree")
-        let box: LayoutBox
-        if let existing: LayoutBox = state.layout.tree.box, existing === dom.layoutBox {
-            box = existing
-        } else {
-            box = LayoutBox(LayoutTree(root: dom.root, inputs: resolved.inputs))
-            box.tree[document: box.tree.rootID].page.margin = pageMargin
-            state.layout.targets.invalidate()
-        }
-        state.layout.tree.box = box
-        dom.layoutBox = box
+        var layout: PageLayout = dom.layout ?? makeLayout(resolved.inputs)
         browser?.measure.stop("layout.async.start.tree")
         browser?.measure.start("layout.async.start.refresh")
-        var tree: LayoutTree = box.tree
-        box.startRecordingEdits()
+        var tree: LayoutTree = layout.tree
         tree.refreshInputs(resolved.inputs)
-        box.tree.dependencies = DependencyIndex()
+        layout.startRecordingEdits()
+        layout.tree.dependencies = DependencyIndex()
+        dom.layout = layout
         let sharedIndex: Bool = !tree.dependencies.hasNoOtherOwner()
         browser?.measure.counter("layout.async.handoff", ["sharedIndex": sharedIndex ? 1 : 0])
         let handoff: LayoutTreeHandoff = LayoutTreeHandoff(consume tree)
@@ -1729,7 +1715,7 @@ class Frame {
         layoutInFlight = false
         let job: LayoutJobKey? = layoutJobKey
         layoutJobKey = nil
-        guard let job, let box: LayoutBox = state.layout.tree.box, box === dom.layoutBox else {
+        guard let job, let retired: LayoutTree = dom.layout?.install(tree) else {
             return false
         }
         let viewportMoved: Bool = job.isStale(
@@ -1737,9 +1723,7 @@ class Frame {
             currentZoom: pageZoom
         )
         layoutSize = job.size
-        var retired: LayoutTree = tree
-        swap(&box.tree, &retired)
-        for edit in box.takeRecordedEdits() {
+        for edit in dom.layout?.takeRecordedEdits() ?? [] {
             LayoutInvalidation.apply(edit, in: dom)
         }
         let disposal: LayoutTreeHandoff = LayoutTreeHandoff(consume retired)
@@ -1754,11 +1738,10 @@ class Frame {
         }
         if !removed.isEmpty {
             state.display.composite.updates = state.display.composite.updates
-                .filter({ box.tree.primaryLayout(for: $0.key) != nil })
+                .filter({ dom.layout?.tree.primaryLayout(for: $0.key) != nil })
             state.display.caches.prune(removing: removed)
         }
         let rebuilt: Bool = updateScrollTargets(
-            box.tree,
             removed: removed,
             revision: job.targetsRevision
         )
@@ -1794,12 +1777,11 @@ class Frame {
     }
 
     private var isLayoutSettled: Bool {
-        guard let box: LayoutBox = state.layout.tree.box else { return false }
-        return !layoutInFlight && !state.layout.tree.isDirty && box === dom.layoutBox
+        return !layoutInFlight && !state.layout.tree.isDirty && dom.layout != nil
     }
 
     func releaseRemovedNodes(keeping reachable: [NodeID]) {
-        guard isLayoutSettled, let box: LayoutBox = state.layout.tree.box else { return }
+        guard isLayoutSettled else { return }
         let dom: DOMTree = self.dom
         var held: [NodeID] = reachable + state.runtime.interaction.pointed.hovered + state.runtime.interaction.pointed.active + dom.side.embeds.frames.keys
         held += state.document.resources.images.requests.loading + (js?.runningScripts.compactMap({ $0 }) ?? [])
@@ -1807,13 +1789,15 @@ class Frame {
         if let selection: TextSelection = textSelection {
             held += [selection.anchor, selection.focus].flatMap({ [$0.start.node, $0.end.node] })
         }
-        dom.forEachNode({ if box.tree.primaryLayout(for: $0) != nil { held.append($0) } })
+        if let tree: LayoutTree = dom.layout?.tree {
+            dom.forEachNode({ if tree.primaryLayout(for: $0) != nil { held.append($0) } })
+        }
 
         if canReuseRestedNodes { dom.reuseRestedNodes() }
         let freed: [NodeID] = dom.release(keeping: held)
         guard !freed.isEmpty else { return }
         profiler.count("dom.nodes.freed", by: freed.count)
-        box.tree.forgetInputs(of: freed)
+        dom.layout?.tree.forgetInputs(of: freed)
         forgetFreedNodes(freed)
         snapshots = FrameSnapshots()
         if !state.document.sheets.index.relations.isEmpty { _ = cachedStyleSnapshot() }
@@ -1854,8 +1838,7 @@ class Frame {
         layoutInFlightDirty = false
         layoutJobKey = nil
         layoutJobID &+= 1
-        state.layout.tree.box = nil
-        dom.layoutBox = nil
+        dom.layout = nil
         state.layout.tree.isDirty = true
         state.layout.tree.forced = true
     }
@@ -1956,7 +1939,6 @@ class Frame {
     }
 
     private func updateScrollTargets(
-        _ doc: LayoutTree,
         removed: Set<LayoutID>,
         revision: UInt64
     ) -> Bool {
@@ -1967,7 +1949,7 @@ class Frame {
             refreshScrollTargetRects()
             return false
         }
-        rebuildScrollTargets(doc)
+        if let tree: LayoutTree = dom.layout?.tree { rebuildScrollTargets(tree) }
         state.layout.targets.builtRevision = revision
         return true
     }
@@ -2362,7 +2344,7 @@ class Frame {
     }
 
     func noteScrollFocus(_ node: NodeID) {
-        guard let tree: LayoutTree = document, let block: LayoutID = LayoutInvalidation.nearestBlock(dom.ref(node))?.id else { return }
+        guard let tree: LayoutTree = document, let block: LayoutID = LayoutInvalidation.nearestBlock(dom.ref(node)) else { return }
         state.runtime.interaction.scrollFocus = scrollableAncestor(of: block, in: tree)
     }
 

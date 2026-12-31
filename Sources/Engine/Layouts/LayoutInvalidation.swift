@@ -9,12 +9,12 @@ enum LayoutInvalidation {
 
     static func childrenAppend(_ parent: DOMRef, _ child: DOMRef) {
         guard !child.dom.isComment(child.id), parent.shadowRoot == nil, let parent: DOMRef = shownOwner(of: parent) else { return }
-        guard let block = ownBlock(parent), !parent.dom.skipsContents(parent.id) else {
+        guard let block: LayoutID = ownBlock(parent), !parent.dom.skipsContents(parent.id) else {
             childrenChanged(parent)
             return
         }
-        block.box.record(.childrenChanged(parent.id))
-        block.box.tree.blockNoteAppendedChildren(block.id, [child.id])
+        parent.dom.layout?.record(.childrenChanged(parent.id))
+        parent.dom.layout?.tree.blockNoteAppendedChildren(block, [child.id])
     }
 
     static func childrenInsert(
@@ -23,12 +23,12 @@ enum LayoutInvalidation {
         before reference: DOMRef
     ) {
         guard !child.dom.isComment(child.id), parent.shadowRoot == nil, let parent: DOMRef = shownOwner(of: parent) else { return }
-        guard let block = ownBlock(parent), !parent.dom.skipsContents(parent.id) else {
+        guard let block: LayoutID = ownBlock(parent), !parent.dom.skipsContents(parent.id) else {
             childrenChanged(parent)
             return
         }
-        block.box.record(.childrenChanged(parent.id))
-        block.box.tree.blockNoteInsertedChildren(block.id, [child.id], before: reference.id)
+        parent.dom.layout?.record(.childrenChanged(parent.id))
+        parent.dom.layout?.tree.blockNoteInsertedChildren(block, [child.id], before: reference.id)
     }
 
     private static func shownOwner(of node: DOMRef) -> DOMRef? {
@@ -36,8 +36,8 @@ enum LayoutInvalidation {
         return fragment.host.map({ node.dom.ref($0) })
     }
 
-    private static func ownBlock(_ node: DOMRef) -> (box: LayoutBox, id: LayoutID)? {
-        guard let block = nearestBlock(node), block.box.tree.domID(of: block.id) == node.id else { return nil }
+    private static func ownBlock(_ node: DOMRef) -> LayoutID? {
+        guard let block: LayoutID = nearestBlock(node), node.dom.layout?.tree.domID(of: block) == node.id else { return nil }
         return block
     }
 
@@ -71,21 +71,22 @@ enum LayoutInvalidation {
         }
     }
 
-    static func nearestBlock(_ node: DOMRef) -> (box: LayoutBox, id: LayoutID)? {
-        guard let box: LayoutBox = node.dom.layoutBox else { return nil }
-        var current: LayoutID? = node.layoutID
-        while let id = current {
-            if box.tree.isBlock(id) {
-                return (box, id)
-            }
-            current = box.tree.parentID(of: id)
+    static func nearestBlock(_ node: DOMRef) -> LayoutID? {
+        let dom: DOMTree = node.dom
+        if let id: LayoutID = node.layoutID, let block: LayoutID = nearestBlock(from: id, in: dom) { return block }
+        var ancestor: DOMRef? = node.flatParent
+        while let parent: DOMRef = ancestor {
+            if let id: LayoutID = parent.layoutID, dom.layout?.tree.isBlock(id) == true { return id }
+            ancestor = parent.flatParent
         }
-        var dom: DOMRef? = node.flatParent
-        while let parent = dom {
-            if let id = parent.layoutID, box.tree.isBlock(id) {
-                return (box, id)
-            }
-            dom = parent.flatParent
+        return nil
+    }
+
+    private static func nearestBlock(from start: LayoutID, in dom: DOMTree) -> LayoutID? {
+        var current: LayoutID? = start
+        while let id: LayoutID = current {
+            if dom.layout?.tree.isBlock(id) == true { return id }
+            current = dom.layout?.tree.parentID(of: id)
         }
         return nil
     }
@@ -93,41 +94,31 @@ enum LayoutInvalidation {
     // MARK: - Marking
 
     private static func perform(_ edit: LayoutEdit, in dom: DOMTree) {
-        dom.layoutBox?.record(edit)
+        dom.layout?.record(edit)
         apply(edit, in: dom)
     }
 
     private static func markChildren(_ node: DOMRef) {
-        guard let block = nearestBlock(node) else { return }
-        block.box.tree.blockMarkChildrenDirty(block.id)
+        guard let block: LayoutID = nearestBlock(node) else { return }
+        node.dom.layout?.tree.blockMarkChildrenDirty(block)
     }
 
     private static func markImage(_ node: DOMRef) {
-        if let box: LayoutBox = node.dom.layoutBox,
-            let id: LayoutID = node.layoutID,
-            case .embed(.image) = box.tree.kind(id)
-        {
-            box.tree.markField(.width, at: id)
-            box.tree.markField(.height, at: id)
+        if let id: LayoutID = node.layoutID, case .embed(.image) = node.dom.layout?.tree.kind(id) {
+            node.dom.layout?.tree.markField(.width, at: id)
+            node.dom.layout?.tree.markField(.height, at: id)
         }
         markChildren(node)
     }
 
     private static func markLayoutInput(_ node: DOMRef, affectsSiblings: Bool) {
-        guard let block = nearestBlock(node) else { return }
-        block.box.tree.blockMarkChildrenDirty(block.id)
+        let dom: DOMTree = node.dom
+        guard let block: LayoutID = nearestBlock(node) else { return }
+        dom.layout?.tree.blockMarkChildrenDirty(block)
 
-        guard affectsSiblings else { return }
-        guard let parent = parentBlock(of: block) else { return }
-        parent.box.tree.blockMarkChildrenDirty(parent.id)
-    }
-
-    private static func parentBlock(of block: (box: LayoutBox, id: LayoutID)) -> (box: LayoutBox, id: LayoutID)? {
-        var current: LayoutID? = block.box.tree.parentID(of: block.id)
-        while let id = current {
-            if block.box.tree.isBlock(id) { return (block.box, id) }
-            current = block.box.tree.parentID(of: id)
-        }
-        return nil
+        guard affectsSiblings, let around: LayoutID = dom.layout?.tree.parentID(of: block),
+            let parent: LayoutID = nearestBlock(from: around, in: dom)
+        else { return }
+        dom.layout?.tree.blockMarkChildrenDirty(parent)
     }
 }

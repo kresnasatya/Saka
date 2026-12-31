@@ -117,7 +117,7 @@ private extension LayoutTree {
     }
 
     func inlineRects(of node: DOMRef) -> [[Rect]] {
-        guard let block: LayoutID = LayoutInvalidation.nearestBlock(node)?.id else { return [] }
+        guard let block: LayoutID = LayoutInvalidation.nearestBlock(node) else { return [] }
         let inside: Set<NodeID> = Set(flatTreeToList(node).map({ $0.id }))
         return treeToList(self, block).map({ (id: LayoutID) -> [Rect] in
             guard isLine(id) else { return inside.contains(domID(of: id)) && !isText(id) ? [selfRect(id)] : [] }

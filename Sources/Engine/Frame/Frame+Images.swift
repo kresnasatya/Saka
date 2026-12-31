@@ -128,7 +128,7 @@ extension Frame {
         var remaining: [NodeID] = []
         for id: NodeID in state.document.resources.images.lazy {
             guard let request: ImageRequest = state.document.resources.images.requests.pairs[id]?.latest, request.state == .waitingToBeNear else { continue }
-            guard let tree: LayoutTree = dom.layoutBox?.tree, let layoutID: LayoutID = dom.ref(id).layoutID,
+            guard let tree: LayoutTree = dom.layout?.tree, let layoutID: LayoutID = dom.ref(id).layoutID,
                 region.contains(CommittedGeometry.read({ tree.absoluteBounds(layoutID) }))
             else {
                 remaining.append(id)
