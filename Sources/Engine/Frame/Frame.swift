@@ -43,6 +43,7 @@ class Frame {
 
     func replaceDOM(_ newDOM: DOMTree) {
         guard dom !== newDOM else { return }
+        if layoutInFlight { abandonBackgroundLayout() }
         newDOM.links.tab = tab
         newDOM.scheduleNextRelease()
         state.document.dom = newDOM
