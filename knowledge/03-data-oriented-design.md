@@ -69,13 +69,17 @@ Saka uses an **arena + handle** model. It is pragmatic DOD: not full SoA yet, bu
 
 ```swift
 private struct DOMNodeLookup {
-    var styles: [StyleFields]
+    var styles: StyleStore
     var isElement: [Bool]
     var changedAt: [UInt64]
 }
 ```
 
-`isElement` and `changedAt` are pure SoA columns: the values sit in the array itself. `styles` is a column of **references**, because `StyleFields` is a class, so reading a style still jumps to the heap. `isElement(_:)` reads only the `Bool` array and never touches the `DOMNode` enum payload. Compare `isText(_:)`, which still goes through `node(id)?.text` and has to load the whole node. Those two functions show AoS vs SoA side by side in this codebase.
+All three are SoA columns: the values sit in the array itself. `StyleStore` (`Sources/Engine/Style/StyleStore.swift`) holds a `[StyleFields]`, 88 bytes per node. It also counts every style change of the page in `epoch`, so a pass can ask "did any style change?" with one comparison. The styles were objects once, and comparing the style revision of every node then followed one pointer per node. As values, preparing layout after a small change takes about a quarter less time (commit `12f54248`).
+
+A value needs one way in. `dom[style: id]` and `node.style` change the style in its place in the array. `let style = node.style` is a copy: it does not follow the node, and a change to it does not reach the page.
+
+`isElement(_:)` reads only the `Bool` array and never touches the `DOMNode` enum payload. Compare `isText(_:)`, which still goes through `node(id)?.text` and has to load the whole node. Those two functions show AoS vs SoA side by side in this codebase.
 
 ### 4. Side tables for rare data
 
@@ -299,6 +303,7 @@ Measured with `MemoryLayout` and `_isPOD` (Swift, arm64):
 | `FieldKey` | 4 | 4 | was 16 as an enum with two ids and two enums |
 | `InlineTextItem` | 98 | 104 | was 248 |
 | `PaintNode` | 888 | 888 | was 1,952 with a whole `ComputedStyle` inside |
+| `StyleFields` | 88 | 88 | was an object of its own per node |
 
 `Tests/Engine/*/…RecordSizeTests.swift` holds upper bounds for these, so a record cannot grow unnoticed.
 
