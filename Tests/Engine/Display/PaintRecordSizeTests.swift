@@ -4,6 +4,6 @@ import Testing
 
 @Suite struct PaintRecordSizeTests {
     @Test func paintNodeStaysSmall() {
-        #expect(MemoryLayout<PaintNode>.stride <= 1952)
+        #expect(MemoryLayout<PaintNode>.stride <= 944)
     }
 }

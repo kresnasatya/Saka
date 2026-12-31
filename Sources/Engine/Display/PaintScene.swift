@@ -33,10 +33,12 @@ struct PaintGeometry {
 }
 
 struct PaintSurface {
-    var style: ComputedStyle
+    var shared: SharedStyle
     var font: BrowserFont
     var effects: PaintEffects
     var state: PaintState
+
+    var style: ComputedStyle { return shared.value }
 }
 
 struct PaintEffects {

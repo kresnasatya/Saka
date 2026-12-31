@@ -160,8 +160,9 @@ struct PaintSceneBuilder {
     ) -> PaintNode {
         let node: DOMRef = tree.domRef(id)
         let isAnonymous: Bool = tree.isAnonymousBox(id)
-        var style: ComputedStyle = isAnonymous ? .inheriting(from: node.style.computed) : node.style.computed
-        if tree.holdsReplacedElement(id) { style.layout = node.style.computed.layout }
+        let shared: SharedStyle = isAnonymous
+            ? anonymousStyle(in: node, holdsReplaced: tree.holdsReplacedElement(id))
+            : node.style.shared
         let animatedTransform: Bool = !isAnonymous && node.animations[.property(.transform)] != nil
         let animatedOpacity: Bool = !isAnonymous && node.animations[.property(.opacity)] != nil
         return PaintNode(
@@ -177,11 +178,11 @@ struct PaintSceneBuilder {
                 border: tree.borderWidths(id)
             ),
             surface: PaintSurface(
-                style: style,
+                shared: shared,
                 font: font(of: tree, id),
                 effects: PaintEffects(
                     style: paintEffectStyle(
-                        style,
+                        shared.value,
                         animated: animatedTransform || animatedOpacity
                     ),
                     animatedTransform: animatedTransform
@@ -200,6 +201,12 @@ struct PaintSceneBuilder {
                 children: children
             )
         )
+    }
+
+    private func anonymousStyle(in node: DOMRef, holdsReplaced: Bool) -> SharedStyle {
+        var style: ComputedStyle = .inheriting(from: node.style.computed)
+        if holdsReplaced { style.layout = node.style.computed.layout }
+        return SharedStyle(style)
     }
 
     private func containingNode(of line: LayoutID, in tree: LayoutTree) -> NodeID {
@@ -534,7 +541,7 @@ private func placeholder(id: LayoutID, dom: NodeID) -> PaintNode {
             border: .zero
         ),
         surface: PaintSurface(
-            style: .initial,
+            shared: .initial,
             font: inlineDefaultFont,
             effects: PaintEffects(style: nil, animatedTransform: false),
             state: PaintState(forcedColors: false, isFocusVisible: false, isFocused: false)
