@@ -64,7 +64,7 @@ func expectAllLayoutFieldsClean(
         for field in LayoutField.allCases where document.isUsed(field, at: id) {
             #expect(
                 !document.isDirty(field, at: id),
-                "\(layoutKindName(document.kind(id))).\(field.rawValue) is still dirty",
+                "\(layoutKindName(document.kind(id))).\(field.name) is still dirty",
                 sourceLocation: sourceLocation
             )
         }

@@ -18,7 +18,7 @@ struct LayoutDependencyTests {
                     document.dependencies
                         .fieldKeys(for: .layout(object, field))
                         .isEmpty,
-                    "\(document.kind(object)).\(field.rawValue) is unused but owns dependents"
+                    "\(document.kind(object)).\(field.name) is unused but owns dependents"
                 )
             }
         }
@@ -154,7 +154,7 @@ struct LayoutDependencyTests {
                 document.dependencies
                     .fieldKeys(for: .layout(removed, field))
                     .isEmpty,
-                "removed node still owns \(field.rawValue) dependents"
+                "removed node still owns \(field.name) dependents"
             )
         }
         for id in document.liveIDs {
@@ -164,7 +164,7 @@ struct LayoutDependencyTests {
                 )
                 #expect(
                     !inputs.contains(where: { isEdgeTo($0, removed) }),
-                    "\(field.rawValue) still reads removed node"
+                    "\(field.name) still reads removed node"
                 )
             }
         }
@@ -398,7 +398,7 @@ private func expectTableMatchesIndex(_ document: LayoutTree) throws {
             )
             #expect(
                 actual == expected,
-                "\(document.kind(ref)).\(field.rawValue) #\(ref.raw) differs from input table"
+                "\(document.kind(ref)).\(field.name) #\(ref.raw) differs from input table"
             )
         }
     }

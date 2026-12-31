@@ -12,7 +12,7 @@ func dumpDependencies(_ tree: LayoutTree, _ id: LayoutID, indent: Int = 0) {
             .sorted()
             .joined(separator: ", ")
         let dirty: Bool = tree.isDirty(field, at: id)
-        print("\(padding)  \(field.rawValue) dirty=\(dirty) inputs=[\(inputs)]")
+        print("\(padding)  \(field.name) dirty=\(dirty) inputs=[\(inputs)]")
     }
     for child in tree.childrenIDs(of: id) {
         dumpDependencies(tree, child, indent: indent + 1)

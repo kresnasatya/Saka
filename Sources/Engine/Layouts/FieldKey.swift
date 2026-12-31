@@ -9,7 +9,7 @@ extension FieldKey {
     var description: String {
         switch self {
         case .layout(_, let field):
-            return field.rawValue
+            return field.name
         case .style(_, let key):
             return "style.\(key.cssName)"
         }

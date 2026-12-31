@@ -2,7 +2,7 @@ import Foundation
 
 // MARK: - LayoutField
 
-enum LayoutField: String, CaseIterable {
+enum LayoutField: UInt8, CaseIterable {
     case x
     case y
     case width
@@ -15,21 +15,9 @@ enum LayoutField: String, CaseIterable {
     case descent
     case inlineContent
 
-    var mask: UInt16 {
-        switch self {
-        case .x: return 1 << 0
-        case .y: return 1 << 1
-        case .width: return 1 << 2
-        case .height: return 1 << 3
-        case .zoom: return 1 << 4
-        case .children: return 1 << 5
-        case .previous: return 1 << 6
-        case .font: return 1 << 7
-        case .ascent: return 1 << 8
-        case .descent: return 1 << 9
-        case .inlineContent: return 1 << 10
-        }
-    }
+    var mask: UInt16 { return 1 << UInt16(rawValue) }
+
+    var name: String { return String(describing: self) }
 
     static let allMask: UInt16 = LayoutField.allCases.reduce(0) { mask, field in
         mask | field.mask

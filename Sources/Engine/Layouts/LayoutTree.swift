@@ -481,7 +481,7 @@ struct LayoutTree: @unchecked Sendable {
             case .descent:
                 return node.pointee.state.fields.inlineText.descent
             default:
-                preconditionFailure("Field \(field.rawValue) is not a CGFloat value")
+                preconditionFailure("Field \(field.name) is not a CGFloat value")
             }
         })
     }
@@ -515,7 +515,7 @@ struct LayoutTree: @unchecked Sendable {
         case .descent:
             self[node: id].state.fields.inlineText.descent = value
         default:
-            preconditionFailure("Field \(field.rawValue) is not a CGFloat value")
+            preconditionFailure("Field \(field.name) is not a CGFloat value")
         }
     }
 
@@ -951,10 +951,10 @@ extension LayoutTree {
 
     func readCGFloat(_ field: LayoutField, at id: LayoutID) -> CGFloat {
         if isDirty(field, at: id), !CommittedGeometry.isReading {
-            assertionFailure("Read dirty field \(kind(id)).\(field.rawValue)")
+            assertionFailure("Read dirty field \(kind(id)).\(field.name)")
         }
         guard isUsed(field, at: id) else {
-            fatalError("Read unset field \(kind(id)).\(field.rawValue)")
+            fatalError("Read unset field \(kind(id)).\(field.name)")
         }
         return storedCGFloat(field, at: id)
     }

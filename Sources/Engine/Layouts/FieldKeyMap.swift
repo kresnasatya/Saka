@@ -7,7 +7,7 @@ struct FieldKeyMap {
     private static let fieldCount: Int = LayoutField.allCases.count
 
     private static func slot(_ id: LayoutID, _ field: LayoutField) -> Int {
-        return id.raw * fieldCount + field.mask.trailingZeroBitCount
+        return id.raw * fieldCount + Int(field.rawValue)
     }
 
     private mutating func grow(to slot: Int) {
