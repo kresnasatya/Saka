@@ -29,9 +29,9 @@ struct PaintSceneBuilder {
         self.window = window
         let index: Int = sink.scenes.count
         sink.owners.append(frame)
-        sink.scenes.append(PaintFrame(nodes: [], epoch: frame.paintEpoch, revisions: []))
+        sink.scenes.append(PaintFrame(document: frame.dom.id, nodes: [], epoch: frame.paintEpoch, revisions: []))
 
-        var scene: PaintFrame = PaintFrame(nodes: [], epoch: frame.paintEpoch, revisions: [])
+        var scene: PaintFrame = PaintFrame(document: frame.dom.id, nodes: [], epoch: frame.paintEpoch, revisions: [])
         scene.nodes.reserveCapacity(64)
         scene.revisions.reserveCapacity(64)
         let parentDocument: SceneDocument = document

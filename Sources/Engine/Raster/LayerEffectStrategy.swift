@@ -24,13 +24,13 @@ struct LayerEffectStrategy: Sendable {
 extension LayerEffectStrategy {
     static func resolve(
         _ layer: RasterLayer,
-        updates: [NodeID: EffectUpdate]
+        updates: [NodeKey: EffectUpdate]
     ) -> LayerEffectStrategy {
         var kind: Kind = .flat
         var opacity: Double = 1
         var translation: Point = Point.zero
         var blur: CGFloat = 0
-        var key: NodeID?
+        var key: NodeKey?
         var blendMode: BrowserBlendMode?
         var clipRect: Rect?
         var insideScroll: Bool = false
@@ -96,16 +96,16 @@ extension LayerEffectStrategy {
         return LayerEffectStrategy(kind: kind, effect: effect, blur: blur)
     }
 
-    static func reachesEveryNode(of updates: [NodeID: EffectUpdate], in layers: [RasterLayer], _ strategies: [LayerEffectStrategy]) -> Bool {
-        let keys: Set<NodeID> = Set(strategies.compactMap({ $0.effect?.key }))
-        return updates.keys.allSatisfy({ (node: NodeID) -> Bool in
+    static func reachesEveryNode(of updates: [NodeKey: EffectUpdate], in layers: [RasterLayer], _ strategies: [LayerEffectStrategy]) -> Bool {
+        let keys: Set<NodeKey> = Set(strategies.compactMap({ $0.effect?.key }))
+        return updates.keys.allSatisfy({ (node: NodeKey) -> Bool in
             keys.contains(node) || !layers.contains(where: { (layer: RasterLayer) -> Bool in
                 layer.identity.ancestorChain.contains(where: { $0.placement.node == node })
             })
         })
     }
 
-    static func windowCanApply(_ updates: [NodeID: EffectUpdate]) -> Bool {
+    static func windowCanApply(_ updates: [NodeKey: EffectUpdate]) -> Bool {
         return updates.values.allSatisfy({ update in
             update.style.blurRadius == 0
                 && (update.style.blendMode == nil

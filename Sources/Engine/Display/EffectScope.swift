@@ -28,10 +28,10 @@ public struct EffectScope: Sendable {
 
 public struct EffectPlacement: Sendable {
     let rect: Rect
-    let node: NodeID?
+    let node: NodeKey?
     let animatedTransform: Bool
 
-    init(rect: Rect, node: NodeID?, animatedTransform: Bool) {
+    init(rect: Rect, node: NodeKey?, animatedTransform: Bool) {
         self.rect = rect
         self.node = node
         self.animatedTransform = animatedTransform

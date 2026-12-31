@@ -103,7 +103,7 @@ struct PaintPass {
         profiler.count("paint.own.items", by: ops.count - ownStart)
 
         var inside: PaintSession = session
-        if !opened.isEmpty { inside = session.with(epoch: epoch, window: node.surface.effects.windowInside(session.window)) }
+        if !opened.isEmpty { inside = session.with(window: node.surface.effects.windowInside(session.window)) }
         let contents: OpenPaintContents = openContents(node, frame: frame, into: &ops, session: &inside)
         let closes: Bool = !opened.isEmpty || contents.scope != .none || hasClosingContent(node)
         let open: OpenPaintNode = OpenPaintNode(
@@ -187,7 +187,7 @@ struct PaintPass {
             }
             return OpenPaintContents(
                 scope: .iframe,
-                session: session.with(epoch: scene.frames[child].epoch, window: iframe.windowInside(session.window)),
+                session: session.entering(scene.frames[child], window: iframe.windowInside(session.window)),
                 children: PaintChildren(frame: child, order: [0])
             )
         }
@@ -216,10 +216,7 @@ struct PaintPass {
             ops.append(.beginEffect(scope))
             return OpenPaintContents(
                 scope: .effect,
-                session: session.with(
-                    epoch: session.epoch,
-                    window: session.window.scrolled(by: block.scrollOffset)
-                ),
+                session: session.with(window: session.window.scrolled(by: block.scrollOffset)),
                 children: PaintChildren(frame: frame, order: paintOrder(visible, frame: frame))
             )
         }

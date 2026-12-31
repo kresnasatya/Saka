@@ -88,7 +88,7 @@ enum RasterDrawList {
 
     private static func updatedScope(
         _ scope: EffectScope,
-        updates: [NodeID: EffectUpdate]
+        updates: [NodeKey: EffectUpdate]
     ) -> EffectScope {
         guard let node = scope.placement.node, let update = updates[node] else { return scope }
         let kind: EffectKind

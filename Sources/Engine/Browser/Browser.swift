@@ -377,7 +377,7 @@ public class Browser {
         scheduleRasterAndDraw()
     }
 
-    private func applyEffectFastPath(_ updates: [NodeID: EffectUpdate]) -> Bool {
+    private func applyEffectFastPath(_ updates: [NodeKey: EffectUpdate]) -> Bool {
         let layers: [RasterLayer] = activePresentation.render.composite.layers
         let effectStrategies: [LayerEffectStrategy] = layers.map({ LayerEffectStrategy.resolve($0, updates: updates) })
         guard LayerEffectStrategy.reachesEveryNode(of: updates, in: layers, effectStrategies) else { return false }

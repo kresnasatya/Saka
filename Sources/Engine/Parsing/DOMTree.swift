@@ -13,11 +13,13 @@ final class DOMTree {
             base: DOMBase()
         ))
         self.side = DOMSideTables()
-        self.links = DOMLinks()
+        self.links = DOMLinks(id: .make())
         self.layout = nil
     }
 
     // MARK: - Reads
+
+    var id: DocumentID { links.id }
 
     var root: NodeID { NodeID(raw: 0) }
 

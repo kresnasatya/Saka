@@ -1432,6 +1432,7 @@ class Frame {
         var list: [DisplayOp] = []
         list.reserveCapacity(state.display.paint.ops.count)
         var session: PaintSession = PaintSession(
+            document: dom.id,
             paint: state.display.paint.revision,
             epoch: state.display.paint.epoch,
             window: window
@@ -1843,10 +1844,11 @@ class Frame {
     func makeSnapshot() -> FrameSnapshot {
         paintedLayoutSize = layoutSize
         let display: FrameDisplayState = state.display
-        let updates: [NodeID: EffectUpdate]? =
+        let document: DocumentID = dom.id
+        let updates: [NodeKey: EffectUpdate]? =
             (display.composite.isNeeded || display.composite.isNeededForPaint)
             ? nil
-            : display.composite.updates
+            : Dictionary(uniqueKeysWithValues: display.composite.updates.map({ (NodeKey(document: document, node: $0.key), $0.value) }))
         return FrameSnapshot(
             scroll: ScrollState(
                 scroll: scroll,

@@ -9,6 +9,7 @@ struct PaintScene {
 // MARK: - PaintFrame
 
 struct PaintFrame {
+    let document: DocumentID
     var nodes: [PaintNode]
     var epoch: UInt
     var revisions: [UInt64]
