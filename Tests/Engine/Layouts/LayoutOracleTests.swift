@@ -191,7 +191,6 @@ struct LayoutOracleTests {
             treeToList(page.tree, paragraphAfter).first(where: { page.tree.isText($0) })
         )
         #expect(document.zoom(document.rootID) == CGFloat(1))
-        #expect(document[document: document.rootID].pageZoom == CGFloat(2))
         #expect(document.width(document.rootID) == page.frame.frameWidth - 2 * HSTEP)
         #expect(page.tree.width(paragraphAfter) == document.width(document.rootID))
         #expect(page.tree.height(zoomed) == heightBefore)

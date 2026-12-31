@@ -879,8 +879,7 @@ class JSRuntime: @unchecked Sendable {
                 else { return nil }
                 return frame.dom.ref(id).element
             },
-            requestPaint: { [weak self] in self?.frame?.setNeedsPaint() },
-            displayScale: { [weak self] in self?.frame?.tab?.browser?.display.scale ?? 1 }
+            requestPaint: { [weak self] in self?.frame?.setNeedsPaint() }
         ).register()
     }
 

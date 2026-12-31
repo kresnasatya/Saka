@@ -918,12 +918,6 @@ extension LayoutTree {
         return rect
     }
 
-    func pageZoom(_ id: LayoutID) -> CGFloat {
-        var top: LayoutID = id
-        while let parent: LayoutID = parentID(of: top) { top = parent }
-        return isDocument(top) ? store.document.pageZoom : 1
-    }
-
     func resolvedZoom(_ id: LayoutID) -> CGFloat {
         let parentZoom: CGFloat = blockAround(id).map({ zoom($0) }) ?? 1.0
         guard let factor: CGFloat = inputs.style(domID(of: id)).box.zoom, !isAnonymousBox(id) else {

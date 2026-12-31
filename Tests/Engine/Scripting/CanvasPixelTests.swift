@@ -31,16 +31,6 @@ struct CanvasPixelTests {
         #expect(CanvasPage.value(code) == expected)
     }
 
-    // The canvas is drawn finer on a sharp screen, and still has one pixel for each unit.
-    @Test func aSharpScreenDoesNotChangeThePixels() throws {
-        let context: CanvasRenderingContext2D = try #require(CanvasRenderingContext2D(width: 10, height: 10, scale: 2))
-        context.setStyle("fillStyle", "red")
-        context.fillRect(Rect(left: 3, top: 4, right: 4, bottom: 5))
-        #expect(context.pixels(PixelArea(left: 2, top: 4, width: 3, height: 1)) == [0, 0xFF00_00FF, 0])
-        context.fillRect(Rect(left: 2, top: 4, right: 3, bottom: 5))
-        #expect(context.pixels(PixelArea(left: 2, top: 4, width: 3, height: 1)) == [0xFF00_00FF, 0xFF00_00FF, 0])
-    }
-
     // MARK: - Writing
 
     @Test(arguments: [

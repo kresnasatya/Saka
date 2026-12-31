@@ -5,7 +5,7 @@ import Foundation
 struct LayoutNodeStore {
     var nodes: [LayoutNode] = []
     var payloads: LayoutPayloads = LayoutPayloads()
-    var document: DocumentData = DocumentData(pageZoom: 1)
+    var document: DocumentData = DocumentData()
     private var slots: SlotList = SlotList()
 
     mutating func add(_ seed: LayoutNodeSeed) -> LayoutID {

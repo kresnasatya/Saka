@@ -23,8 +23,7 @@ extension LayoutTree {
 
     mutating func layoutDocument(
         viewport: Size,
-        zoom: CGFloat,
-        pageZoom: CGFloat
+        zoom: CGFloat
     ) {
         let root: LayoutID = rootID
         profiler.measure("layout.dependencies.consumeStyleChanges", {
@@ -47,7 +46,6 @@ extension LayoutTree {
 
         profiler.measure("layout.document.root", {
             setField(.zoom, zoom, for: root)
-            self[document: root].pageZoom = pageZoom
 
             let dom: NodeID = domID(of: root)
             let child: LayoutID

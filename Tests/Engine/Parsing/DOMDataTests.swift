@@ -48,7 +48,7 @@ struct DOMDataTests {
         let frame: Frame = BrowserTab(tabHeight: 600, tabWidth: 800).rootFrame
         let frameID: FrameID = frame.links.id
         let canvas: CanvasRenderingContext2D = try #require(
-            CanvasRenderingContext2D(width: 1, height: 1, scale: 1)
+            CanvasRenderingContext2D(width: 1, height: 1)
         )
 
         tables.images.images[id] = PageImage(image: image, isReadable: true)

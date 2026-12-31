@@ -55,7 +55,6 @@ import Testing
             context.lineTo(Point(x: 0, y: 20))
             context.fill()
             context.lineTo(Point(x: 40, y: 40))
-            context.setScale(2)
         })
         #expect(pixels.matches(Self.red, x: 4, y: 4))
         #expect(pixels.isClear(x: 16, y: 16))
@@ -147,22 +146,8 @@ import Testing
             context.setStyle("fillStyle", "\(gradientMarker)\(id)")
             context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 20))
             _ = context.addColorStop(id: id, offset: 0.5, color: "blue")
-            context.setScale(2)
         })
         #expect(pixels.matches(Self.red, x: 20, y: 10))
-    }
-
-    @Test func readingPixelsShowsAFillWithTheStopsItHad() throws {
-        let area: PixelArea = PixelArea(left: 0, top: 0, width: 40, height: 1)
-        let plain: CanvasRenderingContext2D = try #require(CanvasRenderingContext2D(width: Self.size, height: Self.size, scale: 2))
-        let changed: CanvasRenderingContext2D = try #require(CanvasRenderingContext2D(width: Self.size, height: Self.size, scale: 2))
-        for context: CanvasRenderingContext2D in [plain, changed] {
-            let id: Int = Self.gradient(in: context, colors: ["red", "red"])
-            context.setStyle("fillStyle", "\(gradientMarker)\(id)")
-            context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 40))
-            if context === changed { _ = context.addColorStop(id: id, offset: 0.5, color: "blue") }
-        }
-        #expect(changed.pixels(area) == plain.pixels(area))
     }
 
     @Test(arguments: ["fillRect", "fill", "strokeRect", "stroke"])
@@ -198,7 +183,6 @@ import Testing
             _ = context.addColorStop(id: id, offset: 0.4, color: "rgba(0, 0, 255, 0)")
             _ = context.addColorStop(id: id, offset: 0.6, color: "rgba(0, 0, 255, 0)")
             context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 40))
-            context.setScale(2)
         })
         #expect(pixels.matches(Self.red, x: 20, y: 20))
         #expect(pixels.matches(Self.blue, x: 1, y: 20))
@@ -218,7 +202,7 @@ import Testing
     @Test func resizeStartsWithAnEmptyCanvas() throws {
         let context: CanvasRenderingContext2D = try Self.context()
         context.fillRect(Rect(left: 0, top: 0, right: 40, bottom: 40))
-        context.resize(width: 20, height: 10)
+        context.reset(width: 20, height: 10)
         let image = try #require(context.image())
         #expect(image.width == 20)
         #expect(image.height == 10)
@@ -228,7 +212,7 @@ import Testing
     }
 
     @Test func canvasWithoutAreaHasNoContext() {
-        #expect(CanvasRenderingContext2D(width: 0, height: 40, scale: 1) == nil)
+        #expect(CanvasRenderingContext2D(width: 0, height: 40) == nil)
     }
 
     @Test func drawImageUsesOnlyTheSourceArea() throws {
@@ -277,7 +261,7 @@ import Testing
     }
 
     private static func context() throws -> CanvasRenderingContext2D {
-        return try #require(CanvasRenderingContext2D(width: size, height: size, scale: 1))
+        return try #require(CanvasRenderingContext2D(width: size, height: size))
     }
 
     private static func draw(_ body: (CanvasRenderingContext2D) -> Void) throws -> PagePixels {

@@ -108,11 +108,12 @@ struct LayoutTreeTests {
 
         tree[block: block].sizing.contentHeight = 7
         tree[line: line].paint.generation = 3
-        tree[document: tree.rootID].pageZoom = 2
+        let margin: Size = tree[document: tree.rootID].page.margin
+        tree[document: tree.rootID].page.margin = Size(width: margin.width + 1, height: margin.height)
 
         #expect(copy[block: block].sizing.contentHeight == 0)
         #expect(copy[line: line].paint.generation == 0)
-        #expect(copy[document: copy.rootID].pageZoom == 1)
+        #expect(copy[document: copy.rootID].page.margin == margin)
         #expect(tree[block: block].sizing.contentHeight == 7)
     }
 

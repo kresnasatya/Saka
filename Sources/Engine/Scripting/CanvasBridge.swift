@@ -5,35 +5,28 @@ final class CanvasBridge {
     private let functions: any ScriptFunctions
     private let elementForHandle: @MainActor (Int) -> ElementRef?
     private let requestPaint: @MainActor () -> Void
-    private let displayScale: @MainActor () -> CGFloat
 
     init(
         functions: any ScriptFunctions,
         elementForHandle: @escaping @MainActor (Int) -> ElementRef?,
-        requestPaint: @escaping @MainActor () -> Void,
-        displayScale: @escaping @MainActor () -> CGFloat
+        requestPaint: @escaping @MainActor () -> Void
     ) {
         self.functions = functions
         self.elementForHandle = elementForHandle
         self.requestPaint = requestPaint
-        self.displayScale = displayScale
     }
 
     func register() {
         registerReading()
 
         functions.define("_canvasContext", {
-            [elementForHandle, displayScale] (handle: Int, type: String) -> Bool in
+            [elementForHandle] (handle: Int, type: String) -> Bool in
             guard type == "2d" else { return false }
             return MainActor.assumeIsolated({
                 guard let el = elementForHandle(handle) else { return false }
                 if el.canvasContext == nil {
                     let size: (width: CGFloat, height: CGFloat) = canvasContentSize(attributes: el.attributes)
-                    el.canvasContext = CanvasRenderingContext2D(
-                        width: size.width,
-                        height: size.height,
-                        scale: displayScale()
-                    )
+                    el.canvasContext = CanvasRenderingContext2D(width: size.width, height: size.height)
                 }
                 return el.canvasContext != nil
             })
@@ -251,7 +244,7 @@ final class CanvasBridge {
         let isJPEG: Bool = type.lowercased() == "image/jpeg"
         let encoding: ImageEncoding = isJPEG ? .jpeg(quality: (0...1).contains(quality) ? quality : 0.92) : .png
         guard size.width > 0, size.height > 0,
-            let context: CanvasRenderingContext2D = canvas.canvasContext ?? CanvasRenderingContext2D(width: size.width, height: size.height, scale: 1), context.status.isOriginClean,
+            let context: CanvasRenderingContext2D = canvas.canvasContext ?? CanvasRenderingContext2D(width: size.width, height: size.height), context.status.isOriginClean,
             let data: Data = context.encoded(as: encoding)
         else { return "data:," }
         return "data:image/\(isJPEG ? "jpeg" : "png");base64,\(data.base64EncodedString())"

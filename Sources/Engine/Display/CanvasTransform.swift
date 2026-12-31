@@ -6,8 +6,6 @@ struct CanvasTransform {
 
     static let identity: CanvasTransform = CanvasTransform(matrix: .identity)
 
-    var isIdentity: Bool { matrix == .identity }
-
     func translated(x: CGFloat, y: CGFloat) -> CanvasTransform {
         CanvasTransform(matrix: AffineTransform(translationByX: x, byY: y)).concatenating(self)
     }

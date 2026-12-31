@@ -332,7 +332,6 @@ extension LayoutTree {
         layoutEmbedCommon(id)
         guard sizeDirty else { return }
         guard let el = domView(id).element else { return }
-        let size: (width: CGFloat, height: CGFloat) = canvasContentSize(attributes: el.attributes)
         let metrics: EmbedMetrics = EmbedMetrics(el)
         let used: (width: CGFloat, height: CGFloat) = replacedUsedSize(
             metrics.canvasSize,
@@ -343,13 +342,6 @@ extension LayoutTree {
         setField(.width, used.width, for: id)
         setField(.height, used.height, for: id)
         embedSetAscentFromHeight(id)
-
-        note(.canvasSize(
-            node: domID(of: id),
-            width: size.width,
-            height: size.height,
-            scale: pageZoom(id) * zoom(id)
-        ))
     }
 }
 

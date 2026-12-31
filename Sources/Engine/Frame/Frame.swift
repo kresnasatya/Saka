@@ -199,12 +199,6 @@ class Frame {
                     frame.loaded
                 else { continue }
                 frame.fit(width: width, height: height)
-            case .canvasSize(let node, let width, let height, let scale):
-                guard let context: CanvasRenderingContext2D = DOMRef(id: node, dom: dom)
-                    .element?.canvasContext
-                else { continue }
-                context.resize(width: width, height: height)
-                context.setScale(scale)
             }
         }
     }
@@ -1346,9 +1340,8 @@ class Frame {
                 }
             })
             let viewport: Size = Size(width: frameWidth, height: frameHeight)
-            let pageZoom: CGFloat = self.pageZoom
             profiler.measure("layout.document", {
-                dom.layout?.tree.layoutDocument(viewport: viewport, zoom: 1.0, pageZoom: pageZoom)
+                dom.layout?.tree.layoutDocument(viewport: viewport, zoom: 1.0)
             })
             layoutSize = viewport
             profiler.measure("layout.effects", {
@@ -1671,7 +1664,6 @@ class Frame {
         browser?.measure.stop("layout.async.start.refresh")
 
         let viewport: Size = Size(width: frameWidth, height: frameHeight)
-        let pageZoom: CGFloat = self.pageZoom
         layoutJobKey = LayoutJobKey(
             size: viewport,
             zoom: pageZoom,
@@ -1679,7 +1671,7 @@ class Frame {
         )
         let measure: MeasureTime? = browser?.measure
         let jobFrame: Int? = measure?.frame
-        Task.detached(priority: .userInitiated) { [handoff, marksGeometry, viewport, pageZoom, jobID, measure, jobFrame] in
+        Task.detached(priority: .userInitiated) { [handoff, marksGeometry, viewport, jobID, measure, jobFrame] in
             var tree: LayoutTree = handoff.take()
             let lane: TraceLane? = measure?.beginThreadLane("browser.layout")
             profiler.reset()
@@ -1687,7 +1679,7 @@ class Frame {
                 tree.markDocumentGeometryDirty()
             }
             measure?.start("layout.async.document")
-            tree.layoutDocument(viewport: viewport, zoom: 1.0, pageZoom: pageZoom)
+            tree.layoutDocument(viewport: viewport, zoom: 1.0)
             let effects: [LayoutEffect] = tree.takeEffects()
             let removed: Set<LayoutID> = tree.needsSweep ? tree.sweepUnreachable() : []
             measure?.stop("layout.async.document")

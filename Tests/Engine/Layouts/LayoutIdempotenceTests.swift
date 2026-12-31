@@ -15,13 +15,11 @@ struct LayoutIdempotenceTests {
         let first: [Snapshot] = snapshot(of: document.rootID, in: document)
 
         let zoom: CGFloat = document.zoom(document.rootID)
-        let pageZoom: CGFloat = document[document: document.rootID].pageZoom
         profiler.reset()
         markAllFields(document.rootID, in: &document)
         document.layoutDocument(
             viewport: Size(width: fixture.frame.frameWidth, height: fixture.frame.frameHeight),
-            zoom: zoom,
-            pageZoom: pageZoom
+            zoom: zoom
         )
 
         #expect((profiler.snapshot()["layout.visited"]?.count ?? 0) > 0)
@@ -36,13 +34,11 @@ struct LayoutIdempotenceTests {
         let first: [Snapshot] = snapshot(of: document.rootID, in: document)
 
         let zoom: CGFloat = document.zoom(document.rootID)
-        let pageZoom: CGFloat = document[document: document.rootID].pageZoom
         profiler.reset()
         markAllFields(document.rootID, in: &document)
         document.layoutDocument(
             viewport: Size(width: fixture.frame.frameWidth, height: fixture.frame.frameHeight),
-            zoom: zoom,
-            pageZoom: pageZoom
+            zoom: zoom
         )
 
         #expect((profiler.snapshot()["layout.visited"]?.count ?? 0) > 0)
