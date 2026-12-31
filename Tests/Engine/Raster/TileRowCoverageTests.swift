@@ -20,12 +20,13 @@ struct TileRowCoverageTests {
 
     private func raster(_ layer: inout RasterLayer) -> [TileIndex: any BrowserImage] {
         let everything: Rect = Rect(left: 0, top: 0, right: 1024, bottom: 1024)
+        var budget: RasterBudget = RasterBudget(RasterLayer.rasterCapPerComposite)
         let strips: [TileStrip] = layer.rasterIfNeeded(
             index: 0,
             grid: grid,
             store: TileStore(tileSize: RasterLayer.tileSize),
             region: RasterRegion(hint: everything, visible: everything),
-            budget: RasterBudget(RasterLayer.rasterCapPerComposite)
+            budget: &budget
         )
         var tiles: [TileIndex: any BrowserImage] = [:]
         let target: RasterTarget = RasterTarget(scale: grid.scale.effective)

@@ -95,7 +95,7 @@ public struct RasterLayer: Sendable {
         grid: TileGrid,
         store: TileStore,
         region: RasterRegion,
-        budget: RasterBudget
+        budget: inout RasterBudget
     ) -> [TileStrip] {
         guard !content.items.isEmpty else { return [] }
         tiles.removeAll(keepingCapacity: true)

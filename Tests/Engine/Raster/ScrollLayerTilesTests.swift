@@ -117,12 +117,13 @@ struct ScrollLayerTilesTests {
         let everything: Rect = Rect(left: 0, top: 0, right: 256, bottom: 256)
         var strips: [TileStrip] = []
         for (index, var layer) in layers(ops).enumerated() {
+            var budget: RasterBudget = RasterBudget(RasterLayer.rasterCapPerComposite)
             strips += layer.rasterIfNeeded(
                 index: index,
                 grid: grid,
                 store: TileStore(tileSize: RasterLayer.tileSize),
                 region: RasterRegion(hint: everything, visible: everything),
-                budget: RasterBudget(RasterLayer.rasterCapPerComposite)
+                budget: &budget
             )
         }
         return strips

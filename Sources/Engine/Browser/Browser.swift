@@ -550,7 +550,7 @@ public class Browser {
                             viewportTop: inputs.scrollState.scroll,
                             viewportBottom: inputs.scrollState.scroll + viewportHeight
                         )
-                        let budget: RasterBudget = RasterBudget(RasterLayer.rasterCapPerComposite)
+                        var budget: RasterBudget = RasterBudget(RasterLayer.rasterCapPerComposite)
 
                         for index in layers.indices where effectStrategies[index].kind == .flat {
                             strips.append(contentsOf: layers[index].rasterIfNeeded(
@@ -558,7 +558,7 @@ public class Browser {
                                 grid: TileGrid(scale: scale),
                                 store: store,
                                 region: region,
-                                budget: budget
+                                budget: &budget
                             ))
                             layers[index].pruneTiles(
                                 keepTop: inputs.scrollState.scroll - 4 * RasterLayer.tileSize,

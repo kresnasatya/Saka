@@ -12,7 +12,8 @@ struct TileSeamTests {
         var layer: RasterLayer = RasterLayer(
             displayItem: .rect(rect: bounds, color: BrowserColor(cssName: "black"))
         )
-        let strips: [TileStrip] = layer.rasterIfNeeded(index: 0, grid: TileGrid(scale: scale), store: TileStore(tileSize: RasterLayer.tileSize), region: RasterRegion(hint: bounds, visible: bounds), budget: RasterBudget(RasterLayer.rasterCapPerComposite))
+        var budget: RasterBudget = RasterBudget(RasterLayer.rasterCapPerComposite)
+        let strips: [TileStrip] = layer.rasterIfNeeded(index: 0, grid: TileGrid(scale: scale), store: TileStore(tileSize: RasterLayer.tileSize), region: RasterRegion(hint: bounds, visible: bounds), budget: &budget)
         let target: RasterTarget = RasterTarget(scale: scale.effective)
         for strip in strips {
             guard let image: any BrowserImage = TileStripRasterizer.render(strip, target: target) else { continue }
