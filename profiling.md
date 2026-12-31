@@ -407,6 +407,7 @@ inside it, which includes floats and positioned children that hang outside it.
 A transform moves painting after layout. A box with a transform and the boxes around
 it always stay, and the window moves along with what is inside. Everything inside a
 box whose transform animates stays too, because it is not painted again on its way.
+The window also moves for the page inside an iframe: by its place and its scroll offset.
 So `paint.scene.nodes` tracks the window, not the page. A fading element that is
 left out has no layer, and its updates draw nothing.
 

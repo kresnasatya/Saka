@@ -23,6 +23,7 @@ struct PaintSceneBuilder {
         frame: Frame,
         window: PaintWindow = .full
     ) -> Int {
+        let parentWindow: PaintWindow = self.window
         self.window = window
         let index: Int = sink.scenes.count
         sink.owners.append(frame)
@@ -38,6 +39,7 @@ struct PaintSceneBuilder {
         highlights = frame.selectionHighlights(in: tree)
         keptByTransforms = frame.boxesKeptByTransforms(in: tree)
         appendNodes(tree, root, into: &scene)
+        self.window = parentWindow
         highlights = parentHighlights
         keptByTransforms = parentKept
         numbering = parentNumbering
@@ -100,7 +102,6 @@ struct PaintSceneBuilder {
 
     private mutating func leave(_ tree: LayoutTree, _ open: OpenSceneNode, into scene: inout PaintFrame) {
         let slot: SceneSlot = open.slot
-        window = open.outerWindow
         scene.nodes[slot.index] = makeNode(
             tree,
             slot.id,
@@ -108,6 +109,7 @@ struct PaintSceneBuilder {
             children: open.contents.built,
             boxes: open.boxes
         )
+        window = open.outerWindow
         scene.revisions[slot.index] = paintRevision(tree, slot.id, boxes: open.boxes)
     }
 
@@ -370,13 +372,14 @@ struct PaintSceneBuilder {
         guard let child: Frame = element?.frame, child.loaded, let doc = child.document else {
             return PaintIframe(frame: nil, inner: inner, scroll: 0, bar: nil)
         }
-        let index: Int = build(root: doc.rootID, tree: doc, frame: child, window: window)
-        return PaintIframe(
-            frame: index,
+        var iframe: PaintIframe = PaintIframe(
+            frame: nil,
             inner: inner,
             scroll: child.scroll,
             bar: iframeScrollbar(child, inner: inner)
         )
+        iframe.frame = build(root: doc.rootID, tree: doc, frame: child, window: iframe.windowInside(window))
+        return iframe
     }
 
     // MARK: - DOM-derived ops

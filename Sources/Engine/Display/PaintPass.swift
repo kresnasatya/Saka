@@ -187,7 +187,7 @@ struct PaintPass {
             }
             return OpenPaintContents(
                 scope: .iframe,
-                session: session.with(epoch: scene.frames[child].epoch, window: session.window),
+                session: session.with(epoch: scene.frames[child].epoch, window: iframe.windowInside(session.window)),
                 children: PaintChildren(frame: child, order: [0])
             )
         }

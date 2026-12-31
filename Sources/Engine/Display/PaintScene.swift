@@ -123,6 +123,10 @@ struct PaintIframe {
     var inner: Rect
     var scroll: CGFloat
     var bar: DisplayOp?
+
+    func windowInside(_ window: PaintWindow) -> PaintWindow {
+        return window.scrolled(by: scroll - inner.top)
+    }
 }
 
 struct PaintCanvas {
