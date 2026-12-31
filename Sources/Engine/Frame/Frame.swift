@@ -63,6 +63,7 @@ class Frame {
 
     func setStyleRules(_ newRules: [RuleIndex.Rule]) {
         state.document.sheets.rules = newRules
+        state.document.sheets.keyframes = [:]
         state.document.sheets.index.shadows.trees = [:]
         state.document.sheets.index.list.rulesRevision += 1
         state.document.sheets.pending.needsHasPrecompute = true
