@@ -5,18 +5,72 @@ Object.defineProperty(__globalThis, "WebKitCSSMatrix", { configurable: true, wri
 
 // MARK: - HTMLCanvasElement
 
-// HTML §4.12.5
-var __canvasContexts = new WeakMap();
+// HTML §4.12.5: a canvas has one context, which it keeps when it moves to another page. The record of a
+// context says which page has the canvas now, and all pages it was in share that record.
+var __canvases = (function () {
+  var contexts = new WeakMap();
+  var records = new WeakMap();
+  var calls = {
+    createGradient: _canvasCreateGradient,
+    drawImage: _canvasDrawImage,
+    gradientStop: _canvasGradientStop,
+    isClean: _canvasIsClean,
+    matrix: _canvasMatrix,
+    paint: _canvasPaint,
+    path: _canvasPath,
+    pixels: _canvasPixels,
+    putPixels: _canvasPutPixels,
+    rect: _canvasRect,
+    state: _canvasState,
+    styleGet: _canvasStyleGet,
+    styleSet: _canvasStyleSet,
+    text: _canvasText,
+    textMetrics: _canvasTextMetrics,
+    transform: _canvasTransform,
+  };
+
+  function place(record, handle) {
+    record.handle = handle;
+    record.calls = calls;
+    record.imageHandle = __adoption.handleHere;
+  }
+
+  function recordOf(context) {
+    var record = records.get(context);
+    if (!record) throw new TypeError("Not a CanvasRenderingContext2D");
+    return record;
+  }
+
+  return {
+    recordOf: recordOf,
+    contextOf: function (canvas) {
+      if (!contexts.has(canvas)) {
+        var context = Object.create(CanvasRenderingContext2D.prototype), record = { canvas: canvas };
+        place(record, __handleOf(canvas));
+        records.set(context, record);
+        contexts.set(canvas, context);
+      }
+      return contexts.get(canvas);
+    },
+    release: function (canvas) {
+      var context = contexts.get(canvas);
+      contexts.delete(canvas);
+      return context && { context: context, record: recordOf(context) };
+    },
+    receive: function (canvas, handle, source) {
+      var moved = source.__canvases.release(canvas);
+      if (!moved) return;
+      place(moved.record, handle);
+      records.set(moved.context, moved.record);
+      contexts.set(canvas, moved.context);
+    },
+  };
+})();
 
 HTMLCanvasElement.prototype.getContext = function getContext(type) {
   __needArguments(arguments, 1);
   if (String(type) !== "2d" || !_canvasContext(__handleOf(this), "2d")) return null;
-  if (!__canvasContexts.has(this)) {
-    var context = Object.create(CanvasRenderingContext2D.prototype);
-    __canvasOwners.set(context, { canvas: this, handle: __handleOf(this) });
-    __canvasContexts.set(this, context);
-  }
-  return __canvasContexts.get(this);
+  return __canvases.contextOf(this);
 };
 
 // HTML §2.3.4.2 "rules for parsing non-negative integers"
@@ -36,25 +90,17 @@ HTMLCanvasElement.prototype.getContext = function getContext(type) {
 
 // HTML §4.12.5 "toDataURL()"
 HTMLCanvasElement.prototype.toDataURL = function toDataURL(type, quality) {
-  __handleOf(this);
-  __needReadable(__handleOf(this));
-  return _canvasDataURL(__handleOf(this), type === undefined ? "" : String(type), typeof quality === "number" ? quality : -1);
+  var handle = __handleOf(this);
+  __needReadable(_canvasIsClean(handle));
+  return _canvasDataURL(handle, type === undefined ? "" : String(type), typeof quality === "number" ? quality : -1);
 };
 
 // HTML §4.12.5.6
-function __needReadable(handle) {
-  if (!_canvasIsClean(handle)) throw __domException("SecurityError", "The canvas holds an image of another site.");
+function __needReadable(isClean) {
+  if (!isClean) throw __domException("SecurityError", "The canvas holds an image of another site.");
 }
 
 // MARK: - CanvasRenderingContext2D
-
-var __canvasOwners = new WeakMap();
-
-function __canvasOf(context) {
-  var own = __canvasOwners.get(context);
-  if (!own) throw new TypeError("Not a CanvasRenderingContext2D");
-  return own.handle;
-}
 
 function __finiteNumbers(values, count) {
   __needArguments(values, count);
@@ -77,18 +123,17 @@ __exposeClass(class CanvasRenderingContext2D {
   constructor() { throw new TypeError("Illegal constructor"); }
 
   get canvas() {
-    __canvasOf(this);
-    return __canvasOwners.get(this).canvas;
+    return __canvases.recordOf(this).canvas;
   }
 
   // HTML §4.12.5.1: Saka takes no settings from the page, so every canvas has these.
   getContextAttributes() {
-    __canvasOf(this);
+    __canvases.recordOf(this);
     return { alpha: true, colorSpace: "srgb", colorType: "unorm8", desynchronized: false, toneMapping: { mode: "standard" }, willReadFrequently: false };
   }
 
-  save() { _canvasState(__canvasOf(this), "save"); }
-  restore() { _canvasState(__canvasOf(this), "restore"); }
+  save() { __changeCanvasState(this, "save"); }
+  restore() { __changeCanvasState(this, "restore"); }
 
   // MARK: - Transform
 
@@ -97,14 +142,17 @@ __exposeClass(class CanvasRenderingContext2D {
   scale(x, y) { __turnCanvas(this, "scale", arguments, 2); }
   rotate(angle) { __turnCanvas(this, "rotate", arguments, 1); }
   transform(a, b, c, d, e, f) { __turnCanvas(this, "transform", arguments, 6); }
-  resetTransform() { _canvasTransform(__canvasOf(this), "reset", []); }
+  resetTransform() { __turnCanvas(this, "reset", [], 0); }
 
   setTransform(a, b, c, d, e, f) {
     var numbers = arguments.length < 2 ? __matrices.fromInit(a).numbers : null;
     __turnCanvas(this, "setTransform", numbers ? __matrices.flat.map(function (place) { return numbers[place]; }) : arguments, 6);
   }
 
-  getTransform() { return new DOMMatrix(_canvasMatrix(__canvasOf(this))); }
+  getTransform() {
+    var own = __canvases.recordOf(this);
+    return new DOMMatrix(own.calls.matrix(own.handle));
+  }
 
   // MARK: - Rectangles
 
@@ -115,8 +163,8 @@ __exposeClass(class CanvasRenderingContext2D {
   // MARK: - Paths
 
   // HTML §4.12.5.1.6
-  beginPath() { _canvasPath(__canvasOf(this), "begin", []); }
-  closePath() { _canvasPath(__canvasOf(this), "close", []); }
+  beginPath() { __addToPath(this, "begin", [], 0); }
+  closePath() { __addToPath(this, "close", [], 0); }
   moveTo(x, y) { __addToPath(this, "move", arguments, 2); }
   lineTo(x, y) { __addToPath(this, "line", arguments, 2); }
   quadraticCurveTo(controlX, controlY, x, y) { __addToPath(this, "quadratic", arguments, 4); }
@@ -129,17 +177,17 @@ __exposeClass(class CanvasRenderingContext2D {
   }
 
   ellipse(x, y, radiusX, radiusY, rotation, startAngle, endAngle, counterclockwise) {
-    var handle = __canvasOf(this), numbers = __finiteNumbers(arguments, 7);
+    var own = __canvases.recordOf(this), numbers = __finiteNumbers(arguments, 7);
     if (!numbers) return;
     if (numbers[2] < 0 || numbers[3] < 0) throw __domException("IndexSizeError", "The radius is negative.");
-    _canvasPath(handle, counterclockwise ? "arcBack" : "arc", numbers);
+    own.calls.path(own.handle, counterclockwise ? "arcBack" : "arc", numbers);
   }
 
-  stroke() { _canvasPaint(__canvasOf(this), "stroke"); }
+  stroke() { __paintCanvasPath(this, "stroke"); }
 
   fill(rule) {
     if (rule !== undefined && rule !== "nonzero" && rule !== "evenodd") throw new TypeError("'" + rule + "' is not a fill rule");
-    _canvasPaint(__canvasOf(this), rule === "evenodd" ? "fillEvenOdd" : "fill");
+    __paintCanvasPath(this, rule === "evenodd" ? "fillEvenOdd" : "fill");
   }
 
   // MARK: - Text
@@ -149,10 +197,10 @@ __exposeClass(class CanvasRenderingContext2D {
   strokeText(text, x, y) { __drawCanvasText(this, "stroke", arguments); }
 
   measureText(text) {
-    var handle = __canvasOf(this);
+    var own = __canvases.recordOf(this);
     __needArguments(arguments, 1);
     var metrics = Object.create(TextMetrics.prototype);
-    __textMetrics.set(metrics, _canvasTextMetrics(handle, __canvasText(text)));
+    __textMetrics.set(metrics, own.calls.textMetrics(own.handle, __canvasText(text)));
     return metrics;
   }
 
@@ -160,18 +208,18 @@ __exposeClass(class CanvasRenderingContext2D {
 
   // HTML §4.12.5.1.15
   drawImage(image) {
-    var handle = __canvasOf(this), source = __adoption.handleHere(image);
+    var own = __canvases.recordOf(this), source = own.imageHandle(image);
     if (source === -1) return;
     var numbers = Array.prototype.slice.call(arguments, 1).map(Number);
     var mode = { 2: "at", 4: "scale", 8: "crop" }[numbers.length];
-    if (mode && numbers.every(isFinite)) _canvasDrawImage(handle, source, mode, numbers);
+    if (mode && numbers.every(isFinite)) own.calls.drawImage(own.handle, source, mode, numbers);
   }
 
   // MARK: - Pixels
 
   // HTML §4.12.5.1.16
   createImageData(first, second) {
-    __canvasOf(this);
+    __canvases.recordOf(this);
     __needArguments(arguments, 1);
     if (__imageData.has(first)) return new ImageData(first.width, first.height);
     var size = __wholeNumbers(arguments, 2);
@@ -179,17 +227,17 @@ __exposeClass(class CanvasRenderingContext2D {
   }
 
   getImageData(left, top, width, height) {
-    var handle = __canvasOf(this), area = __wholeNumbers(arguments, 4);
+    var own = __canvases.recordOf(this), area = __wholeNumbers(arguments, 4);
     if (area[2] === 0 || area[3] === 0) throw __domException("IndexSizeError", "The area is empty.");
-    __needReadable(handle);
+    __needReadable(own.calls.isClean(own.handle));
     var image = new ImageData(Math.abs(area[2]), Math.abs(area[3]));
-    var pixels = _canvasPixels(handle, [Math.min(area[0], area[0] + area[2]), Math.min(area[1], area[1] + area[3]), image.width, image.height]);
+    var pixels = own.calls.pixels(own.handle, [Math.min(area[0], area[0] + area[2]), Math.min(area[1], area[1] + area[3]), image.width, image.height]);
     new Uint32Array(image.data.buffer).set(pixels);
     return image;
   }
 
   putImageData(image, left, top) {
-    var handle = __canvasOf(this);
+    var own = __canvases.recordOf(this);
     __needArguments(arguments, 3);
     var state = __imageData.stateOf(image), place = __wholeNumbers([left, top], 2);
     var part = arguments.length < 7 ? [0, 0, state.width, state.height] : __wholeNumbers(Array.prototype.slice.call(arguments, 3, 7), 4);
@@ -199,32 +247,42 @@ __exposeClass(class CanvasRenderingContext2D {
     for (var row = y.start; row < y.start + y.size; row++) {
       for (var column = x.start; column < x.start + x.size; column++) pixels.push(all[row * state.width + column]);
     }
-    _canvasPutPixels(handle, [place[0] + x.start, place[1] + y.start, x.size, y.size], pixels);
+    own.calls.putPixels(own.handle, [place[0] + x.start, place[1] + y.start, x.size, y.size], pixels);
   }
 
   get [Symbol.toStringTag]() { return "CanvasRenderingContext2D"; }
 });
 
+function __changeCanvasState(context, name) {
+  var own = __canvases.recordOf(context);
+  own.calls.state(own.handle, name);
+}
+
+function __paintCanvasPath(context, name) {
+  var own = __canvases.recordOf(context);
+  own.calls.paint(own.handle, name);
+}
+
 function __turnCanvas(context, name, values, count) {
-  var handle = __canvasOf(context), numbers = __finiteNumbers(values, count);
-  if (numbers) _canvasTransform(handle, name, numbers);
+  var own = __canvases.recordOf(context), numbers = __finiteNumbers(values, count);
+  if (numbers) own.calls.transform(own.handle, name, numbers);
 }
 
 function __drawCanvasRect(context, name, values) {
-  var handle = __canvasOf(context), numbers = __finiteNumbers(values, 4);
-  if (numbers) _canvasRect(handle, name, numbers);
+  var own = __canvases.recordOf(context), numbers = __finiteNumbers(values, 4);
+  if (numbers) own.calls.rect(own.handle, name, numbers);
 }
 
 function __drawCanvasText(context, name, values) {
-  var handle = __canvasOf(context);
+  var own = __canvases.recordOf(context);
   __needArguments(values, 3);
   var place = [Number(values[1]), Number(values[2])];
-  if (place.every(isFinite)) _canvasText(handle, name, __canvasText(values[0]), place);
+  if (place.every(isFinite)) own.calls.text(own.handle, name, __canvasText(values[0]), place);
 }
 
 function __addToPath(context, name, values, count) {
-  var handle = __canvasOf(context), numbers = __finiteNumbers(values, count);
-  if (numbers) _canvasPath(handle, name, numbers);
+  var own = __canvases.recordOf(context), numbers = __finiteNumbers(values, count);
+  if (numbers) own.calls.path(own.handle, name, numbers);
 }
 
 // HTML §4.12.5.1.12 "text preparation algorithm"
@@ -242,10 +300,13 @@ function __overlap(start, size, limit) {
 ["fillStyle", "strokeStyle", "lineWidth", "font"].forEach(function (name) {
   __defineOn([CanvasRenderingContext2D], name, {
     get: function () {
-      var handle = __canvasOf(this), stored = _canvasStyleGet(handle, name);
-      return name === "lineWidth" ? parseFloat(stored) : __paintFromStored(handle, stored);
+      var own = __canvases.recordOf(this), stored = own.calls.styleGet(own.handle, name);
+      return name === "lineWidth" ? parseFloat(stored) : __paintFromStored(own, stored);
     },
-    set: function (value) { _canvasStyleSet(__canvasOf(this), name, String(value)); },
+    set: function (value) {
+      var own = __canvases.recordOf(this);
+      own.calls.styleSet(own.handle, name, String(value));
+    },
   });
 });
 
@@ -261,7 +322,7 @@ __exposeClass(class CanvasGradient {
     var own = __gradients.get(this);
     if (!own) throw new TypeError("Not a CanvasGradient");
     __needArguments(arguments, 2);
-    var error = _canvasGradientStop(own.handle, own.id, Number(offset), String(color));
+    var error = own.canvas.calls.gradientStop(own.canvas.handle, own.id, Number(offset), String(color));
     if (error) throw __domException(error, "The color stop cannot be used.");
   }
 
@@ -273,23 +334,23 @@ __exposeClass(class CanvasGradient {
   get [Symbol.toStringTag]() { return "CanvasGradient"; }
 });
 
-function __makeGradient(handle, id) {
+function __makeGradient(canvas, id) {
   var gradient = Object.create(CanvasGradient.prototype);
-  __gradients.set(gradient, { handle: handle, id: id });
+  __gradients.set(gradient, { canvas: canvas, id: id });
   return gradient;
 }
 
-function __paintFromStored(handle, stored) {
-  return stored.indexOf("--gradient--") === 0 ? __makeGradient(handle, parseInt(stored.slice(12), 10)) : stored;
+function __paintFromStored(canvas, stored) {
+  return stored.indexOf("--gradient--") === 0 ? __makeGradient(canvas, parseInt(stored.slice(12), 10)) : stored;
 }
 
 [["createLinearGradient", "linear", 4], ["createRadialGradient", "radial", 6]].forEach(function (item) {
   __defineOn([CanvasRenderingContext2D], item[0], {
     writable: true,
     value: function () {
-      var handle = __canvasOf(this), numbers = __finiteNumbers(arguments, item[2]);
+      var own = __canvases.recordOf(this), numbers = __finiteNumbers(arguments, item[2]);
       if (!numbers) throw new TypeError("The place of a gradient must be finite");
-      return __makeGradient(handle, _canvasCreateGradient(handle, item[1], numbers));
+      return __makeGradient(own, own.calls.createGradient(own.handle, item[1], numbers));
     },
   });
 });

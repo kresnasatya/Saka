@@ -49,6 +49,7 @@ var __scope = {
 
   global: __globalThis,
   __attrs: __attrs,
+  __canvases: __canvases,
   __childNodesOf: __childNodesOf,
   __document: __document,
   __eventStates: __eventStates,

@@ -48,6 +48,5 @@ extension DOMTree {
             side.images.images[copy] = image
             side.images.revision &+= 1
         }
-        if let context: CanvasRenderingContext2D = source.side.embeds.canvases.contexts[id] { side.embeds.canvases.contexts[copy] = context }
     }
 }

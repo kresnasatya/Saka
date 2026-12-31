@@ -23,6 +23,7 @@ var __adoption = (function () {
     if (style) __inlineStyles.set(node, style);
     __attrs.adopt(node, source.__attrs);
     __mutations.receive(node, source);
+    __canvases.receive(node, handle, source);
   }
 
   // DOM §4.5 "adopt"
