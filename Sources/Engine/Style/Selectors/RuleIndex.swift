@@ -6,12 +6,12 @@ struct RuleIndex {
     let orderedRules: [Rule]
     let pointerAncestorSelectors: [any CSSSelector]
     var pointerStylesDescendants: Bool { !pointerAncestorSelectors.isEmpty }
-    private let buckets: SelectorBuckets
-    var universalRuleCount: Int { buckets.universal.count }
+    let styles: StyleCache
+    private let lookup: RuleLookup
+    var universalRuleCount: Int { lookup.buckets.universal.count }
     var hostRules: [Int] { orderedRules.indices.filter({ orderedRules[$0].1.key == .host }) }
-    private let descendantRequirements: [Int: Set<SelectorKey>]
 
-    init(rules: [Rule]) {
+    init(rules: [Rule], cachedStyles: Int = StyleCache.defaultLimit) {
         var descendantRequirements: [Int: Set<SelectorKey>] = [:]
         for (index, rule) in rules.enumerated() {
             let requirements: Set<SelectorKey> = ancestorRequirements(rule.1)
@@ -19,8 +19,8 @@ struct RuleIndex {
         }
         self.orderedRules = rules
         self.pointerAncestorSelectors = rules.map(\.1).filter(selectorPointsAtAncestor)
-        self.buckets = SelectorBuckets(rules.map({ $0.1.key }))
-        self.descendantRequirements = descendantRequirements
+        self.styles = StyleCache(limit: cachedStyles)
+        self.lookup = RuleLookup(buckets: SelectorBuckets(rules.map({ $0.1.key })), descendantRequirements: descendantRequirements)
     }
 
     func candidateIndices(
@@ -29,6 +29,7 @@ struct RuleIndex {
         ancestorKeys: AncestorSelectorKeys
     ) -> [Int] {
         let content: StyleContent = snapshot.node(nodeIndex).content
+        let buckets: SelectorBuckets = lookup.buckets
         var result: [Int] = []
         result.reserveCapacity(8)
         for index in buckets.universal where requirementsMet(index, ancestorKeys) {
@@ -57,10 +58,17 @@ struct RuleIndex {
     }
 
     private func requirementsMet(_ index: Int, _ ancestorKeys: AncestorSelectorKeys) -> Bool {
-        guard let required = descendantRequirements[index] else { return true }
+        guard let required = lookup.descendantRequirements[index] else { return true }
         for key in required where !ancestorKeys.contains(key) { return false }
         return true
     }
+}
+
+// MARK: - RuleLookup
+
+private struct RuleLookup {
+    let buckets: SelectorBuckets
+    let descendantRequirements: [Int: Set<SelectorKey>]
 }
 
 private func ancestorRequirements(_ selector: any CSSSelector) -> Set<SelectorKey> {

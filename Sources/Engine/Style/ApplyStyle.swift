@@ -167,7 +167,11 @@ private func applyNodeStyle(
     index: Int
 ) {
 
+    let isCacheable: Bool = canCacheStyle(of: node, cascade: cascade)
+    if isCacheable, node.element == nil, reuseStyle(for: [], of: node, cascade: cascade) { return }
+
     var newStyle: [String: String] = [:]
+    var matched: [Int] = []
 
     if let element: ElementRef = node.element {
         profiler.count("style.elements")
@@ -185,7 +189,9 @@ private func applyNodeStyle(
 
         let subject: StyleSubject = StyleSubject(index: index, tree: cascade.tree, shadowRoot: node.dom.shadowRoot(of: node.id))
         if subject.tree == nil, subject.shadowRoot == nil {
-            applyDocumentRules(to: &newStyle, cascade: cascade, snapshot: snapshot, index: index)
+            matched = matchingDocumentRules(cascade: cascade, snapshot: snapshot, index: index)
+            if isCacheable, reuseStyle(for: matched, of: node, cascade: cascade) { return }
+            applyDocumentRules(matched, to: &newStyle, cascade: cascade)
         } else {
             for body: [String: String] in cascade.rules.declarations(for: subject, snapshot, cascade) {
                 newStyle.merge(body, uniquingKeysWith: { $1 })
@@ -256,16 +262,47 @@ private func applyNodeStyle(
             document: cascade.document
         )
         if takesFromParent || node.element?.tag == "th" || node.element?.tag == "table" || ListHints.isList(node.element?.tag) { node.style.noteParentDependency() }
+        if isCacheable, !usesVariables, let parent: SharedStyle = node.flatParent?.style.shared {
+            profiler.count("style.cache.store")
+            let key: StyleCacheKey = StyleCacheKey(rules: matched, parent: ObjectIdentifier(parent), isElement: node.element != nil)
+            cascade.rules.document.styles.store(node.style.resolved, for: key, parent: parent, in: cascade.document)
+        }
     })
 }
 
+// MARK: - Cached styles
+
 @MainActor
-private func applyDocumentRules(
-    to newStyle: inout [String: String],
+private func canCacheStyle(of node: DOMRef, cascade: StyleCascade) -> Bool {
+    guard node.flatParent != nil, !cascade.media.preferences.usesForcedColors else { return false }
+    guard let element: ElementRef = node.element else { return true }
+    guard cascade.tree == nil, node.dom.shadowRoot(of: node.id) == nil else { return false }
+    let tag: String = element.tag
+    guard tag != "br", tag != "bdi", !ListHints.apply(to: tag), !TableHints.apply(to: tag) else { return false }
+    let attributes: [String: String] = element.attributes
+    guard attributes["style"] == nil, attributes["dir"] == nil else { return false }
+    return PresentationalHints.declarations(tag: tag, attributes: attributes).isEmpty
+}
+
+@MainActor
+private func reuseStyle(for matched: [Int], of node: DOMRef, cascade: StyleCascade) -> Bool {
+    guard let parent: StyleFields = node.flatParent?.style else { return false }
+    let key: StyleCacheKey = StyleCacheKey(rules: matched, parent: ObjectIdentifier(parent.shared), isElement: node.element != nil)
+    guard let known: ResolvedStyle = cascade.rules.document.styles.style(for: key, in: cascade.document) else { return false }
+    profiler.count("style.cache.hit")
+    node.style.customProperties = parent.customProperties
+    node.style.adopt(known)
+    return true
+}
+
+// MARK: - Document rules
+
+@MainActor
+private func matchingDocumentRules(
     cascade: StyleCascade,
     snapshot: StyleSnapshot,
     index: Int
-) {
+) -> [Int] {
     let candidates: [Int] = profiler.measure("style.apply.flags", {
         cascade.rules.document.candidateIndices(
             for: snapshot,
@@ -277,25 +314,32 @@ private func applyDocumentRules(
     profiler.count("style.universalCandidates", by: cascade.rules.document.universalRuleCount)
 
     var descendantCandidates: Int = 0
-    var matchesTrue: Int = 0
+    var matched: [Int] = []
     var descendantTrue: Int = 0
-    var bodyWrites: Int = 0
     profiler.measure("style.apply.test", {
         for candidate in candidates {
-            let (mediaQuery, selector, body) = cascade.rules.document.orderedRules[candidate]
+            let (mediaQuery, selector, _) = cascade.rules.document.orderedRules[candidate]
             let isDescendant: Bool = isDescendantRule(selector)
             if isDescendant { descendantCandidates += 1 }
             guard cascade.media.matches(mediaQuery), selector.matches(snapshot, index) else { continue }
-            matchesTrue += 1
+            matched.append(candidate)
             if isDescendant { descendantTrue += 1 }
-            for (property, value) in body {
-                newStyle[property] = value
-                bodyWrites += 1
-            }
         }
     })
     profiler.count("style.descendantCandidates", by: descendantCandidates)
     profiler.count("style.descendantTrue", by: descendantTrue)
-    profiler.count("style.matchesTrue", by: matchesTrue)
+    profiler.count("style.matchesTrue", by: matched.count)
+    return matched
+}
+
+@MainActor
+private func applyDocumentRules(_ matched: [Int], to newStyle: inout [String: String], cascade: StyleCascade) {
+    var bodyWrites: Int = 0
+    for rule: Int in matched {
+        for (property, value) in cascade.rules.document.orderedRules[rule].2 {
+            newStyle[property] = value
+            bodyWrites += 1
+        }
+    }
     profiler.count("style.bodyWrites", by: bodyWrites)
 }
