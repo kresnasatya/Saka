@@ -96,6 +96,15 @@ extension LayerEffectStrategy {
         return LayerEffectStrategy(kind: kind, effect: effect, blur: blur)
     }
 
+    static func reachesEveryNode(of updates: [NodeID: EffectUpdate], in layers: [RasterLayer], _ strategies: [LayerEffectStrategy]) -> Bool {
+        let keys: Set<NodeID> = Set(strategies.compactMap({ $0.effect?.key }))
+        return updates.keys.allSatisfy({ (node: NodeID) -> Bool in
+            keys.contains(node) || !layers.contains(where: { (layer: RasterLayer) -> Bool in
+                layer.identity.ancestorChain.contains(where: { $0.placement.node == node })
+            })
+        })
+    }
+
     static func windowCanApply(_ updates: [NodeID: EffectUpdate]) -> Bool {
         return updates.values.allSatisfy({ update in
             update.style.blurRadius == 0

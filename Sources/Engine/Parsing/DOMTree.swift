@@ -304,6 +304,12 @@ final class DOMTree {
         return inTreeOrder(side.index.animated.filter({ isConnected($0) }))
     }
 
+    var hasTransformAnimation: Bool {
+        return side.index.animated.contains(where: { (id: NodeID) -> Bool in
+            animations(of: id).values.contains(where: { (animation: any Animation) -> Bool in animation.animatedProperty == .transform })
+        })
+    }
+
     // DOM §4.2.4: the first element in tree order among the descendants of the scope.
     func element(withID name: String, in scope: NodeID) -> NodeID? {
         return inTreeOrder(side.index.holders(of: name).filter({ isDescendant($0, of: scope) })).first

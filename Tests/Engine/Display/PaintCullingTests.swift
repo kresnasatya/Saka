@@ -128,12 +128,63 @@ struct PaintCullingTests {
         #expect(hasTransformScope(page.frame.displayList))
     }
 
-    @Test func noBlockIsLeftOutWhileAnAnimationRuns() throws {
+    @Test(arguments: [StyleProperty.width, .height, .opacity, .backgroundColor])
+    func farBlocksAreLeftOutWhileAnotherPropertyAnimates(property: StyleProperty) throws {
+        let page: LayoutTestPage = try animatedPage(property)
+        let far: ElementRef = try #require(page.firstElement(id: "far"))
+
+        #expect(!sceneNodes(page).contains(far.id))
+        #expect(colorRects(page.frame.displayList, "orange").isEmpty)
+    }
+
+    @Test func aFarBlockPaintsAfterScrollingToItDuringAnAnimation() throws {
+        let page: LayoutTestPage = try animatedPage(.opacity)
+        #expect(colorRects(page.frame.displayList, "orange").isEmpty)
+
+        page.frame.setScroll(0)
+        #expect(page.frame.repaintForScroll())
+
+        #expect(!colorRects(page.frame.displayList, "orange").isEmpty)
+    }
+
+    @Test func aBlockGrowingIntoTheWindowDuringAnAnimationPaints() throws {
+        let page: LayoutTestPage = try animatedPage(.opacity)
+        let far: ElementRef = try #require(page.firstElement(id: "far"))
+        #expect(colorRects(page.frame.displayList, "orange").isEmpty)
+
+        setInlineStyle(far, property: "height", value: "5000px")
+        page.frame.setNeedsStyle(far.ref)
+        page.frame.render()
+        page.frame.setNeedsPaint()
+        page.frame.paint()
+
+        #expect(!colorRects(page.frame.displayList, "orange").isEmpty)
+    }
+
+    @Test func aTransformAnimationBesideAnotherKeepsEveryBlock() throws {
+        let page: LayoutTestPage = try animatedPage(.width)
+        let far: ElementRef = try #require(page.firstElement(id: "far"))
+        let animated: ElementRef = try #require(page.firstElement(id: "spacer"))
+        #expect(!sceneNodes(page).contains(far.id))
+
+        page.frame.addAnimation(TransformAnimation(
+            animatedProperty: .transform,
+            oldPoint: Point.zero,
+            newPoint: Point(x: 0, y: 50),
+            timing: FrameTiming(totalFrames: 60, easing: .linear)
+        ), to: animated.ref)
+        #expect(sceneNodes(page).contains(far.id))
+
+        page.frame.dom.removeAnimation(.property(.transform), from: animated.id)
+        #expect(!sceneNodes(page).contains(far.id))
+    }
+
+    @Test func noBlockIsLeftOutWhileATransformAnimates() throws {
         let page: LayoutTestPage = scrolledPage(
             child: #"<div id="moved"></div>"#,
-            rules: "#moved { height: 100px; background-color: teal; }"
+            rules: "#moved { height: 100px; background-color: orange; }"
         )
-        #expect(colorRects(page.frame.displayList, "teal").isEmpty)
+        #expect(colorRects(page.frame.displayList, "orange").isEmpty)
 
         let moved: ElementRef = try #require(page.firstElement(id: "moved"))
         page.frame.addAnimation(TransformAnimation(
@@ -238,6 +289,37 @@ private func scrollBoxPage(content: String) -> LayoutTestPage {
             #row { height: 20px; background-color: orange; }
             """
     )
+}
+
+@MainActor
+private func animatedPage(_ property: StyleProperty) throws -> LayoutTestPage {
+    let page: LayoutTestPage = scrolledPage(
+        child: #"<div id="far"></div>"#,
+        rules: "#far { height: 10px; background-color: orange; }"
+    )
+    let animated: ElementRef = try #require(page.firstElement(id: "spacer"))
+    let timing: FrameTiming = FrameTiming(totalFrames: 60, easing: .linear)
+    let animation: any Animation = property == .backgroundColor
+        ? ColorAnimation(
+            animatedProperty: property, oldColor: BrowserColor(cssName: "red"), newColor: BrowserColor(cssName: "blue"), timing: timing
+        )
+        : NumericAnimation(animatedProperty: property, oldValue: 0, newValue: 1, timing: timing)
+    page.frame.addAnimation(animation, to: animated.ref)
+    page.frame.setNeedsPaint()
+    page.frame.paint()
+    return page
+}
+
+@MainActor
+private func sceneNodes(_ page: LayoutTestPage) -> [NodeID] {
+    var builder: PaintSceneBuilder = PaintSceneBuilder()
+    let index: Int = builder.build(
+        root: page.tree.rootID,
+        tree: page.tree,
+        frame: page.frame,
+        window: page.frame.state.display.painted.window
+    )
+    return builder.sink.scenes[index].nodes.map({ $0.links.dom })
 }
 
 private func colorRects(_ list: [DisplayOp], _ name: String) -> [Rect] {

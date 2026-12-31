@@ -1477,7 +1477,7 @@ class Frame {
     }
 
     func nodesKeptByTransforms() -> Set<NodeID>? {
-        guard state.runtime.animation.activeCount == 0 else { return nil }
+        guard !dom.hasTransformAnimation else { return nil }
         var kept: Set<NodeID> = []
         for node in transformedNodes {
             var current: NodeID? = node

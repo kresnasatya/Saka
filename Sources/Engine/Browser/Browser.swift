@@ -380,8 +380,7 @@ public class Browser {
     private func applyEffectFastPath(_ updates: [NodeID: EffectUpdate]) -> Bool {
         let layers: [RasterLayer] = activePresentation.render.composite.layers
         let effectStrategies: [LayerEffectStrategy] = layers.map({ LayerEffectStrategy.resolve($0, updates: updates) })
-        let keys: Set<NodeID> = Set(effectStrategies.compactMap({ $0.effect?.key }))
-        guard updates.keys.allSatisfy({ keys.contains($0) }) else { return false }
+        guard LayerEffectStrategy.reachesEveryNode(of: updates, in: layers, effectStrategies) else { return false }
         for (index, info) in effectStrategies.enumerated() where info.kind == .window {
             if layers[index].effect.image == nil { return false }
         }
