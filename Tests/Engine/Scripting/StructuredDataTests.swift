@@ -83,7 +83,7 @@ struct StructuredDataTests {
     func brokenDataGivesAnErrorEventAndNoData(text: String) async throws {
         try await open { js in
             js.engine.define("send", { (data: String) -> Void in
-                js.schedule("message", { js.dispatchMessage(WindowMessage(data: data, origin: .opaque(owner: FrameID(raw: 0)), source: -1, ports: [])) })
+                js.schedule("message", { js.dispatchMessage(WindowMessage(data: data, origin: .opaque(owner: DocumentID(raw: 1)), source: -1, ports: [])) })
             })
             js.run(script: "test", code: """
                 var failed = null;

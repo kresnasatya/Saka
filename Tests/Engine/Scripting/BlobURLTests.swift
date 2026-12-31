@@ -90,6 +90,19 @@ struct BlobURLTests {
         }
     }
 
+    @Test func aLocalFileCannotReadTheBlobOfAnotherTab() throws {
+        let pages: [LayoutTestPage] = (0..<2).map({ (_: Int) -> LayoutTestPage in
+            let page: LayoutTestPage = LayoutTestPage(html: "<p>file</p>", rules: "")
+            page.frame.setURL(WebURL("file:///tmp/a.html"))
+            page.frame.setJSRuntime(JSRuntime(frame: page.frame))
+            page.frame.js.run(script: "setUp", code: Self.read)
+            return page
+        })
+        let address: String = try #require(pages[0].frame.js.evaluate("URL.createObjectURL(new Blob(['secret']))"))
+        #expect(pages[0].frame.js.evaluate("read('\(address)')") == "200||6|secret")
+        #expect(pages[1].frame.js.evaluate("read('\(address)')") == "NetworkError")
+    }
+
     @Test func aPageThatIsGoneTakesItsAddressesWithIt() async throws {
         try await IframePage.open(.sameOrigin) { page in
             page.outer.run(script: "test", code: Self.read)

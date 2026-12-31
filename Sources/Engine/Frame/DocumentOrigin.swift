@@ -4,9 +4,9 @@
 // Any other has an opaque origin, shared only by the blank frames made inside it.
 struct DocumentOrigin {
     let address: WebURL?
-    let owner: FrameID
+    let owner: DocumentID
 
-    static func opaque(owner: FrameID) -> DocumentOrigin {
+    static func opaque(owner: DocumentID) -> DocumentOrigin {
         return DocumentOrigin(address: nil, owner: owner)
     }
 

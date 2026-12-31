@@ -471,8 +471,6 @@ class Frame {
             state.layout.scroll.interestTop = 0
             let left: DocumentOrigin? = self.url == nil ? nil : origin
             setURL(url)
-            // HTML §7.2.2.1: another site must not read the name that this one gave to the window.
-            if parentFrame == nil, let left: DocumentOrigin, !left.isSameOrigin(as: origin) { setWindowName("") }
             tab?.pageShown(in: self)
             state.document.resources.network.sandbox = sandboxFromContainer
             tab?.markVisited(url.toString())
@@ -486,6 +484,11 @@ class Frame {
                     HTMLParser(body: body).parse()
                 })
             )
+            // HTML §7.2.2.1: another site must not read the name that this one gave to the window.
+            if parentFrame == nil, let left: DocumentOrigin {
+                let before: DocumentOrigin = navigation.kind == .reload ? DocumentOrigin(address: left.address, owner: dom.id) : left
+                if !before.isSameOrigin(as: origin) { setWindowName("") }
+            }
 
             let timing: NavigationTiming = NavigationTiming(
                 kind: navigation.kind, address: url, resource: navigation.timer.finish(for: origin),

@@ -85,7 +85,7 @@ import Testing
     func onlyAnAddressThatIsAskedOverHTTPLosesTheHeaders(rule: String, scheme: String, expected: String?) async throws {
         let host: String = "fetch-metadata-\(scheme).test"
         let page: WebURL = WebURL("https://\(host)/")
-        let content: RequestContent = .get(.image, by: .page(Site(page)), from: DocumentOrigin(address: page, owner: FrameID(raw: 1)))
+        let content: RequestContent = .get(.image, by: .page(Site(page)), from: DocumentOrigin(address: page, owner: DocumentID(raw: 1)))
         let sent: HTTPRequest = try await page.makeHTTPRequest(content, referrer: nil)
         let proposed: HTTPRequest = HTTPRequest(method: "GET", url: try #require(URL(string: "http://\(host)/next")), headers: sent.headers, body: nil)
         let redirect: HTTPRedirect = HTTPRedirect(source: sent.url, headers: HTTPHeaders(["Strict-Transport-Security": rule]), next: proposed)

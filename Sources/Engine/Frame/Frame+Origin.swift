@@ -7,10 +7,10 @@ extension Frame {
     // HTML §7.3.2.1 "determine the origin": a sandboxed document gets an origin of its own, and
     // about:blank has the origin of the page that made the frame.
     var origin: DocumentOrigin {
-        guard let url: WebURL, !sandbox.contains(.origin) else { return .opaque(owner: links.id) }
+        guard let url: WebURL, !sandbox.contains(.origin) else { return .opaque(owner: dom.id) }
         if url.scheme == "about", let parentFrame: Frame { return parentFrame.origin }
         let hasAddress: Bool = ["http", "https", "file"].contains(url.scheme)
-        return DocumentOrigin(address: hasAddress ? url : nil, owner: links.id)
+        return DocumentOrigin(address: hasAddress ? url : nil, owner: dom.id)
     }
 
     // HTML §2.4.3 "fallback base URL"

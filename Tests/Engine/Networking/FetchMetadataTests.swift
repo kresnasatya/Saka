@@ -6,7 +6,7 @@ import Testing
 @Suite struct FetchMetadataTests {
     private static let page: WebURL = WebURL("https://app.example.com/page")
     private static let site: Site = Site(page)
-    private static let origin: DocumentOrigin = DocumentOrigin(address: page, owner: FrameID(raw: 1))
+    private static let origin: DocumentOrigin = DocumentOrigin(address: page, owner: DocumentID(raw: 1))
 
     private func modes(
         by initiator: RequestInitiator = .page(site), from origin: DocumentOrigin? = origin, for destination: RequestDestination = .empty
@@ -82,12 +82,12 @@ import Testing
     }
 
     @Test func anOpaqueOriginIsAlwaysCrossSite() {
-        let origin: DocumentOrigin = .opaque(owner: FrameID(raw: 1))
+        let origin: DocumentOrigin = .opaque(owner: DocumentID(raw: 1))
         #expect(site(headers(modes(from: origin), to: "https://app.example.com/")) == "cross-site")
     }
 
     @Test func aFileIsOfNoSite() {
-        let origin: DocumentOrigin = DocumentOrigin(address: WebURL("file:///tmp/a.html"), owner: FrameID(raw: 1))
+        let origin: DocumentOrigin = DocumentOrigin(address: WebURL("file:///tmp/a.html"), owner: DocumentID(raw: 1))
         #expect(site(headers(modes(from: origin), to: "http://localhost/")) == "cross-site")
     }
 

@@ -112,7 +112,7 @@ struct ResourceTimingTests {
 
     private func values(_ answer: ResourceTiming.Answer?, initiator: String = "script") throws -> [String: ScriptValue] {
         let request: ResourceTiming.Request = ResourceTiming.Request(url: answer?.url ?? WebURL("https://a.example/gone"), initiator: initiator, start: Self.start, isCORS: initiator == "xmlhttprequest")
-        let origin: DocumentOrigin = DocumentOrigin(address: WebURL("https://a.example/"), owner: FrameID(raw: 0))
+        let origin: DocumentOrigin = DocumentOrigin(address: WebURL("https://a.example/"), owner: DocumentID(raw: 1))
         let timing: ResourceTiming = ResourceTiming(request: request, answer: answer, origin: origin, failure: Self.start.addingTimeInterval(9))
         guard case .object(let values) = timing.scriptValue else {
             Issue.record("not an object")
