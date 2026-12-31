@@ -1,16 +1,15 @@
 import Foundation
 
-final class AncestorSelectorKeys {
+struct AncestorSelectorKeys {
     private var counts: [SelectorKey: Int] = [:]
 
-    @discardableResult
-    func push(_ snapshot: StyleSnapshot, _ index: Int) -> [SelectorKey] {
+    mutating func push(_ snapshot: StyleSnapshot, _ index: Int) -> [SelectorKey] {
         let keys: [SelectorKey] = selectorKeys(of: snapshot, at: index)
         for key in keys { counts[key, default: 0] += 1 }
         return keys
     }
 
-    func pop(_ keys: [SelectorKey]) {
+    mutating func pop(_ keys: [SelectorKey]) {
         for key in keys {
             guard let count = counts[key] else { continue }
             if count <= 1 { counts[key] = nil } else { counts[key] = count - 1 }

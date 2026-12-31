@@ -42,6 +42,14 @@ final class StyleCascade {
         self.scope = scope
     }
 
+    func pushAncestor(_ snapshot: StyleSnapshot, _ index: Int) -> [SelectorKey] {
+        return pass.ancestorKeys.push(snapshot, index)
+    }
+
+    func popAncestor(_ keys: [SelectorKey]) {
+        pass.ancestorKeys.pop(keys)
+    }
+
     func setRootFontSize(_ size: CGFloat) {
         pass.rootFontSize = size
     }
@@ -71,7 +79,7 @@ final class StyleCascade {
 // MARK: - StylePass
 
 private struct StylePass {
-    let ancestorKeys: AncestorSelectorKeys = AncestorSelectorKeys()
+    var ancestorKeys: AncestorSelectorKeys = AncestorSelectorKeys()
     var applied: (nodes: [DOMRef], oldStyles: PrePassStyles) = ([], PrePassStyles())
     var rootFontSize: CGFloat = TextStyle.initial.font.size
     var tree: NodeID?

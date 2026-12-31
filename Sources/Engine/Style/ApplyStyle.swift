@@ -59,7 +59,7 @@ private func enter(
 
     let pushedKeys: [SelectorKey]? = node.element.map({ _ in
         let index: Int = snapshot.index(of: node.id) ?? 0
-        return profiler.measure("style.apply.push", { cascade.ancestorKeys.push(snapshot, index) })
+        return profiler.measure("style.apply.push", { cascade.pushAncestor(snapshot, index) })
     })
     let outerTree: NodeID? = cascade.tree
     if let root: NodeID = node.dom.shadowRoot(of: node.id) { cascade.tree = root }
@@ -75,7 +75,7 @@ private func enter(
 private func leave(_ open: OpenStyleNode, cascade: StyleCascade) {
     cascade.tree = open.outerTree
     if let pushedKeys: [SelectorKey] = open.pushedKeys {
-        profiler.measure("style.apply.pop", { cascade.ancestorKeys.pop(pushedKeys) })
+        profiler.measure("style.apply.pop", { cascade.popAncestor(pushedKeys) })
     }
     open.node.style.clearDirtyDescendants()
 }
