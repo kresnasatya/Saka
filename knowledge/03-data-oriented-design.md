@@ -52,7 +52,8 @@ Saka uses an **arena + handle** model. It is pragmatic DOD: not full SoA yet, bu
 
 - `Sources/Engine/Parsing/NodeID.swift`: `NodeID` holds only `raw: UInt32`. It is 4 bytes, needs no ARC retain/release, and is `Sendable`.
 - `Sources/Engine/Layouts/LayoutID.swift`: `LayoutID` is the same idea for layout boxes, also in 4 bytes. `index` gives the `Int` that arrays want.
-- `Sources/Engine/Parsing/DOMRef.swift`: `DOMRef` = `id` + `dom`. It is a *view*, not the owner of data. Every property (`style`, `parent`, `isHovered`) forwards to `DOMTree` by id.
+- `Sources/Engine/Parsing/NodeKey.swift`: `NodeKey` is a `DocumentID` and a `NodeID` together. Every document numbers its nodes from 0, so node 6 of a page and node 6 of its iframe are different nodes with the same `NodeID`. **Inside one document a `NodeID` is enough. Whatever is kept above a frame, or can hold nodes of more than one document, needs a `NodeKey`**, or the frame beside the number as in `PointerTarget`. Animated effects and what was read aloud were matched by `NodeID` alone once, and a page and its iframe got mixed up (commits `3c39e1d5` and `79da26d0`). A `FrameID` does not replace the `DocumentID`: a frame gets a new document with each navigation.
+- `Sources/Engine/Parsing/DOMRef.swift`: `DOMRef` = `id` + `dom`. It is a *view*, not the owner of data. Every property (`style`, `parent`, `isHovered`) forwards to `DOMTree` by id. `DOMRef` and `ElementRef` only read. A change names the DOM, such as `dom.setCheckedness(true, of: id)`, so you can see at the call who changes the page.
 - `Sources/Engine/Parsing/DOMBase.swift`: `parent: NodeID?` and `children: [NodeID]`. The tree is linked by index, so there are no reference cycles and no `weak var parent`.
 
 ### 2. Arena: one array per tree
@@ -60,6 +61,7 @@ Saka uses an **arena + handle** model. It is pragmatic DOD: not full SoA yet, bu
 - `Sources/Engine/Parsing/DOMNodeStore.swift`: `nodes: [DOMNode?]`, owned by `DOMTree`. Reading a node is a bounds check plus an array index.
 - `Sources/Engine/Layouts/LayoutNodeStore.swift`: `nodes: [LayoutNode]`, owned by `LayoutTree`. The id is the position in the array. `LayoutPayloads` beside it holds one array each for blocks, lines and texts, and `LayoutKind` in the node says which array and which place.
 - Each arena has one owner. `DOMTree.layout` holds a `PageLayout` (`Sources/Engine/Layouts/PageLayout.swift`), which is the `LayoutTree` and the edits made while a background pass runs. `LayoutTree` does not know its DOM, so the two do not keep each other alive. Code that needs both, such as hit testing, takes a `LaidOutDocument`.
+- `LayoutTree` is a struct, and `DOMTree` is a class on purpose. Its one owner is `FrameDocumentState.dom`, and scripts, styling and painting all have to see the same DOM. As a struct, one forgotten copy would lose a change, or make one write take 175 µs in place of 30 ns on a page of 7,500 nodes.
 - Change the layout through `dom.layout?.tree`, in its place. `let tree = dom.layout?.tree` is a copy for reading. In a loop over many boxes pass the `LayoutTree` by itself: reading it out of another struct for each box made painting 4 to 9% slower.
 - Removal uses a **tombstone**, not a free: `LayoutNode.removed` (`Sources/Engine/Layouts/LayoutNode.swift`), and `detached` / `needsSweep` in `LayoutTree` mark nodes to sweep later. An old ID never points at freed memory: `contains(_:)` answers `false` for it, and reading it through `LayoutTree` stops with a clear error.
 - The DOM does the same: `DOMNodeStore.free` sets the slot to `nil`. After a layout, `DOMTree.release(keeping:)` frees the removed elements that nothing uses any more.
@@ -79,13 +81,13 @@ private struct DOMNodeLookup {
 
 All three are SoA columns: the values sit in the array itself. `StyleStore` (`Sources/Engine/Style/StyleStore.swift`) holds a `[StyleFields]`, 88 bytes per node. It also counts every style change of the page in `epoch`, so a pass can ask "did any style change?" with one comparison. The styles were objects once, and comparing the style revision of every node then followed one pointer per node. As values, preparing layout after a small change takes about a quarter less time (commit `12f54248`).
 
-A value needs one way in. `dom[style: id]` and `node.style` change the style in its place in the array. `let style = node.style` is a copy: it does not follow the node, and a change to it does not reach the page.
+A value needs one way in. `dom[style: id]` changes the style in its place in the array, and `node.style` only reads it. `let style = node.style` is a copy: it does not follow the node, and a change to it does not reach the page. In a hot loop take the DOM once, `let dom = node.dom`: writing `node.dom[style: node.id]` on every line made the style pass 1 to 2% slower.
 
 `isElement(_:)` reads only the `Bool` array and never touches the `DOMNode` enum payload. Compare `isText(_:)`, which still goes through `node(id)?.text` and has to load the whole node. Those two functions show AoS vs SoA side by side in this codebase.
 
 ### 4. Side tables for rare data
 
-`Sources/Engine/Parsing/DOMSideTables.swift`: `images`, `embeds`, `canvases`, and `scrollOffsets` are stored as `[NodeID: …]`. Only `<img>`, `<iframe>`, or `<canvas>` nodes appear, so `DOMNode` does not carry optional fields that are almost always empty. `LayoutTree.textRuns` follows the same idea.
+`Sources/Engine/Parsing/DOMSideTables.swift`: `images`, `embeds`, `canvases`, and `scrollOffsets` are stored as `[NodeID: …]`. Only `<img>`, `<iframe>`, or `<canvas>` nodes appear, so `DOMNode` does not carry optional fields that are almost always empty. `LayoutTree.textRuns` follows the same idea. Other folders change these tables through the methods in `Sources/Engine/Parsing/DOMTree+SideTables.swift`, so a rule such as "a new image raises `images.revision`" is kept in one place.
 
 `Sources/Engine/Parsing/NodeIndex.swift` lists nodes by what they are: every `<iframe>` (see [Case 2](#case-2-iframe-bookkeeping-on-every-appendchild)), every animated node, and the elements that have an ID. `Frame.syncIframes`, an animation frame and `getElementById` read those lists instead of walking the document.
 
