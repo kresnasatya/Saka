@@ -1264,6 +1264,7 @@ class Frame {
                     if let anim = KeyframeAnimation.make(frames: frames, playback: playback)
                     {
                         node.animations[key] = anim
+                        state.display.paint.isNeeded = true
                     }
                 }
             }
@@ -1525,13 +1526,12 @@ class Frame {
                             doc.isBlock(layoutID),
                             let style: PaintEffectStyle = paintEffectStyle(
                                 node.style.computed,
-                                animated: node.animations[.property(.transform)] != nil
-                                    || node.animations[.property(.opacity)] != nil
+                                animated: node.animates(.transform) || node.animates(.opacity)
                             )
                         {
                             state.display.composite.updates[node.id] = EffectUpdate(
                                 style: style,
-                                isAnimatedTransform: node.animations[.property(.transform)] != nil
+                                isAnimatedTransform: node.animates(.transform)
                             )
                         }
                     } else if property.affectsLayout {

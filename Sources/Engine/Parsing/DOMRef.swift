@@ -16,6 +16,8 @@ extension DOMRef {
         nonmutating set { dom.setAnimations(newValue, of: id) }
     }
 
+    func animates(_ property: StyleProperty) -> Bool { dom.animates(property, id) }
+
     var isFocused: Bool { dom.flags(of: id).interaction.isFocused }
 
     var isFocusVisible: Bool { dom.flags(of: id).interaction.isFocusVisible }

@@ -305,9 +305,11 @@ final class DOMTree {
     }
 
     var hasTransformAnimation: Bool {
-        return side.index.animated.contains(where: { (id: NodeID) -> Bool in
-            animations(of: id).values.contains(where: { (animation: any Animation) -> Bool in animation.animatedProperty == .transform })
-        })
+        return side.index.animated.contains(where: { animates(.transform, $0) })
+    }
+
+    func animates(_ property: StyleProperty, _ id: NodeID) -> Bool {
+        return animations(of: id).values.contains(where: { (animation: any Animation) -> Bool in animation.animatedProperty == property })
     }
 
     // DOM §4.2.4: the first element in tree order among the descendants of the scope.

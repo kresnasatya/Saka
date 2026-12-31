@@ -163,8 +163,8 @@ struct PaintSceneBuilder {
         let shared: SharedStyle = isAnonymous
             ? anonymousStyle(in: node, holdsReplaced: tree.holdsReplacedElement(id))
             : node.style.shared
-        let animatedTransform: Bool = !isAnonymous && node.animations[.property(.transform)] != nil
-        let animatedOpacity: Bool = !isAnonymous && node.animations[.property(.opacity)] != nil
+        let animatedTransform: Bool = !isAnonymous && node.animates(.transform)
+        let animatedOpacity: Bool = !isAnonymous && node.animates(.opacity)
         return PaintNode(
             geometry: PaintGeometry(
                 rect: tree.selfRect(id),
