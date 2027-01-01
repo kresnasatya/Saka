@@ -9,7 +9,8 @@ let fakePlatform: [Target.Dependency] = ["FakePlatformSupport"]
 let testGroups: [(name: String, folders: [String], platform: [Target.Dependency])] = [
     (name: "CoreTests", folders: ["Animation", "Geometry", "Parsing", "Scheduling", "Text"], platform: fakePlatform),
     (name: "ScriptingTests", folders: ["Scripting"], platform: realPlatform),
-    (name: "LayoutTests", folders: ["Layouts", "Style"], platform: realPlatform),
+    (name: "StyleTests", folders: ["Style"], platform: fakePlatform),
+    (name: "LayoutTests", folders: ["Layouts"], platform: realPlatform),
     (name: "PageTests", folders: ["Accessibility", "Browser", "Diagnostic", "Frame"], platform: realPlatform),
     (name: "LoadingTests", folders: ["Networking"], platform: realPlatform),
     (name: "RenderingTests", folders: ["Display", "Images", "Presentation", "Raster"], platform: realPlatform),

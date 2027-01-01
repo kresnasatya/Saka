@@ -50,9 +50,7 @@ struct IsSelectorTests {
             #"<html><body id="b" class="bg-white dark:bg-neutral-950"><p>x</p></body></html>"#,
             tailwind
         )
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "theme", code: "document.documentElement.classList.add('dark')")
-        page.frame.render()
+        page.apply([[.className("dark", of: "html")]])
         #expect(try background(page, id: "b") == BrowserColor(red: 10 / 255, green: 10 / 255, blue: 10 / 255))
     }
 

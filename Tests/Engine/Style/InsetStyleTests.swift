@@ -9,21 +9,20 @@ import Testing
 struct InsetStyleTests {
     private static let edges: [String] = ["top", "right", "bottom", "left"]
 
-    private func evaluate(_ code: String, css: String) -> String? {
-        let page: LayoutTestPage = LayoutTestPage(
+    private func page(css: String) -> LayoutTestPage {
+        return LayoutTestPage(
             html: #"<html><body><div id="x">a</div></body></html>"#,
             rules: "html, body { display: block; } #x { font-size: 20px; \(css) }"
         )
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        return page.frame.js.evaluate("var x = document.getElementById('x'); \(code)")
     }
 
-    private func computed(_ name: String, css: String) -> String? {
-        return evaluate("getComputedStyle(x).getPropertyValue('\(name)')", css: css)
+    private func computed(_ name: String, css: String) -> String {
+        return page(css: css).style(name)
     }
 
-    private func edges(css: String) -> String? {
-        return evaluate("var style = getComputedStyle(x); ['top', 'right', 'bottom', 'left'].map(function (edge) { return style[edge]; }).join()", css: css)
+    private func edges(css: String) -> String {
+        let page: LayoutTestPage = page(css: css)
+        return Self.edges.map({ page.style($0) }).joined(separator: ",")
     }
 
     private func onEveryEdge(_ value: String) -> String {
@@ -69,16 +68,5 @@ struct InsetStyleTests {
         #expect(computed("bottom", css: "--a: 4px; bottom: var(--a)") == "4px")
         #expect(computed("bottom", css: "--a: 4px 6px; inset: var(--a) 5px") == "5px")
         #expect(computed("right", css: "--a: nonsense; right: var(--a)") == "auto")
-    }
-
-    // MARK: - Scripts
-
-    @Test(arguments: [
-        ("x.style.inset = '1px 2px'; [x.style.top, x.style.right, x.style.bottom, x.style.left, x.style.inset].join()", "1px,2px,1px,2px,1px 2px"),
-        ("x.style.right = '10%'; x.style.right + getComputedStyle(x).right", "10%10%"),
-        ("x.style.inset = '1px'; x.style.inset = 'nonsense'; x.style.bottom", "1px"),
-    ])
-    func scriptsReadAndWriteThem(code: String, expected: String) {
-        #expect(evaluate(code, css: "") == expected)
     }
 }

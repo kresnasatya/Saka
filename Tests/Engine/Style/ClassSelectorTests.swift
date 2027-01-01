@@ -16,7 +16,8 @@ struct ClassSelectorTests {
     func anyWhitespaceSeparatesClasses(separator: String) {
         let page: LayoutTestPage = Self.page(separator, rules: ".two { background-color: red }")
         #expect(Self.isRed(page, "outer"))
-        #expect(JSRuntime(frame: page.frame).evaluate("[document.querySelectorAll('.one.two').length, document.querySelectorAll('.three').length].join()") == "1,1")
+        #expect(page.found(".one.two") == "outer")
+        #expect(page.found(".three") == "inner")
     }
 
     @Test(arguments: separators)
@@ -40,12 +41,10 @@ struct ClassSelectorTests {
     @Test(arguments: separators)
     func aPressedAncestorRestylesThem(separator: String) throws {
         let page: LayoutTestPage = Self.page(separator, rules: "#outer:active .four { background-color: red }")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        let press: MouseInput = MouseInput(position: page.textPoint("press", offset: 1))
-        page.tab.press(press)
+        page.frame.setActiveElement(page.node("outer"))
         page.frame.render()
         #expect(Self.isRed(page, "inner"))
-        page.tab.release(press)
+        page.frame.setActiveElement(nil)
         page.frame.render()
         #expect(!Self.isRed(page, "inner"))
     }

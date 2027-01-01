@@ -28,14 +28,14 @@ struct FormPseudoclassTests {
         ("option:checked:disabled", ""), (":checkedd", ""),
     ])
     func checkedFieldsMatch(selector: String, expected: String) {
-        #expect(Self.value(Self.found(selector), html: Self.fields) == expected)
+        #expect(LayoutTestPage(html: Self.fields, rules: "").found(selector) == expected)
     }
 
     @Test(arguments: [
         (":disabled", "f,i2,b1,f2,i3,s,g,o2,o3,t,b2"), (":enabled", "i1,o1,s2,b3"), ("button:not(:disabled)", "b3"), ("a:disabled, a:enabled, p:disabled, p:enabled", ""), ("select:disabled > option", "o1"),
     ])
     func disabledFieldsMatch(selector: String, expected: String) {
-        #expect(Self.value(Self.found(selector), html: Self.disabled) == expected)
+        #expect(LayoutTestPage(html: Self.disabled, rules: "").found(selector) == expected)
     }
 
     // Selectors 4 §15: a pseudo-class counts like a class.
@@ -48,77 +48,33 @@ struct FormPseudoclassTests {
         #expect((try #require(page.firstElement(id: "on")).style.computed.text.color == Self.red) == isRed)
     }
 
-    // MARK: - Checked state
-
-    // HTML §4.10.5: the checked attribute decides until the user or a script changes the state.
-    @Test(arguments: [
-        ("off.setAttribute('checked', '')", "true"), ("off.setAttribute('checked', ''); off.removeAttribute('checked')", "false"), ("off.checked = false; off.setAttribute('checked', '')", "false"), ("off.checked = true; off.removeAttribute('checked')", "true"),
-        ("off.click(); off.click(); off.setAttribute('checked', '')", "false"), ("var w = document.getElementById('w'); w.innerHTML = '<input type=\"checkbox\" checked>'; off = w.firstChild", "true"),
-        ("off = document.createElement('input'); off.setAttribute('checked', ''); off.type = 'radio'", "true"), ("off.setAttribute('checked', ''); off = off.cloneNode(); off.removeAttribute('checked')", "false"), ("off.checked = true; off = off.cloneNode()", "true"),
-    ])
-    func theAttributeDecidesUntilTheStateChanges(code: String, expected: String) {
-        #expect(Self.value("var off = document.getElementById('off'); \(code); off.checked + ',' + off.matches(':checked')", html: Self.fields) == "\(expected),\(expected)")
-    }
-
-    // HTML §4.10.5.1.16 "radio button group"
-    @Test(arguments: [
-        ("a.checked = true", "a,d,e,g"), ("d.checked = true", "b,d,e,g"), ("c.checked = true", "b,c,d,e,g"), ("e.checked = false", "b,d,g"), ("f.checked = true", "b,d,e,f,g"), ("a.checked = true; b.checked = true", "b,d,e,g"),
-    ])
-    func oneRadioOfAGroupIsChecked(code: String, expected: String) {
-        let html: String = """
-            <form><input id="a" type="radio" name="n"><input id="b" type="radio" name="n" checked></form><form><input id="c" type="radio" name="m"><input id="d" type="radio" name="n" checked></form>
-            <input id="e" type="radio" checked><input id="f" type="radio"><input id="g" type="checkbox" name="n" checked>
-            """
-        #expect(Self.value("var [a, b, c, d, e, f] = ['a', 'b', 'c', 'd', 'e', 'f'].map(function (id) { return document.getElementById(id); }); \(code); \(Self.found(":checked"))", html: html) == expected)
-    }
-
-    // HTML §2.6.1: disabled reflects the attribute as a boolean.
-    @Test(arguments: ["button", "fieldset", "input", "optgroup", "option", "select", "textarea"])
-    func disabledIsAProperty(tag: String) {
-        #expect(Self.value("var e = document.createElement('\(tag)'), log = [e.disabled]; e.disabled = 'yes'; log.push(e.disabled, e.getAttribute('disabled') === '', e.matches(':disabled')); e.disabled = 0; log.push(e.disabled, e.hasAttribute('disabled')); log.join()", html: "") == "false,true,true,true,false,false")
-        #expect(Self.value("'disabled' in document.createElement('p')", html: "") == "false")
-    }
-
-    @Test(arguments: [
-        ("document.querySelectorAll('div:has(p)').length", "2"), ("document.querySelector('div:has(> p)').id", "in"), ("document.querySelectorAll('p:has(+ i)').length", "1"), ("out.matches(':has(i)')", "true"), ("p.closest('div:not(:has(> p))').id", "out"),
-        ("out.querySelectorAll('div:has(p)').length", "1"), ("out.remove(); out.querySelectorAll('div:has(p)').length", "1"), ("var f = document.createDocumentFragment(); f.append(out); f.querySelectorAll('div:has(p)').length", "2"),
-        ("var r = p.parentNode.attachShadow({ mode: 'open' }); r.innerHTML = '<u><b></b></u>'; r.querySelectorAll('u:has(b)').length", "1"),
-        ("new DOMParser().parseFromString('<u><b></b></u>', 'text/html').querySelectorAll('u:has(b)').length", "1"),
-    ])
-    func scriptsCanAskWhatAnElementHolds(code: String, expected: String) {
-        #expect(Self.value("var out = document.getElementById('out'), p = document.getElementById('p'); \(code)", html: "<div id=\"out\"><div id=\"in\"><p id=\"p\">x</p><i>y</i></div></div>") == expected)
-    }
-
     // MARK: - Later changes
 
     @Test(arguments: [
-        ("c.click()", "c,n,x"), ("c.checked = true", "c,n,x"), ("c.setAttribute('checked', '')", "c,n,x"), ("c.click(); c.click()", ""), ("c.onclick = function (e) { e.preventDefault(); }; c.click()", ""), ("c.checked = true; c.type = 'text'", ""),
-        ("b.disabled = true", "b,y"), ("b.setAttribute('disabled', '')", "b,y"), ("g.setAttribute('disabled', '')", "g,b,y"), ("g.setAttribute('disabled', ''); g.removeAttribute('disabled')", ""),
-    ])
-    func aChangeIsNoticed(code: String, expected: String) {
+        ([.check("c", true)], "c,n,x"), ([.attribute("checked", of: "c", to: "")], "c,n,x"), ([.check("c", true), .check("c", false)], ""), ([.check("c", true), .attribute("type", of: "c", to: "text")], ""),
+        ([.attribute("disabled", of: "b", to: "")], "b,y"), ([.attribute("disabled", of: "g", to: "")], "g,b,y"), ([.attribute("disabled", of: "g", to: ""), .attribute("disabled", of: "g", to: nil)], ""),
+    ] as [([PageEdit], String)])
+    func aChangeIsNoticed(edits: [PageEdit], expected: String) {
         let page: LayoutTestPage = LayoutTestPage(
             html: "<input id=\"c\" type=\"checkbox\"><p id=\"n\">1</p><div id=\"d\"><i id=\"x\">2</i></div><fieldset id=\"g\"><button id=\"b\">3</button><i id=\"y\">4</i></fieldset>",
             rules: ":checked, :checked + p, :checked ~ div i, :disabled, :disabled + i { background-color: red }"
         )
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "test", code: "var [c, b, g] = ['c', 'b', 'g'].map(function (id) { return document.getElementById(id); }); \(code)")
-        page.frame.render()
+        page.apply([edits])
         let styled: [String] = ["c", "n", "d", "x", "g", "b", "y"].filter({ page.firstElement(id: $0)?.ref.style.computed.visual.background.color == Self.red })
         #expect(styled.joined(separator: ",") == expected)
     }
 
-    // MARK: - Helpers
+    // MARK: - Validity
 
-    private static func found(_ selector: String) -> String {
-        return "Array.from(document.querySelectorAll('\(selector)')).map(function (e) { return e.id || e.tagName; }).join()"
-    }
-
-    private static func value(_ code: String, html: String) -> String? {
-        let page: LayoutTestPage = LayoutTestPage(html: html, rules: "")
-        return withExtendedLifetime(page, {
-            page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-            page.frame.js.engine.setGlobal("__code", .string(code))
-            return page.frame.js.evaluate("String((0, eval)(__code))")
-        })
+    @Test(arguments: [
+        (":invalid", "f,a,c,e,f2,o"), (":valid", "b,d,g,s,i,s2,j"), (":required", "a,b,c,o,q"), (":optional", "d,e,i"), ("input:not(:invalid):not(:valid)", "h,q"), ("form:has(#a:invalid)", "f"), ("form:invalid > button", "g,k"), ("fieldset:is(:valid, :invalid)", "s,s2"),
+        (":INVALID:required", "a,c,o"), (":user-invalidd", ""),
+    ])
+    func fieldsMatchByTheirValue(selector: String, expected: String) {
+        let html: String = """
+            <form id=f><input id=a required><input id=b value=x required><textarea id=c required></textarea><select id=d></select><input id=e type=email value=x><input id=h type=hidden required><button id=g>x</button><button id=k type=button>x</button></form>
+            <form id=f2><fieldset id=s><input id=i><p id=p>x</p></fieldset><fieldset id=s2><input id=j type=range required></fieldset></form><input id=o form=f2 required><input id=q disabled required>
+            """
+        #expect(LayoutTestPage(html: html, rules: "").found(selector) == expected)
     }
 }

@@ -33,9 +33,7 @@ struct NotSelectorTests {
         )
         #expect(try color(page) == Self.red)
 
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "theme", code: "document.documentElement.setAttribute('data-theme', 'dark')")
-        page.frame.render()
+        page.apply([[.attribute("data-theme", of: "html", to: "dark")]])
 
         #expect(try color(page) == Self.blue)
     }

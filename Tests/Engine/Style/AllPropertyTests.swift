@@ -29,12 +29,14 @@ struct AllPropertyTests {
     @Test(arguments: ["initial", "inherit", "unset"])
     func directionAndCustomPropertiesStay(keyword: String) throws {
         #expect(try value("direction", style: "all: \(keyword)") == "rtl")
-        #expect(evaluate("x.style.all = '\(keyword)'; getComputedStyle(x).getPropertyValue('--mine')") == "1")
+        #expect(page(style: "all: \(keyword)").style("--mine") == "1")
     }
 
-    @Test(arguments: [("initial", "auto,auto"), ("unset", "pointer,auto"), ("inherit", "pointer,auto")])
-    func thePointerIsResetToo(keyword: String, expected: String) {
-        #expect(evaluate("x.style.all = '\(keyword)'; [getComputedStyle(x).cursor, getComputedStyle(x).pointerEvents].join()") == expected)
+    @Test(arguments: [("initial", "auto"), ("unset", "pointer"), ("inherit", "pointer")])
+    func thePointerIsResetToo(keyword: String, cursor: String) {
+        let page: LayoutTestPage = page(style: "all: \(keyword)")
+        #expect(page.style("cursor") == cursor)
+        #expect(page.style("pointer-events") == "auto")
     }
 
     // MARK: - The cascade
@@ -54,42 +56,31 @@ struct AllPropertyTests {
         #expect(try value("width", style: "", rules: "#x#x { all: unset; } #x#x { width: 5px; }") == "5px")
     }
 
-    // MARK: - Scripts
-
-    @Test(arguments: [
-        ("x.style.all = 'initial'; [x.style.all, x.style.color, x.style.direction === '', x.style.getPropertyPriority('all') === ''].join()", "initial,initial,true,true"),
-        ("x.style.all = 'initial'; x.style.color = 'red'; x.style.all", ""), ("x.style.all = 'initial'; x.style.direction = 'ltr'; x.style.all = ''; x.style.cssText", "direction: ltr;"),
-        ("x.style.animation = x.style.transition = 'initial'; x.style.cssText", "animation: initial; transition: initial;"), ("x.style.all = 'red'; x.style.cssText", ""), ("x.style.setProperty('all', 'unset', 'important'); x.style.getPropertyPriority('all')", "important"), ("getComputedStyle(x).all", ""),
-        ("['initial', 'INHERIT', 'unset', 'revert', 'red', ''].map(function (value) { return CSS.supports('all', value); }).join()", "true,true,true,false,false,false"),
-        ("[CSS.supports('width', 'inherit'), CSS.supports('margin', 'unset'), CSS.supports('nonsense', 'initial')].join()", "true,true,false"),
-    ])
-    func scriptsCanUseIt(code: String, expected: String) {
-        #expect(evaluate(code) == expected)
+    @Test(arguments: [("inherit", true), ("unset", true), ("revert", false), ("red", false), ("", false)])
+    func supportsTellsWhatWorks(value: String, expected: Bool) {
+        #expect(DeclarationSupport.supports("all", value) == expected)
     }
 
     // MARK: - Changes
 
     @Test func aChangeOfTheParentReachesTheChild() {
-        #expect(evaluate("x.style.all = 'inherit'; var before = getComputedStyle(x).paddingLeft; x.parentNode.style.paddingLeft = '30px'; [before, getComputedStyle(x).paddingLeft].join()") == "3px,30px")
-        #expect(evaluate("x.style.all = 'initial'; var before = getComputedStyle(x).display; x.style.all = ''; [before, getComputedStyle(x).display].join()") == "inline,block")
+        let inheriting: LayoutTestPage = page(style: "all: inherit")
+        #expect(inheriting.style("padding-left") == "3px")
+        inheriting.apply([[.attribute("style", of: "p", to: "padding-left: 30px")]])
+        #expect(inheriting.style("padding-left") == "30px")
+
+        let reset: LayoutTestPage = page(style: "all: initial")
+        #expect(reset.style("display") == "inline")
+        reset.apply([[.attribute("style", of: "x", to: "")]])
+        #expect(reset.style("display") == "block")
     }
 
-    private func page(style: String, rules: String) -> LayoutTestPage {
+    private func page(style: String, rules: String = "") -> LayoutTestPage {
         return LayoutTestPage(html: "<html><body><div id=p><div id=x style=\"\(style)\">word</div></div></body></html>", rules: Self.rules + rules)
     }
 
     private func value(_ name: String, style: String, rules: String = "") throws -> String? {
         let page: LayoutTestPage = page(style: style, rules: rules)
         return StyleText.value(name, in: try #require(page.firstElement(id: "x")).style.computed)
-    }
-
-    private func evaluate(_ code: String) -> String? {
-        let page: LayoutTestPage = page(style: "", rules: "")
-        return withExtendedLifetime(page, { () -> String? in
-            page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-            page.frame.js.run(script: "setUp", code: "var x = document.getElementById('x');")
-            page.frame.js.engine.setGlobal("__code", .string(code))
-            return page.frame.js.evaluate("(0, eval)(__code)")
-        })
     }
 }

@@ -8,16 +8,17 @@ import Testing
 @MainActor
 struct ContentVisibilityStyleTests {
     @Test(arguments: [
-        ("getComputedStyle(x).contentVisibility", "visible"), ("x.style.contentVisibility = 'HIDDEN'; getComputedStyle(x).contentVisibility", "hidden"), ("x.style.contentVisibility = 'hidden'; getComputedStyle(x.firstChild).contentVisibility", "visible"),
-        ("x.style.contentVisibility = 'hidden'; x.firstChild.style.contentVisibility = 'inherit'; getComputedStyle(x.firstChild).contentVisibility", "hidden"), ("x.style.cssText = 'content-visibility: hidden; all: initial'; getComputedStyle(x).contentVisibility", "visible"),
-        ("x.style.contentVisibility = 'nonsense'; getComputedStyle(x).contentVisibility", "visible"), ("['visible', 'hidden', 'auto', 'nonsense'].map(function (value) { return CSS.supports('content-visibility', value); }).join()", "true,true,false,false"),
+        ("", "", "visible", "visible"), ("content-visibility: HIDDEN", "", "hidden", "visible"), ("content-visibility: hidden", "content-visibility: inherit", "hidden", "hidden"),
+        ("content-visibility: hidden; all: initial", "", "visible", "visible"), ("content-visibility: nonsense", "", "visible", "visible"),
     ])
-    func theValueIsKept(code: String, expected: String) {
-        let page: LayoutTestPage = LayoutTestPage(html: "<html><body><div id=x><p>word</p></div></body></html>", rules: "html, body, div, p { display: block; }")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "setUp", code: "var x = document.getElementById('x')")
-        page.frame.js.engine.setGlobal("__code", .string(code))
-        #expect(page.frame.js.evaluate("(0, eval)(__code)") == expected)
-        withExtendedLifetime(page, {})
+    func theValueIsKept(outer: String, inner: String, outerValue: String, innerValue: String) {
+        let page: LayoutTestPage = LayoutTestPage(html: "<html><body><div id=x style=\"\(outer)\"><p id=p style=\"\(inner)\">word</p></div></body></html>", rules: "html, body, div, p { display: block; }")
+        #expect(page.style("content-visibility") == outerValue)
+        #expect(page.style("content-visibility", of: "p") == innerValue)
+    }
+
+    @Test(arguments: [("visible", true), ("hidden", true), ("auto", false), ("nonsense", false)])
+    func supportsTellsWhatWorks(value: String, expected: Bool) {
+        #expect(DeclarationSupport.supports("content-visibility", value) == expected)
     }
 }

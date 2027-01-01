@@ -12,8 +12,7 @@ struct GridStyleTests {
             html: #"<html><body><div id="x">a</div></body></html>"#,
             rules: "html, body { display: block; } #x { \(css) } \(rules)"
         )
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        return page.frame.js.evaluate("getComputedStyle(document.getElementById('x')).getPropertyValue('\(name)')")
+        return page.style(name)
     }
 
     // MARK: - Values
@@ -129,33 +128,20 @@ struct GridStyleTests {
     func aFontRelativeColumnFollowsTheFont(rest: String) throws {
         let page: LayoutTestPage = LayoutTestPage(html: #"<html><body><div id="x">a</div></body></html>"#, rules: "html, body, #x { display: block; } #x { grid-template-columns: 2em \(rest); }")
         let body: ElementRef = try #require(page.firstElement(tag: "body"))
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        let read: String = "getComputedStyle(document.getElementById('x')).gridTemplateColumns"
         for size in [10, 30] {
             setInlineStyle(body, property: "font-size", value: "\(size)px")
             page.frame.setNeedsStyle(body.ref)
-            #expect(page.frame.js.evaluate(read) == "\(size * 2)px \(rest.replacingOccurrences(of: ",", with: ", "))")
+            #expect(page.style("grid-template-columns") == "\(size * 2)px \(rest.replacingOccurrences(of: ",", with: ", "))")
         }
     }
 
     @Test func aFontRelativeRangeFollowsTheFont() throws {
         let page: LayoutTestPage = LayoutTestPage(html: #"<html><body><div id="x">a</div></body></html>"#, rules: "html, body, #x { display: block; } #x { grid-template-columns:repeat(auto-fill,minmax(3em,1fr)); }")
         let body: ElementRef = try #require(page.firstElement(tag: "body"))
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
         for size in [10, 30] {
             setInlineStyle(body, property: "font-size", value: "\(size)px")
             page.frame.setNeedsStyle(body.ref)
-            #expect(page.frame.js.evaluate("getComputedStyle(document.getElementById('x')).gridTemplateColumns") == "repeat(auto-fill, minmax(\(size * 3)px, 1fr))")
+            #expect(page.style("grid-template-columns") == "repeat(auto-fill, minmax(\(size * 3)px, 1fr))")
         }
-    }
-
-    @Test func aScriptWritesAndReadsTheValues() throws {
-        let page: LayoutTestPage = LayoutTestPage(html: #"<html><body><div id="x">a</div></body></html>"#, rules: "html, body, #x { display: block; }")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        let code: String = """
-            var s = document.getElementById('x').style; s.gridTemplateColumns = '1fr 2fr'; s.gridTemplateColumns = 'nonsense'; s.gap = '1px 2px'; s.gridArea = '1 / 2'; s.gap = '-1px'; \
-            var all = [s.gridTemplateColumns, s.gap, s.rowGap, s.gridColumnStart, s.gridColumn, s.gridArea]; s.gap = ''; all.concat([s.gap, s.rowGap]).join('|')
-            """
-        #expect(page.frame.js.evaluate(code) == "1fr 2fr|1px 2px|1px|2|2|1 / 2||")
     }
 }

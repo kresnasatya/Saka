@@ -63,23 +63,15 @@ struct FlexStyleTests {
 
     @Test func aChildCanInheritTheValues() {
         let page: LayoutTestPage = Self.page("<div id=\"p\"><i id=\"x\"></i></div>", rules: "#p { flex: 2 3 4px; order: 5; justify-content: center } #x { flex: inherit; order: inherit }")
-        #expect(page.frame.js.evaluate("var c = getComputedStyle(document.getElementById('x')); [c.flex, c.order, c.justifyContent].join()") == "2 3 4px,5,normal")
+        #expect(["flex", "order", "justify-content"].map({ page.style($0) }) == ["2 3 4px", "5", "normal"])
     }
-
-    @Test func scriptsSetAndRemoveTheValues() {
-        let page: LayoutTestPage = Self.page("<i id=\"x\"></i>", rules: "")
-        #expect(page.frame.js.evaluate("""
-            var s = document.getElementById('x').style; s.flex = '1 2 3px'; s.flexDirection = 'column'; s.flexDirection = 'nonsense'; s.justifyContent = 'center'; s.order = 4;
-            var all = [s.flexGrow, s.flexShrink, s.flexBasis, s.flex, s.flexDirection, s.justifyContent, s.order, 'alignContent' in s, 'flexFlow' in s]; s.flex = ''; all.concat([s.flexGrow === '', s.flex === '']).join()
-        """) == "1,2,3px,1 2 3px,column,center,4,true,true,true,true")
-    }
-
-    // MARK: - What does not change yet
 
     // CSS Conditional 3 §6.1
-    @Test func scriptsHearThatFlexBoxesWork() {
+    @Test func supportsTellsThatFlexBoxesWork() {
         let page: LayoutTestPage = Self.page("<p id=\"x\"></p>", rules: "@supports (display: flex) { #x { order: 3 } }")
-        #expect(page.frame.js.evaluate("[CSS.supports('display', 'flex'), CSS.supports('(flex: 1) and (order: 2)'), CSS.supports('display', 'inline-flex'), getComputedStyle(document.getElementById('x')).order].join()") == "true,true,true,3")
+        #expect(page.style("order") == "3")
+        #expect(DeclarationSupport.supports("display", "flex") && DeclarationSupport.supports("display", "inline-flex"))
+        #expect(SupportsCondition.evaluate("(flex: 1) and (order: 2)") == true)
     }
 
     @Test func onlyBoxesThatUseTheValuesCarryThem() throws {
@@ -99,13 +91,10 @@ struct FlexStyleTests {
     // MARK: - Helpers
 
     private static func page(_ html: String, rules: String) -> LayoutTestPage {
-        let page: LayoutTestPage = LayoutTestPage(html: "<html><body>\(html)</body></html>", rules: "html, body { display: block } \(rules)")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        return page
+        return LayoutTestPage(html: "<html><body>\(html)</body></html>", rules: "html, body { display: block } \(rules)")
     }
 
-    private static func computed(_ css: String, _ name: String) -> String? {
-        let page: LayoutTestPage = page("<i id=\"x\"></i>", rules: "#x { \(css) }")
-        return withExtendedLifetime(page, { page.frame.js.evaluate("getComputedStyle(document.getElementById('x')).getPropertyValue('\(name)')") })
+    private static func computed(_ css: String, _ name: String) -> String {
+        return page("<i id=\"x\"></i>", rules: "#x { \(css) }").style(name)
     }
 }

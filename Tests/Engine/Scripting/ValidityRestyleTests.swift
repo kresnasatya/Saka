@@ -6,26 +6,8 @@ import Testing
 // HTML §4.16.3
 @Suite(.serialized)
 @MainActor
-struct ValidityPseudoclassTests {
+struct ValidityRestyleTests {
     private static let red: BrowserColor = BrowserColor(red: 1, green: 0, blue: 0)
-    private static let fields: String = """
-        <form id=f><input id=a required><input id=b value=x required><textarea id=c required></textarea><select id=d></select><input id=e type=email value=x><input id=h type=hidden required><button id=g>x</button><button id=k type=button>x</button></form>
-        <form id=f2><fieldset id=s><input id=i><p id=p>x</p></fieldset><fieldset id=s2><input id=j type=range required></fieldset></form><input id=o form=f2 required><input id=q disabled required>
-        """
-
-    // MARK: - Matching
-
-    @Test(arguments: [
-        (":invalid", "f,a,c,e,f2,o"), (":valid", "b,d,g,s,i,s2,j"), (":required", "a,b,c,o,q"), (":optional", "d,e,i"), ("input:not(:invalid):not(:valid)", "h,q"), ("form:has(#a:invalid)", "f"), ("form:invalid > button", "g,k"), ("fieldset:is(:valid, :invalid)", "s,s2"),
-        (":INVALID:required", "a,c,o"), (":user-invalidd", ""),
-    ])
-    func fieldsMatch(selector: String, expected: String) {
-        let page: LayoutTestPage = LayoutTestPage(html: Self.fields, rules: "")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        #expect(page.frame.js.evaluate("Array.from(document.querySelectorAll('\(selector)')).map(function (e) { return e.id; }).join()") == expected)
-    }
-
-    // MARK: - Later changes
 
     @Test(arguments: [
         ("", "f,a,n"), ("a.value = 'x'", ""), ("a.value = 'x'; a.value = ''", "f,a,n"), ("a.required = false", ""), ("a.disabled = true", ""), ("a.remove()", ""), ("b.setCustomValidity('no')", "f,a,n,b"), ("a.value = 'x'; b.setCustomValidity('no'); b.setCustomValidity('')", ""),

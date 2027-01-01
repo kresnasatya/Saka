@@ -14,17 +14,15 @@ struct HasRestyleTests {
         """
 
     @Test(arguments: [
-        ("div:has(:checked) p", "c.click()", "p"), ("div:has(:checked) p", "c.click(); c.click()", ""), ("div:has(> .on) b", "p.className = 'on'", "b"), ("div:has(.on) > p > b", "b.className = 'on'", "b"),
-        ("html:has(.on) section p", "p.className = 'on'", "q"), (":root:has(.on) #far", "p.className = 'on'", "far"), ("body:has(:checked) #far", "c.click()", "far"), ("body:not(:has(:checked)) #far", "c.click()", ""),
-        (":is(div:has(:checked)) p", "c.click()", "p"), ("section:has(i) p", "s.append(document.createElement('i'))", "q"), ("section:has(i) p", "var i = document.createElement('i'); s.append(i); go(); i.remove()", ""),
-        ("div:has(:checked) + section p", "c.click()", "q"), ("input:has(+ .on) ~ p b", "p.className = 'on'", "b"), ("div:has(+ .on) p", "s.className = 'on'", "p"), ("div:has(:disabled) p", "c.disabled = true", "p"),
-        ("div:has(:checked) p", "c.checked = true; go(); s.append(p)", ""), ("section:has(:checked) p", "s.append(c); c.checked = true", "q"),
-    ])
-    func whatIsInsideFollows(selector: String, code: String, expected: String) {
+        ("div:has(:checked) p", [[.check("c", true)]], "p"), ("div:has(:checked) p", [[.check("c", true), .check("c", false)]], ""), ("div:has(> .on) b", [[.className("on", of: "p")]], "b"), ("div:has(.on) > p > b", [[.className("on", of: "b")]], "b"),
+        ("html:has(.on) section p", [[.className("on", of: "p")]], "q"), (":root:has(.on) #far", [[.className("on", of: "p")]], "far"), ("body:has(:checked) #far", [[.check("c", true)]], "far"), ("body:not(:has(:checked)) #far", [[.check("c", true)]], ""),
+        (":is(div:has(:checked)) p", [[.check("c", true)]], "p"), ("section:has(i) p", [[.add("i", into: "s")]], "q"), ("section:has(i) p", [[.add("i", into: "s")], [.remove("i")]], ""),
+        ("div:has(:checked) + section p", [[.check("c", true)]], "q"), ("input:has(+ .on) ~ p b", [[.className("on", of: "p")]], "b"), ("div:has(+ .on) p", [[.className("on", of: "s")]], "p"), ("div:has(:disabled) p", [[.attribute("disabled", of: "c", to: "")]], "p"),
+        ("div:has(:checked) p", [[.check("c", true)], [.move("p", into: "s")]], ""), ("section:has(:checked) p", [[.move("c", into: "s"), .check("c", true)]], "q"),
+    ] as [(String, [[PageEdit]], String)])
+    func whatIsInsideFollows(selector: String, steps: [[PageEdit]], expected: String) {
         let page: LayoutTestPage = Self.page("\(selector) { background-color: red }")
-        page.frame.js.engine.define("go", { () -> Void in MainActor.assumeIsolated({ page.frame.render() }) })
-        page.frame.js.run(script: "test", code: code)
-        page.frame.render()
+        page.apply(steps)
         #expect(Self.styled(page) == expected)
     }
 
@@ -43,8 +41,7 @@ struct HasRestyleTests {
         let page: LayoutTestPage = Self.page("div:has(:checked) p { background-color: red }")
         let far: NodeID = try #require(page.firstElement(id: "q")).ref.id
         let revision: UInt64 = page.frame.dom.styleRevision(of: far)
-        page.frame.js.run(script: "test", code: "c.click()")
-        page.frame.render()
+        page.apply([[.check("c", true)]])
         #expect(Self.styled(page) == "p")
         #expect(page.frame.dom.styleRevision(of: far) == revision)
     }
@@ -52,10 +49,7 @@ struct HasRestyleTests {
     // MARK: - Helpers
 
     private static func page(_ rules: String) -> LayoutTestPage {
-        let page: LayoutTestPage = LayoutTestPage(html: html, rules: "div, section, p { display: block } \(rules)")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "setup", code: "var [c, p, b, s] = ['c', 'p', 'b', 's'].map(function (id) { return document.getElementById(id); })")
-        return page
+        return LayoutTestPage(html: html, rules: "div, section, p { display: block } \(rules)")
     }
 
     private static func styled(_ page: LayoutTestPage) -> String {

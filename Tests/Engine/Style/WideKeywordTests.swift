@@ -41,12 +41,9 @@ struct WideKeywordTests {
     @Test func aChangeOfTheParentReachesTheChild() throws {
         let page: LayoutTestPage = LayoutTestPage(html: "<html><body><div id=p><div class=i><div id=x class=i>word</div></div></div></body></html>", rules: "html, body, div { display: block; } #p { padding-left: 3px; } #p.wide { padding-left: 30px; } .i { padding-left: inherit; }")
         #expect(try value("padding-left", in: page) == "3px")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "test", code: "document.getElementById('p').className = 'wide'")
-        page.frame.render()
+        page.apply([[.className("wide", of: "p")]])
         #expect(try value("padding-left", in: page) == "30px")
-        page.frame.js.run(script: "test", code: "document.getElementById('p').style.paddingLeft = '5px'")
-        page.frame.render()
+        page.apply([[.attribute("style", of: "p", to: "padding-left: 5px")]])
         #expect(try value("padding-left", in: page) == "5px")
         expectIncrementalMatchesFull(page)
     }

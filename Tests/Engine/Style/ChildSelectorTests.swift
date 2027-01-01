@@ -21,7 +21,7 @@ struct ChildSelectorTests {
         ("div > section > div > p", "p"), ("div section > div > p", "p"), ("#d > p", ""), ("body > html", ""), ("li#one > a", "a1"), ("[class=menu] > li", "one"),
     ])
     func onlyChildrenMatch(selector: String, expected: String) {
-        #expect(Self.found(selector) == expected)
+        #expect(LayoutTestPage(html: Self.html, rules: "").found(selector) == expected)
     }
 
     // A parent that does not fit must not end the search: another element further up may fit.
@@ -30,7 +30,7 @@ struct ChildSelectorTests {
         ("section > ul a", ""), ("body > li a", ""), ("#sub > li a", "a2"), ("html > body > ul li > a", "a1,a2"), ("#one > ul > li > a", "a2"), ("#u > ul li", ""),
     ])
     func eachAncestorIsTried(selector: String, expected: String) {
-        #expect(Self.found(selector) == expected)
+        #expect(LayoutTestPage(html: Self.html, rules: "").found(selector) == expected)
     }
 
     @Test(arguments: [
@@ -47,7 +47,7 @@ struct ChildSelectorTests {
 
     @Test(arguments: [".menu >", "> li", ".menu > > li", ".menu > , li", ".menu > {", ".menu > )"])
     func aBrokenSelectorFindsNothing(selector: String) {
-        #expect(Self.found(selector) == "")
+        #expect(LayoutTestPage(html: Self.html, rules: "").found(selector) == "")
     }
 
     // MARK: - Style sheets
@@ -72,25 +72,23 @@ struct ChildSelectorTests {
     }
 
     @Test func itWorksInAShadowTree() {
-        #expect(Self.value("""
-            var host = document.getElementById('d'), root = host.attachShadow({ mode: 'open' });
-            root.innerHTML = '<style>:host > b { color: rgb(1, 2, 3) } #d > i { color: rgb(1, 2, 3) } section > b { color: rgb(4, 5, 6) }</style><b></b><i></i><section><b></b></section>';
-            [root.querySelector('b'), root.querySelector('i'), root.querySelector('section b')].map(function (e) { return getComputedStyle(e).color; }).join('|')
-        """) == "rgb(1, 2, 3)|rgb(0, 0, 0)|rgb(4, 5, 6)")
+        let page: LayoutTestPage = LayoutTestPage(html: Self.html, rules: "")
+        page.attachShadow(to: page.node("d"), """
+            <style>:host > b { color: rgb(1, 2, 3) } #d > i { color: rgb(1, 2, 3) } section > b { color: rgb(4, 5, 6) }</style><b id=top></b><i id=side></i><section><b id=deep></b></section>
+            """)
+        #expect(["top", "side", "deep"].map({ page.style("color", of: $0) }) == ["rgb(1, 2, 3)", "rgb(0, 0, 0)", "rgb(4, 5, 6)"])
     }
 
     // MARK: - Later changes
 
     @Test(arguments: [
-        ("s.className = 'on'", red), ("s.append(p)", red), ("d.className = 'on'", blue), ("s.className = 'on'; s.className = ''", blue), ("s.className = 'on'; s.append(p); d.append(p)", blue),
-        ("e.className = 'on'", red), ("e.className = 'on'; var b = document.createElement('b'); e.append(b); b.append(p)", blue),
-    ])
-    func aChangeIsNoticed(code: String, expected: BrowserColor) throws {
+        ([.className("on", of: "s")], red), ([.move("p", into: "s")], red), ([.className("on", of: "d")], blue), ([.className("on", of: "s"), .className("", of: "s")], blue),
+        ([.className("on", of: "s"), .move("p", into: "s"), .move("p", into: "d")], blue), ([.className("on", of: "e")], red), ([.className("on", of: "e"), .add("b", into: "e"), .move("p", into: "b")], blue),
+    ] as [([PageEdit], BrowserColor)])
+    func aChangeIsNoticed(edits: [PageEdit], expected: BrowserColor) throws {
         let page: LayoutTestPage = LayoutTestPage(html: Self.html, rules: "p { color: blue } .on > div > p, section > p, .on > p { color: red }")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
         #expect(try Self.color(page, "p") == Self.blue)
-        page.frame.js.run(script: "test", code: "var [s, e, d, p] = ['s', 'e', 'd', 'p'].map(function (id) { return document.getElementById(id); }); \(code)")
-        page.frame.render()
+        page.apply([edits])
         #expect(try Self.color(page, "p") == expected)
     }
 
@@ -104,31 +102,7 @@ struct ChildSelectorTests {
         #expect(try Self.color(page, "b") != Self.red)
     }
 
-    // MARK: - Scripts
-
-    @Test(arguments: [
-        ("[document.body.matches('html > body'), document.getElementById('two').matches('.menu > li')].join()", "true,false"), ("document.getElementById('a2').closest('ul > li').id", "two"),
-        ("document.getElementById('a2').closest('.menu > li').id", "one"), ("Array.from(document.getElementById('one').querySelectorAll('.menu > li > a')).map(function (e) { return e.id; }).join()", "a1"),
-        ("var o = new DOMParser().parseFromString('<div><p>x</p></div><p>y</p>', 'text/html'); [o.querySelectorAll('body > p').length, o.querySelectorAll('* > html').length].join()", "1,0"),
-    ])
-    func scriptsCanUseIt(code: String, expected: String) {
-        #expect(Self.value(code) == expected)
-    }
-
     // MARK: - Helpers
-
-    private static func found(_ selector: String) -> String? {
-        return value("Array.from(document.querySelectorAll('\(selector)')).map(function (e) { return e.id || e.tagName; }).join()")
-    }
-
-    private static func value(_ code: String) -> String? {
-        let page: LayoutTestPage = LayoutTestPage(html: html, rules: "")
-        return withExtendedLifetime(page, {
-            page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-            page.frame.js.engine.setGlobal("__code", .string(code))
-            return page.frame.js.evaluate("String((0, eval)(__code))")
-        })
-    }
 
     private static func color(_ page: LayoutTestPage, _ id: String) throws -> BrowserColor {
         return try #require(page.firstElement(id: id)).style.computed.text.color

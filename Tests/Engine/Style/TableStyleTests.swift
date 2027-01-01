@@ -6,14 +6,12 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct TableStyleTests {
-    private static func evaluate(_ html: String, _ css: String = "", _ script: String) -> String? {
+    private static func page(_ html: String, _ css: String = "") -> LayoutTestPage {
         let page: LayoutTestPage = LayoutTestPage(html: "<!DOCTYPE html><html><body>\(html)</body></html>", rules: "")
         page.frame.setStyleRules(defaultStyleSheet + CSSParser(css).parse().rules)
         page.frame.setNeedsRender()
         page.frame.render()
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        page.frame.setJSRuntime(js)
-        return withExtendedLifetime(page, { js.evaluate("function get(id, name) { return getComputedStyle(document.getElementById(id)).getPropertyValue(name); } String(\(script))") })
+        return page
     }
 
     // HTML §15.3.3 and §15.3.8
@@ -27,7 +25,7 @@ struct TableStyleTests {
         ("<table cellpadding=7><tr><td><table><tr><td id=x>", "padding-left", "1px"),
     ])
     func attributesAreStyles(html: String, property: String, expected: String) {
-        #expect(Self.evaluate(html, "", "get('x', '\(property)')") == expected)
+        #expect(Self.page(html).style(property) == expected)
     }
 
     @Test(arguments: [
@@ -36,7 +34,7 @@ struct TableStyleTests {
         ("display: table-cell; float: left", "display", "block"), ("display: table; float: left", "display", "table"),
     ])
     func declarationsAreRead(css: String, property: String, expected: String) {
-        #expect(Self.evaluate("<div id=x>", "#x { \(css) }", "get('x', '\(property)')") == expected)
+        #expect(Self.page("<div id=x>", "#x { \(css) }").style(property) == expected)
     }
 
     @Test(arguments: [

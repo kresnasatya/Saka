@@ -22,7 +22,7 @@ struct ShadowTreeStyleTests {
     @Test func thePageCannotStyleTheInside() throws {
         let page: LayoutTestPage = Self.page(inside: "<p id=inside>x</p>")
         #expect(try Self.color(of: "inside", in: page) == "black")
-        page.frame.js.run(script: "change", code: "document.getElementById('sheet').textContent = 'p { color: blue; }'")
+        #expect(page.frame.replaceChildren(of: page.node("sheet"), with: [page.frame.dom.createText("p { color: blue; }")]) == .done)
         page.frame.render()
         #expect(try Self.color(of: "inside", in: page) == "black")
         #expect(try Self.color(of: "outside", in: page) == "blue")
@@ -35,19 +35,22 @@ struct ShadowTreeStyleTests {
 
     @Test func aStyleAddedOrRemovedLaterCounts() throws {
         let page: LayoutTestPage = Self.page(inside: "<p id=inside>x</p>")
-        page.frame.js.run(script: "add", code: "var style = document.createElement('style'); style.textContent = 'p { color: green; }'; root.append(style)")
+        let dom: DOMTree = page.frame.dom
+        let style: NodeID = dom.createElement(tag: "style", attributes: [:])
+        dom.append(dom.createText("p { color: green; }"), to: style)
+        page.insert(style, into: try #require(dom.shadowRoot(of: page.node("host"))))
         page.frame.render()
         #expect(try Self.color(of: "inside", in: page) == "green")
-        page.frame.js.run(script: "remove", code: "style.remove()")
+        page.remove(style)
         page.frame.render()
         #expect(try Self.color(of: "inside", in: page) == "black")
     }
 
     @Test func aHostPutInLaterBringsItsStyles() throws {
         let page: LayoutTestPage = Self.page(inside: "")
-        page.frame.js.run(script: "add", code: """
-            var other = document.createElement('div'), tree = other.attachShadow({ mode: 'closed' }); tree.innerHTML = '<style>p { color: green; }</style><p id=late>x</p>'; document.body.append(other);
-        """)
+        let other: NodeID = page.frame.dom.createElement(tag: "div", attributes: [:])
+        page.attachShadow(to: other, mode: .closed, "<style>p { color: green; }</style><p id=late>x</p>")
+        page.insert(other, into: page.node("body"))
         page.frame.render()
         #expect(try Self.color(of: "late", in: page) == "green")
         #expect(try Self.color(of: "outside", in: page) == "red")
@@ -78,8 +81,7 @@ struct ShadowTreeStyleTests {
     @Test func aClassOnTheHostChangesTheInside() throws {
         let page: LayoutTestPage = Self.page(inside: "<style>:host(.on) p { color: green; }</style><p id=inside>x</p>")
         #expect(try Self.color(of: "inside", in: page) == "black")
-        page.frame.js.run(script: "change", code: "host.setAttribute('class', 'on')")
-        page.frame.render()
+        page.apply([[.className("on", of: "host")]])
         #expect(try Self.color(of: "inside", in: page) == "green")
     }
 
@@ -105,8 +107,7 @@ struct ShadowTreeStyleTests {
             <style>@keyframes own { from { opacity: 0 } to { opacity: 1 } } p { animation: own 1s; }</style><p id=inside>x</p>
             """)
         #expect(try !Self.element("inside", in: page).ref.animations.isEmpty)
-        page.frame.js.run(script: "change", code: "document.getElementById('outside').style = 'animation: own 1s'")
-        page.frame.render()
+        page.apply([[.attribute("style", of: "outside", to: "animation: own 1s")]])
         #expect(try Self.element("outside", in: page).ref.animations.isEmpty)
     }
 
@@ -139,12 +140,8 @@ struct ShadowTreeStyleTests {
 
     private static func page(inside: String, ownRules: String = "") -> LayoutTestPage {
         let page: LayoutTestPage = LayoutTestPage(html: html, rules: "")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "test", code: "var host = document.getElementById('host'), root = host.attachShadow({ mode: 'open' });")
-        page.frame.reloadStylesheets()
+        page.attachShadow(to: page.node("host"), inside)
         page.frame.appendStyleRules(CSSParser(ownRules, origin: .userAgent).parse().rules)
-        page.frame.js.run(script: "fill", code: "root.innerHTML = `\(inside)`")
-        if !ownRules.isEmpty { page.frame.appendStyleRules(CSSParser(ownRules, origin: .userAgent).parse().rules) }
         page.frame.setNeedsRender()
         page.frame.render()
         return page

@@ -32,12 +32,12 @@ struct SizeLimitStyleTests {
     // CSS Sizing 3 §3.2: "auto" stays for the items of a grid.
     @Test func anItemKeepsItsAutomaticMinimum() {
         let page: LayoutTestPage = Self.page("<div id=\"g\"><i id=\"x\"></i></div>", rules: "#g { display: grid }")
-        #expect(page.frame.js.evaluate("getComputedStyle(document.getElementById('x')).minWidth") == "auto")
+        #expect(page.style("min-width") == "auto")
     }
 
     @Test func aChildCanInheritThem() {
         let page: LayoutTestPage = Self.page("<div id=\"p\"><i id=\"x\"></i></div>", rules: "#p { min-width: 3px; max-height: 4%; margin-left: auto } #x { min-width: inherit; max-height: inherit; max-width: inherit; margin-left: inherit }")
-        #expect(page.frame.js.evaluate("var c = getComputedStyle(document.getElementById('x')); [c.minWidth, c.maxHeight, c.maxWidth].join()") == "3px,4%,none")
+        #expect(["min-width", "max-height", "max-width"].map({ page.style($0) }) == ["3px", "4%", "none"])
         #expect(page.firstElement(id: "x")?.style.computed.changed(from: .initial).contains(.marginLeft) == true)
     }
 
@@ -59,19 +59,16 @@ struct SizeLimitStyleTests {
     ])
     func anAutomaticMarginHasAUsedValue(css: String, name: String, expected: String) {
         let page: LayoutTestPage = Self.page("<div id=\"c\"><div id=\"x\">a</div></div>", rules: "div { display: block } #c { width: 400px } #x { \(css) }")
-        #expect(page.frame.js.evaluate("getComputedStyle(document.getElementById('x')).getPropertyValue('\(name)')") == expected)
+        #expect(page.style(name) == expected)
     }
 
     // MARK: - Helpers
 
     private static func page(_ html: String, rules: String) -> LayoutTestPage {
-        let page: LayoutTestPage = LayoutTestPage(html: "<html><body>\(html)</body></html>", rules: "html, body { display: block } \(rules)")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        return page
+        return LayoutTestPage(html: "<html><body>\(html)</body></html>", rules: "html, body { display: block } \(rules)")
     }
 
-    private static func computed(_ css: String, _ name: String) -> String? {
-        let page: LayoutTestPage = page("<i id=\"x\"></i>", rules: "#x { \(css) }")
-        return withExtendedLifetime(page, { page.frame.js.evaluate("getComputedStyle(document.getElementById('x')).getPropertyValue('\(name)')") })
+    private static func computed(_ css: String, _ name: String) -> String {
+        return page("<i id=\"x\"></i>", rules: "#x { \(css) }").style(name)
     }
 }

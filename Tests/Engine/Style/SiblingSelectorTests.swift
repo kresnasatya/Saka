@@ -21,7 +21,7 @@ struct SiblingSelectorTests {
         ("body + *", ""), ("head ~ body > h1", "h"), ("html + *", ""), ("p + p, i + b", "b,c,d,y"),
     ])
     func siblingsMatch(selector: String, expected: String) {
-        #expect(Self.found(selector) == expected)
+        #expect(LayoutTestPage(html: Self.html, rules: "").found(selector) == expected)
     }
 
     // The nearest fitting sibling or ancestor is not always the right one.
@@ -30,16 +30,16 @@ struct SiblingSelectorTests {
         ("body > h1 ~ p", "a,b,c,d,end"), ("div > h1 ~ p", ""), ("body > #a + p ~ div b", "y,z"), ("#d + div b + b", "z"), ("#a + div b", ""), ("html > body #a ~ div > i ~ b + b", "z"),
     ])
     func eachSiblingIsTried(selector: String, expected: String) {
-        #expect(Self.found(selector) == expected)
+        #expect(LayoutTestPage(html: Self.html, rules: "").found(selector) == expected)
     }
 
     // One failed parent must send the search to a higher ancestor, with its own siblings.
     @Test func aHigherAncestorIsTried() {
-        let html: String = "<main id=\"m\"><em></em><div id=\"o\"><div id=\"n\"><p id=\"p\">x</p></div></div></main>"
-        #expect(Self.value("document.querySelectorAll('em + div p').length", html: html) == "1")
-        #expect(Self.value("document.querySelectorAll('em ~ div > div p').length", html: html) == "1")
-        #expect(Self.value("document.querySelectorAll('em + div > p').length", html: html) == "0")
-        #expect(Self.value("document.querySelectorAll('main > em + div p').length", html: html) == "1")
+        let page: LayoutTestPage = LayoutTestPage(html: "<main id=\"m\"><em></em><div id=\"o\"><div id=\"n\"><p id=\"p\">x</p></div></div></main>", rules: "")
+        #expect(page.found("em + div p") == "p")
+        #expect(page.found("em ~ div > div p") == "p")
+        #expect(page.found("em + div > p") == "")
+        #expect(page.found("main > em + div p") == "p")
     }
 
     @Test(arguments: [
@@ -53,7 +53,7 @@ struct SiblingSelectorTests {
 
     @Test(arguments: ["p +", "p ~", "+ p", "~ p", "p + + p", "p ~ > p", "p > + p", "p +, p", "p ~ )"])
     func aBrokenSelectorFindsNothing(selector: String) {
-        #expect(Self.found(selector) == "")
+        #expect(LayoutTestPage(html: Self.html, rules: "").found(selector) == "")
     }
 
     // MARK: - Style sheets
@@ -70,52 +70,52 @@ struct SiblingSelectorTests {
     }
 
     @Test func itWorksInAShadowTree() {
-        #expect(Self.value("""
-            var root = document.getElementById('box').attachShadow({ mode: 'open' });
-            root.innerHTML = '<style>:host > u + b { color: rgb(1, 2, 3) } p + b { color: rgb(9, 9, 9) } h1 ~ b { color: rgb(9, 9, 9) }</style><u></u><b></b><b></b>';
-            Array.from(root.querySelectorAll('b')).map(function (e) { return getComputedStyle(e).color; }).join('|')
-        """) == "rgb(1, 2, 3)|rgb(0, 0, 0)")
+        let page: LayoutTestPage = LayoutTestPage(html: Self.html, rules: "")
+        page.attachShadow(to: page.node("box"), """
+            <style>:host > u + b { color: rgb(1, 2, 3) } p + b { color: rgb(9, 9, 9) } h1 ~ b { color: rgb(9, 9, 9) }</style><u></u><b id=near></b><b id=later></b>
+            """)
+        #expect(page.style("color", of: "near") == "rgb(1, 2, 3)")
+        #expect(page.style("color", of: "later") == "rgb(0, 0, 0)")
     }
 
     // MARK: - Later changes
 
     @Test(arguments: [
-        ("a.className = 'on'", "b"), ("c.className = 'on'", "d"), ("d.className = 'on'", "box"), ("a.className = 'on'; a.className = ''", ""), ("a.className = 'on'; b.remove()", "c"),
-        ("a.className = 'on'; body.insertBefore(d, b)", "d"), ("a.className = 'on'; body.append(a)", ""), ("a.className = 'on'; body.insertBefore(document.createTextNode('t'), b)", "b"),
-        ("a.className = 'on'; body.insertBefore(document.createElement('hr'), b)", ""), ("a.className = 'on'; a.after(c)", "c"), ("x.className = 'on'; box.append(x)", ""), ("x.className = 'on'; box.innerHTML = ''", ""),
-    ])
-    func aChangeToTheNextSiblingIsNoticed(code: String, expected: String) {
-        #expect(Self.after([code], rules: ".on + * { background-color: red }") == expected)
+        ([.className("on", of: "a")], "b"), ([.className("on", of: "c")], "d"), ([.className("on", of: "d")], "box"), ([.className("on", of: "a"), .className("", of: "a")], ""), ([.className("on", of: "a"), .remove("b")], "c"),
+        ([.className("on", of: "a"), .move("d", into: "body", before: "b")], "d"), ([.className("on", of: "a"), .move("a", into: "body")], ""), ([.className("on", of: "a"), .addText("t", into: "body", before: "b")], "b"),
+        ([.className("on", of: "a"), .add("hr", into: "body", before: "b")], ""), ([.className("on", of: "a"), .move("c", into: "body", before: "b")], "c"), ([.className("on", of: "x"), .move("x", into: "box")], ""), ([.className("on", of: "x"), .empty("box")], ""),
+    ] as [([PageEdit], String)])
+    func aChangeToTheNextSiblingIsNoticed(edits: [PageEdit], expected: String) {
+        #expect(Self.after([edits], rules: ".on + * { background-color: red }") == expected)
     }
 
     @Test(arguments: [
-        (["a.className = 'on'"], "b,c,d,box,end"), (["d.className = 'on'"], "box,end"), (["a.className = 'on'", "a.className = ''"], ""), (["a.className = 'on'", "a.remove()"], ""), (["c.className = 'on'", "body.insertBefore(c, a)"], "a,b,d,box,end"),
-        (["end.className = 'on'", "body.insertBefore(b, null)"], "b"), (["x.className = 'on'", "body.insertBefore(x, d)"], "d,box,end"), (["c.className = 'on'", "body.append(a)"], "a,d,box,end"),
-        (["var n = document.createElement('p'); n.className = 'on'; body.insertBefore(n, d)", "n.className = ''"], ""), (["var n = document.createElement('p'); n.className = 'on'; body.insertBefore(n, d)"], "d,box,end"),
-    ])
-    func aChangeToLaterSiblingsIsNoticed(steps: [String], expected: String) {
+        ([[.className("on", of: "a")]], "b,c,d,box,end"), ([[.className("on", of: "d")]], "box,end"), ([[.className("on", of: "a")], [.className("", of: "a")]], ""), ([[.className("on", of: "a")], [.remove("a")]], ""), ([[.className("on", of: "c")], [.move("c", into: "body", before: "a")]], "a,b,d,box,end"),
+        ([[.className("on", of: "end")], [.move("b", into: "body")]], "b"), ([[.className("on", of: "x")], [.move("x", into: "body", before: "d")]], "d,box,end"), ([[.className("on", of: "c")], [.move("a", into: "body")]], "a,d,box,end"),
+        ([[.add("p", ["id": "n", "class": "on"], into: "body", before: "d")], [.className("", of: "n")]], ""), ([[.add("p", ["id": "n", "class": "on"], into: "body", before: "d")]], "d,box,end"),
+    ] as [([[PageEdit]], String)])
+    func aChangeToLaterSiblingsIsNoticed(steps: [[PageEdit]], expected: String) {
         #expect(Self.after(steps, rules: ".on ~ * { background-color: red }") == expected)
     }
 
     @Test(arguments: [
-        (["a.className = 'on'"], ".on + p + p", "c"), (["a.className = 'on'", "b.remove()"], ".on + p + p", "d"), (["c.className = 'on'"], ".on ~ div b", "y,z"), (["d.className = 'on'"], ".on + div > i + b", "y"),
-        (["a.className = 'on'"], "p:not(.on + p)", "a,c,d,end"), (["a.className = 'on'"], ":is(.on + p, .q)", "b"), (["body.className = 'on'"], ".on h1 + p", "a"), (["d.className = 'on'"], "p:has(+ .on)", "c"),
-        (["d.className = 'on'", "d.className = ''"], "p:has(+ .on)", ""), (["y.className = 'on'"], "div:has(.on) + p", "end"), (["d.className = 'on'", "d.remove()"], "p:has(~ .on)", ""),
-    ])
-    func aChangeReachesOtherForms(steps: [String], selector: String, expected: String) {
+        ([[.className("on", of: "a")]], ".on + p + p", "c"), ([[.className("on", of: "a")], [.remove("b")]], ".on + p + p", "d"), ([[.className("on", of: "c")]], ".on ~ div b", "y,z"), ([[.className("on", of: "d")]], ".on + div > i + b", "y"),
+        ([[.className("on", of: "a")]], "p:not(.on + p)", "a,c,d,end"), ([[.className("on", of: "a")]], ":is(.on + p, .q)", "b"), ([[.className("on", of: "body")]], ".on h1 + p", "a"), ([[.className("on", of: "d")]], "p:has(+ .on)", "c"),
+        ([[.className("on", of: "d")], [.className("", of: "d")]], "p:has(+ .on)", ""), ([[.className("on", of: "y")]], "div:has(.on) + p", "end"), ([[.className("on", of: "d")], [.remove("d")]], "p:has(~ .on)", ""),
+    ] as [([[PageEdit]], String, String)])
+    func aChangeReachesOtherForms(steps: [[PageEdit]], selector: String, expected: String) {
         #expect(Self.after(steps, rules: "\(selector) { background-color: red }") == expected)
     }
 
     @Test func aChangeIsNoticedAfterRemovedNodesAreFreed() {
-        let page: LayoutTestPage = Self.scripted(rules: ".on ~ p { background-color: red }")
-        Self.run("a.className = 'on'; document.createElement('s');", on: page)
-        page.frame.runAnimationFrame()
+        let page: LayoutTestPage = LayoutTestPage(html: Self.html, rules: ".on ~ p { background-color: red }")
+        _ = page.frame.dom.createElement(tag: "s", attributes: [:])
+        page.apply([[.className("on", of: "a")]])
         let live: Int = page.frame.dom.liveCount
         page.frame.releaseRemovedNodes(keeping: [])
         #expect(page.frame.dom.liveCount < live)
         #expect(Self.styled(page) == "b,c,d,end")
-        Self.run("a.className = ''", on: page)
-        page.frame.render()
+        page.apply([[.className("", of: "a")]])
         #expect(Self.styled(page) == "")
     }
 
@@ -134,52 +134,23 @@ struct SiblingSelectorTests {
     }
 
     @Test func anUnrelatedChangeLeavesSiblingsAlone() throws {
-        let page: LayoutTestPage = Self.scripted(rules: ".on ~ p { background-color: red }")
+        let page: LayoutTestPage = LayoutTestPage(html: Self.html, rules: ".on ~ p { background-color: red }")
         let end: ElementRef = try #require(page.firstElement(id: "end"))
-        Self.run("a.className = 'other'; a.title = 'x'", on: page)
-        page.frame.render()
+        page.apply([[.className("other", of: "a"), .attribute("title", of: "a", to: "x")]])
         let revision: UInt64 = page.frame.dom.styleRevision(of: end.ref.id)
-        Self.run("a.className = 'more'", on: page)
-        page.frame.render()
+        page.apply([[.className("more", of: "a")]])
         #expect(page.frame.dom.styleRevision(of: end.ref.id) == revision)
     }
 
     // MARK: - Helpers
 
-    private static func after(_ steps: [String], rules: String) -> String {
-        let page: LayoutTestPage = scripted(rules: rules)
-        for step: String in steps {
-            run(step, on: page)
-            page.frame.render()
-        }
-        return styled(page)
-    }
-
-    private static func scripted(rules: String) -> LayoutTestPage {
+    private static func after(_ steps: [[PageEdit]], rules: String) -> String {
         let page: LayoutTestPage = LayoutTestPage(html: html, rules: rules)
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        run("var body = document.body, " + ids.map({ "\($0) = document.getElementById('\($0)')" }).joined(separator: ", "), on: page)
-        return page
-    }
-
-    private static func run(_ code: String, on page: LayoutTestPage) {
-        page.frame.js.run(script: "test", code: code)
+        page.apply(steps)
+        return styled(page)
     }
 
     private static func styled(_ page: LayoutTestPage) -> String {
         return ids.filter({ page.firstElement(id: $0)?.ref.style.computed.visual.background.color == red }).joined(separator: ",")
-    }
-
-    private static func found(_ selector: String) -> String? {
-        return value("Array.from(document.querySelectorAll('\(selector)')).map(function (e) { return e.id || e.tagName; }).join()")
-    }
-
-    private static func value(_ code: String, html: String = html) -> String? {
-        let page: LayoutTestPage = LayoutTestPage(html: html, rules: "")
-        return withExtendedLifetime(page, {
-            page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-            page.frame.js.engine.setGlobal("__code", .string(code))
-            return page.frame.js.evaluate("String((0, eval)(__code))")
-        })
     }
 }

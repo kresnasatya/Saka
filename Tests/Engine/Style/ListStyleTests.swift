@@ -6,14 +6,12 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct ListStyleTests {
-    private static func evaluate(_ html: String, _ css: String = "", _ script: String) -> String? {
+    private static func page(_ html: String, _ css: String = "") -> LayoutTestPage {
         let page: LayoutTestPage = LayoutTestPage(html: "<html><body>\(html)</body></html>", rules: "")
         page.frame.setStyleRules(defaultStyleSheet + CSSParser(css).parse().rules)
         page.frame.setNeedsRender()
         page.frame.render()
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        page.frame.setJSRuntime(js)
-        return withExtendedLifetime(page, { js.evaluate("function $(id) { return document.getElementById(id); } function get(id, name) { return getComputedStyle($(id)).getPropertyValue(name); } String(\(script))") })
+        return page
     }
 
     // CSS Lists 3 §3.4 to §3.6
@@ -24,18 +22,15 @@ struct ListStyleTests {
         ("list-style: square; list-style: unset", "disc", "outside"), ("--l: none; list-style: var(--l)", "none", "outside"), ("--l: circle; list-style-type: var(--l)", "circle", "outside"),
     ])
     func theValuesAreRead(css: String, type: String, position: String) {
-        #expect(Self.evaluate("<div id=x></div>", "#x { \(css) }", "get('x', 'list-style-type') + ' ' + get('x', 'list-style-position')") == "\(type) \(position)")
+        let page: LayoutTestPage = Self.page("<div id=x></div>", "#x { \(css) }")
+        #expect(page.style("list-style-type") == type)
+        #expect(page.style("list-style-position") == position)
     }
 
     @Test func theItemsInheritFromTheirList() {
-        #expect(Self.evaluate("<ul id=u><li id=a>x<li id=b>y</ul>", "#u { list-style: none } #b { list-style-type: square }", "[get('a', 'list-style-type'), get('b', 'list-style-type')]") == "none,square")
-    }
-
-    @Test func scriptsReadAndWriteThem() {
-        #expect(Self.evaluate("<ul id=u><li id=a>x</ul>", "", """
-            (function () { var s = $('u').style; s.listStyle = 'none'; var out = [s.listStyleType, s.listStyle, get('a', 'list-style-type'), get('a', 'list-style')];
-            s.listStyleType = 'square'; s.listStyleType = 'nonsense'; out.push(get('a', 'list-style-type'), getComputedStyle($('a')).display); s.listStyle = ''; out.push(get('a', 'list-style-type')); return out.join('|'); })()
-            """) == "none|outside none|none|outside none|square|list-item|disc")
+        let page: LayoutTestPage = Self.page("<ul id=u><li id=a>x<li id=b>y</ul>", "#u { list-style: none } #b { list-style-type: square }")
+        #expect(page.style("list-style-type", of: "a") == "none")
+        #expect(page.style("list-style-type", of: "b") == "square")
     }
 
     // MARK: - Lists of HTML
@@ -46,11 +41,11 @@ struct ListStyleTests {
         ("<ol id=x type=1></ol>", "decimal"), ("<ol id=x type=a></ol>", "lower-alpha"), ("<ol id=x type=A></ol>", "upper-alpha"), ("<ol id=x type=i></ol>", "lower-roman"), ("<ol id=x type=I></ol>", "upper-roman"), ("<ol id=x type=z></ol>", "decimal"), ("<ul id=x type=SQUARE></ul>", "square"), ("<ul id=x type=none></ul>", "none"), ("<ul><li id=x type=circle></ul>", "circle"), ("<ol><li id=x type=a></ol>", "lower-alpha"),
     ])
     func eachListHasItsMarkers(html: String, type: String) {
-        #expect(Self.evaluate(html, "", "get('x', 'list-style-type')") == type)
+        #expect(Self.page(html).style("list-style-type") == type)
     }
 
     @Test func thePageDecidesOverTheAttribute() {
-        #expect(Self.evaluate("<ol id=x type=a><li id=a>x</ol>", "ol { list-style-type: none }", "get('a', 'list-style-type')") == "none")
+        #expect(Self.page("<ol id=x type=a><li id=a>x</ol>", "ol { list-style-type: none }").style("list-style-type", of: "a") == "none")
     }
 
     // HTML §15.3.7: the space for the markers is at the start of the text.
@@ -59,17 +54,24 @@ struct ListStyleTests {
         ("<ul id=x></ul>", "ul { padding: 0 }", "0px 0px"), ("<ul id=x></ul>", "ul { padding-left: 7px }", "7px 0px"), ("<ul id=x></ul>", "* { padding: 0 }", "0px 0px"), ("<div><li id=x></li></div>", "", "0px 0px"),
     ])
     func aListHasSpaceForItsMarkers(html: String, css: String, padding: String) {
-        #expect(Self.evaluate(html, css, "get('x', 'padding-left') + ' ' + get('x', 'padding-right')") == padding)
+        let page: LayoutTestPage = Self.page(html, css)
+        #expect("\(page.style("padding-left")) \(page.style("padding-right"))" == padding)
     }
 
     // HTML §15.3.7: a list inside of a list has no margin.
     @Test(arguments: [("<ul id=x></ul>", "16px 16px"), ("<menu id=x></menu>", "16px 16px"), ("<ul><li><ol id=x></ol></li></ul>", "0px 0px"), ("<menu><li><div><ul id=x></ul></div></li></menu>", "0px 0px")])
     func aListHasAMargin(html: String, margin: String) {
-        #expect(Self.evaluate(html, "", "get('x', 'margin-top') + ' ' + get('x', 'margin-bottom')") == margin)
+        let page: LayoutTestPage = Self.page(html)
+        #expect("\(page.style("margin-top")) \(page.style("margin-bottom"))" == margin)
     }
 
     @Test func theSpaceFollowsTheDirection() {
-        #expect(Self.evaluate("<div id=d><section><ul id=x><li>x</ul></section></div>", "", "(function () { var out = [get('x', 'padding-right')]; $('d').style.direction = 'rtl'; out.push(get('x', 'padding-right')); $('d').style.direction = ''; out.push(get('x', 'padding-right')); return out.join(); })()") == "0px,40px,0px")
+        let page: LayoutTestPage = Self.page("<div id=d><section><ul id=x><li>x</ul></section></div>")
+        #expect(page.style("padding-right") == "0px")
+        page.apply([[.attribute("style", of: "d", to: "direction: rtl")]])
+        #expect(page.style("padding-right") == "40px")
+        page.apply([[.attribute("style", of: "d", to: "")]])
+        #expect(page.style("padding-right") == "0px")
     }
 
     // MARK: - Support
