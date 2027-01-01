@@ -31,7 +31,8 @@ final class WorkerStore {
         }
         workers[worker.id] = worker
         let settings: WorkerSettings = WorkerSettings(
-            address: address, name: name, origin: frame.origin, policy: frame.securityPolicy, referrerPolicy: frame.referrerPolicy, initiator: frame.initiator
+            address: address, name: name, origin: frame.origin, policy: frame.securityPolicy, referrerPolicy: frame.referrerPolicy, initiator: frame.initiator,
+            pageSource: frame.tab?.services.pageSource
         )
         load(WorkerRequest(settings: settings, referrer: frame.effectiveReferrer(for: address)), into: worker)
         return worker.id

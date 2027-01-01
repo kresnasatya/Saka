@@ -25,7 +25,7 @@ struct PageSourceTests {
             default: return nil
             }
         }) {
-            let browser: Browser = Browser()
+            let browser: Browser = PageSourceOverride.browser()
             browser.usesAsyncLayout = false
             browser.resize(to: Size(width: 800, height: 600))
             browser.newTab(WebURL("https://\(host)\(pagePath)"))
@@ -48,7 +48,9 @@ struct PageSourceTests {
         let answers: [String] = try await PageSourceOverride.with({ (_: String, requested: String) in requested == path ? (200, [:], "fake") : nil }) {
             var answers: [String] = []
             for site: String in ["https://fake.example", "http://127.0.0.1:\(port)", "http://[::1]:\(port)", "file://"] {
-                answers.append(try await WebURL(site + path).request(bypassingCache: true).content)
+                var content: RequestContent = RequestContent.get(by: .user)
+                content.modes.pageSource = PageSourceOverride.pageSource
+                answers.append(try await WebURL(site + path).request(content: content, bypassingCache: true).content)
             }
             return answers
         }

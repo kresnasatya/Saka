@@ -10,21 +10,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        BrowserTab.showAlert = { title, message in
-            let alert = NSAlert()
-            alert.messageText = title
-            alert.informativeText = message
-            alert.addButton(withTitle: "OK")
-            alert.runModal()
-        }
-        BrowserTab.showConfirm = { title, message in
-            let alert = NSAlert()
-            alert.messageText = title
-            alert.informativeText = message
-            alert.addButton(withTitle: "Resubmit")
-            alert.addButton(withTitle: "Cancel")
-            return alert.runModal() == .alertFirstButtonReturn
-        }
     }
 }
 
@@ -75,7 +60,7 @@ struct Saka: App {
     private static func emptyCache() {
         Task { @MainActor in
             guard await !ResponseCache.shared.empty() else { return }
-            BrowserTab.showAlert("The cache could not be emptied", "Some files are still in the folder Library/Caches/Saka/Responses. Saka does not use them until the next start.")
+            AppDialogs.alert("The cache could not be emptied", "Some files are still in the folder Library/Caches/Saka/Responses. Saka does not use them until the next start.")
         }
     }
 }
@@ -247,7 +232,7 @@ public struct BrowserView: View {
             if let screen: NSScreen = NSScreen.main {
                 app.display = DisplayInfo(screen)
             }
-            BrowserTab.pageSource = { (address: WebURL) in
+            app.services.pageSource = { (address: WebURL) in
                 guard address.toString() == "about:bookmarks" else { return nil }
                 let items = await MainActor.run {
                     bookmarks.urls.map { url in

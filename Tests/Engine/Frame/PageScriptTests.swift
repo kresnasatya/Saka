@@ -53,7 +53,7 @@ struct PageScriptTests {
             let type: String = path.hasSuffix(".js") ? "text/javascript" : "text/html"
             return (200, ["content-type": type], body)
         }) {
-            let browser: Browser = Browser()
+            let browser: Browser = PageSourceOverride.browser()
             browser.usesAsyncLayout = false
             browser.resize(to: Size(width: 800, height: 600))
             browser.newTab(WebURL("https://\(host)/"))

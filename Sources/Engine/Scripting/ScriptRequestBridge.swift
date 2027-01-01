@@ -209,7 +209,7 @@ private struct RequestDraft {
 
     func modes(on page: WebURL, from settings: ScriptRequestSettings) -> RequestModes {
         let allowed: CredentialsMode = credentials == "include" ? .include : credentials == "omit" ? .omit : .sameOrigin(as: page)
-        return RequestModes(credentials: allowed, initiator: settings.initiator, access: mode, redirect: redirect, origin: settings.origin)
+        return RequestModes(credentials: allowed, initiator: settings.initiator, access: mode, redirect: redirect, origin: settings.origin, pageSource: settings.pageSource)
     }
 
     // Referrer Policy §8.3 "determine request's referrer"

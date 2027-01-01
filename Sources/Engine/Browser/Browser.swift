@@ -40,6 +40,7 @@ public class Browser {
         }
     }
     public var usesAsyncLayout: Bool = false
+    public var services: TabServices = TabServices.standard
     private var animationTimer: Timer?
     private var nextFrameTime: Date = .distantPast
     private let FRAME_BUDGET: TimeInterval = 1.0 / 60.0
@@ -115,7 +116,8 @@ public class Browser {
     public func newTab(_ url: WebURL) {
         let tab: BrowserTab = BrowserTab(
             tabHeight: windowSize.height,
-            tabWidth: windowSize.width
+            tabWidth: windowSize.width,
+            services: services
         )
         tab.browser = self
         frameLane.open(tab.laneID, zoom: tab.pageZoom)

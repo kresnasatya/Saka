@@ -31,7 +31,7 @@ final class SlowSite: @unchecked Sendable {
     static func open(_ pages: [String: String], _ body: (BrowserTab, SlowSite) async throws -> Void) async throws {
         let site: SlowSite = SlowSite(pages: pages)
         try await PageSourceOverride.with({ (_: String, path: String) in await site.reply(path) }) {
-            let browser: Browser = Browser(tracePath: NSTemporaryDirectory() + "slow-\(UUID().uuidString).trace")
+            let browser: Browser = PageSourceOverride.browser(tracePath: NSTemporaryDirectory() + "slow-\(UUID().uuidString).trace")
             browser.usesAsyncLayout = false
             browser.resize(to: Size(width: 400, height: 300))
             defer {

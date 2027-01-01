@@ -101,7 +101,8 @@ struct ScriptRequest: Sendable {
         if !names.isEmpty { headers["Access-Control-Request-Headers"] = names.joined(separator: ",") }
 
         let modes: RequestModes = RequestModes(
-            credentials: .omit, initiator: content.modes.initiator, origin: content.modes.origin, destination: content.modes.destination
+            credentials: .omit, initiator: content.modes.initiator, origin: content.modes.origin, destination: content.modes.destination,
+            pageSource: content.modes.pageSource
         )
         let question: RequestContent = RequestContent(method: "OPTIONS", headers: headers, body: nil, modes: modes)
         let answer: (url: WebURL, status: Int, headers: [String: String], content: String) =

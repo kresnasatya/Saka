@@ -134,7 +134,7 @@ struct StylesheetMediaTests {
         site.reply(site.pagePath, with: "<html><head>\(head)</head><body \(bodyAttributes)><p>text</p>\(body)</body></html>")
         Self.lastSite = site
         try await PageSourceOverride.with(site.source) {
-            let browser: Browser = Browser(tracePath: NSTemporaryDirectory() + "media-\(UUID().uuidString).trace")
+            let browser: Browser = PageSourceOverride.browser(tracePath: NSTemporaryDirectory() + "media-\(UUID().uuidString).trace")
             browser.usesAsyncLayout = false
             browser.resize(to: Size(width: 800, height: 600))
             defer { browser.stopAnimationTimer() }

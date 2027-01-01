@@ -78,7 +78,7 @@ extension BrowserTab {
     private func enter(_ frame: Frame, _ entry: SessionHistoryEntry, isBack: Bool) {
         let shown: SessionHistoryEntry? = history.shown(in: frame.links.id)
         guard shown?.document == entry.document else {
-            if entry.payload != nil, isBack, !BrowserTab.confirmsResubmit() { return }
+            if entry.payload != nil, isBack, !confirmsResubmit() { return }
             history.beginAgain(frame.links.id, entry)
             return frame.load(entry.url, entry.source.request(payload: entry.payload), kind: .backForward)
         }

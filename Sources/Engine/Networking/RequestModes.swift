@@ -8,4 +8,5 @@ struct RequestModes: Sendable {
     var redirect: RedirectMode = .follow
     var origin: DocumentOrigin? = nil
     var destination: RequestDestination = .empty
+    var pageSource: PageSource? = nil
 }

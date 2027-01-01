@@ -299,7 +299,8 @@ class Frame {
         guard let tab, tab.browser != nil else { return }
         let referrer: WebURL? = effectiveReferrer(for: url)
         let timer: ResourceTimer = ResourceTimer(url, initiator: "navigation")
-        let content: RequestContent = request.navigating(to: self === tab.rootFrame ? .document : .iframe)
+        var content: RequestContent = request.navigating(to: self === tab.rootFrame ? .document : .iframe)
+        content.modes.pageSource = tab.services.pageSource
 
         cancelPageLoad()
         tab.loadStarted()
@@ -451,7 +452,7 @@ class Frame {
         switch result {
         case .failure(let error):
             if let urlError = error as? URLError, certErrorCodes.contains(urlError.code) {
-                BrowserTab.showAlert("Certificate Error", "The certificate for \(url.host) is invalid. " + "Your connection may not be private.")
+                tab?.services.showAlert("Certificate Error", "The certificate for \(url.host) is invalid. " + "Your connection may not be private.")
             }
             return nil
 
@@ -829,7 +830,8 @@ class Frame {
         let client: Frame = referrerClient
         let policy: ContentSecurityPolicyList = state.document.resources.network.contentSecurityPolicy.list(for: script)
         return ScriptRequestSettings(
-            address: client.url, origin: origin, policy: policy, referrerPolicy: client.referrerPolicy, initiator: initiator
+            address: client.url, origin: origin, policy: policy, referrerPolicy: client.referrerPolicy, initiator: initiator,
+            pageSource: tab?.services.pageSource
         )
     }
 

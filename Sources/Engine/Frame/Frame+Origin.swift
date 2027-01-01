@@ -37,7 +37,9 @@ extension Frame {
     var navigationSource: NavigationSource { NavigationSource(initiator: initiator, origin: origin) }
 
     func request(for destination: RequestDestination) -> RequestContent {
-        return .get(destination, by: initiator, from: origin)
+        var content: RequestContent = .get(destination, by: initiator, from: origin)
+        content.modes.pageSource = tab?.services.pageSource
+        return content
     }
 
     private var topSite: Site? { tab?.rootFrame.baseURL.map({ Site($0) }) }

@@ -23,7 +23,7 @@ struct CanvasColorTests {
         return try await PageSourceOverride.with({ (scheme: String, path: String) in
             path == "/" ? (200, ["content-type": "text/html"], page) : nil
         }) {
-            let browser: Browser = Browser()
+            let browser: Browser = PageSourceOverride.browser()
             browser.usesAsyncLayout = false
             browser.resize(to: Size(width: 800, height: 600))
             browser.newTab(WebURL("https://\(host)/"))

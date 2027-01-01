@@ -85,38 +85,29 @@ struct TabReloadTests {
         let server: LocalPageServer = try LocalPageServer(reply: .page("<p>thanks</p>"))
         defer { server.stop() }
         let address: String = try await server.start()
-        let (browser, tab): (Browser, BrowserTab) = try Self.open("about:blank")
+        let prompts: Prompts = Prompts(answer: true)
+        let (browser, tab): (Browser, BrowserTab) = try Self.open("about:blank", confirm: prompts.ask)
         defer { browser.stopAnimationTimer() }
         try #require(await Self.pump({ tab.isLoaded }))
         tab.load(WebURL(address), payload: "q=1")
         #expect(await Self.pump({ Self.pageText(tab).contains("thanks") }))
-        var prompts: [String] = []
-        let original: (String, String) -> Bool = BrowserTab.showConfirm
-        BrowserTab.showConfirm = { (title: String, _: String) -> Bool in
-            prompts.append(title)
-            return true
-        }
-        defer { BrowserTab.showConfirm = original }
 
         tab.reload()
 
         #expect(await Self.pump({ server.requests.count == 2 }))
         #expect(server.requests.last == LocalPageServer.Request(method: "POST", body: "q=1"))
-        #expect(prompts == ["Resubmit form?"])
+        #expect(prompts.titles == ["Resubmit form?"])
     }
 
     @Test func reloadingAFormResultSendsNothingWhenDeclined() async throws {
         let server: LocalPageServer = try LocalPageServer(reply: .page("<p>thanks</p>"))
         defer { server.stop() }
         let address: String = try await server.start()
-        let (browser, tab): (Browser, BrowserTab) = try Self.open("about:blank")
+        let (browser, tab): (Browser, BrowserTab) = try Self.open("about:blank", confirm: Prompts(answer: false).ask)
         defer { browser.stopAnimationTimer() }
         try #require(await Self.pump({ tab.isLoaded }))
         tab.load(WebURL(address), payload: "q=1")
         #expect(await Self.pump({ Self.pageText(tab).contains("thanks") }))
-        let original: (String, String) -> Bool = BrowserTab.showConfirm
-        BrowserTab.showConfirm = { (_: String, _: String) -> Bool in false }
-        defer { BrowserTab.showConfirm = original }
 
         tab.reload()
         tab.load(WebURL(address))
@@ -128,8 +119,9 @@ struct TabReloadTests {
 
     // MARK: - Helpers
 
-    private static func open(_ address: String) throws -> (Browser, BrowserTab) {
+    private static func open(_ address: String, confirm: TabServices.Confirmation? = nil) throws -> (Browser, BrowserTab) {
         let browser: Browser = Browser()
+        if let confirm { browser.services.showConfirm = confirm }
         browser.usesAsyncLayout = false
         browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL(address))
@@ -148,5 +140,24 @@ struct TabReloadTests {
             try? await Task.sleep(nanoseconds: 2_000_000)
         }
         return true
+    }
+}
+
+// MARK: - Prompts
+
+private final class Prompts: @unchecked Sendable {
+    private let lock: NSLock = NSLock()
+    private let answer: Bool
+    private var asked: [String] = []
+
+    var titles: [String] { lock.withLock({ asked }) }
+
+    init(answer: Bool) {
+        self.answer = answer
+    }
+
+    func ask(_ title: String, _: String) -> Bool {
+        lock.withLock({ asked.append(title) })
+        return answer
     }
 }

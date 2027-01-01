@@ -69,7 +69,7 @@ struct StylesheetReuseTests {
     }
 
     private static func open(_ site: FakeSite) async throws -> (Browser, BrowserTab) {
-        let browser: Browser = Browser()
+        let browser: Browser = PageSourceOverride.browser()
         browser.usesAsyncLayout = false
         browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(site.url)

@@ -57,7 +57,7 @@ struct TabLoadingTests {
     // MARK: - Helpers
 
     private static func makeBrowser() -> Browser {
-        let browser: Browser = Browser(tracePath: NSTemporaryDirectory() + "loading-\(UUID().uuidString).trace")
+        let browser: Browser = PageSourceOverride.browser(tracePath: NSTemporaryDirectory() + "loading-\(UUID().uuidString).trace")
         browser.usesAsyncLayout = false
         browser.resize(to: Size(width: 400, height: 300))
         return browser

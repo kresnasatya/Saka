@@ -19,7 +19,7 @@ struct ScriptedSite: Sendable {
     @MainActor
     func open(_ body: (BrowserTab) async throws -> Void) async throws {
         try await PageSourceOverride.with({ (_: String, path: String) in self.reply(path) }) {
-            let browser: Browser = Browser(tracePath: NSTemporaryDirectory() + "scripted-\(UUID().uuidString).trace")
+            let browser: Browser = PageSourceOverride.browser(tracePath: NSTemporaryDirectory() + "scripted-\(UUID().uuidString).trace")
             browser.usesAsyncLayout = false
             browser.resize(to: Size(width: 800, height: 600))
             defer { browser.stopAnimationTimer() }

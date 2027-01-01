@@ -8,4 +8,5 @@ struct WorkerSettings: Sendable {
     let policy: ContentSecurityPolicyList
     let referrerPolicy: ReferrerPolicy
     let initiator: RequestInitiator
+    let pageSource: PageSource?
 }

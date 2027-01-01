@@ -8,22 +8,21 @@ enum PageSourceOverride {
         status: Int, headers: [String: String], content: String
     )?
 
-    private static var isTaken: Bool = false
+    @TaskLocal private static var current: PageSource? = nil
 
     static func with<T>(_ source: @escaping Source, _ body: () async throws -> T) async rethrows -> T {
-        while isTaken {
-            try? await Task.sleep(nanoseconds: 1_000_000)
-        }
-        isTaken = true
-        let original: (@Sendable (WebURL) async -> (status: Int, headers: [String: String], content: String)?)? = BrowserTab.pageSource
-        BrowserTab.pageSource = { (address: WebURL) in
+        let page: PageSource = { (address: WebURL) in
             guard address.host.hasSuffix(".example") else { return nil }
             return await source(address.scheme, address.path)
         }
-        defer {
-            BrowserTab.pageSource = original
-            isTaken = false
-        }
-        return try await body()
+        return try await $current.withValue(page, operation: body)
     }
+
+    static func browser(tracePath: String? = nil) -> Browser {
+        let browser: Browser = Browser(tracePath: tracePath)
+        browser.services.pageSource = current
+        return browser
+    }
+
+    static var pageSource: PageSource? { current }
 }

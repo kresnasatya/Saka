@@ -35,7 +35,7 @@ import Testing
         return try await PageSourceOverride.with({ (_: String, requested: String) in
             requested == path ? (200, ["content-type": "text/html"], page) : nil
         }) {
-            let browser: Browser = Browser(tracePath: folder.appendingPathComponent("load.trace").path)
+            let browser: Browser = PageSourceOverride.browser(tracePath: folder.appendingPathComponent("load.trace").path)
             defer { browser.stopAnimationTimer() }
             browser.newTab(WebURL("https://svg.example\(path)"))
             browser.pauseAnimationTimer()

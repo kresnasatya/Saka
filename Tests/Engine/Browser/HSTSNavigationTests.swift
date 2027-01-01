@@ -44,7 +44,7 @@ struct HSTSNavigationTests {
     }
 
     private static func open(_ address: String) throws -> (Browser, BrowserTab) {
-        let browser: Browser = Browser()
+        let browser: Browser = PageSourceOverride.browser()
         browser.usesAsyncLayout = false
         browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL(address))

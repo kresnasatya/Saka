@@ -9,10 +9,8 @@ struct DidYouMeanTests {
     private static let intranet: WebURL = WebURL("http://intranet/")
 
     @Test func searchedWordThatIsAMachineOnTheNetworkOffersIt() async throws {
-        let (browser, tab): (Browser, BrowserTab) = try Self.open()
+        let (browser, tab): (Browser, BrowserTab) = try Self.open(lookup: { (_: String) async -> Bool in true })
         defer { browser.stopAnimationTimer() }
-        let restore: (String) async -> Bool = Self.stubLookup({ (_: String) async -> Bool in true })
-        defer { BrowserTab.hostExists = restore }
 
         tab.open(Self.searchForIntranet())
 
@@ -21,14 +19,12 @@ struct DidYouMeanTests {
     }
 
     @Test func searchedWordThatNoMachineHasOffersNothing() async throws {
-        let (browser, tab): (Browser, BrowserTab) = try Self.open()
-        defer { browser.stopAnimationTimer() }
         let asked: LookupLog = LookupLog()
-        let restore: (String) async -> Bool = Self.stubLookup({ (host: String) async -> Bool in
+        let (browser, tab): (Browser, BrowserTab) = try Self.open(lookup: { (host: String) async -> Bool in
             await asked.add(host)
             return false
         })
-        defer { BrowserTab.hostExists = restore }
+        defer { browser.stopAnimationTimer() }
 
         tab.open(Self.searchForIntranet())
 
@@ -37,11 +33,9 @@ struct DidYouMeanTests {
     }
 
     @Test func answerForAnEarlierNavigationIsIgnored() async throws {
-        let (browser, tab): (Browser, BrowserTab) = try Self.open()
-        defer { browser.stopAnimationTimer() }
         let gate: LookupGate = LookupGate()
-        let restore: (String) async -> Bool = Self.stubLookup({ (_: String) async -> Bool in await gate.wait() })
-        defer { BrowserTab.hostExists = restore }
+        let (browser, tab): (Browser, BrowserTab) = try Self.open(lookup: { (_: String) async -> Bool in await gate.wait() })
+        defer { browser.stopAnimationTimer() }
 
         tab.open(Self.searchForIntranet())
         #expect(await Self.pump({ await gate.isWaiting }))
@@ -52,10 +46,8 @@ struct DidYouMeanTests {
     }
 
     @Test func nextNavigationRemovesTheOffer() async throws {
-        let (browser, tab): (Browser, BrowserTab) = try Self.open()
+        let (browser, tab): (Browser, BrowserTab) = try Self.open(lookup: { (_: String) async -> Bool in true })
         defer { browser.stopAnimationTimer() }
-        let restore: (String) async -> Bool = Self.stubLookup({ (_: String) async -> Bool in true })
-        defer { BrowserTab.hostExists = restore }
         tab.open(Self.searchForIntranet())
         #expect(await Self.pump({ tab.didYouMean != nil }))
 
@@ -65,10 +57,8 @@ struct DidYouMeanTests {
     }
 
     @Test func dismissedOfferIsGone() async throws {
-        let (browser, tab): (Browser, BrowserTab) = try Self.open()
+        let (browser, tab): (Browser, BrowserTab) = try Self.open(lookup: { (_: String) async -> Bool in true })
         defer { browser.stopAnimationTimer() }
-        let restore: (String) async -> Bool = Self.stubLookup({ (_: String) async -> Bool in true })
-        defer { BrowserTab.hostExists = restore }
         tab.open(Self.searchForIntranet())
         #expect(await Self.pump({ tab.didYouMean != nil }))
 
@@ -78,14 +68,12 @@ struct DidYouMeanTests {
     }
 
     @Test func addressWithoutAnAlternateNeverLooksUpAHost() async throws {
-        let (browser, tab): (Browser, BrowserTab) = try Self.open()
-        defer { browser.stopAnimationTimer() }
         let asked: LookupLog = LookupLog()
-        let restore: (String) async -> Bool = Self.stubLookup({ (host: String) async -> Bool in
+        let (browser, tab): (Browser, BrowserTab) = try Self.open(lookup: { (host: String) async -> Bool in
             await asked.add(host)
             return true
         })
-        defer { BrowserTab.hostExists = restore }
+        defer { browser.stopAnimationTimer() }
 
         tab.open(TypedAddress(url: WebURL("about:blank")))
 
@@ -99,14 +87,9 @@ struct DidYouMeanTests {
         TypedAddress(url: WebURL("about:blank"), alternate: intranet)
     }
 
-    private static func stubLookup(_ stub: @escaping (String) async -> Bool) -> (String) async -> Bool {
-        let original: (String) async -> Bool = BrowserTab.hostExists
-        BrowserTab.hostExists = stub
-        return original
-    }
-
-    private static func open() throws -> (Browser, BrowserTab) {
+    private static func open(lookup: @escaping TabServices.HostCheck) throws -> (Browser, BrowserTab) {
         let browser: Browser = Browser()
+        browser.services.hostExists = lookup
         browser.usesAsyncLayout = false
         browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL("about:blank"))

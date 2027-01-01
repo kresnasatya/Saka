@@ -2,18 +2,6 @@ import Foundation
 
 @MainActor
 public class BrowserTab: Identifiable {
-    public nonisolated(unsafe) static var showAlert: (String, String) -> Void = { title, message in
-        print("[alert] \(title): \(message)")
-    }
-    public nonisolated(unsafe) static var showConfirm: (String, String) -> Bool = { title, message in
-        print("[confirm] \(title): \(message)")
-        return true
-    }
-    public nonisolated(unsafe) static var pageSource: (@Sendable (_ address: WebURL) async -> (
-        status: Int, headers: [String: String], content: String
-    )?)? = nil
-    public nonisolated(unsafe) static var hostExists: (String) async -> Bool = HostLookup.exists
-
     public private(set) var didYouMean: WebURL? = nil
     private var isSelectingText: Bool = false
     private var navigationSequence: UInt64 = 0
@@ -41,6 +29,7 @@ public class BrowserTab: Identifiable {
     let renderLane: RenderLane = RenderLane()
     let styleTable: StyleTable = StyleTable()
     let fieldPattern: FieldPattern = FieldPattern()
+    let services: TabServices
     let messagePorts: MessagePortStore = MessagePortStore()
     let workers: WorkerStore = WorkerStore()
     private var madeScriptGroup: (any ScriptGroup)? = nil
@@ -88,7 +77,8 @@ public class BrowserTab: Identifiable {
     private(set) var accessibilityTree: AccessibilityNode? = nil
     var needsAccessibility: Bool = false
 
-    init(tabHeight: CGFloat, tabWidth: CGFloat) {
+    init(tabHeight: CGFloat, tabWidth: CGFloat, services: TabServices = TabServices.standard) {
+        self.services = services
         self.tabHeight = tabHeight
         self.tabWidth = tabWidth
         let frame: Frame = Frame(
@@ -153,8 +143,9 @@ public class BrowserTab: Identifiable {
 
     private func offerIfItExists(_ alternate: WebURL) {
         let sequence: UInt64 = navigationSequence
+        let hostExists: TabServices.HostCheck = services.hostExists
         Task { [weak self] in
-            guard await BrowserTab.hostExists(alternate.host) else { return }
+            guard await hostExists(alternate.host) else { return }
             guard let self, self.navigationSequence == sequence else { return }
             self.didYouMean = alternate
             self.browser?.navigationStateChanged()
@@ -369,13 +360,13 @@ public class BrowserTab: Identifiable {
     func reload(_ frame: Frame) {
         if history.entry(of: frame.links.id) == nil, frame.url != nil { pageShown(in: frame) }
         guard let entry: SessionHistoryEntry = history.entry(of: frame.links.id) else { return }
-        guard entry.payload == nil || BrowserTab.confirmsResubmit() else { return }
+        guard entry.payload == nil || confirmsResubmit() else { return }
         history.beginAgain(frame.links.id, entry)
         frame.load(entry.url, entry.source.request(payload: entry.payload), kind: .reload)
     }
 
-    static func confirmsResubmit() -> Bool {
-        showConfirm("Resubmit form?", "This page was loaded by submitting a form. Do you want to resubmit it?")
+    func confirmsResubmit() -> Bool {
+        return services.showConfirm("Resubmit form?", "This page was loaded by submitting a form. Do you want to resubmit it?")
     }
 
     public func blur() {

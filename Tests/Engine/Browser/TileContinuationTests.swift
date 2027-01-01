@@ -18,7 +18,7 @@ struct TileContinuationTests {
         try await PageSourceOverride.with({ (_: String, requested: String) in
             requested == path ? (200, ["content-type": "text/html"], html) : nil
         }) {
-            let browser: Browser = Browser(tracePath: NSTemporaryDirectory() + "tiles-\(UUID().uuidString).trace")
+            let browser: Browser = PageSourceOverride.browser(tracePath: NSTemporaryDirectory() + "tiles-\(UUID().uuidString).trace")
             browser.usesAsyncLayout = false
             browser.resize(to: size)
             defer { browser.stopAnimationTimer() }
