@@ -182,6 +182,11 @@ let package = Package(
             exclude: groupedFolders
         ),
         .testTarget(
+            name: "SlowTests",
+            dependencies: ["Engine", "Platform", "TestSupport"],
+            path: "Tests/Slow"
+        ),
+        .testTarget(
             name: "PlatformTests",
             dependencies: ["Engine", "Platform", "TestSupport"],
             path: "Tests/Platform"

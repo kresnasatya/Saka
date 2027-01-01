@@ -128,7 +128,22 @@ struct DeepNestingLayoutTests {
         }
     }
 
+    @Test func aChainOfFiveThousandAbsoluteBoxesIsLaidOut() async {
+        await #expect(processExitsWith: .success) { try await Self.layOutAbsoluteChain(depth: 5000) }
+    }
+
     // MARK: - Helpers
+
+    @MainActor
+    private static func layOutAbsoluteChain(depth: Int) throws {
+        let page: LayoutTestPage = LayoutTestPage(
+            html: "<html><body>" + String(repeating: "<div>", count: depth) + "<div id=\"last\"></div></body></html>",
+            rules: "html, body, div { display: block; } div { position: absolute; left: 1px; top: 1px; }"
+        )
+        let last: LayoutID = try #require(page.firstElement(id: "last")?.ref.layoutID)
+        #expect(page.tree.x(last) == CGFloat(depth + 1))
+        #expect(page.tree.y(last) == CGFloat(depth + 1))
+    }
 
     @MainActor
     private static func nestedTree(depth: Int) -> (tree: LayoutTree, outermost: LayoutID) {

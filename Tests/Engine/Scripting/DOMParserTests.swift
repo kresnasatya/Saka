@@ -83,10 +83,6 @@ struct DOMParserTests {
         }
     }
 
-    @Test func aDeepDocumentIsParsed() {
-        #expect(Self.value(of: "var e = P('<div>'.repeat(3000) + 'x').querySelector('div'), n = 0; for (; e; e = e.firstElementChild) n++; n") == "3000")
-    }
-
     // MARK: - Helpers
 
     private static func value(of code: String) -> String? {

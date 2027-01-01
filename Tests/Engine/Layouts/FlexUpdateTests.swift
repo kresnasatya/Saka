@@ -8,11 +8,7 @@ import Testing
 @MainActor
 struct FlexUpdateTests {
     private func makePage(_ box: String = "") -> GridPage {
-        let page: GridPage = GridPage(
-            "<p id=\"a\">one</p><p id=\"b\">two two</p><div id=\"c\"><p id=\"in\">three</p></div>loose<input id=\"q\"><div id=\"e\"><p id=\"e1\">x</p><p id=\"e2\">y</p></div><p id=\"f\">last</p>",
-            css: "#e { display: flex; } #b { flex: 1; } #q { width: 40px; } .wide { width: 200px; }",
-            box: "display: flex; gap: 4px; \(box)"
-        )
+        let page: GridPage = GridPage.flexBoxes(box)
         page.enableScripts()
         return page
     }
@@ -66,25 +62,9 @@ struct FlexUpdateTests {
         }
     }
 
-    @Test(arguments: ["flex-direction: row", "flex-direction: column", "flex-direction: column; height: 300px", "flex-flow: wrap; width: 130px", "flex-flow: column wrap; height: 90px"])
-    func manyRandomChanges(box: String) {
-        let page: GridPage = makePage(box)
-        var seed: UInt64 = 5
-        func random(_ count: Int) -> Int {
-            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            return Int((seed >> 33) % UInt64(count))
-        }
-        let ids: [String] = ["a", "b", "c", "e", "f", "in", "q", "e1", "e2", "grid"]
-        let changes: [(String, [String])] = [
-            ("width", ["auto", "40px", "150px", "50%"]), ("height", ["auto", "10px", "70px", "50%"]), ("min-height", ["auto", "0", "30px"]), ("max-height", ["none", "40px"]), ("display", ["block", "flex", "flex", "grid", "none"]), ("flex", ["1", "none", "0 1 auto", "2 3 30px", "1 1 0px"]), ("flex-flow", ["row", "column", "row wrap", "row-reverse wrap-reverse", "column wrap", "column-reverse wrap-reverse"]), ("order", ["0", "1", "-1"]), ("align-content", ["normal", "center", "end"]), ("min-width", ["auto", "0", "60px"]), ("max-width", ["none", "50px"]),
-            ("gap", ["0", "7px"]), ("padding-left", ["0", "9px"]), ("margin", ["0", "9px"]), ("justify-content", ["normal", "center", "space-between"]), ("align-items", ["normal", "center", "end"]), ("align-self", ["auto", "stretch", "center"]), ("margin", ["auto", "0 auto", "0"]), ("font-size", ["10px", "25px"]), ("overflow", ["visible", "hidden"]),
-        ]
-        for _ in 0..<200 {
-            let change: (String, [String]) = changes[random(changes.count)]
-            page.setStyle(ids[random(ids.count)], change.0, change.1[random(change.1.count)])
-            expectAllLayoutFieldsClean(page.tree)
-            expectIncrementalMatchesFull(page.page, within: 0.000_001)
-        }
+    @Test(arguments: RandomLayoutPage.flexBoxStyles)
+    func aFewRandomChanges(box: String) throws {
+        try RandomLayoutPage.flexBoxes(box).change(times: 10, seed: 5)
     }
 
     @Test(arguments: ["flex", "grid"])

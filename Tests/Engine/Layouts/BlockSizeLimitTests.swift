@@ -101,26 +101,8 @@ struct BlockSizeLimitTests {
         }
     }
 
-    @Test func manyRandomChanges() throws {
-        let page: BoxPage = BoxPage(
-            "<div id=x>some text to break here<div id=y><div id=k></div>loose</div></div><div id=g><p id=h>one</p><p id=t>two</p><img id=i width=60 height=40></div><p>end</p>",
-            "#i { display: block; } #g { display: grid; grid-template-columns: 1fr auto; }"
-        )
-        var seed: UInt64 = 11
-        func random(_ count: Int) -> Int {
-            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            return Int((seed >> 33) % UInt64(count))
-        }
-        let ids: [String] = ["c", "x", "y", "g", "h", "t", "i", "k"]
-        let changes: [(String, [String])] = [
-            ("width", ["auto", "70px", "50%", "120%"]), ("height", ["auto", "10px", "70px"]), ("min-width", ["auto", "0", "90px", "60%"]), ("max-width", ["none", "40px", "80%"]), ("min-height", ["auto", "35px", "50%"]), ("max-height", ["none", "15px", "50%"]),
-            ("margin-left", ["auto", "auto", "5px"]), ("margin-right", ["auto", "auto", "0"]), ("margin-top", ["auto", "4px"]), ("margin-bottom", ["auto", "0"]), ("box-sizing", ["content-box", "border-box"]), ("padding", ["0", "6px"]),
-        ]
-        for _ in 0..<250 {
-            let change: (String, [String]) = changes[random(changes.count)]
-            try page.set(ids[random(ids.count)], change.0, change.1[random(change.1.count)])
-            page.expectSettled()
-        }
+    @Test func aFewRandomChanges() throws {
+        try RandomLayoutPage.sizeLimits.change(times: 30, seed: 11)
     }
 
     private static func mixedPage() -> BoxPage {

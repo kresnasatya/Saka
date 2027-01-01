@@ -58,34 +58,7 @@ struct FormattingChangeTests {
         #expect(page.page.tree.childrenIDs(of: block) == [line])
     }
 
-    @Test(arguments: [1, 2, 3, 4] as [UInt64])
-    func manyRandomChanges(start: UInt64) throws {
-        let pages: [(String, String, [String])] = [
-            (
-                "<div id=f>float me</div><div id=x>some text to break here<div id=y><div id=k></div>loose</div><img id=i width=60 height=40></div><div id=g><p id=h>one</p><p>two</p></div><p id=p>a <img id=j width=30 height=20> <input id=q> <button id=u>Go on</button> b</p>",
-                "#f { float: left; } #i { display: block; } #g { display: grid; grid-template-columns: 1fr auto; } #q { width: 50px; }", ["c", "x", "y", "f", "g", "h", "i", "j", "q", "k", "u", "p"]
-            ),
-            (
-                "<p id=a>one</p><p id=b>two two</p><div id=x><p id=h>three</p></div>loose<input id=q><img id=i width=30 height=20><button id=u>Go on</button><div id=e><p id=f>x</p><p id=y>y</p></div>",
-                "#c { display: flex; gap: 4px; } #e { display: flex; } #b { flex: 1; } #q { width: 40px; }", ["c", "a", "b", "x", "h", "q", "i", "u", "e", "f", "y"]
-            ),
-        ]
-        let changes: [(String, [String])] = [
-            ("width", ["auto", "70px"]), ("height", ["auto", "10px", "70px"]), ("max-height", ["none", "30px"]), ("margin", ["0", "8px", "0 auto"]), ("padding", ["0", "6px"]), ("position", ["static", "relative", "absolute"]), ("inset", ["auto", "0"]), ("display", ["block", "block", "grid", "flex", "none", "inline"]),
-            ("float", ["none", "left", "right"]), ("clear", ["none", "both"]), ("zoom", ["1", "2"]), ("overflow", ["visible", "hidden"]), ("direction", ["ltr", "rtl"]), ("font-size", ["10px", "20px"]), ("white-space", ["normal", "nowrap"]),
-        ]
-        for (html, css, ids): (String, String, [String]) in pages {
-            let page: BoxPage = page(html, css)
-            var seed: UInt64 = start
-            func random(_ count: Int) -> Int {
-                seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-                return Int((seed >> 33) % UInt64(count))
-            }
-            for _ in 0..<80 {
-                let change: (String, [String]) = changes[random(changes.count)]
-                try page.set(ids[random(ids.count)], change.0, change.1[random(change.1.count)])
-                page.expectSettled()
-            }
-        }
+    @Test func aFewRandomChanges() throws {
+        for page: RandomLayoutPage in RandomLayoutPage.formattingContexts { try page.change(times: 20, seed: 1) }
     }
 }

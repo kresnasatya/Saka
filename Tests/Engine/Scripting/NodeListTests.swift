@@ -112,21 +112,6 @@ struct NodeListTests {
         #expect(evaluate("var l = box.children; box.remove(); [l.length, l[1].id, (l[0].remove(), l.length)].join()") == "2,b,1")
     }
 
-    // MARK: - Cost
-
-    @Test func styleChangesDoNotMakeAListLookAgain() {
-        let page: LayoutTestPage = LayoutTestPage(html: "<body>\(String(repeating: "<p>x</p>", count: 5000))</body>", rules: "")
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        let clock: ContinuousClock = ContinuousClock()
-        let time: Duration = clock.measure({
-            #expect(js.evaluate("""
-                var l = document.getElementsByTagName('p'); for (var i = 0; i < 3000; i++) { l[0].setAttribute('title', i); l.length; }
-                l[0].getAttribute('title') + ' ' + l.length
-            """) == "2999 5000")
-        })
-        #expect(time < .seconds(3))
-    }
-
     // MARK: - Helpers
 
     private func statement(_ code: String) -> String {

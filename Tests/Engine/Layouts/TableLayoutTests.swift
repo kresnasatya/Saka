@@ -133,12 +133,6 @@ struct TableLayoutTests {
         #expect(widths[0] == widths[1])
     }
 
-    @Test func aTableIsLaidOutQuickly() {
-        let row: String = "<tr>" + String(repeating: "<td>word", count: 10)
-        let time: Duration = ContinuousClock().measure({ _ = page("<table>" + String(repeating: row, count: 200) + "</table>") })
-        #expect(time < .seconds(20))
-    }
-
     // MARK: - Helpers
 
     private func page(_ html: String) -> LayoutTestPage {

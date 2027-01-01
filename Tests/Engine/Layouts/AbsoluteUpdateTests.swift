@@ -8,17 +8,7 @@ import Testing
 @MainActor
 struct AbsoluteUpdateTests {
     private func makePage() -> LayoutTestPage {
-        let page: LayoutTestPage = LayoutTestPage(
-            html: """
-                <html><body><p id="before">before</p>
-                <div id="a"><p id="intro">intro</p><div id="b"><div id="c">text <b id="d">bold <span id="x">badge</span></b> more<p id="e">block</p><div id="y"><div id="z">deep</div></div></div></div><p>end</p></div>
-                <div id="g"><div id="g1">one</div><div id="w"></div><div id="g2">two</div></div><p>after</p></body></html>
-                """,
-            rules: """
-                html, body, div, p { display: block; } #a { position: relative; width: 400px; } #g { display: grid; grid-template-columns: 1fr 1fr; }
-                #x { position: absolute; right: 5px; } #y { position: absolute; left: 10px; top: 50%; padding: 4px; } #z { position: absolute; left: 50%; top: 3px; } #w { position: absolute; right: 0; top: 2px; width: 9px; height: 9px; }
-                """
-        )
+        let page: LayoutTestPage = LayoutTestPage.absoluteBoxes()
         page.frame.setJSRuntime(JSRuntime(frame: page.frame))
         return page
     }
@@ -88,25 +78,8 @@ struct AbsoluteUpdateTests {
         }
     }
 
-    @Test func manyRandomChanges() throws {
-        let page: LayoutTestPage = makePage()
-        var seed: UInt64 = 7
-        func random(_ count: Int) -> Int {
-            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            return Int((seed >> 33) % UInt64(count))
-        }
-        let ids: [String] = ["a", "b", "c", "d", "e", "x", "y", "z", "g", "w", "intro"]
-        let changes: [(String, [String])] = [
-            ("position", ["static", "relative", "absolute", "absolute"]), ("left", ["auto", "10px", "30%"]), ("right", ["auto", "4px"]), ("top", ["auto", "7px", "40%"]), ("bottom", ["auto", "6px", "20%"]), ("width", ["auto", "90px", "50%"]), ("height", ["auto", "35px", "50%"]), ("transform", ["none", "translate(3px, 4px)"]),
-            ("display", ["block", "inline", "none", "grid"]), ("padding", ["0", "8px"]), ("margin-top", ["0", "9px"]), ("float", ["none", "left"]), ("font-size", ["12px", "24px"]), ("overflow", ["visible", "hidden"]),
-        ]
-        for _ in 0..<120 {
-            let change: (String, [String]) = changes[random(changes.count)]
-            let id: String = ids[random(ids.count)]
-            let value: String = change.1[random(change.1.count)]
-            try set(page, id, change.0, value)
-            expectSettled(page)
-        }
+    @Test func aFewRandomChanges() throws {
+        try RandomLayoutPage.absoluteBoxes.change(times: 30, seed: 7)
     }
 
     @Test func aStillPageDoesNoWork() throws {

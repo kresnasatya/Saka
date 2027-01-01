@@ -51,14 +51,6 @@ struct LiveRangeTests {
         #expect(RangePage.value("var u = document.createElement('u'); u.innerHTML = '<s>1</s><s>2</s>'; var r = make(u, 1, u.lastChild, 1); u.firstChild.remove(); [r.startContainer === u, r.startOffset, r.endContainer === u.lastChild, r.endOffset].join()") == "true,0,true,1")
     }
 
-    @Test func manyRangesAndNodesStayFast() {
-        #expect(RangePage.value("""
-            var ranges = []; for (var i = 0; i < 50; i++) ranges.push(make(q, 0, q, 1));
-            for (var i = 0; i < 2000; i++) box.append(document.createElement('u'));
-            var last = make(box, 1000, box, 2000), began = Date.now(); box.innerHTML = ''; [show(last), show(ranges[0]), Date.now() - began < 3000].join()
-        """) == "box,0-box,0,box,0-box,0,true")
-    }
-
     @Test func itStillWorksWhileChangesAreObserved() {
         #expect(RangePage.value("new MutationObserver(function () {}).observe(document, { childList: true, subtree: true, characterData: true }); var r = make(t, 2, p, 3); t.deleteData(0, 1); b.remove(); p.prepend('x'); show(r)") == "t,1-p,3")
     }

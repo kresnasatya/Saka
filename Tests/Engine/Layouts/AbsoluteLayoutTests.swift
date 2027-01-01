@@ -163,18 +163,4 @@ struct AbsoluteLayoutTests {
         }))
         #expect(page.laidOut.hitTest(page.tree.rootID, x: box.left + 5, y: box.top + 5)?.dom == page.firstElement(id: "x")?.id)
     }
-
-    @Test func aChainOfFiveThousandIsLaidOut() async {
-        await #expect(processExitsWith: .success) { try await Self.layOutChain(depth: 5000) }
-    }
-
-    private static func layOutChain(depth: Int) throws {
-        let page: LayoutTestPage = LayoutTestPage(
-            html: "<html><body>" + String(repeating: "<div>", count: depth) + "<div id=\"last\"></div></body></html>",
-            rules: "html, body, div { display: block; } div { position: absolute; left: 1px; top: 1px; }"
-        )
-        let last: LayoutID = try #require(page.firstElement(id: "last")?.ref.layoutID)
-        #expect(page.tree.x(last) == CGFloat(depth + 1))
-        #expect(page.tree.y(last) == CGFloat(depth + 1))
-    }
 }
