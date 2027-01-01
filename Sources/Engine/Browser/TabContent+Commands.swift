@@ -53,8 +53,16 @@ extension TabContent {
         case .zoomBy(let increment): zoomBy(increment)
         case .resetZoom: resetZoom()
         case .setZoom(let zoom): setZoom(zoom)
-        case .animationFrame(let time): runAnimationFrame(at: time)
+        case .animationFrame(let time):
+            guard !scrollPaint.skipsFrame else {
+                scrollPaint.skipsFrame = false
+                emit?(.needsAnimationFrame)
+                break
+            }
+            runAnimationFrame(at: time)
         case .startPendingLayout: startPendingLayout()
+        case .flushScrollPaint: flushScrollPaintBeforeFrame()
+        case .scheduleScrollPaint: scheduleScrollPaint()
         case .visibilityChanged: visibilityChanged()
         case .displayChanged: displayChanged()
         case .systemFocusLost: pressedByKey = nil

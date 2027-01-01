@@ -239,6 +239,7 @@ class Frame {
     private var userAgentRules: [RuleIndex.Rule] { links.parent == nil ? defaultStyleSheet : framedStyleSheet }
 
     var browser: Browser? { tab?.browser }
+    var measure: MeasureTime? { tab?.measure }
 
     init(
         tab: TabContent,
@@ -265,7 +266,7 @@ class Frame {
     }
 
     func requestAnimationFrame() {
-        if let tab { tab.browser?.setNeedsAnimationFrame(tab.laneID) }
+        tab?.requestAnimationFrame()
     }
 
     func watchLayout() {
@@ -295,11 +296,11 @@ class Frame {
         cancelPageLoad()
         let load: PageLoad = PageLoad(tab: tab)
         state.runtime.schedule.pageLoad = load
-        browser?.measure.start("BrowserTab.load.page")
+        measure?.start("BrowserTab.load.page")
         let navigation: Navigation = (kind, timer)
         continueLoad(load, after: { await Self.fetchPage(url, fallback: fallback, referrer: referrer, content: content, navigation) }, then: {
             (frame: Frame, fetched: FetchedPage) -> Void in
-            frame.browser?.measure.stop("BrowserTab.load.page")
+            frame.measure?.stop("BrowserTab.load.page")
             frame.state.runtime.schedule.pageLoad = nil
             frame.showPage(fetched, referrer: referrer, navigation, load)
         })
@@ -319,11 +320,11 @@ class Frame {
 
     private func showPage(_ fetched: FetchedPage, referrer: WebURL?, _ navigation: Navigation, _ load: PageLoad) {
         let target: WebURL = fetched.url
-        browser?.measure.start("BrowserTab.load.parseHTML")
+        measure?.start("BrowserTab.load.parseHTML")
         profiler.reset()
         let parsedPage: ResourceLoads? = parseHTML(url: target, result: fetched.result, navigation)
-        browser?.measure.stop("BrowserTab.load.parseHTML")
-        profiler.emitProfile(into: browser?.measure, named: "profile.load")
+        measure?.stop("BrowserTab.load.parseHTML")
+        profiler.emitProfile(into: measure, named: "profile.load")
         guard let resources = parsedPage else {
             announceToContainer()
             return load.end()
@@ -331,12 +332,12 @@ class Frame {
         let runtime: JSRuntime = js
         state.document.resources.network.referrer = referrer?.toString() ?? ""
 
-        browser?.measure.start("BrowserTab.load.styles")
+        measure?.start("BrowserTab.load.styles")
         let content: RequestContent = request(for: .style)
         let styleURLs: [ResourceLoad] = resources.styleURLs
         continueLoad(load, after: { await Self.requestResources(styleURLs, content, initiator: "link") }, then: {
             (frame: Frame, raw: [RawResource]) -> Void in
-            frame.browser?.measure.stop("BrowserTab.load.styles")
+            frame.measure?.stop("BrowserTab.load.styles")
             frame.showStyles(raw, resources, runtime, target, load)
         })
     }
@@ -350,16 +351,16 @@ class Frame {
         }
         guard isShowing(runtime) else { return load.end() }
 
-        browser?.measure.start("BrowserTab.load.applyStyles")
+        measure?.start("BrowserTab.load.applyStyles")
         applyStyles(bodies: styleBodies)
-        browser?.measure.stop("BrowserTab.load.applyStyles")
+        measure?.stop("BrowserTab.load.applyStyles")
 
-        browser?.measure.start("BrowserTab.load.scripts")
+        measure?.start("BrowserTab.load.scripts")
         let content: RequestContent = request(for: .script)
         let scriptURLs: [ResourceLoad] = resources.scriptURLs
         continueLoad(load, after: { await Self.requestResources(scriptURLs, content, initiator: "script") }, then: {
             (frame: Frame, raw: [RawResource]) -> Void in
-            frame.browser?.measure.stop("BrowserTab.load.scripts")
+            frame.measure?.stop("BrowserTab.load.scripts")
             frame.showScripts(raw, resources, runtime, target, load)
         })
     }
@@ -373,13 +374,13 @@ class Frame {
         }
         guard isShowing(runtime) else { return load.end() }
 
-        browser?.measure.start("BrowserTab.load.images")
+        measure?.start("BrowserTab.load.images")
         let (plans, blocked): ([ImagePlan], [ImageLoad]) = planImages(resources.images)
         continueLoad(load, after: { await Self.decodeImages(plans) }, then: {
             (frame: Frame, decoded: [DecodedImage]) -> Void in
             let images: [(load: ImageLoad, image: FetchedImage?)] = frame.collectImages(decoded, blocked: blocked, runtime)
             if frame.isShowing(runtime) { frame.showImages(images) }
-            frame.browser?.measure.stop("BrowserTab.load.images")
+            frame.measure?.stop("BrowserTab.load.images")
             frame.finishLoad(images, scriptBodies, runtime, target, load)
         })
     }
@@ -391,17 +392,17 @@ class Frame {
         defer { load.end() }
         guard isShowing(runtime) else { return }
 
-        browser?.measure.start("BrowserTab.load.iframes")
+        measure?.start("BrowserTab.load.iframes")
         let blankFrames: [Frame] = updateIframes()
-        browser?.measure.stop("BrowserTab.load.iframes")
+        measure?.stop("BrowserTab.load.iframes")
 
-        browser?.measure.start("BrowserTab.load.exec")
+        measure?.start("BrowserTab.load.exec")
         let scripts: [ScriptTiming: [PageScript]] = prepareScripts(scriptBodies)
         js.defineIDs()
         runScripts(scripts[.inOrder] ?? [])
         setNeedsRender()
         if let fragment: String = target.fragment { scrollToFragment(fragment) }
-        browser?.measure.stop("BrowserTab.load.exec")
+        measure?.stop("BrowserTab.load.exec")
         guard isShowing(runtime) else { return }
 
         announceBlankFrames(blankFrames)
@@ -426,7 +427,7 @@ class Frame {
     }
 
     private func traceCache() {
-        guard let measure: MeasureTime = browser?.measure else { return }
+        guard let measure: MeasureTime = measure else { return }
         _ = tab?.fetch({ await ResponseCache.shared.statistics.counters }, then: { (counters: [String: Int]) -> Void in
             measure.counter("load.cache", counters)
         })
@@ -440,7 +441,7 @@ class Frame {
     // when the page could not be fetched.
     func announceToContainer() {
         guard let tab, let parentFrame, let element: NodeID = links.element, let runtime: JSRuntime = parentFrame.js else { return }
-        let task: BrowserTask = BrowserTask(name: "iframeLoad", priority: .low, measure: browser?.measure) { [weak self] in
+        let task: BrowserTask = BrowserTask(name: "iframeLoad", priority: .low, measure: measure) { [weak self] in
             guard let self, tab.frame(links.id) === self else { return }
             runtime.dispatchLoad(parentFrame.dom.ref(element))
         }
@@ -1150,7 +1151,7 @@ class Frame {
             return
         }
         if !state.document.sheets.pending.counters.isEmpty {
-            browser?.measure.counter("style.invalidation", state.document.sheets.pending.counters)
+            measure?.counter("style.invalidation", state.document.sheets.pending.counters)
             state.document.sheets.pending.counters.removeAll(keepingCapacity: true)
         }
         if !state.document.resources.stylesheets.edits.pending.isEmpty { applyStylesheetEdits() }
@@ -1175,8 +1176,8 @@ class Frame {
             }
         }
         let onLane: Bool = inBackground && browser?.usesAsyncLayout == true
-        if onLane { browser?.measure.start("layout.async.start") }
-        defer { if onLane { browser?.measure.stop("layout.async.start") } }
+        if onLane { measure?.start("layout.async.start") }
+        defer { if onLane { measure?.stop("layout.async.start") } }
         var prepared: PreparedRender = prepareRender(
             stylesDirty: stylesDirty,
             viewportStyle: viewportStyle,
@@ -1230,14 +1231,14 @@ class Frame {
         }
         var changes: LayoutDomChanges? = nil
         if treeDirty {
-            browser?.measure.start("layout.async.start.inputs")
+            measure?.start("layout.async.start.inputs")
             changes = profiler.measure("layout.inputs.collect", {
                 LayoutDomChanges.collect(dom: dom, previous: tree?.inputs)
             })
-            browser?.measure.stop("layout.async.start.inputs")
+            measure?.stop("layout.async.start.inputs")
         }
         let styles: StyleWork = StyleWork(styles: dom.styleColumn, marks: dom.takeStyleMarks(), cascade: run)
-        let measure: MeasureTime? = browser?.measure
+        let measure: MeasureTime? = measure
         let facts: RenderFacts = RenderFacts(
             viewport: Size(width: frameWidth, height: frameHeight),
             flags: flags,
@@ -1267,24 +1268,24 @@ class Frame {
 
     private func handOffTree() -> LayoutTree? {
         guard var layout: PageLayout = dom.layout else { return nil }
-        browser?.measure.start("layout.async.start.tree")
+        measure?.start("layout.async.start.tree")
         var tree: LayoutTree = layout.tree
         layout.startRecordingEdits()
         layout.tree.dependencies = DependencyIndex()
         dom.layout = layout
         let sharedIndex: Bool = !tree.dependencies.hasNoOtherOwner()
-        browser?.measure.counter("layout.async.handoff", ["sharedIndex": sharedIndex ? 1 : 0])
-        browser?.measure.stop("layout.async.start.tree")
+        measure?.counter("layout.async.handoff", ["sharedIndex": sharedIndex ? 1 : 0])
+        measure?.stop("layout.async.start.tree")
         return tree
     }
 
     private func prepareStyle(stylesDirty: Bool, viewportStyle: Bool, onLane: Bool) -> (run: StyleRun?, flipped: Int) {
-        browser?.measure.start("BrowserTab.style")
+        measure?.start("BrowserTab.style")
         profiler.reset()
-        defer { if onLane { profiler.emitProfile(into: browser?.measure, named: "profile.style") } }
-        defer { browser?.measure.stop("BrowserTab.style") }
+        defer { if onLane { profiler.emitProfile(into: measure, named: "profile.style") } }
+        defer { measure?.stop("BrowserTab.style") }
 
-        browser?.measure.start("BrowserTab.style.rules")
+        measure?.start("BrowserTab.style.rules")
         if state.document.sheets.index.list.indexedRevision != state.document.sheets.index.list.rulesRevision {
             state.document.sheets.index.list.sorted = CascadeOrder.sorted(state.document.sheets.rules)
             state.document.sheets.index.list.index = RuleIndex(rules: state.document.sheets.index.list.sorted)
@@ -1294,29 +1295,29 @@ class Frame {
             state.document.sheets.index.list.indexedRevision = state.document.sheets.index.list.rulesRevision
             profiler.count("style.rules", by: state.document.sheets.index.list.sorted.count)
         }
-        browser?.measure.stop("BrowserTab.style.rules")
+        measure?.stop("BrowserTab.style.rules")
 
-        browser?.measure.start("BrowserTab.style.has")
+        measure?.start("BrowserTab.style.has")
         if state.document.sheets.pending.needsHasPrecompute {
             precomputeRelations()
             state.document.sheets.pending.needsHasPrecompute = false
         }
-        browser?.measure.stop("BrowserTab.style.has")
+        measure?.stop("BrowserTab.style.has")
 
-        browser?.measure.start("BrowserTab.style.relations")
+        measure?.start("BrowserTab.style.relations")
         markRelatedNodes()
-        browser?.measure.stop("BrowserTab.style.relations")
+        measure?.stop("BrowserTab.style.relations")
 
-        browser?.measure.start("BrowserTab.style.apply")
+        measure?.start("BrowserTab.style.apply")
         let media: MediaFeatures = currentMedia()
         let flipped: Set<MediaQuery> = flippedMediaQueries(media)
         recordMediaMatches(media)
-        browser?.measure.start("BrowserTab.style.scope")
+        measure?.start("BrowserTab.style.scope")
         let scoped: (scope: StyleScope?, snapshot: StyleSnapshot?) =
             viewportStyle ? scopedStyleScope(flipped) : (nil, nil)
         let scope: StyleScope? = scoped.scope
         profiler.count(scope == nil ? "style.scope.none" : "style.scope.used")
-        browser?.measure.stop("BrowserTab.style.scope")
+        measure?.stop("BrowserTab.style.scope")
         profiler.count("style.flipped.queries", by: flipped.count)
         profiler.count("style.scope.direct", by: scope?.direct.count ?? 0)
         let cascade: StyleCascade = StyleCascade(
@@ -1334,7 +1335,7 @@ class Frame {
                 watches: StyleWatches(keyframes: keyframeContext(), links: tab?.hasVisitedURLs == true)
             )
         }
-        browser?.measure.stop("BrowserTab.style.apply")
+        measure?.stop("BrowserTab.style.apply")
         return (run, flipped.count)
     }
 
@@ -1360,11 +1361,11 @@ class Frame {
 
     func paint(window: PaintWindow) {
         guard state.display.paint.isNeeded, document != nil else { return }
-        browser?.measure.start("BrowserTab.paint")
+        measure?.start("BrowserTab.paint")
         profiler.reset()
         defer {
-            profiler.emitProfile(into: browser?.measure, named: "profile.paint")
-            browser?.measure.stop("BrowserTab.paint")
+            profiler.emitProfile(into: measure, named: "profile.paint")
+            measure?.stop("BrowserTab.paint")
         }
         let job: PaintJob = PaintJob(paintPages(), window: window, revision: state.display.paint.revision, caches: lendPaintCaches())
         if let painted: PaintedPage = job.run() { install(painted) }
@@ -1440,17 +1441,17 @@ class Frame {
 
     func runAnimationFrame() {
         guard js != nil else { return }
-        browser?.measure.start("BrowserTab.animFrame")
-        defer { browser?.measure.stop("BrowserTab.animFrame") }
+        measure?.start("BrowserTab.animFrame")
+        defer { measure?.stop("BrowserTab.animFrame") }
         reportMediaChanges()
-        browser?.measure.start("BrowserTab.raf")
+        measure?.start("BrowserTab.raf")
         js.runAnimationFrameCallbacks()
-        browser?.measure.stop("BrowserTab.raf")
+        measure?.stop("BrowserTab.raf")
         var needsAnotherFrame: Bool = false
         state.display.composite.isNeeded = nodes.marks.isDirty || state.layout.tree.isDirty || state.display.paint.isNeeded
         var needsLayoutUpdate: Bool = false
         var animationFallbacks: Int = 0
-        browser?.measure.start("BrowserTab.animScan")
+        measure?.start("BrowserTab.animScan")
         let time: TimeInterval = tab?.frameTime ?? 0
         let animated: [DOMRef] = state.runtime.animation.activeCount > 0 ? dom.animatedNodes.map({ dom.ref($0) }) : []
         for node in animated {
@@ -1500,8 +1501,8 @@ class Frame {
                 }
             }
         }
-        browser?.measure.counter("layout.animation.fallback", ["nodes": animationFallbacks])
-        browser?.measure.stop("BrowserTab.animScan")
+        measure?.counter("layout.animation.fallback", ["nodes": animationFallbacks])
+        measure?.stop("BrowserTab.animScan")
 
         if state.display.paint.isNeeded {
             setNeedsPaint()
@@ -1558,7 +1559,7 @@ class Frame {
         )
         let slot: RenderSlot = passes.start(key, note: note)
         let handoff: RenderInputHandoff = RenderInputHandoff(input)
-        let measure: MeasureTime? = browser?.measure
+        let measure: MeasureTime? = measure
         tab?.renderLane.perform({ [weak self] in
             let lane: TraceLane? = measure?.beginThreadLane("browser.layout")
             let result: RenderResult = RenderPass.run(handoff.take())
@@ -1573,8 +1574,8 @@ class Frame {
 
     private func installPass(from slot: RenderSlot) -> LayoutChange? {
         guard let pass: RenderPasses.Pass = passes.finish(slot) else { return nil }
-        browser?.measure.start("layout.async.finish")
-        defer { browser?.measure.stop("layout.async.finish") }
+        measure?.start("layout.async.finish")
+        defer { measure?.stop("layout.async.finish") }
         return installRender(slot.take(), key: pass.key, change: pass.change, note: pass.note, onLane: true)
     }
 
@@ -1600,7 +1601,7 @@ class Frame {
         if laidOut && result.layout.progress == .built && needsRelayout { state.layout.tree.rebuilds = true }
         if needsRelayout { state.runtime.schedule.needsRender = true }
         if onLane {
-            if viewportMoved { browser?.measure.counter("layout.async.superseded", ["width": Int(key.size.width)]) }
+            if viewportMoved { measure?.counter("layout.async.superseded", ["width": Int(key.size.width)]) }
             state.display.composite.isNeededForPaint = true
             setNeedsPaint()
         } else if laidOut {
@@ -1612,8 +1613,8 @@ class Frame {
     }
 
     private func installStyle(_ outcome: inout StyleOutcome, note: RenderNote, onLane: Bool) -> [NodeID] {
-        browser?.measure.start("BrowserTab.style.diff")
-        defer { browser?.measure.stop("BrowserTab.style.diff") }
+        measure?.start("BrowserTab.style.diff")
+        defer { measure?.stop("BrowserTab.style.diff") }
         var animated: [NodeID] = []
         let continues: Bool = tab?.continuesStandIn == true
         if onLane, tab?.frameTime != note.time || continues {
@@ -1623,7 +1624,7 @@ class Frame {
         swap(&made, &outcome.result)
         dom.install(made)
         let copies: Int = dom.takeStyleColumnCopies()
-        if onLane { browser?.measure.counter("style.async.copies", ["copies": copies]) }
+        if onLane { measure?.counter("style.async.copies", ["copies": copies]) }
         StyleDiagnostics.begin(
             width: frameWidth,
             viewport: note.viewportStyle,
@@ -1669,7 +1670,7 @@ class Frame {
         }
         let rebuilt: Bool = updateScrollTargets(removed: outcome.removed, revision: onLane ? key.targetsRevision : state.layout.targets.revision)
         if onLane {
-            browser?.measure.counter("layout.async.scrollTargets", ["rebuilt": rebuilt ? 1 : 0])
+            measure?.counter("layout.async.scrollTargets", ["rebuilt": rebuilt ? 1 : 0])
         } else {
             profiler.count(rebuilt ? "scrollTargets.rebuilt" : "scrollTargets.reused")
         }
@@ -1764,7 +1765,7 @@ class Frame {
             state.document.sheets.index.shadows.trees[id] = nil
             state.display.composite.updates[id] = nil
         }
-        tab?.browser?.forgetSpoken(freed, in: dom)
+        tab?.forgetSpoken(freed, in: dom.id)
     }
 
     // CSSOM View §6: a script that asks for a size gets the one its latest changes lead to.
@@ -1810,7 +1811,7 @@ class Frame {
         guard let tab else { return }
         state.layout.scroll.offset = min(scroll, maxScroll)
         let data: FrameSnapshot = makeSnapshot(updates: takeUpdates(of: tab.allFrames))
-        browser?.commit(tab: tab.laneID, data: data)
+        tab.commit(data)
         tab.handToStandIn(data, window: state.display.painted.window)
     }
 
@@ -1982,7 +1983,7 @@ class Frame {
 
     private func showScroll() {
         state.layout.scroll.interestTop = max(0, scroll - frameHeight)
-        browser?.applyScrollAndUpdateInterest(
+        tab?.applyScrollAndUpdateInterest(
             scroll: scroll,
             interestTop: interestTop,
             interestBottom: interestBottom
@@ -2124,7 +2125,7 @@ class Frame {
         state.runtime.animation.tween = nil
         state.layout.scroll.offset = max(0, min(offset, maxScroll))
         if !checkInterestRegion() {
-            browser?.applyScroll(scroll)
+            tab?.applyScroll(scroll)
         }
         scrollMoved()
     }
@@ -2184,7 +2185,7 @@ class Frame {
         }
         if scroll < interestTop || scroll + frameHeight > interestBottom {
             state.layout.scroll.interestTop = max(0, scroll - frameHeight)
-            browser?.applyScrollAndUpdateInterest(
+            tab?.applyScrollAndUpdateInterest(
                 scroll: scroll, interestTop: interestTop, interestBottom: interestBottom)
             return true
         }
@@ -2210,8 +2211,8 @@ class Frame {
         else { return }
         tab?.pendingHover = nil
 
-        browser?.measure.start("BrowserTab.hover", category: .input)
-        defer { browser?.measure.stop("BrowserTab.hover") }
+        measure?.start("BrowserTab.hover", category: .input)
+        defer { measure?.stop("BrowserTab.hover") }
 
         let hit: LayoutHit? = laidOut.hitTest(laidOut.tree.rootID, x: pending.x, y: pending.y + scroll)
         hoversText = hit.map({ laidOut.tree.showsTextCursor(at: $0) }) ?? false
@@ -2541,7 +2542,7 @@ class Frame {
     func setPageZoom(_ newZoom: CGFloat) {
         guard newZoom > 0, abs(newZoom - pageZoom) > 0.001 else { return }
         pageZoom = newZoom
-        if parentFrame == nil, let tab { browser?.frameLane.setZoom(newZoom, of: tab.laneID) }
+        if parentFrame == nil, let tab { tab.lane?.setZoom(newZoom, of: tab.laneID) }
         viewportGeometryPending = true
         if parentFrame == nil, let tab {
             setViewport(

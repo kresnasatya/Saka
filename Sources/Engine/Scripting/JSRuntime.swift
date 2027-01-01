@@ -64,7 +64,7 @@ class JSRuntime: @unchecked Sendable {
     @MainActor
     func schedule(_ name: String, _ work: @escaping () -> Void) {
         guard let tab: TabContent = frame?.tab else { return }
-        tab.taskRunner.scheduleTask(BrowserTask(name: name, priority: .low, measure: tab.browser?.measure, work))
+        tab.taskRunner.scheduleTask(BrowserTask(name: name, priority: .low, measure: tab.measure, work))
     }
 
     @MainActor
@@ -696,7 +696,7 @@ class JSRuntime: @unchecked Sendable {
             guard let frame = self?.frame else { return }
             MainActor.assumeIsolated({
                 guard let tab = frame.tab, tab.isActive else { return }
-                tab.browser?.setNeedsAnimationFrame(tab.laneID)
+                tab.requestAnimationFrame()
             })
         })
 
@@ -731,7 +731,7 @@ class JSRuntime: @unchecked Sendable {
             _ = self?.host?.later(delay, { [weak self] in
                 guard let self, let frame = self.frame, let tab = frame.tab else { return }
                 let task: BrowserTask = BrowserTask(
-                    name: "runSetTimeout", priority: .low, measure: tab.browser?.measure
+                    name: "runSetTimeout", priority: .low, measure: tab.measure
                 ) {
                     guard frame.js === self else { return }
                     self.call("runTimeout", [handle.scriptValue], for: "setTimeout")
@@ -1331,7 +1331,7 @@ class JSRuntime: @unchecked Sendable {
     @MainActor
     private func fire(interval handle: Int) {
         guard let frame, let tab = frame.tab, tab.isActive else { return }
-        let task: BrowserTask = BrowserTask(name: "runSetInterval", priority: .low, measure: tab.browser?.measure) { [self] in
+        let task: BrowserTask = BrowserTask(name: "runSetInterval", priority: .low, measure: tab.measure) { [self] in
             guard frame.js === self else { return }
             call("runInterval", [handle.scriptValue], for: "setInterval")
         }
@@ -1388,7 +1388,7 @@ extension JSRuntime: ScriptRequestHost {
     func finishRequest(_ name: String, _ id: Int, _ response: [String: String]) {
         MainActor.assumeIsolated({
             guard let frame, let tab = frame.tab else { return }
-            let task: BrowserTask = BrowserTask(name: "finishRequest", priority: .low, measure: tab.browser?.measure) { [weak self] in
+            let task: BrowserTask = BrowserTask(name: "finishRequest", priority: .low, measure: tab.measure) { [weak self] in
                 guard let self, frame.js === self else { return }
                 self.call(name, [id.scriptValue, response.scriptValue], for: "request")
             }

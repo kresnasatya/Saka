@@ -31,6 +31,8 @@ enum TabCommand: Sendable {
     case setZoom(CGFloat)
     case animationFrame(at: TimeInterval?)
     case startPendingLayout
+    case flushScrollPaint
+    case scheduleScrollPaint
     case visibilityChanged
     case displayChanged
     case systemFocusLost

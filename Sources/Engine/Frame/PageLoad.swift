@@ -9,7 +9,7 @@ final class PageLoad {
     init(tab: TabContent) {
         self.tab = tab
         tab.loadStarted()
-        tab.browser?.measure.start("BrowserTab.load")
+        tab.measure?.start("BrowserTab.load")
     }
 
     func next(_ work: PageWork?) {
@@ -25,7 +25,7 @@ final class PageLoad {
         guard !isEnded else { return }
         isEnded = true
         work = nil
-        tab?.browser?.measure.stop("BrowserTab.load")
+        tab?.measure?.stop("BrowserTab.load")
         tab?.loadEnded()
     }
 }

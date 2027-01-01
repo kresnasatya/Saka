@@ -26,8 +26,10 @@ public final class BrowserTab: Identifiable {
     public var canGoForward: Bool { shown.facts.canGoForward }
     public var cursor: CursorKind { shown.cursor }
 
-    init(tabHeight: CGFloat, tabWidth: CGFloat, services: TabServices = TabServices.standard) {
-        let content: TabContent = TabContent(tabHeight: tabHeight, tabWidth: tabWidth, services: services)
+    init(
+        tabHeight: CGFloat, tabWidth: CGFloat, services: TabServices = TabServices.standard, lane: FrameLane? = nil, measure: MeasureTime? = nil
+    ) {
+        let content: TabContent = TabContent(tabHeight: tabHeight, tabWidth: tabWidth, services: services, lane: lane, measure: measure)
         self.link = LocalTabLink(content: content)
         shown.size = Size(width: tabWidth, height: tabHeight)
         let sequence: TabSequence = TabSequence()
@@ -39,7 +41,7 @@ public final class BrowserTab: Identifiable {
         content.publishFacts()
     }
 
-    private func receive(_ envelope: TabUpdateEnvelope) {
+    func receive(_ envelope: TabUpdateEnvelope) {
         guard envelope.sequence > shown.inbox.lastSequence else { return }
         shown.inbox.lastSequence = envelope.sequence
         if let browser { browser.tabUpdated(envelope, of: self) } else { apply(envelope.update) }
@@ -50,6 +52,7 @@ public final class BrowserTab: Identifiable {
         case .facts(let facts): shown.facts = facts
         case .cursor(let kind): shown.cursor = kind
         case .keyAnswer(let token, let used): shown.inbox.answerKey(token, used: used)
+        case .needsAnimationFrame, .willPaint, .scrolled, .forgotten: break
         }
     }
 
@@ -130,6 +133,8 @@ public final class BrowserTab: Identifiable {
     func resetZoom() { link.send(.resetZoom) }
     func setZoom(_ zoom: CGFloat) { link.send(.setZoom(zoom)) }
     func startPendingLayout() { link.send(.startPendingLayout) }
+    func flushScrollPaint() { link.send(.flushScrollPaint) }
+    func scheduleScrollPaint() { link.send(.scheduleScrollPaint) }
     func visibilityChanged() { link.send(.visibilityChanged) }
     func displayChanged() { link.send(.displayChanged) }
     func systemFocusLost() { link.send(.systemFocusLost) }

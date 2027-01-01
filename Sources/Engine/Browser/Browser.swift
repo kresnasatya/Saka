@@ -76,8 +76,6 @@ public class Browser {
 
     private var openTabs: Set<TabID> = []
     private var needsAnimationFrame: Bool = true
-    private var needsScrollPaint: Bool = false
-    private var pendingScrollTarget: CGFloat? = nil
     private var resizePreview: ResizePreviewPolicy = ResizePreviewPolicy()
     private var previewPresentScheduled: Bool = false
     private var previewPresentID: UInt = 0
@@ -122,7 +120,9 @@ public class Browser {
         let tab: BrowserTab = BrowserTab(
             tabHeight: windowSize.height,
             tabWidth: windowSize.width,
-            services: services
+            services: services,
+            lane: frameLane,
+            measure: measure
         )
         tab.browser = self
         openTabs.insert(tab.tabID)
@@ -183,7 +183,7 @@ public class Browser {
             if usesAsyncLayout {
                 tab.startPendingLayout()
             }
-            setNeedsAnimationFrame(tab.tabID)
+            needsAnimationFrame = true
         }
     }
 
@@ -258,9 +258,7 @@ public class Browser {
         guard needsAnimationFrame else {
             return
         }
-        if !frameLane.read(\.work.isInFlight), flushScrollPaint() {
-            return
-        }
+        if !frameLane.read(\.work.isInFlight) { activeTab?.flushScrollPaint() }
         let now: Date = Date()
         let allowsDuringPreview: Bool = ResizePreviewPolicy.allowsLayoutDuringPreview(
             asyncLayout: usesAsyncLayout
@@ -296,17 +294,6 @@ public class Browser {
         return frameLane.isIdle && !layoutInFlight
     }
 
-    func commit(tab: TabID, data: FrameSnapshot) {
-        guard tab == activeTab?.tabID else { return }
-        if frameLane.read({ $0.tabs.current.display.revisions.paint }) != data.display.revision { onWillChange?() }
-        updateAccessibilityBounds()
-        frameLane.commit(data, of: tab)
-    }
-
-    func commitEffects(_ effects: [NodeKey: EffectUpdate], of tab: TabID) {
-        frameLane.commitEffects(effects, of: tab)
-    }
-
     private func frameFinished(_ finished: FinishedFrame) {
         defer { frameLane.noteReportRead() }
         if finished.tab == activeTab?.tabID {
@@ -314,7 +301,7 @@ public class Browser {
             if commitedForcedColors != finished.preferences.usesForcedColors { commitedForcedColors = finished.preferences.usesForcedColors }
         }
         updateAccessibility()
-        if !frameLane.read(\.work.isInFlight) { scheduleScrollPaint() }
+        if !frameLane.read(\.work.isInFlight) { activeTab?.scheduleScrollPaint() }
     }
 
     private func updateAccessibilityBounds() {
@@ -339,69 +326,23 @@ public class Browser {
 
     func tabUpdated(_ envelope: TabUpdateEnvelope, of tab: BrowserTab) {
         guard openTabs.contains(tab.tabID) else { return }
-        if case .keyAnswer = envelope.update {
-        } else {
+        switch envelope.update {
+        case .facts, .cursor:
             onWillChange?()
+            tab.apply(envelope.update)
+            if case .cursor = envelope.update { tabCursorChanged(tab) }
+        case .keyAnswer:
+            tab.apply(envelope.update)
+        case .needsAnimationFrame:
+            if tab === activeTab { needsAnimationFrame = true }
+        case .willPaint(let isNew):
+            if isNew { onWillChange?() }
+            updateAccessibilityBounds()
+        case .scrolled:
+            updateAccessibilityBounds()
+        case .forgotten(let freed, let document):
+            announced.forget(freed, of: document)
         }
-        tab.apply(envelope.update)
-        if case .cursor = envelope.update { tabCursorChanged(tab) }
-    }
-
-    func setNeedsAnimationFrame(_ tab: TabID) {
-        if tab == activeTab?.tabID {
-            needsAnimationFrame = true
-        }
-    }
-
-    public func applyScroll(_ scroll: CGFloat) {
-        guard showsScrollBeforeRepaint(scroll) else {
-            scheduleScrollPaint()
-            return
-        }
-        updateAccessibilityBounds()
-        frameLane.scroll(to: scroll)
-        scheduleScrollPaint()
-    }
-
-    public func applyScrollAndUpdateInterest(scroll: CGFloat, interestTop: CGFloat, interestBottom: CGFloat) {
-        guard showsScrollBeforeRepaint(scroll) else {
-            scheduleScrollPaint()
-            return
-        }
-        updateAccessibilityBounds()
-        frameLane.scroll(to: scroll, interestTop: interestTop, interestBottom: interestBottom)
-    }
-
-    private func showsScrollBeforeRepaint(_ scroll: CGFloat) -> Bool {
-        guard let frame: Frame = activeTab?.link.readNow({ $0.rootFrame }), frame.scrollNeedsPaint() else {
-            needsScrollPaint = false
-            pendingScrollTarget = nil
-            return true
-        }
-        pendingScrollTarget = scroll
-        needsScrollPaint = true
-        needsAnimationFrame = true
-        return frame.paintedWindowCoversViewport()
-    }
-
-    private func scheduleScrollPaint() {
-        guard needsScrollPaint else { return }
-        Task { @MainActor [weak self] in
-            self?.flushScrollPaint()
-        }
-    }
-
-    @discardableResult
-    private func flushScrollPaint() -> Bool {
-        guard needsScrollPaint else { return false }
-        needsScrollPaint = false
-        let target: CGFloat = pendingScrollTarget ?? activeTab?.link.readNow({ $0.rootFrame.scroll }) ?? 0
-        pendingScrollTarget = nil
-        if activeTab?.link.readNow({ $0.rootFrame.repaintForScroll() }) ?? false {
-            return true
-        }
-        frameLane.presentScrolled(to: target)
-        return false
     }
 
     public func togglePrefersDark() {
@@ -513,10 +454,6 @@ public class Browser {
 
         updateAccessibilityBounds()
         frameLane.drawAgain()
-    }
-
-    func forgetSpoken(_ freed: [NodeID], in dom: DOMTree) {
-        announced.forget(freed, of: dom.id)
     }
 
     private func speakNode(_ node: AccessibilityNode, _ prefix: String) {

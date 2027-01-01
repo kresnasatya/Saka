@@ -32,6 +32,11 @@ final class TabContent: Identifiable, PageHost {
     let styleTable: StyleTable = StyleTable()
     let fieldPattern: FieldPattern = FieldPattern()
     let services: TabServices
+    private let ownLane: FrameLane?
+    private let ownMeasure: MeasureTime?
+    var lane: FrameLane? { ownLane ?? browser?.frameLane }
+    var measure: MeasureTime? { ownMeasure ?? browser?.measure }
+    var scrollPaint: ScrollPaintState = ScrollPaintState()
     let messagePorts: MessagePortStore = MessagePortStore()
     let workers: WorkerStore = WorkerStore()
     private var madeScriptGroup: (any ScriptGroup)? = nil
@@ -83,8 +88,12 @@ final class TabContent: Identifiable, PageHost {
     private(set) var accessibilityTree: AccessibilityNode? = nil
     var needsAccessibility: Bool = false
 
-    init(tabHeight: CGFloat, tabWidth: CGFloat, services: TabServices = TabServices.standard) {
+    init(
+        tabHeight: CGFloat, tabWidth: CGFloat, services: TabServices = TabServices.standard, lane: FrameLane? = nil, measure: MeasureTime? = nil
+    ) {
         self.services = services
+        self.ownLane = lane
+        self.ownMeasure = measure
         self.tabHeight = tabHeight
         self.tabWidth = tabWidth
         let frame: Frame = Frame(
@@ -237,7 +246,7 @@ final class TabContent: Identifiable, PageHost {
     func runAnimationFrame(at time: TimeInterval? = nil) {
         beginFrame(at: time)
         takeOverFromStandIn()
-        browser?.beginFrame()
+        measure?.setFrame(lane?.beginFrame() ?? 0)
         deliverPointerMove()
         let frames: [Frame] = allFrames.sorted(by: { $0.windowID < $1.windowID })
         for frame in frames where frame.loaded {
@@ -246,11 +255,11 @@ final class TabContent: Identifiable, PageHost {
             inlineCacheProbe(frame, "tab-after-frame-\(frame.links.id)")
         }
         if needsAccessibility, browser?.accessibilityIsOn == true {
-            browser?.measure.start("BrowserTab.a11y")
+            measure?.start("BrowserTab.a11y")
             let tree: AccessibilityNode = AccessibilityNode(node: rootFrame.nodes)
             tree.build()
             accessibilityTree = tree
-            browser?.measure.stop("BrowserTab.a11y")
+            measure?.stop("BrowserTab.a11y")
             needsAccessibility = false
         }
         paintAndCommit(frames)
@@ -328,7 +337,7 @@ final class TabContent: Identifiable, PageHost {
     }
 
     func handToStandIn(_ data: FrameSnapshot, window: PaintWindow) {
-        guard browser?.drawsBesideScripts == true, isActive, let lane: FrameLane = browser?.frameLane else { return }
+        guard browser?.drawsBesideScripts == true, isActive, let lane else { return }
         let frames: [Frame] = allFrames.filter({ $0.loaded || $0 === rootFrame })
         guard !frames.contains(where: { $0.isLayoutInFlight }) else { return }
         var given: [FrameID: StandInFrame] = [:]
@@ -340,7 +349,7 @@ final class TabContent: Identifiable, PageHost {
         let effects: [NodeKey: EffectUpdate] = frames.reduce(into: [:], { (all: inout [NodeKey: EffectUpdate], frame: Frame) in
             all.merge(frame.takeEffects(), uniquingKeysWith: { (_: EffectUpdate, new: EffectUpdate) -> EffectUpdate in new })
         })
-        if !effects.isEmpty { browser?.commitEffects(effects, of: laneID) }
+        if !effects.isEmpty { lane?.commitEffects(effects, of: laneID) }
     }
 
     func linkURL(at x: CGFloat, y: CGFloat) -> WebURL? {
@@ -358,7 +367,7 @@ final class TabContent: Identifiable, PageHost {
         guard widthChanged || heightChanged else { return }
         tabWidth = width
         tabHeight = height
-        browser?.measure.counter(
+        measure?.counter(
             "BrowserTab.resize",
             [
                 "width": Int(width),
@@ -375,20 +384,20 @@ final class TabContent: Identifiable, PageHost {
     }
 
     func scrollAt(x: CGFloat, y: CGFloat, deltaY: CGFloat) {
-        browser?.measure.span("BrowserTab.scrollAt", category: .input) {
+        measure?.span("BrowserTab.scrollAt", category: .input) {
             let zoom: CGFloat = rootFrame.pageZoom
             rootFrame.scrollAt(x: x / zoom, y: y / zoom, deltaY: deltaY / zoom)
         }
     }
 
     func scrollBy(deltaY: CGFloat) {
-        browser?.measure.span("BrowserTab.scrollBy", category: .input) {
+        measure?.span("BrowserTab.scrollBy", category: .input) {
             rootFrame.scrollBy(deltaY: deltaY / rootFrame.pageZoom)
         }
     }
 
     func scrollTo(offset: CGFloat) {
-        browser?.measure.span("BrowserTab.scrollTo", category: .input) {
+        measure?.span("BrowserTab.scrollTo", category: .input) {
             rootFrame.scrollTo(offset: offset / rootFrame.pageZoom)
         }
     }
@@ -442,7 +451,7 @@ final class TabContent: Identifiable, PageHost {
             return
         }
         let ports: MessagePortStore = messagePorts
-        let task: BrowserTask = BrowserTask(name: "postMessage", priority: .low, measure: browser?.measure) {
+        let task: BrowserTask = BrowserTask(name: "postMessage", priority: .low, measure: measure) {
             guard target.js === runtime, runtime.isAttached, message.isMeant(for: target.origin, targetOrigin: targetOrigin) else {
                 ports.close(message.ports)
                 return

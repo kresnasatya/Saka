@@ -14,9 +14,9 @@ extension Frame {
 
         state.runtime.animation.activeCount += animationCount(of: effects.applied) - animationsBefore
 
-        browser?.measure.start("BrowserTab.style.visited")
+        measure?.start("BrowserTab.style.visited")
         checkVisited(effects.resources.links)
-        browser?.measure.stop("BrowserTab.style.visited")
+        measure?.stop("BrowserTab.style.visited")
 
         loadBackgroundImages(effects.resources.backgrounds)
     }
@@ -41,7 +41,7 @@ extension Frame {
         if changes.kinds.contains(.structure) { markStructureChanged() }
         for note: TransformNote in changes.transforms { noteTransform(note.node, hasTransform: note.hasTransform) }
         for (tag, count) in fontChangesByTag {
-            browser?.measure.counter("style.font-size.changed.\(tag)", ["count": count])
+            measure?.counter("style.font-size.changed.\(tag)", ["count": count])
         }
         if changes.kinds.contains(.paint) {
             state.display.paint.isNeeded = true
