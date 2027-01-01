@@ -147,6 +147,20 @@ struct LocalStorageScriptTests {
         #expect(stranger.frame.js.evaluate("log.length") == 0)
     }
 
+    @Test func theOtherTabHearsAboutAChangeAndTheWritingPageDoesNot() async throws {
+        let site: ScriptedSite = ScriptedSite(files: ["/": "<html><body></body></html>"])
+        let listen: String = "var log = []; window.addEventListener('storage', function (e) { log.push(e.key + '=' + e.newValue); });"
+        try await site.open { (writer: BrowserTab) in
+            let reader: BrowserTab = try await site.openAnotherTab(of: writer)
+            for tab: BrowserTab in [writer, reader] { tab.rootFrame.js.run(script: "listen", code: listen) }
+            writer.rootFrame.js.run(script: "change", code: "localStorage.setItem('k', 'v');")
+            #expect(await ScriptedSite.wait({ reader.rootFrame.js.evaluate("log.length >= 1") == true }))
+            #expect(reader.rootFrame.js.evaluate("log.join()") == "k=v")
+            #expect(writer.rootFrame.js.evaluate("log.length") == 0)
+            writer.rootFrame.js.run(script: "clean", code: "localStorage.clear();")
+        }
+    }
+
     // MARK: - Helpers
 
     private static func newSite() -> String {

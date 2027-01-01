@@ -1,26 +1,31 @@
+import Foundation
+
 // MARK: - StorageListeners
 
-@MainActor
-final class StorageListeners {
+final class StorageListeners: @unchecked Sendable {
+    typealias Deliver = @Sendable (StorageMessage) -> Void
+
     static let shared: StorageListeners = StorageListeners()
 
-    private var pages: [Page] = []
+    private let lock: NSLock = NSLock()
+    private var listeners: [ObjectIdentifier: Deliver] = [:]
 
-    private struct Page {
-        weak var runtime: JSRuntime?
+    func add(_ document: ObjectIdentifier, _ deliver: @escaping Deliver) {
+        lock.withLock({ listeners[document] = deliver })
     }
 
-    func add(_ runtime: JSRuntime) {
-        pages.removeAll(where: { $0.runtime == nil })
-        pages.append(Page(runtime: runtime))
+    func remove(_ document: ObjectIdentifier) {
+        _ = lock.withLock({ listeners.removeValue(forKey: document) })
     }
 
-    // HTML §12.2.1 "broadcast": every other page that shares the storage gets a storage event,
-    // in a later task.
-    func broadcast(_ change: StorageChange, _ kind: StorageKind, from sender: JSRuntime) {
-        for page in pages {
-            guard let runtime: JSRuntime = page.runtime, runtime !== sender, runtime.sharesStorage(kind, with: sender) else { continue }
-            Task { @MainActor [weak runtime] in runtime?.dispatchStorage(change, kind) }
-        }
+    // HTML §12.2.1 "broadcast": every other document gets a message, and it opens a storage event
+    // only if its own scope shares the storage, in a later task.
+    func broadcast(_ message: StorageMessage) {
+        let receivers: [Deliver] = lock.withLock({
+            listeners.compactMap({ (document: ObjectIdentifier, deliver: @escaping Deliver) -> Deliver? in
+                document == message.sender ? nil : deliver
+            })
+        })
+        for deliver: Deliver in receivers { deliver(message) }
     }
 }

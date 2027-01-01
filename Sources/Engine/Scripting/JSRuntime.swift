@@ -29,7 +29,9 @@ class JSRuntime: @unchecked Sendable {
         registerLogs(missingAPIs: log, calls: calls, on: scope)
         profiler.measure("jsc.runtime", { open(scope) })
         log?.start()
-        MainActor.assumeIsolated({ StorageListeners.shared.add(self) })
+        StorageListeners.shared.add(ObjectIdentifier(self), { [weak self] (message: StorageMessage) -> Void in
+            DispatchQueue.main.async(execute: { MainActor.assumeIsolated({ self?.hear(message) }) })
+        })
     }
 
     // HTML §8.1.2.2: only frames of one origin can use each other's objects. Saka gives any other
@@ -63,14 +65,22 @@ class JSRuntime: @unchecked Sendable {
         tab.taskRunner.scheduleTask(BrowserTask(name: name, priority: .low, measure: tab.browser?.measure, work))
     }
 
-    // HTML §12.2.1 "broadcast": local storage is shared by origin, session storage only inside
-    // one tab.
     @MainActor
-    func sharesStorage(_ kind: StorageKind, with other: JSRuntime) -> Bool {
-        guard let origin: String = LocalStorage.origin(of: frame?.origin.address),
-            origin == LocalStorage.origin(of: other.frame?.origin.address)
-        else { return false }
-        return kind == .local || frame?.tab === other.frame?.tab
+    private var storageScope: StorageScope? {
+        guard let frame: Frame, let origin: String = LocalStorage.origin(of: frame.origin.address) else { return nil }
+        return StorageScope(origin: origin, tab: frame.tab.map({ ObjectIdentifier($0) }))
+    }
+
+    @MainActor
+    private func hear(_ message: StorageMessage) {
+        guard let scope: StorageScope = storageScope, scope.isShared(message.kind, with: message.scope) else { return }
+        dispatchStorage(message.change, message.kind)
+    }
+
+    @MainActor
+    private func announce(_ change: StorageChange, _ kind: StorageKind) {
+        guard let scope: StorageScope = storageScope else { return }
+        StorageListeners.shared.broadcast(StorageMessage(change: change, kind: kind, scope: scope, sender: ObjectIdentifier(self)))
     }
 
     func evaluate<T: ScriptArgument>(_ code: String) -> T? {
@@ -864,10 +874,7 @@ class JSRuntime: @unchecked Sendable {
         StorageBridge(
             functions: functions,
             frame: { [weak self] in self?.frame },
-            announce: { [weak self] change, kind in
-                guard let self else { return }
-                StorageListeners.shared.broadcast(change, kind, from: self)
-            }
+            announce: { [weak self] change, kind in self?.announce(change, kind) }
         ).register()
 
         ScriptRequestBridge(host: self).register(on: functions)
@@ -1332,6 +1339,7 @@ class JSRuntime: @unchecked Sendable {
     }
 
     deinit {
+        StorageListeners.shared.remove(ObjectIdentifier(self))
         stopIntervals()
         BlobURLStore.shared.removeAll(of: self)
         Task { @MainActor [workers] in workers.removeAbandoned() }
