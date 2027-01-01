@@ -25,6 +25,15 @@ extension TabContent {
         emit(.facts(current))
     }
 
+    func answer(to question: TabQuestion) -> TabAnswer {
+        switch question {
+        case .linkURL(let x, let y): return .link(linkURL(at: x, y: y))
+        case .selectedText: return .text(selectedText)
+        case .scrollbarCommands: return .commands(scrollbarCommands())
+        case .keyUsed(let input): return .used(focusedFrame.pressKey(input))
+        }
+    }
+
     func run(_ command: TabCommand) {
         switch command {
         case .load(let url, let payload): load(url, payload: payload)
@@ -48,7 +57,8 @@ extension TabContent {
         case .mousePress(let input): press(input)
         case .mouseRelease(let input): release(input)
         case .click(let x, let y): click(x: x, y: y)
-        case .pressKey(let input, let token): emit?(.keyAnswer(token: token, used: pressKey(input)))
+        case .pressKey(let input, let token): emit?(.answer(token: token, .used(pressKey(input))))
+        case .ask(let question, let token): emit?(.answer(token: token, answer(to: question)))
         case .releaseKey(let input): releaseKey(input)
         case .zoomBy(let increment): zoomBy(increment)
         case .resetZoom: resetZoom()

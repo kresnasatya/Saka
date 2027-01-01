@@ -54,21 +54,28 @@ public final class BrowserTab: Identifiable {
         switch update {
         case .facts(let facts): shown.facts = facts
         case .cursor(let kind): shown.cursor = kind
-        case .keyAnswer(let token, let used): shown.inbox.answerKey(token, used: used)
+        case .answer(let token, let answer): shown.inbox.answer(token, answer)?(answer)
         case .needsAnimationFrame, .willPaint, .scrolled, .forgotten: break
         }
     }
 
     // MARK: - Questions
 
-    public var selectedText: String { link.readNow({ $0.selectedText }) }
-
-    public func linkURL(at x: CGFloat, y: CGFloat) -> WebURL? {
-        return link.readNow({ $0.linkURL(at: x, y: y) })
+    // The answer comes as an update, and `answer` runs when it arrives.
+    public func selectedText(answer: @escaping (String) -> Void) {
+        ask(.selectedText, { if case .text(let text) = $0 { answer(text) } })
     }
 
-    public func scrollbarCommands() -> [DisplayOp] {
-        return link.readNow({ $0.scrollbarCommands() })
+    public func linkURL(at x: CGFloat, y: CGFloat, answer: @escaping (WebURL?) -> Void) {
+        ask(.linkURL(x: x, y: y), { if case .link(let url) = $0 { answer(url) } })
+    }
+
+    public func scrollbarCommands(answer: @escaping ([DisplayOp]) -> Void) {
+        ask(.scrollbarCommands, { if case .commands(let commands) = $0 { answer(commands) } })
+    }
+
+    private func ask(_ question: TabQuestion, _ handler: @escaping (TabAnswer) -> Void) {
+        link.send(.ask(question, token: shown.inbox.wait(handler)))
     }
 
     // MARK: - Commands
@@ -129,7 +136,8 @@ public final class BrowserTab: Identifiable {
 
     // The page answers a key press with an update: `unused` runs when it did not use the key.
     public func pressKey(_ input: KeyInput, unused: (() -> Void)? = nil) {
-        link.send(.pressKey(input, token: shown.inbox.waitForKey(unused)))
+        let token: Int = shown.inbox.wait({ if case .used(false) = $0 { unused?() } })
+        link.send(.pressKey(input, token: token))
     }
 
     func zoomBy(_ increment: Bool) { link.send(.zoomBy(increment: increment)) }

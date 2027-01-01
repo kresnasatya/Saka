@@ -191,9 +191,9 @@ public struct BrowserView: View {
                         let loc = event.locationInWindow
                         let y: CGFloat = app.windowSize.height - loc.y
                         guard y >= 0 else { return }
-                        if let linkURL = app.activeTab?.linkURL(at: loc.x, y: y) {
-                            app.newTab(linkURL)
-                        }
+                        app.activeTab?.linkURL(at: loc.x, y: y, answer: { (linkURL: WebURL?) -> Void in
+                            if let linkURL { app.newTab(linkURL) }
+                        })
                     }
                     return nil
                 }

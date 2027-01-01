@@ -25,6 +25,7 @@ enum TabCommand: Sendable {
     case mouseRelease(MouseInput)
     case click(x: CGFloat, y: CGFloat)
     case pressKey(KeyInput, token: Int)
+    case ask(TabQuestion, token: Int)
     case releaseKey(KeyInput)
     case zoomBy(increment: Bool)
     case resetZoom
@@ -39,4 +40,25 @@ enum TabCommand: Sendable {
     case prefersDark(Bool)
     case forcedColors(Bool)
     case close
+}
+
+extension TabCommand {
+    var isResize: Bool {
+        if case .resize = self { return true }
+        return false
+    }
+
+    var isPointerMove: Bool {
+        switch self {
+        case .mouseMove, .hover: return true
+        default: return false
+        }
+    }
+
+    func isSamePointerMove(as other: TabCommand) -> Bool {
+        switch (self, other) {
+        case (.mouseMove, .mouseMove), (.hover, .hover): return true
+        default: return false
+        }
+    }
 }

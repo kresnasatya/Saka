@@ -3,7 +3,7 @@
 enum TabUpdate: Sendable {
     case facts(TabFacts)
     case cursor(CursorKind)
-    case keyAnswer(token: Int, used: Bool)
+    case answer(token: Int, TabAnswer)
     case needsAnimationFrame
     case willPaint(isNew: Bool)
     case scrolled

@@ -5,6 +5,8 @@ import Foundation
 @MainActor
 final class LocalTabLink: TabLink {
     let content: TabContent
+    private let queue: TabCommandQueue = TabCommandQueue()
+    private var isRunning: Bool = false
 
     init(content: TabContent) {
         self.content = content
@@ -14,7 +16,13 @@ final class LocalTabLink: TabLink {
     var standIn: StandIn { content.standIn }
 
     func send(_ command: TabCommand) {
-        content.run(command)
+        queue.push(command)
+        guard !isRunning else { return }
+        isRunning = true
+        defer { isRunning = false }
+        while case let next: [TabCommand] = queue.drain(), !next.isEmpty {
+            for command: TabCommand in next { content.run(command) }
+        }
     }
 
     func readNow<Value>(_ read: (TabContent) -> Value) -> Value {

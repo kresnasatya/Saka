@@ -351,7 +351,7 @@ public class Browser {
             onWillChange?()
             tab.apply(envelope.update)
             if case .cursor = envelope.update { tabCursorChanged(tab) }
-        case .keyAnswer:
+        case .answer:
             tab.apply(envelope.update)
         case .needsAnimationFrame:
             if tab === activeTab { needsAnimationFrame = true }

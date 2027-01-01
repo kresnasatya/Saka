@@ -95,8 +95,10 @@ struct PageKeyboard {
     }
 
     private func copySelection() {
-        guard let text: String = browser.activeTab?.selectedText, !text.isEmpty else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        browser.activeTab?.selectedText(answer: { (text: String) -> Void in
+            guard !text.isEmpty else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+        })
     }
 }

@@ -2,17 +2,16 @@
 
 struct TabInbox {
     var lastSequence: UInt64 = 0
-    private var waiting: [Int: () -> Void] = [:]
+    private var waiting: [Int: (TabAnswer) -> Void] = [:]
     private var lastToken: Int = 0
 
-    mutating func waitForKey(_ unused: (() -> Void)?) -> Int {
+    mutating func wait(_ handler: @escaping (TabAnswer) -> Void) -> Int {
         lastToken += 1
-        if let unused { waiting[lastToken] = unused }
+        waiting[lastToken] = handler
         return lastToken
     }
 
-    mutating func answerKey(_ token: Int, used: Bool) {
-        guard let unused: () -> Void = waiting.removeValue(forKey: token) else { return }
-        if !used { unused() }
+    mutating func answer(_ token: Int, _ answer: TabAnswer) -> ((TabAnswer) -> Void)? {
+        return waiting.removeValue(forKey: token)
     }
 }

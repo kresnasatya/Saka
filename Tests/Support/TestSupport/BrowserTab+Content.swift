@@ -44,6 +44,10 @@ extension BrowserTab {
     @MainActor var accessibilityTree: AccessibilityNode? { content.accessibilityTree }
     @MainActor var pointer: PointerState { content.pointer }
 
+    @MainActor var selectedText: String { content.selectedText }
+    @MainActor func linkURL(at x: CGFloat, y: CGFloat) -> WebURL? { content.linkURL(at: x, y: y) }
+    @MainActor func scrollbarCommands() -> [DisplayOp] { content.scrollbarCommands() }
+
     @MainActor func frame(_ id: FrameID?) -> Frame? { content.frame(id) }
     @MainActor func page(_ ref: PageRef) -> Frame? { content.page(ref) }
     @MainActor func removeFrame(_ id: FrameID) { content.removeFrame(id) }

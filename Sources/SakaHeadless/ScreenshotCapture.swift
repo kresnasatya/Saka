@@ -31,7 +31,7 @@ private func renderImage(_ browser: Browser, scale: CGFloat) -> (any BrowserImag
 
         renderer.saveState()
         renderer.scaleBy(x: browser.pageZoom, y: browser.pageZoom)
-        renderDisplayList(tab.scrollbarCommands(), renderer: renderer)
+        tab.scrollbarCommands(answer: { (commands: [DisplayOp]) -> Void in renderDisplayList(commands, renderer: renderer) })
         renderer.restoreState()
     }
 }
