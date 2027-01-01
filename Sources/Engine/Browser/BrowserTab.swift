@@ -9,12 +9,15 @@ public final class BrowserTab: Identifiable {
     public nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
     let link: any TabLink
     weak var browser: Browser? {
-        didSet { link.readNow({ $0.browser = browser }) }
+        didSet {
+            link.readNow({ $0.browser = browser })
+            updateSettings(browser?.settings(for: self))
+        }
     }
     private var shown: TabShown = TabShown()
 
-    public var tabHeight: CGFloat { shown.size.height }
-    public var tabWidth: CGFloat { shown.size.width }
+    public var tabHeight: CGFloat { shown.sent.size.height }
+    public var tabWidth: CGFloat { shown.sent.size.width }
     public var url: WebURL! { shown.facts.url }
     public var title: String { shown.facts.title }
     public var isSecure: Bool { shown.facts.isSecure }
@@ -31,7 +34,7 @@ public final class BrowserTab: Identifiable {
     ) {
         let content: TabContent = TabContent(tabHeight: tabHeight, tabWidth: tabWidth, services: services, lane: lane, measure: measure)
         self.link = LocalTabLink(content: content)
-        shown.size = Size(width: tabWidth, height: tabHeight)
+        shown.sent.size = Size(width: tabWidth, height: tabHeight)
         let sequence: TabSequence = TabSequence()
         let tabID: TabID = content.laneID
         content.emit = { [weak self, tabID] (update: TabUpdate) -> Void in
@@ -78,7 +81,7 @@ public final class BrowserTab: Identifiable {
     public func goForward() { link.send(.goForward) }
 
     public func resize(width: CGFloat, height: CGFloat) {
-        shown.size = Size(width: width, height: height)
+        shown.sent.size = Size(width: width, height: height)
         link.send(.resize(width: width, height: height))
     }
 
@@ -135,9 +138,13 @@ public final class BrowserTab: Identifiable {
     func startPendingLayout() { link.send(.startPendingLayout) }
     func flushScrollPaint() { link.send(.flushScrollPaint) }
     func scheduleScrollPaint() { link.send(.scheduleScrollPaint) }
-    func visibilityChanged() { link.send(.visibilityChanged) }
-    func displayChanged() { link.send(.displayChanged) }
-    func systemFocusLost() { link.send(.systemFocusLost) }
+
+    func updateSettings(_ settings: TabSettings?) {
+        guard settings != shown.sent.settings else { return }
+        shown.sent.settings = settings
+        link.send(.settings(settings))
+    }
+
     func needAccessibility() { link.send(.needAccessibility) }
     func setPrefersDark(_ value: Bool) { link.send(.prefersDark(value)) }
     func setForcedColors(_ value: Bool) { link.send(.forcedColors(value)) }

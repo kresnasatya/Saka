@@ -63,14 +63,14 @@ extension TabContent {
         case .startPendingLayout: startPendingLayout()
         case .flushScrollPaint: flushScrollPaintBeforeFrame()
         case .scheduleScrollPaint: scheduleScrollPaint()
-        case .visibilityChanged: visibilityChanged()
-        case .displayChanged: displayChanged()
-        case .systemFocusLost: pressedByKey = nil
+        case .settings(let settings): change(to: settings)
         case .shownCursor(let kind): cursor = kind
         case .needAccessibility: needsAccessibility = true
         case .prefersDark(let value): prefersDark = value
         case .forcedColors(let value): forcedColors = value
-        case .close: rootFrame.closePage()
+        case .close:
+            settings = nil
+            rootFrame.closePage()
         }
         publishFacts()
     }

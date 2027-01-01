@@ -3,6 +3,6 @@
 struct TabShown {
     var facts: TabFacts = TabFacts()
     var cursor: CursorKind = .auto
-    var size: Size = Size.zero
+    var sent: TabSent = TabSent()
     var inbox: TabInbox = TabInbox()
 }

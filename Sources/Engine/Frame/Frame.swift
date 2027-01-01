@@ -238,7 +238,6 @@ class Frame {
     var pageMargin: Size { links.parent == nil ? PageBox.windowMargin : .zero }
     private var userAgentRules: [RuleIndex.Rule] { links.parent == nil ? defaultStyleSheet : framedStyleSheet }
 
-    var browser: Browser? { tab?.browser }
     var measure: MeasureTime? { tab?.measure }
 
     init(
@@ -286,7 +285,7 @@ class Frame {
     }
 
     func load(_ url: WebURL, _ request: RequestContent, kind: NavigationKind = .navigate, fallback: WebURL? = nil) {
-        guard let tab, tab.browser != nil else { return }
+        guard let tab, tab.isOpen else { return }
         let referrer: WebURL? = effectiveReferrer(for: url)
         let timer: ResourceTimer = ResourceTimer(url, initiator: "navigation")
         var navigating: RequestContent = request.navigating(to: self === tab.rootFrame ? .document : .iframe)
@@ -634,7 +633,7 @@ class Frame {
     }
 
     func loadBackgroundImages(_ backgrounds: [StyleBackground]) {
-        guard let tab, tab.browser != nil, let base = baseURL else { return }
+        guard let tab, tab.isOpen, let base = baseURL else { return }
 
         var order: [String] = []
         var urlByKey: [String: WebURL] = [:]
@@ -1175,7 +1174,7 @@ class Frame {
                 return
             }
         }
-        let onLane: Bool = inBackground && browser?.usesAsyncLayout == true
+        let onLane: Bool = inBackground && tab?.usesAsyncLayout == true
         if onLane { measure?.start("layout.async.start") }
         defer { if onLane { measure?.stop("layout.async.start") } }
         var prepared: PreparedRender = prepareRender(
@@ -1218,7 +1217,7 @@ class Frame {
         if viewportStyle { flags.insert(.viewportStyle) }
         viewportGeometryPending = false
         let change: LayoutChange = treeDirty ? state.layout.tree.takeChange() : .none
-        let rebuilds: Bool = dom.layout == nil || state.layout.tree.rebuilds || (!onLane && browser?.forceFullLayout == true)
+        let rebuilds: Bool = dom.layout == nil || state.layout.tree.rebuilds || (!onLane && tab?.forcesFullLayout == true)
         state.layout.tree.rebuilds = false
         if rebuilds { state.layout.targets.invalidate() }
         var tree: LayoutTree? = nil
@@ -1779,7 +1778,7 @@ class Frame {
     }
 
     func startPendingLayout() {
-        guard browser?.usesAsyncLayout == true, !isLayoutInFlight, state.runtime.schedule.needsRender else { return }
+        guard tab?.usesAsyncLayout == true, !isLayoutInFlight, state.runtime.schedule.needsRender else { return }
         render()
     }
 

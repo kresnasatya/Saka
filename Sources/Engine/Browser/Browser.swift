@@ -8,15 +8,14 @@ public class Browser {
     }
     public var isWindowVisible: Bool = true {
         didSet {
-            guard isWindowVisible != oldValue else { return }
-            activeTab?.visibilityChanged()
-            if !isWindowVisible { activeTab?.standIn.dismiss() }
+            if isWindowVisible != oldValue {
+                pushSettings()
+                if !isWindowVisible { activeTab?.standIn.dismiss() }
+            }
         }
     }
     public var hasSystemFocus: Bool = true {
-        didSet {
-            if !hasSystemFocus { activeTab?.systemFocusLost() }
-        }
+        didSet { pushSettings() }
     }
     public private(set) var activeTab: BrowserTab? {
         willSet { onWillChange?() }
@@ -24,8 +23,7 @@ public class Browser {
             guard activeTab !== oldValue else { return }
             oldValue?.standIn.dismiss()
             frameLane.activate(activeTab?.tabID)
-            oldValue?.visibilityChanged()
-            activeTab?.visibilityChanged()
+            pushSettings()
             showCursor(of: activeTab)
         }
     }
@@ -38,17 +36,23 @@ public class Browser {
     public var display: DisplayInfo = DisplayInfo() {
         didSet {
             frameLane.setDisplay(display)
-            activeTab?.displayChanged()
+            pushSettings()
         }
     }
-    public var usesAsyncLayout: Bool = false
-    public var drawsBesideScripts: Bool = false
+    public var usesAsyncLayout: Bool = false {
+        didSet { pushSettings() }
+    }
+    public var drawsBesideScripts: Bool = false {
+        didSet { pushSettings() }
+    }
     public var services: TabServices = TabServices.standard
     private var animationTimer: Timer?
     private var nextFrameTime: Date = .distantPast
     private let FRAME_BUDGET: TimeInterval = 1.0 / 60.0
     var speech: SpeechQueue = SpeechQueue(synthesizer: PlatformServices.backend.makeSpeechSynthesizer())
-    public var accessibilityIsOn: Bool = false
+    public var accessibilityIsOn: Bool = false {
+        didSet { pushSettings() }
+    }
     private var hasSpokenDocument: Bool = false
     private var announced: AnnouncedContent = AnnouncedContent()
     private var pendingHover: Point? = nil
@@ -97,7 +101,9 @@ public class Browser {
 
     public let measure: MeasureTime
 
-    public var forceFullLayout: Bool = false
+    public var forceFullLayout: Bool = false {
+        didSet { pushSettings() }
+    }
 
     public init(tracePath: String? = nil) {
         measure = MeasureTime(path: tracePath)
@@ -115,6 +121,19 @@ public class Browser {
     public var contentImage: (any BrowserImage)? { frameLane.read({ $0.tabs.current.render.content.image }) }
     public var usesSublayers: Bool { frameLane.read({ $0.tabs.current.render.content.usesSublayers }) }
     public var pageZoom: CGFloat { activeTab?.link.readNow({ $0.pageZoom }) ?? 1.0 }
+
+    func settings(for tab: BrowserTab) -> TabSettings {
+        return TabSettings(
+            window: WindowSettings(display: display, isVisible: isWindowVisible, hasFocus: hasSystemFocus),
+            layout: LayoutSettings(usesAsyncLayout: usesAsyncLayout, forcesFullLayout: forceFullLayout, drawsBesideScripts: drawsBesideScripts),
+            isActive: tab === activeTab,
+            accessibilityIsOn: accessibilityIsOn
+        )
+    }
+
+    private func pushSettings() {
+        for tab: BrowserTab in tabs { tab.updateSettings(settings(for: tab)) }
+    }
 
     public func newTab(_ url: WebURL) {
         let tab: BrowserTab = BrowserTab(
@@ -135,6 +154,7 @@ public class Browser {
         tab.load(url)
         activeTab = tab
         tabs.append(tab)
+        pushSettings()
         frameLane.presentAgain(withNewContent: true)
         startAnimationTimer()
     }

@@ -48,6 +48,7 @@ final class TabContent: Identifiable, PageHost {
         return group
     }
     weak var browser: Browser?
+    var settings: TabSettings? = nil
     var emit: (@Sendable (TabUpdate) -> Void)? = nil
     var lastFacts: TabFacts? = nil
 
@@ -254,7 +255,7 @@ final class TabContent: Identifiable, PageHost {
             frame.runAnimationFrame()
             inlineCacheProbe(frame, "tab-after-frame-\(frame.links.id)")
         }
-        if needsAccessibility, browser?.accessibilityIsOn == true {
+        if needsAccessibility, settings?.accessibilityIsOn == true {
             measure?.start("BrowserTab.a11y")
             let tree: AccessibilityNode = AccessibilityNode(node: rootFrame.nodes)
             tree.build()
@@ -337,7 +338,7 @@ final class TabContent: Identifiable, PageHost {
     }
 
     func handToStandIn(_ data: FrameSnapshot, window: PaintWindow) {
-        guard browser?.drawsBesideScripts == true, isActive, let lane else { return }
+        guard settings?.layout.drawsBesideScripts == true, isActive, let lane else { return }
         let frames: [Frame] = allFrames.filter({ $0.loaded || $0 === rootFrame })
         guard !frames.contains(where: { $0.isLayoutInFlight }) else { return }
         var given: [FrameID: StandInFrame] = [:]
@@ -528,17 +529,18 @@ final class TabContent: Identifiable, PageHost {
         emit?(.cursor(kind))
     }
 
-    var isActive: Bool { browser?.activeTab?.tabID == laneID }
+    var isOpen: Bool { settings != nil }
+    var isActive: Bool { settings?.isActive == true }
+    var usesAsyncLayout: Bool { settings?.layout.usesAsyncLayout == true }
+    var forcesFullLayout: Bool { settings?.layout.forcesFullLayout == true }
+    var display: DisplayInfo { settings?.window.display ?? DisplayInfo() }
 
     // HTML §6.2 "Page visibility"
-    var isVisible: Bool {
-        guard let browser: Browser else { return false }
-        return browser.isWindowVisible && isActive
-    }
+    var isVisible: Bool { settings?.isVisible == true }
 
     // HTML §6.6.4 "has focus steps"
     func hasFocus(_ frame: Frame) -> Bool {
-        guard let browser: Browser, browser.hasSystemFocus, isActive else { return false }
+        guard settings?.hasFocus == true else { return false }
         var current: Frame? = focusedFrame
         while let candidate: Frame = current {
             if candidate === frame { return true }

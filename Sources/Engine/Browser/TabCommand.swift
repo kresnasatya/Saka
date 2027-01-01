@@ -33,9 +33,7 @@ enum TabCommand: Sendable {
     case startPendingLayout
     case flushScrollPaint
     case scheduleScrollPaint
-    case visibilityChanged
-    case displayChanged
-    case systemFocusLost
+    case settings(TabSettings?)
     case shownCursor(CursorKind)
     case needAccessibility
     case prefersDark(Bool)
