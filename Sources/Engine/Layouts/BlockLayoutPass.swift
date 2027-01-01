@@ -853,7 +853,7 @@ extension LayoutTree {
     func flowBottom(of previous: LayoutID, zoom: CGFloat) -> CGFloat {
         let bottom: CGFloat = y(previous) + height(previous)
         guard isBlock(previous) else { return bottom }
-        let margin: CGFloat = domView(previous).style.computed.box.spacing.margin.bottom
+        let margin: CGFloat = hasExtraNodes(previous) ? 0 : domView(previous).style.computed.box.spacing.margin.bottom
         return bottom + padding(previous, .paddingBottom) + borderWidths(previous).bottom + margin * zoom
     }
 
@@ -2391,7 +2391,10 @@ extension LayoutTree {
 
     mutating func blockStyle(_ id: LayoutID) -> BlockStyle {
         if isAnonymousBox(id) {
-            return BlockStyle(style: domView(id).style.computed, size: BoxStyle.initial.size, padding: .zero)
+            let computed: ComputedStyle = domView(id).style.computed
+            var spacing: BoxStyle.Spacing = hasExtraNodes(id) ? .initial : computed.box.spacing
+            spacing.padding = .zero
+            return BlockStyle(style: computed, size: BoxStyle.initial.size, spacing: spacing)
         }
         let revision: UInt64 = domView(id).style.revision
         let paint: BlockPaint = self[block: id].paint
@@ -2401,7 +2404,7 @@ extension LayoutTree {
         }
         profiler.count("layout.block.style.cache.miss")
         let computed: ComputedStyle = domView(id).style.computed
-        let style: BlockStyle = BlockStyle(style: computed, size: computed.box.size, padding: computed.box.spacing.padding)
+        let style: BlockStyle = BlockStyle(style: computed, size: computed.box.size, spacing: computed.box.spacing)
         self[block: id].paint.style = style
         self[block: id].paint.styleRevision = revision
         return style

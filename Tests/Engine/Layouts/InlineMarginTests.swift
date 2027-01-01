@@ -55,6 +55,33 @@ struct InlineMarginTests {
         page.expectSettled()
     }
 
+    // CSS 2.1 §8.3 and §9.2.1.1: the margins of the first element of a run are not those of the anonymous block around it.
+    @Test(arguments: [
+        "<b id=e>x</b>", "<b id=e style='padding: 6px 0'>x</b>", "<bdi id=e style='display: inline-block'>x</bdi>", "<img id=e width=20 height=10>", "<i id=e style='float: left; padding: 6px'>x</i>",
+    ])
+    func aRunBesideBlocksHasNoMargins(html: String) throws {
+        let page: BoxPage = page("<p id=k></p>\(html) text<p id=n>below</p>")
+        let parent: LayoutID = try page.box("x")
+        for margin: String in ["0", "20px 0 30px", "-5px 0", "10%", "0 0 7px"] {
+            try page.set("e", "margin", margin)
+            page.expectSettled()
+            let tree: LayoutTree = page.page.tree
+            let run: LayoutID = try #require(tree.childrenIDs(of: parent).first(where: { tree.hasExtraNodes($0) }))
+            let below: Rect = tree.selfRect(try page.box("n"))
+            #expect(tree.y(run) == tree.selfRect(try page.box("k")).bottom, "\(margin)")
+            #expect(abs(below.top - tree.y(run) - tree.height(run)) < 0.01, "\(margin)")
+            #expect(abs(tree.selfRect(parent).bottom - below.bottom) < 0.01, "\(margin)")
+        }
+    }
+
+    @Test(arguments: ["20px 0 30px", "10%"])
+    func aMarginAboveAndBelowAnInlineBoxDoesNothing(margin: String) throws {
+        let page: BoxPage = page("<p id=k></p><b id=e>x</b> text<p id=n>below</p>")
+        let before: [CGFloat] = try page.place("n")
+        try page.set("e", "margin", margin)
+        #expect(try page.place("n") == before)
+    }
+
     @Test func aNewMarginMovesTheText() throws {
         let page: BoxPage = page("a<b id=b>x</b>b", css: "#b { border: none; margin: 0; }")
         #expect(try starts(page) == [[0, 10, 19]])

@@ -8,7 +8,8 @@ struct BlockStyle {
     let box: BlockBoxStyle
     let flags: BlockStyleFlags
 
-    init(style: ComputedStyle, size: BoxStyle.Size, padding: EdgeInsets) {
+    init(style: ComputedStyle, size: BoxStyle.Size, spacing: BoxStyle.Spacing) {
+        let padding: EdgeInsets = spacing.padding
         self.display = style.layout.display
         self.position = style.layout.position.kind
         self.box = BlockBoxStyle(
@@ -19,8 +20,8 @@ struct BlockStyle {
                 bottom: max(0, padding.bottom),
                 left: max(0, padding.left)
             ),
-            margin: style.box.spacing.margin,
-            autoMargins: style.box.spacing.autoMargins
+            margin: spacing.margin,
+            autoMargins: spacing.autoMargins
         )
         self.flags = BlockStyleFlags(
             overflowScroll: style.layout.overflow == .scroll,
