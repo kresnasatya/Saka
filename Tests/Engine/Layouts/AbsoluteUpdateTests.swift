@@ -33,7 +33,8 @@ struct AbsoluteUpdateTests {
         ("intro", "font-size", ["50px", "16px"]), ("before", "height", ["90px", "auto"]), ("b", "margin-top", ["33px", "0"]), ("b", "display", ["none", "block", "grid"]), ("d", "display", ["block", "inline", "none"]), ("a", "zoom", ["2", "1"]),
         ("x", "right", ["auto", "20px"]), ("x", "left", ["10%", "auto"]), ("x", "width", ["80px", "auto"]), ("y", "top", ["auto", "10px"]), ("y", "display", ["none", "block"]), ("g", "position", ["relative", "static"]), ("g", "display", ["block", "grid"]), ("w", "position", ["static", "absolute"]),
         ("a", "overflow", ["scroll", "visible"]), ("a", "float", ["right", "none"]),
-        ("x", "bottom", ["0", "10%", "auto"]), ("y", "bottom", ["5px", "auto"]), ("y", "height", ["50%", "100%", "auto"]), ("w", "height", ["100%", "9px"]), ("b", "transform", ["translate(5px, 5px)", "none"]), ("a", "transform", ["translate(5px, 5px)", "translate(9px, 9px)", "none"]),
+        ("x", "bottom", ["0", "10%", "auto"]), ("y", "bottom", ["5px", "auto"]), ("y", "height", ["50%", "100%", "auto"]), ("w", "height", ["100%", "9px"]), ("b", "transform", ["translate(5px, 5px)", "none"]),
+        ("a", "padding-right", ["20px", "0"]), ("a", "padding-bottom", ["20px", "0"]), ("a", "border-right", ["6px solid red", "0"]), ("a", "border-bottom", ["6px solid red", "0"]), ("c", "padding-bottom", ["20px", "0"]), ("g", "padding-right", ["20px", "0"]), ("a", "transform", ["translate(5px, 5px)", "translate(9px, 9px)", "none"]),
     ])
     func aChangeCanBeTakenBack(id: String, property: String, values: [String]) throws {
         let page: LayoutTestPage = makePage()

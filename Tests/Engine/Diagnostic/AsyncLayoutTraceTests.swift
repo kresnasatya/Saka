@@ -7,12 +7,7 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct AsyncLayoutTraceTests {
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func asyncLayoutPhasesAppearInTheTrace() async throws {
+    @Test func asyncLayoutPhasesAppearInTheTrace() async throws {
         let path: String = NSTemporaryDirectory() + "async-layout-trace-\(UUID().uuidString).trace"
         defer { try? FileManager.default.removeItem(atPath: path) }
         let html: String = (0..<40).map { index in
@@ -44,12 +39,7 @@ struct AsyncLayoutTraceTests {
         #expect(trace.contains("\"name\": \"layout.async.finish\""))
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func inputsDecisionNamesTheReasonForEveryJob() async throws {
+    @Test func inputsDecisionNamesTheReasonForEveryJob() async throws {
         let path: String = NSTemporaryDirectory() + "inputs-decision-\(UUID().uuidString).trace"
         defer { try? FileManager.default.removeItem(atPath: path) }
         let page: LayoutTestPage = LayoutTestPage(
@@ -77,12 +67,7 @@ struct AsyncLayoutTraceTests {
         }
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func chainedJobsOwnTheDependencyIndex() async throws {
+    @Test func chainedJobsOwnTheDependencyIndex() async throws {
         let path: String = NSTemporaryDirectory() + "handoff-\(UUID().uuidString).trace"
         defer { try? FileManager.default.removeItem(atPath: path) }
         let html: String = (0..<40).map { index in

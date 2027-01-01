@@ -7,12 +7,7 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct AsyncResizeStyleChangeTests {
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func staleBackgroundJobStillAppliesTheFontFlip() async throws {
+    @Test func staleBackgroundJobStillAppliesTheFontFlip() async throws {
         let paragraph: String = String(
             repeating: "alpha beta gamma delta epsilon zeta eta theta ",
             count: 20

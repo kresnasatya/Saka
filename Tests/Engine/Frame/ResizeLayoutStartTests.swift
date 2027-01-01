@@ -6,12 +6,7 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct ResizeLayoutStartTests {
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func resizeStartsThePassWithoutATick() async throws {
+    @Test func resizeStartsThePassWithoutATick() async throws {
         let (browser, pagePath): (Browser, String) = try await Self.loadedBrowser(asyncLayout: true)
         defer { try? FileManager.default.removeItem(atPath: pagePath) }
         let frame: Frame = try #require(browser.activeTab?.rootFrame)
@@ -23,12 +18,7 @@ struct ResizeLayoutStartTests {
         #expect(frame.installedLayoutSize.width == 500)
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func resizeDuringAPassLetsItFinish() async throws {
+    @Test func resizeDuringAPassLetsItFinish() async throws {
         let tracePath: String = NSTemporaryDirectory() + "resize-start-\(UUID().uuidString).trace"
         let (browser, pagePath): (Browser, String) = try await Self.loadedBrowser(
             asyncLayout: true,

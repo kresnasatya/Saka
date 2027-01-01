@@ -7,12 +7,7 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct AsyncResizeRestartTests {
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func finishedPassIsPaintedAndTheNextStartsWithoutATick() async throws {
+    @Test func finishedPassIsPaintedAndTheNextStartsWithoutATick() async throws {
         let path: String = NSTemporaryDirectory() + "no-tick-\(UUID().uuidString).trace"
         defer { try? FileManager.default.removeItem(atPath: path) }
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage(tracePath: path)
@@ -40,12 +35,7 @@ struct AsyncResizeRestartTests {
         #expect(paints == 2, "expected the 400 and the 300 layouts painted, got \(paints) paints")
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func passBackAtItsStartingWidthNeedsNoFollowUp() async throws {
+    @Test func passBackAtItsStartingWidthNeedsNoFollowUp() async throws {
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage()
 
         page.tab.resize(width: 400, height: 600)
@@ -62,12 +52,7 @@ struct AsyncResizeRestartTests {
         #expect(browser.usesAsyncLayout)
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func contentChangeDuringAPassHoldsPaintBack() async throws {
+    @Test func contentChangeDuringAPassHoldsPaintBack() async throws {
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage()
 
         page.tab.resize(width: 400, height: 600)
@@ -86,12 +71,7 @@ struct AsyncResizeRestartTests {
         #expect(browser.usesAsyncLayout)
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func widthOnlyResizeReusesLayoutInputsInTheAsyncPath() async throws {
+    @Test func widthOnlyResizeReusesLayoutInputsInTheAsyncPath() async throws {
         let html: String = (0..<40).map { index in
             "<p>Paragraph \(index) has words that wrap when the viewport is narrow.</p>"
         }.joined()
@@ -118,12 +98,7 @@ struct AsyncResizeRestartTests {
         #expect(reused > 0, "the async pass rebuilt every layout input for a width change")
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func consecutiveBackgroundPassesMatchAFullLayout() async throws {
+    @Test func consecutiveBackgroundPassesMatchAFullLayout() async throws {
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage()
         for width in [400, 300, 520, 360] {
             page.tab.resize(width: CGFloat(width), height: 600)
@@ -145,12 +120,7 @@ struct AsyncResizeRestartTests {
         #expect(browser.usesAsyncLayout)
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func widthOnlyInstallReusesScrollTargets() async throws {
+    @Test func widthOnlyInstallReusesScrollTargets() async throws {
         let path: String = NSTemporaryDirectory() + "scroll-reuse-\(UUID().uuidString).trace"
         defer { try? FileManager.default.removeItem(atPath: path) }
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage(
@@ -174,12 +144,7 @@ struct AsyncResizeRestartTests {
         #expect(rebuilt == [0, 0], "a width-only install walked the whole tree: \(rebuilt)")
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func boxMadeScrollableDuringAPassBecomesATarget() async throws {
+    @Test func boxMadeScrollableDuringAPassBecomesATarget() async throws {
         let path: String = NSTemporaryDirectory() + "scroll-overflow-\(UUID().uuidString).trace"
         defer { try? FileManager.default.removeItem(atPath: path) }
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage(
@@ -204,12 +169,7 @@ struct AsyncResizeRestartTests {
         #expect(rebuilt.last == 1, "the install after the change reused the old list: \(rebuilt)")
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func removedScrollBoxLeavesTheTargets() async throws {
+    @Test func removedScrollBoxLeavesTheTargets() async throws {
         let path: String = NSTemporaryDirectory() + "scroll-removed-\(UUID().uuidString).trace"
         defer { try? FileManager.default.removeItem(atPath: path) }
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage(
@@ -239,12 +199,7 @@ struct AsyncResizeRestartTests {
         #expect(rebuilt.last == 1, "the install after the removal reused the old list: \(rebuilt)")
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func domEditDuringAPassReachesTheLayout() async throws {
+    @Test func domEditDuringAPassReachesTheLayout() async throws {
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage(
             html: #"<section id="box"></section>"# + Self.paragraphs,
             rules: Self.scrollRules
@@ -261,12 +216,7 @@ struct AsyncResizeRestartTests {
         Self.expectMatchesFullLayout(page, browser: browser)
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func textEditDuringAPassReachesTheLayout() async throws {
+    @Test func textEditDuringAPassReachesTheLayout() async throws {
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage()
         let paragraph: ElementRef = try #require(page.firstElement(tag: "p"))
         let text: TextRef = try #require(paragraph.children.first?.text)
@@ -278,12 +228,7 @@ struct AsyncResizeRestartTests {
         Self.expectMatchesFullLayout(page, browser: browser)
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func scrollDuringAPassSurvivesTheInstall() async throws {
+    @Test func scrollDuringAPassSurvivesTheInstall() async throws {
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage(
             html: #"<div id="box">"# + Self.paragraphs + "</div>",
             rules: Self.blockRules + " div { display: block; height: 50px; overflow: scroll; }"
@@ -304,12 +249,7 @@ struct AsyncResizeRestartTests {
         #expect(browser.usesAsyncLayout)
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func removalDuringAPassReachesTheLayout() async throws {
+    @Test func removalDuringAPassReachesTheLayout() async throws {
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage(
             html: #"<section id="box"><p>Removed while the pass runs.</p></section>"#
                 + Self.paragraphs,
@@ -328,12 +268,7 @@ struct AsyncResizeRestartTests {
         Self.expectMatchesFullLayout(page, browser: browser)
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func animationDuringAPassReachesTheLayout() async throws {
+    @Test func animationDuringAPassReachesTheLayout() async throws {
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage(
             html: "<div></div>" + Self.paragraphs,
             rules: Self.blockRules + " div { display: block; width: 100px; height: 20px; }"
@@ -352,12 +287,7 @@ struct AsyncResizeRestartTests {
         Self.expectMatchesFullLayout(page, browser: browser)
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func animationStartedDuringAPassReachesTheLayout() async throws {
+    @Test func animationStartedDuringAPassReachesTheLayout() async throws {
         let (page, browser): (LayoutTestPage, Browser) = Self.makeAsyncPage(
             html: "<div></div>" + Self.paragraphs,
             rules: Self.blockRules + " div { display: block; width: 100px; height: 20px; }"

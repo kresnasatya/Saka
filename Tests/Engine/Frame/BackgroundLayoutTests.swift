@@ -15,12 +15,7 @@ private final class BackgroundLayoutTree: @unchecked Sendable {
 @Suite(.serialized)
 @MainActor
 struct BackgroundLayoutTests {
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func backgroundLayoutMatchesMainThread() async throws {
+    @Test func backgroundLayoutMatchesMainThread() async throws {
         let html: String = (0..<80).map { index in
             "<p>Paragraph \(index) has words that wrap when the viewport is narrow.</p>"
         }.joined()
@@ -63,12 +58,7 @@ struct BackgroundLayoutTests {
         )
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func asyncFrameInstallsBackgroundLayout() async throws {
+    @Test func asyncFrameInstallsBackgroundLayout() async throws {
         let html: String = (0..<40).map { index in
             "<p>Paragraph \(index) has words that wrap.</p>"
         }.joined()
@@ -99,12 +89,7 @@ struct BackgroundLayoutTests {
         #expect(background == main, "async frame diverged from main-thread layout")
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func asyncTextEditMatchesMainThread() async throws {
+    @Test func asyncTextEditMatchesMainThread() async throws {
         let html: String = (0..<40).map { index in
             "<p id=\"p\(index)\">Paragraph \(index) has words that wrap.</p>"
         }.joined()
@@ -132,12 +117,7 @@ struct BackgroundLayoutTests {
         #expect(background == main, "async edit diverged from main-thread layout")
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func asyncBreakpointFlipRefreshesLineBoxFonts() async throws {
+    @Test func asyncBreakpointFlipRefreshesLineBoxFonts() async throws {
         let paragraph: String = String(
             repeating: "alpha beta gamma delta epsilon zeta eta theta ",
             count: 20

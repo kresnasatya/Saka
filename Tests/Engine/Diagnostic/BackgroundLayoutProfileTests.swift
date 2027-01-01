@@ -7,12 +7,7 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct BackgroundLayoutProfileTests {
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func backgroundLayoutWritesItsOwnLayoutProfile() async throws {
+    @Test func backgroundLayoutWritesItsOwnLayoutProfile() async throws {
         let path: String = NSTemporaryDirectory() + "background-profile-\(UUID().uuidString).trace"
         defer { try? FileManager.default.removeItem(atPath: path) }
         let html: String = (0..<40).map { index in

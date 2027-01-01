@@ -6,12 +6,7 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct AsyncResizeCompositeTests {
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func finishedPassReachesTheTiles() async throws {
+    @Test func finishedPassReachesTheTiles() async throws {
         let (browser, pagePath): (Browser, String) = try await Self.loadedBrowser()
         defer {
             browser.stopAnimationTimer()
@@ -28,12 +23,7 @@ struct AsyncResizeCompositeTests {
         #expect(widest <= frame.paintedLayoutSize.width, "the tiles still show an older layout: text reaches \(widest) in a \(frame.paintedLayoutSize.width) px layout")
     }
 
-    @Test(
-        .enabled(
-            if: ProcessInfo.processInfo.environment["SAKA_BACKGROUND_LAYOUT_TEST"] == "1"
-        )
-    )
-    func passSupersededByADragReachesTheTiles() async throws {
+    @Test func passSupersededByADragReachesTheTiles() async throws {
         let (browser, pagePath): (Browser, String) = try await Self.loadedBrowser()
         defer {
             browser.stopAnimationTimer()
