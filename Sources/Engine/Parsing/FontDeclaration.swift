@@ -37,7 +37,7 @@ enum FontDeclaration {
         while !isSize(word) {
             if styles.contains(word) {
                 found["font-style"] = word
-            } else if weights.contains(word) || Int(word).map({ (1...1000).contains($0) }) == true {
+            } else if isWeight(word) {
                 found["font-weight"] = word
             } else if !unread.contains(word) {
                 return nil
@@ -58,8 +58,15 @@ enum FontDeclaration {
         return found
     }
 
-    private static func isSize(_ word: String) -> Bool {
-        if sizes.contains(word) || units.positiveLength(word) != nil { return true }
+    static func isWeight(_ word: String) -> Bool {
+        return weights.contains(word) || Int(word).map({ (1...1000).contains($0) }) == true
+    }
+
+    static func isSize(_ word: String) -> Bool {
+        return sizes.contains(word) || units.positiveLength(word) != nil || isAbsoluteLength(word)
+    }
+
+    static func isAbsoluteLength(_ word: String) -> Bool {
         return absoluteUnits.contains(where: { word.hasSuffix($0) && FlexDeclaration.factor(String(word.dropLast($0.count))) != nil })
     }
 

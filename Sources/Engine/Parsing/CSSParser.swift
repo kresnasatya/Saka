@@ -98,7 +98,7 @@ class CSSParser {
         let name: String = prop.lowercased()
         if name == "font-family" || GridDeclaration.names.contains(name) || FlexDeclaration.names.contains(name) || InsetDeclaration.names.contains(name)
             || SizeLimitDeclaration.names.contains(name) || ListDeclaration.names.contains(name) || TableDeclaration.names.contains(name)
-            || FontDeclaration.names.contains(name) || name == ContentVisibilityDeclaration.name
+            || FontDeclaration.names.contains(name)
         {
             let list: String = rawValue()
             guard !list.isEmpty else { throw CSSParseError.parseError }
@@ -337,56 +337,14 @@ class CSSParser {
                     }
                 }
 
-                let pendingLonghands: [String] = CSSParser.longhandNames(of: prop)
-                if !pendingLonghands.isEmpty, tokens.contains(where: CustomProperties.containsVar) {
-                    let pending: String = PendingSubstitution(
-                        shorthand: prop,
-                        value: tokens.joined(separator: " ")
-                    ).cascaded
-                    for name in pendingLonghands {
-                        isImportant ? (important[name] = pending) : (normal[name] = pending)
-                    }
-                } else if GridDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
-                    for (k, v) in GridDeclaration.longhands(of: prop, value: val) ?? [:] {
-                        isImportant ? (important[k] = v) : (normal[k] = v)
-                    }
-                } else if FlexDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
-                    for (k, v) in FlexDeclaration.longhands(of: prop, value: val) ?? [:] {
-                        isImportant ? (important[k] = v) : (normal[k] = v)
-                    }
-                } else if InsetDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
-                    for (k, v) in InsetDeclaration.longhands(of: prop, value: val) ?? [:] {
-                        isImportant ? (important[k] = v) : (normal[k] = v)
-                    }
-                } else if ListDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
-                    for (k, v) in ListDeclaration.longhands(of: prop, value: val) ?? [:] {
-                        isImportant ? (important[k] = v) : (normal[k] = v)
-                    }
-                } else if TableDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
-                    for (k, v) in TableDeclaration.longhands(of: prop, value: val) ?? [:] {
-                        isImportant ? (important[k] = v) : (normal[k] = v)
-                    }
-                } else if FontDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
-                    for (k, v) in FontDeclaration.longhands(of: prop, value: val) ?? [:] {
-                        isImportant ? (important[k] = v) : (normal[k] = v)
-                    }
-                } else if SizeLimitDeclaration.names.contains(prop), !CustomProperties.containsVar(val) {
-                    for (k, v) in SizeLimitDeclaration.longhands(of: prop, value: val) ?? [:] {
-                        isImportant ? (important[k] = v) : (normal[k] = v)
-                    }
-                } else if prop == ContentVisibilityDeclaration.name, !CustomProperties.containsVar(val) {
-                    for (k, v) in ContentVisibilityDeclaration.longhands(value: val) ?? [:] {
-                        isImportant ? (important[k] = v) : (normal[k] = v)
-                    }
-                } else if let expanded = CSSParser.expand(shorthand: prop, tokens: tokens) {
-                    for (k, v) in expanded {
-                        isImportant ? (important[k] = v) : (normal[k] = v)
-                    }
-                } else {
-                    let fullVal: String = tokens.joined(separator: " ")
-                    isImportant ? (important[prop] = fullVal) : (normal[prop] = fullVal)
-                }
                 skipWhitespace()
+                if PropertyValue.holdsOneWord(prop), i < chars.count, chars[i] != ";", chars[i] != "}" {
+                    _ = ignoreUntil([";", "}"])
+                } else {
+                    for (k, v): (String, String) in CSSParser.declarations(of: prop, tokens: tokens) {
+                        isImportant ? (important[k] = v) : (normal[k] = v)
+                    }
+                }
                 _ = try? literal(";")
                 skipWhitespace()
             } else {
@@ -400,6 +358,26 @@ class CSSParser {
             }
         }
         return (normal, important)
+    }
+
+    private static func declarations(of name: String, tokens: [String]) -> [String: String] {
+        if tokens.contains(where: CustomProperties.containsVar) {
+            let value: String = tokens.joined(separator: " ")
+            let longhands: [String] = longhandNames(of: name)
+            guard !longhands.isEmpty else { return [name: value] }
+            let pending: String = PendingSubstitution(shorthand: name, value: value).cascaded
+            return Dictionary(uniqueKeysWithValues: longhands.map({ ($0, pending) }))
+        }
+        let value: String = tokens[0]
+        if GridDeclaration.names.contains(name) { return GridDeclaration.longhands(of: name, value: value) ?? [:] }
+        if FlexDeclaration.names.contains(name) { return FlexDeclaration.longhands(of: name, value: value) ?? [:] }
+        if InsetDeclaration.names.contains(name) { return InsetDeclaration.longhands(of: name, value: value) ?? [:] }
+        if ListDeclaration.names.contains(name) { return ListDeclaration.longhands(of: name, value: value) ?? [:] }
+        if TableDeclaration.names.contains(name) { return TableDeclaration.longhands(of: name, value: value) ?? [:] }
+        if FontDeclaration.names.contains(name) { return FontDeclaration.longhands(of: name, value: value) ?? [:] }
+        if SizeLimitDeclaration.names.contains(name) { return SizeLimitDeclaration.longhands(of: name, value: value) ?? [:] }
+        if let longhands: [String: String] = expand(shorthand: name, tokens: tokens) { return PropertyValue.normalized(longhands) ?? [:] }
+        return PropertyValue.normalized(tokens.joined(separator: " "), for: name).map({ [name: $0] }) ?? [:]
     }
 
     func body() -> [String: String] {

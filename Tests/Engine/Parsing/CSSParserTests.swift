@@ -101,7 +101,7 @@ struct CSSParserTests {
         let css = "P { Color: Red; }"
         let rules = CSSParser(css).parse().rules
         let (_, _, declarations) = rules[0]
-        #expect(declarations["color"] == "Red")
+        #expect(declarations["color"] == "red")
     }
 
     // MARK: - TagSelector
