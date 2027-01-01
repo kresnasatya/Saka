@@ -148,7 +148,6 @@ public class Browser {
 
     public var forceFullLayout: Bool = false
 
-    let networkTaskRunner: NetworkTaskRunner = NetworkTaskRunner()
     let rasterScheduler: RasterScheduler = RasterScheduler()
 
     private struct LayerRasterKey: Hashable {
@@ -172,7 +171,6 @@ public class Browser {
             tabWidth: windowSize.width
         )
         tab.browser = self
-        tab.networkTaskRunner = networkTaskRunner
         tab.prefersDark = prefersDark
         tab.forcedColors = forcedColors
         tab.load(url)

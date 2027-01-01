@@ -10,7 +10,8 @@ struct HTTPFallbackNavigationTests {
     @Test func failedHTTPSGuessLoadsThePageOverHTTP() async throws {
         let server: LocalPageServer = try LocalPageServer(reply: .page("<p>plain site</p>"))
         defer { server.stop() }
-        let (_, tab, port): (Browser, BrowserTab, Int) = try await Self.open(server)
+        let (browser, tab, port): (Browser, BrowserTab, Int) = try await Self.open(server)
+        defer { browser.stopAnimationTimer() }
         await HTTPOnlyHosts.shared.forget("127.0.0.1")
 
         tab.open(Self.guess("127.0.0.1", port: port))
@@ -25,7 +26,8 @@ struct HTTPFallbackNavigationTests {
     @Test func reloadAfterAFallbackGoesStraightToHTTP() async throws {
         let server: LocalPageServer = try LocalPageServer(reply: .page("<p>first</p>"))
         defer { server.stop() }
-        let (_, tab, port): (Browser, BrowserTab, Int) = try await Self.open(server)
+        let (browser, tab, port): (Browser, BrowserTab, Int) = try await Self.open(server)
+        defer { browser.stopAnimationTimer() }
         await HTTPOnlyHosts.shared.forget("127.0.0.1")
         tab.open(Self.guess("127.0.0.1", port: port))
         #expect(await Self.pump({ Self.pageText(tab).contains("first") }))
@@ -43,6 +45,7 @@ struct HTTPFallbackNavigationTests {
         let server: LocalPageServer = try LocalPageServer(reply: .page("<p>plain site</p>"))
         defer { server.stop() }
         let (browser, tab, port): (Browser, BrowserTab, Int) = try await Self.open(server)
+        defer { browser.stopAnimationTimer() }
         await HTTPOnlyHosts.shared.forget("127.0.0.1")
         tab.open(Self.guess("127.0.0.1", port: port))
         #expect(await Self.pump({ Self.pageText(tab).contains("plain site") }))
@@ -53,7 +56,7 @@ struct HTTPFallbackNavigationTests {
         tab.open(Self.guess("127.0.0.1", port: port))
 
         #expect(await Self.pump({ Self.pageText(tab).contains("plain site") }))
-        await Self.finishQueuedFetches(browser)
+        #expect(await Self.pump({ !tab.isLoading }))
         #expect(server.secureAttempts == attemptsBeforeSecondVisit)
         #expect(tab.url?.toString() == "http://127.0.0.1:\(port)/page")
         await HTTPOnlyHosts.shared.forget("127.0.0.1")
@@ -63,11 +66,12 @@ struct HTTPFallbackNavigationTests {
         let server: LocalPageServer = try LocalPageServer(reply: .hangUp)
         defer { server.stop() }
         let (browser, tab, port): (Browser, BrowserTab, Int) = try await Self.open(server)
+        defer { browser.stopAnimationTimer() }
         await HTTPOnlyHosts.shared.forget("127.0.0.1")
 
         tab.open(Self.guess("127.0.0.1", port: port))
         #expect(await Self.pump({ !server.requests.isEmpty }))
-        await Self.finishQueuedFetches(browser)
+        #expect(await Self.pump({ !tab.isLoading }))
         #expect(await !HTTPOnlyHosts.shared.contains("127.0.0.1"))
         let attemptsBeforeReload: Int = server.secureAttempts
 
@@ -81,13 +85,14 @@ struct HTTPFallbackNavigationTests {
         let server: LocalPageServer = try LocalPageServer(reply: .hangUp)
         defer { server.stop() }
         let (browser, tab, port): (Browser, BrowserTab, Int) = try await Self.open(server)
+        defer { browser.stopAnimationTimer() }
         _ = try? await WebURL("http://127.0.0.1:\(port)/page").request(bypassingCache: true)
         let requestsPerFetch: Int = server.requests.count
         await HTTPOnlyHosts.shared.remember("127.0.0.1")
 
         tab.open(Self.guess("127.0.0.1", port: port))
         #expect(await Self.pump({ server.requests.count > requestsPerFetch }))
-        await Self.finishQueuedFetches(browser)
+        #expect(await Self.pump({ !tab.isLoading }))
 
         #expect(server.requests.count == 2 * requestsPerFetch)
         #expect(server.secureAttempts == 0)
@@ -98,12 +103,13 @@ struct HTTPFallbackNavigationTests {
         let server: LocalPageServer = try LocalPageServer(reply: .page("<p>plain site</p>"))
         defer { server.stop() }
         let (browser, tab, port): (Browser, BrowserTab, Int) = try await Self.open(server)
+        defer { browser.stopAnimationTimer() }
         await HTTPOnlyHosts.shared.forget("localhost")
         await HSTSStore.shared.note("max-age=600", from: WebURL("https://localhost/"))
 
         tab.open(Self.guess("localhost", port: port))
         #expect(await Self.pump({ server.secureAttempts >= 1 }))
-        await Self.finishQueuedFetches(browser)
+        #expect(await Self.pump({ !tab.isLoading }))
         await HSTSStore.shared.note("max-age=0", from: WebURL("https://localhost/"))
 
         #expect(server.requests.isEmpty)
@@ -114,10 +120,11 @@ struct HTTPFallbackNavigationTests {
         let server: LocalPageServer = try LocalPageServer(reply: .page("<p>plain site</p>"))
         defer { server.stop() }
         let (browser, tab, port): (Browser, BrowserTab, Int) = try await Self.open(server)
+        defer { browser.stopAnimationTimer() }
 
         tab.load(WebURL("https://127.0.0.1:\(port)/page"))
         #expect(await Self.pump({ server.secureAttempts >= 1 }))
-        await Self.finishQueuedFetches(browser)
+        #expect(await Self.pump({ !tab.isLoading }))
 
         #expect(server.requests.isEmpty)
         #expect(tab.url?.toString() == "about:blank")
@@ -146,10 +153,6 @@ struct HTTPFallbackNavigationTests {
 
     private static func pageText(_ tab: BrowserTab) -> String {
         treeToList(tab.rootFrame.nodes).compactMap({ $0.text }).map(\.text).joined()
-    }
-
-    private static func finishQueuedFetches(_ browser: Browser) async {
-        await browser.networkTaskRunner.schedule(name: "finish-queued-fetches", { @Sendable () async -> Void in })
     }
 
     private static func pump(_ condition: () -> Bool) async -> Bool {

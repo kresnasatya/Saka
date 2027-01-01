@@ -13,6 +13,7 @@ struct TabReloadTests {
         defer { try? FileManager.default.removeItem(atPath: path) }
         try "<p>first version</p>".write(toFile: path, atomically: true, encoding: .utf8)
         let (browser, tab): (Browser, BrowserTab) = try Self.open("file://" + path)
+        defer { browser.stopAnimationTimer() }
         #expect(await Self.pump({ Self.pageText(tab).contains("first version") }))
 
         try "<p>second version</p>".write(toFile: path, atomically: true, encoding: .utf8)
@@ -25,7 +26,8 @@ struct TabReloadTests {
     @Test func reloadAsksTheServerAgainInsteadOfShowingTheCachedCopy() async throws {
         let server: LocalPageServer = try LocalPageServer(reply: .page("<p>first version</p>"))
         defer { server.stop() }
-        let (_, tab): (Browser, BrowserTab) = try Self.open(try await server.start())
+        let (browser, tab): (Browser, BrowserTab) = try Self.open(try await server.start())
+        defer { browser.stopAnimationTimer() }
         #expect(await Self.pump({ Self.pageText(tab).contains("first version") }))
 
         server.setReply(.page("<p>second version</p>"))
@@ -39,7 +41,8 @@ struct TabReloadTests {
         let server: LocalPageServer = try LocalPageServer(reply: .page("<p>first version</p>"))
         defer { server.stop() }
         let address: String = try await server.start()
-        let (_, tab): (Browser, BrowserTab) = try Self.open("view-source:" + address)
+        let (browser, tab): (Browser, BrowserTab) = try Self.open("view-source:" + address)
+        defer { browser.stopAnimationTimer() }
         #expect(await Self.pump({ Self.pageText(tab).contains("first version") }))
 
         server.setReply(.page("<p>second version</p>"))
@@ -52,7 +55,8 @@ struct TabReloadTests {
         let path: String = NSTemporaryDirectory() + "reload-\(UUID().uuidString).html"
         defer { try? FileManager.default.removeItem(atPath: path) }
         try "<p>page</p>".write(toFile: path, atomically: true, encoding: .utf8)
-        let (_, tab): (Browser, BrowserTab) = try Self.open("file://" + path)
+        let (browser, tab): (Browser, BrowserTab) = try Self.open("file://" + path)
+        defer { browser.stopAnimationTimer() }
         #expect(await Self.pump({ tab.isLoaded }))
 
         tab.reload()
@@ -66,8 +70,9 @@ struct TabReloadTests {
         let server: LocalPageServer = try LocalPageServer(reply: .hangUp)
         defer { server.stop() }
         let (browser, tab): (Browser, BrowserTab) = try Self.open(try await server.start())
+        defer { browser.stopAnimationTimer() }
         #expect(await Self.pump({ !server.requests.isEmpty }))
-        await Self.finishQueuedFetches(browser)
+        #expect(await Self.pump({ !tab.isLoading }))
         #expect(tab.url == nil)
 
         server.setReply(.page("<p>back online</p>"))
@@ -80,7 +85,8 @@ struct TabReloadTests {
         let server: LocalPageServer = try LocalPageServer(reply: .page("<p>thanks</p>"))
         defer { server.stop() }
         let address: String = try await server.start()
-        let (_, tab): (Browser, BrowserTab) = try Self.open("about:blank")
+        let (browser, tab): (Browser, BrowserTab) = try Self.open("about:blank")
+        defer { browser.stopAnimationTimer() }
         try #require(await Self.pump({ tab.isLoaded }))
         tab.load(WebURL(address), payload: "q=1")
         #expect(await Self.pump({ Self.pageText(tab).contains("thanks") }))
@@ -104,6 +110,7 @@ struct TabReloadTests {
         defer { server.stop() }
         let address: String = try await server.start()
         let (browser, tab): (Browser, BrowserTab) = try Self.open("about:blank")
+        defer { browser.stopAnimationTimer() }
         try #require(await Self.pump({ tab.isLoaded }))
         tab.load(WebURL(address), payload: "q=1")
         #expect(await Self.pump({ Self.pageText(tab).contains("thanks") }))
@@ -115,7 +122,7 @@ struct TabReloadTests {
         tab.load(WebURL(address))
 
         #expect(await Self.pump({ server.requests.contains(where: { $0.method == "GET" }) }))
-        await Self.finishQueuedFetches(browser)
+        #expect(await Self.pump({ !tab.isLoading }))
         #expect(server.requests.map(\.method) == ["POST", "GET"])
     }
 
@@ -132,10 +139,6 @@ struct TabReloadTests {
 
     private static func pageText(_ tab: BrowserTab) -> String {
         treeToList(tab.rootFrame.nodes).compactMap({ $0.text }).map(\.text).joined()
-    }
-
-    private static func finishQueuedFetches(_ browser: Browser) async {
-        await browser.networkTaskRunner.schedule(name: "finish-queued-fetches", { @Sendable () async -> Void in })
     }
 
     private static func pump(_ condition: () -> Bool) async -> Bool {

@@ -12,7 +12,8 @@ struct RedirectNavigationTests {
     @Test func pageTakesTheAddressTheRedirectEndedAt() async throws {
         let server: LocalPageServer = try LocalPageServer(reply: .page(""))
         defer { server.stop() }
-        let (_, tab, port): (Browser, BrowserTab, Int) = try await Self.open(server)
+        let (browser, tab, port): (Browser, BrowserTab, Int) = try await Self.open(server)
+        defer { browser.stopAnimationTimer() }
         server.setReply(.canonicalHost("127.0.0.1:\(port)", page: "<p>canonical</p>"))
 
         tab.load(WebURL("http://[::1]:\(port)/page"))
@@ -25,6 +26,7 @@ struct RedirectNavigationTests {
         let server: LocalPageServer = try LocalPageServer(reply: .page(""))
         defer { server.stop() }
         let (browser, tab, port): (Browser, BrowserTab, Int) = try await Self.open(server)
+        defer { browser.stopAnimationTimer() }
         server.setReply(.canonicalHost("127.0.0.1:\(port)", page: "<p>canonical</p>"))
         tab.load(WebURL("http://[::1]:\(port)/page"))
         #expect(await Self.pump({ Self.pageText(tab).contains("canonical") }))
@@ -33,7 +35,7 @@ struct RedirectNavigationTests {
         tab.reload()
 
         #expect(await Self.pump({ server.requests.count > requestsBeforeReload }))
-        await Self.finishQueuedFetches(browser)
+        #expect(await Self.pump({ !tab.isLoading }))
         #expect(server.requests.count == requestsBeforeReload + 1)
     }
 
@@ -51,10 +53,6 @@ struct RedirectNavigationTests {
 
     private static func pageText(_ tab: BrowserTab) -> String {
         treeToList(tab.rootFrame.nodes).compactMap({ $0.text }).map(\.text).joined()
-    }
-
-    private static func finishQueuedFetches(_ browser: Browser) async {
-        await browser.networkTaskRunner.schedule(name: "finish-queued-fetches", { @Sendable () async -> Void in })
     }
 
     private static func pump(_ condition: () -> Bool) async -> Bool {

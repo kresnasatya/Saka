@@ -296,7 +296,7 @@ class Frame {
     }
 
     func load(_ url: WebURL, _ request: RequestContent, kind: NavigationKind = .navigate, fallback: WebURL? = nil) {
-        guard let tab, let networkTaskRunner = tab.networkTaskRunner else { return }
+        guard let tab, tab.browser != nil else { return }
         let referrer: WebURL? = effectiveReferrer(for: url)
         let timer: ResourceTimer = ResourceTimer(url, initiator: "navigation")
         let content: RequestContent = request.navigating(to: self === tab.rootFrame ? .document : .iframe)
@@ -309,23 +309,9 @@ class Frame {
             defer { self.browser?.measure.stop("BrowserTab.load") }
 
             self.browser?.measure.start("BrowserTab.load.page")
-            let (target, result): (WebURL, Result<(status: Int, headers: [String: String], content: String), any Error>) =
-                await networkTaskRunner.schedule(name: "load\(url.toString())") {
-                    let first: WebURL = await HTTPFallback.firstAttempt(url, fallback: fallback)
-                    let fetched: (WebURL, Result<(status: Int, headers: [String: String], content: String), any Error>) =
-                        await self.fetchPage(url: first, referrer: referrer, content: content, (kind, timer))
-                    guard first === url, case .failure(let error) = fetched.1,
-                        let retry: WebURL = await HTTPFallback.retry(after: error, fallback: fallback)
-                    else {
-                        return fetched
-                    }
-                    let retried: (WebURL, Result<(status: Int, headers: [String: String], content: String), any Error>) =
-                        await self.fetchPage(url: retry, referrer: referrer, content: content, (kind, timer))
-                    if case .success = retried.1 {
-                        await HTTPFallback.noteLoaded(retry)
-                    }
-                    return retried
-                }
+            let (target, result): FetchedPage = await withFallback(url, fallback, fetch: { (address: WebURL) -> FetchedPage in
+                await self.fetchPage(url: address, referrer: referrer, content: content, (kind, timer))
+            })
             self.browser?.measure.stop("BrowserTab.load.page")
             guard !Task.isCancelled else { return }
             state.runtime.schedule.pageLoad = nil
@@ -342,9 +328,7 @@ class Frame {
             state.document.resources.network.referrer = referrer?.toString() ?? ""
 
             self.browser?.measure.start("BrowserTab.load.styles")
-            let styleBodies: [(url: WebURL, sheet: FetchedStylesheet)] = await networkTaskRunner.schedule(name: "fetch-styles") {
-                await self.fetchStyles(urls: resources.styleURLs)
-            }
+            let styleBodies: [(url: WebURL, sheet: FetchedStylesheet)] = await fetchStyles(urls: resources.styleURLs)
             self.browser?.measure.stop("BrowserTab.load.styles")
             guard isShowing(runtime) else { return }
 
@@ -353,16 +337,12 @@ class Frame {
             self.browser?.measure.stop("BrowserTab.load.applyStyles")
 
             self.browser?.measure.start("BrowserTab.load.scripts")
-            let scriptBodies: [(index: Int, url: WebURL, body: String)] = await networkTaskRunner.schedule(name: "fetch-scripts") {
-                await self.fetchScripts(urls: resources.scriptURLs)
-            }
+            let scriptBodies: [(index: Int, url: WebURL, body: String)] = await fetchScripts(urls: resources.scriptURLs)
             self.browser?.measure.stop("BrowserTab.load.scripts")
             guard isShowing(runtime) else { return }
 
             self.browser?.measure.start("BrowserTab.load.images")
-            let images: [(load: ImageLoad, image: FetchedImage?)] = await networkTaskRunner.schedule(name: "fetch-images") {
-                await self.fetchImages(resources.images)
-            }
+            let images: [(load: ImageLoad, image: FetchedImage?)] = await fetchImages(resources.images)
             if isShowing(runtime) { self.showImages(images) }
             self.browser?.measure.stop("BrowserTab.load.images")
             guard isShowing(runtime) else { return }
@@ -423,10 +403,24 @@ class Frame {
     }
 
     private typealias Navigation = (kind: NavigationKind, timer: ResourceTimer)
+    private typealias FetchedPage = (url: WebURL, result: Result<(status: Int, headers: [String: String], content: String), any Error>)
 
-    private func fetchPage(url: WebURL, referrer: WebURL?, content: RequestContent, _ navigation: Navigation) async -> (
-        WebURL, Result<(status: Int, headers: [String: String], content: String), Error>
-    ) {
+    private func withFallback(_ url: WebURL, _ fallback: WebURL?, fetch: (WebURL) async -> FetchedPage) async -> FetchedPage {
+        let first: WebURL = await HTTPFallback.firstAttempt(url, fallback: fallback)
+        let fetched: FetchedPage = await fetch(first)
+        guard first === url, case .failure(let error) = fetched.result,
+            let retry: WebURL = await HTTPFallback.retry(after: error, fallback: fallback)
+        else {
+            return fetched
+        }
+        let retried: FetchedPage = await fetch(retry)
+        if case .success = retried.result {
+            await HTTPFallback.noteLoaded(retry)
+        }
+        return retried
+    }
+
+    private func fetchPage(url: WebURL, referrer: WebURL?, content: RequestContent, _ navigation: Navigation) async -> FetchedPage {
         let target: WebURL = await HSTSStore.shared.upgrade(url)
         do {
             let response: (url: WebURL, status: Int, headers: [String: String], content: String) =
@@ -622,7 +616,7 @@ class Frame {
     }
 
     private func loadBackgroundImages(_ nodes: [DOMRef]) {
-        guard let tab, let runner = tab.networkTaskRunner, let base = baseURL else { return }
+        guard let tab, tab.browser != nil, let base = baseURL else { return }
 
         var order: [String] = []
         var urlByKey: [String: WebURL] = [:]
@@ -664,9 +658,7 @@ class Frame {
             tab.loadStarted()
             state.document.resources.images.backgroundFetches[key] = Task { @MainActor [weak tab] in
                 defer { tab?.loadEnded() }
-                let image: (any BrowserImage)? = await runner.schedule(name: "bg-image", {
-                    await self.decodeImage(url: resolved, content, referrer: referrer, timer: timer)?.image
-                })
+                let image: (any BrowserImage)? = await self.decodeImage(url: resolved, content, referrer: referrer, timer: timer)?.image
                 self.report(timer, to: runtime)
                 guard let image, self.dom === page else { return }
                 self.state.document.resources.images.backgroundCache[key] = image

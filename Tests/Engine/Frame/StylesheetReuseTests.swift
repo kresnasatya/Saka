@@ -18,7 +18,8 @@ struct StylesheetReuseTests {
             """)
 
         try await PageSourceOverride.with(site.source) {
-            let tab: BrowserTab = try await Self.open(site)
+            let (browser, tab): (Browser, BrowserTab) = try await Self.open(site)
+            defer { browser.stopAnimationTimer() }
 
             #expect(site.requests(for: "/main.css") == 1)
             #expect(Self.hasRule(tab, color: "red"))
@@ -38,7 +39,8 @@ struct StylesheetReuseTests {
             """)
 
         try await PageSourceOverride.with(site.source) {
-            let tab: BrowserTab = try await Self.open(site)
+            let (browser, tab): (Browser, BrowserTab) = try await Self.open(site)
+            defer { browser.stopAnimationTimer() }
 
             #expect(site.requests(for: "/late.css") == 1)
             #expect(Self.hasRule(tab, color: "teal"))
@@ -55,7 +57,8 @@ struct StylesheetReuseTests {
             """)
 
         try await PageSourceOverride.with(site.source) {
-            let tab: BrowserTab = try await Self.open(site)
+            let (browser, tab): (Browser, BrowserTab) = try await Self.open(site)
+            defer { browser.stopAnimationTimer() }
             site.reply("/late.css", with: "p { color: purple; }")
             tab.load(site.url)
             try #require(await Self.pump({ site.requests(for: "/late.css") == 2 }))
@@ -65,7 +68,7 @@ struct StylesheetReuseTests {
         }
     }
 
-    private static func open(_ site: FakeSite) async throws -> BrowserTab {
+    private static func open(_ site: FakeSite) async throws -> (Browser, BrowserTab) {
         let browser: Browser = Browser()
         browser.usesAsyncLayout = false
         browser.resize(to: Size(width: 800, height: 600))
@@ -73,7 +76,7 @@ struct StylesheetReuseTests {
         browser.pauseAnimationTimer()
         let tab: BrowserTab = try #require(browser.activeTab)
         try #require(await pump({ tab.isLoaded }))
-        return tab
+        return (browser, tab)
     }
 
     private static func hasRule(_ tab: BrowserTab, color: String) -> Bool {

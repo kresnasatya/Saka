@@ -9,7 +9,8 @@ struct DidYouMeanTests {
     private static let intranet: WebURL = WebURL("http://intranet/")
 
     @Test func searchedWordThatIsAMachineOnTheNetworkOffersIt() async throws {
-        let (_, tab): (Browser, BrowserTab) = try Self.open()
+        let (browser, tab): (Browser, BrowserTab) = try Self.open()
+        defer { browser.stopAnimationTimer() }
         let restore: (String) async -> Bool = Self.stubLookup({ (_: String) async -> Bool in true })
         defer { BrowserTab.hostExists = restore }
 
@@ -20,7 +21,8 @@ struct DidYouMeanTests {
     }
 
     @Test func searchedWordThatNoMachineHasOffersNothing() async throws {
-        let (_, tab): (Browser, BrowserTab) = try Self.open()
+        let (browser, tab): (Browser, BrowserTab) = try Self.open()
+        defer { browser.stopAnimationTimer() }
         let asked: LookupLog = LookupLog()
         let restore: (String) async -> Bool = Self.stubLookup({ (host: String) async -> Bool in
             await asked.add(host)
@@ -35,7 +37,8 @@ struct DidYouMeanTests {
     }
 
     @Test func answerForAnEarlierNavigationIsIgnored() async throws {
-        let (_, tab): (Browser, BrowserTab) = try Self.open()
+        let (browser, tab): (Browser, BrowserTab) = try Self.open()
+        defer { browser.stopAnimationTimer() }
         let gate: LookupGate = LookupGate()
         let restore: (String) async -> Bool = Self.stubLookup({ (_: String) async -> Bool in await gate.wait() })
         defer { BrowserTab.hostExists = restore }
@@ -49,7 +52,8 @@ struct DidYouMeanTests {
     }
 
     @Test func nextNavigationRemovesTheOffer() async throws {
-        let (_, tab): (Browser, BrowserTab) = try Self.open()
+        let (browser, tab): (Browser, BrowserTab) = try Self.open()
+        defer { browser.stopAnimationTimer() }
         let restore: (String) async -> Bool = Self.stubLookup({ (_: String) async -> Bool in true })
         defer { BrowserTab.hostExists = restore }
         tab.open(Self.searchForIntranet())
@@ -61,7 +65,8 @@ struct DidYouMeanTests {
     }
 
     @Test func dismissedOfferIsGone() async throws {
-        let (_, tab): (Browser, BrowserTab) = try Self.open()
+        let (browser, tab): (Browser, BrowserTab) = try Self.open()
+        defer { browser.stopAnimationTimer() }
         let restore: (String) async -> Bool = Self.stubLookup({ (_: String) async -> Bool in true })
         defer { BrowserTab.hostExists = restore }
         tab.open(Self.searchForIntranet())
@@ -73,7 +78,8 @@ struct DidYouMeanTests {
     }
 
     @Test func addressWithoutAnAlternateNeverLooksUpAHost() async throws {
-        let (_, tab): (Browser, BrowserTab) = try Self.open()
+        let (browser, tab): (Browser, BrowserTab) = try Self.open()
+        defer { browser.stopAnimationTimer() }
         let asked: LookupLog = LookupLog()
         let restore: (String) async -> Bool = Self.stubLookup({ (host: String) async -> Bool in
             await asked.add(host)
