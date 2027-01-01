@@ -31,7 +31,6 @@ extension Frame {
             fontChangesByTag[change.tag, default: 0] += 1
         }
         if changes.kinds.contains(.structure) { markStructureChanged() }
-        for id: NodeID in changes.contentVisibility { LayoutInvalidation.childrenChanged(dom.ref(id)) }
         for note: TransformNote in changes.transforms { noteTransform(note.node, hasTransform: note.hasTransform) }
         for (tag, count) in fontChangesByTag {
             browser?.measure.counter("style.font-size.changed.\(tag)", ["count": count])

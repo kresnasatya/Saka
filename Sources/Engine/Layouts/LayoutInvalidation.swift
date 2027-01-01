@@ -70,6 +70,30 @@ enum LayoutInvalidation {
         }
     }
 
+    static func childrenChanged(_ id: NodeID, in tree: inout LayoutTree) {
+        guard let block: LayoutID = nearestBlock(id, in: tree) else { return }
+        tree.blockMarkChildrenDirty(block)
+    }
+
+    private static func nearestBlock(_ id: NodeID, in tree: LayoutTree) -> LayoutID? {
+        if let layout: LayoutID = tree.primaryLayout(for: id), let block: LayoutID = nearestBlock(from: layout, in: tree) { return block }
+        var ancestor: NodeID? = tree.inputs.parent(id)
+        while let parent: NodeID = ancestor {
+            if let layout: LayoutID = tree.primaryLayout(for: parent), tree.isBlock(layout) { return layout }
+            ancestor = tree.inputs.parent(parent)
+        }
+        return nil
+    }
+
+    private static func nearestBlock(from start: LayoutID, in tree: LayoutTree) -> LayoutID? {
+        var current: LayoutID? = start
+        while let id: LayoutID = current {
+            if tree.isBlock(id) { return id }
+            current = tree.parentID(of: id)
+        }
+        return nil
+    }
+
     static func nearestBlock(_ node: DOMRef) -> LayoutID? {
         let dom: DOMTree = node.dom
         if let id: LayoutID = node.layoutID, let block: LayoutID = nearestBlock(from: id, in: dom) { return block }

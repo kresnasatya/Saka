@@ -73,7 +73,7 @@ struct StyleColumns {
 
     private mutating func slot(for index: Int) -> Int {
         if let slot: Int = styled.slot(of: index) { return slot }
-        return styled.append(index, old[index])
+        return styled.append(index, old[index], base: old[index].revision)
     }
 
     mutating func setCustomProperties(_ custom: CustomProperties, at index: Int) {
@@ -89,7 +89,7 @@ struct StyleColumns {
     mutating func adopt(_ new: ResolvedStyle, custom: CustomProperties, at index: Int) {
         guard let slot: Int = styled.slot(of: index) else {
             let fields: StyleFields = StyleFields(adopting: new, custom: custom, over: old[index], marks: &marks[index])
-            _ = styled.append(index, fields)
+            _ = styled.append(index, fields, base: old[index].revision)
             return
         }
         styled.fields[slot].customProperties = custom

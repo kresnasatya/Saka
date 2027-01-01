@@ -34,7 +34,6 @@ struct AsyncLayoutTraceTests {
         #expect(trace.contains("\"name\": \"layout.async.start\""))
         #expect(trace.contains("\"name\": \"layout.async.start.inputs\""))
         #expect(trace.contains("\"name\": \"layout.async.start.tree\""))
-        #expect(trace.contains("\"name\": \"layout.async.start.refresh\""))
         #expect(trace.contains("\"name\": \"layout.async.document\""))
         #expect(trace.contains("\"name\": \"layout.async.finish\""))
     }

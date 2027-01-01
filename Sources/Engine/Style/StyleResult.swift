@@ -5,6 +5,18 @@ struct StyleResult {
     var applied: AppliedStyles
     var marks: [StyleMarks]
 
+    static var empty: StyleResult {
+        return StyleResult(styled: StyledNodes(nodeCount: 0), applied: AppliedStyles(), marks: [])
+    }
+
+    var epochChange: UInt64 {
+        var change: UInt64 = 0
+        for slot: Int in styled.fields.indices {
+            change &+= styled.fields[slot].revision &- styled.bases[slot]
+        }
+        return change
+    }
+
     func computed(at index: Int) -> ComputedStyle {
         return styled.fields[slot(of: index)].computed
     }

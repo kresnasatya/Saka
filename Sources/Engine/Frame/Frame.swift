@@ -17,7 +17,7 @@ class Frame {
     var state: FrameState
     private var snapshots: FrameSnapshots = FrameSnapshots()
     var transformedNodes: Set<NodeID> = []
-    private var backgroundLayout: BackgroundLayout = BackgroundLayout()
+    private var passes: RenderPasses = RenderPasses()
     private var viewportGeometryPending: Bool = false
     private var hoversText: Bool = false
     private var layoutSize: Size = .zero
@@ -39,7 +39,7 @@ class Frame {
 
     func replaceDOM(_ newDOM: DOMTree) {
         guard dom !== newDOM else { return }
-        backgroundLayout.abandon()
+        passes.abandon()
         dom.layout = nil
         newDOM.setTab(tab)
         newDOM.scheduleNextRelease()
@@ -163,13 +163,6 @@ class Frame {
     func setLayoutTree(_ tree: LayoutTree?) {
         dom.layout = tree.map({ PageLayout($0) })
         state.layout.tree.isDirty = false
-    }
-
-    private func makeLayout(_ inputs: LayoutInputs) -> PageLayout {
-        var layout: PageLayout = PageLayout(LayoutTree(root: dom.root, inputs: inputs))
-        layout.tree[document: layout.tree.rootID].page.margin = pageMargin
-        state.layout.targets.invalidate()
-        return layout
     }
 
     private func fit(width: CGFloat, height: CGFloat) {
@@ -1141,191 +1134,207 @@ class Frame {
 
     // MARK: - Render
 
-    var isLayoutInFlight: Bool { backgroundLayout.pass != nil }
+    var isLayoutInFlight: Bool { passes.pass != nil }
     var installedLayoutSize: Size { layoutSize }
     var needsPaint: Bool { state.display.paint.isNeeded }
 
     var layoutBlocksPaint: Bool {
-        guard let pass: BackgroundLayout.Pass = backgroundLayout.pass else { return false }
-        return pass.holdsPaint || pass.change == .content
+        guard let pass: RenderPasses.Pass = passes.pass else { return false }
+        return pass.note.holdsPaint || pass.change == .content
     }
 
     func render(inBackground: Bool = true) {
+        if isLayoutInFlight {
+            resolveHover()
+            resolveCursor()
+            return
+        }
         if !state.document.sheets.pending.counters.isEmpty {
             browser?.measure.counter("style.invalidation", state.document.sheets.pending.counters)
             state.document.sheets.pending.counters.removeAll(keepingCapacity: true)
         }
         if !state.document.resources.stylesheets.edits.pending.isEmpty { applyStylesheetEdits() }
         let viewportStyle: Bool = state.document.sheets.pending.byViewport
-        let reusableStyle: Bool = viewportStyle
-        var layoutChanged: Bool = false
         state.document.sheets.pending.byViewport = false
         state.document.sheets.pending.byOther = false
         let stylesDirty: Bool = nodes.marks.isDirty || nodes.marks.hasDirtyDescendant
-        if stylesDirty || viewportStyle {
-            browser?.measure.start("BrowserTab.style")
-            profiler.reset()
-            defer { profiler.emitProfile(into: browser?.measure, named: "profile.style") }
-            defer { browser?.measure.stop("BrowserTab.style") }
-
-            browser?.measure.start("BrowserTab.style.rules")
-            if state.document.sheets.index.list.indexedRevision != state.document.sheets.index.list.rulesRevision {
-                state.document.sheets.index.list.sorted = CascadeOrder.sorted(state.document.sheets.rules)
-                state.document.sheets.index.list.index = RuleIndex(rules: state.document.sheets.index.list.sorted)
-                state.document.sheets.index.shadows.buildIndexes(from: state.document.sheets.index.list.sorted)
-                state.document.sheets.index.relations = RelationRules(allStyleRules.map({ $0.1 }))
-                state.document.sheets.index.media.queries = Set(allStyleRules.compactMap({ $0.0 }))
-                state.document.sheets.index.list.indexedRevision = state.document.sheets.index.list.rulesRevision
-                profiler.count("style.rules", by: state.document.sheets.index.list.sorted.count)
+        let treeDirty: Bool = state.layout.tree.isDirty
+        if !stylesDirty, !viewportStyle {
+            let unchanged: Bool = !state.layout.tree.forced && !viewportGeometryPending
+                && dom.layout?.tree.documentNeedsLayout(counting: false) == false
+            if !treeDirty || unchanged {
+                if treeDirty {
+                    state.layout.tree.isDirty = false
+                    state.layout.tree.forced = false
+                    _ = state.layout.tree.takeChange()
+                }
+                resolveHover()
+                resolveCursor()
+                requestAnimationFrame()
+                return
             }
-            browser?.measure.stop("BrowserTab.style.rules")
-
-            browser?.measure.start("BrowserTab.style.has")
-            if state.document.sheets.pending.needsHasPrecompute {
-                precomputeRelations()
-                state.document.sheets.pending.needsHasPrecompute = false
-            }
-            browser?.measure.stop("BrowserTab.style.has")
-
-            browser?.measure.start("BrowserTab.style.relations")
-            markRelatedNodes()
-            browser?.measure.stop("BrowserTab.style.relations")
-
-            browser?.measure.start("BrowserTab.style.apply")
-            let media: MediaFeatures = currentMedia()
-            let flipped: Set<MediaQuery> = flippedMediaQueries(media)
-            recordMediaMatches(media)
-            browser?.measure.start("BrowserTab.style.scope")
-            let scoped: (scope: StyleScope?, snapshot: StyleSnapshot?) =
-                reusableStyle ? scopedStyleScope(flipped) : (nil, nil)
-            let scope: StyleScope? = scoped.scope
-            profiler.count(scope == nil ? "style.scope.none" : "style.scope.used")
-            browser?.measure.stop("BrowserTab.style.scope")
-            profiler.count("style.flipped.queries", by: flipped.count)
-            profiler.count("style.scope.direct", by: scope?.direct.count ?? 0)
-            let cascade: StyleCascade = StyleCascade(
-                rules: treeRules,
-                media: media,
-                scope: scope,
-                table: tab?.styleTable ?? StyleTable()
-            )
-            var effects: StyleEffects = StyleEffects()
-            if scope?.isEmpty != true || stylesDirty {
-                let snapshot: StyleSnapshot = scoped.snapshot ?? cachedStyleSnapshot()
-                var result: StyleResult = applyStyle(dom.styleInput(snapshot: snapshot, cascade: cascade))
-                effects = StyleEffects(
-                    &result,
-                    snapshot: snapshot,
-                    watches: StyleWatches(
-                        keyframes: keyframeContext(),
-                        links: tab?.hasVisitedURLs == true
-                    )
-                )
-                dom.install(consume result)
-            }
-            profiler.count("style.applied", by: effects.applied.count)
-            StyleDiagnostics.begin(
-                width: frameWidth,
-                viewport: viewportStyle,
-                flipped: flipped.count,
-                applied: effects.applied.count
-            )
-            browser?.measure.stop("BrowserTab.style.apply")
-
-            browser?.measure.start("BrowserTab.style.diff")
-            applyStyleEffects(effects)
-            if effects.changes.kinds.contains(.layout) { layoutChanged = true }
-            browser?.measure.stop("BrowserTab.style.diff")
-
-            emitStyleProfileCounters()
         }
-
-        if state.layout.tree.isDirty && !layoutChanged && !viewportStyle
-            && !state.layout.tree.forced && !viewportGeometryPending,
-            dom.layout?.tree.documentNeedsLayout(counting: false) == false
-        {
-            state.layout.tree.isDirty = false
-            state.layout.tree.forced = false
-            _ = state.layout.tree.takeChange()
-        }
-
-        if inBackground, state.layout.tree.isDirty, browser?.usesAsyncLayout == true {
-            if !isLayoutInFlight {
-                startAsyncLayout(stylesDirty: stylesDirty, viewportStyle: viewportStyle)
-            }
+        let onLane: Bool = inBackground && browser?.usesAsyncLayout == true
+        if onLane { browser?.measure.start("layout.async.start") }
+        defer { if onLane { browser?.measure.stop("layout.async.start") } }
+        var prepared: PreparedRender = prepareRender(
+            stylesDirty: stylesDirty,
+            viewportStyle: viewportStyle,
+            onLane: onLane
+        )
+        let note: RenderNote = prepared.note
+        if onLane {
+            startPass(prepared.takeInput(), note: note)
             resolveHover()
             resolveCursor()
             return
         }
-
-        if state.layout.tree.isDirty {
-            browser?.measure.start("BrowserTab.layout")
-            profiler.reset()
-            defer { profiler.emitProfile(into: browser?.measure, named: "profile.layout") }
-            defer { browser?.measure.stop("BrowserTab.layout") }
-            let inputs: LayoutInputs = resolveLayoutInputs(
-                stylesDirty: stylesDirty,
-                viewportStyle: viewportStyle,
-                synchronous: true
-            ).inputs
-            profiler.measure("layout.prepare", {
-                if dom.layout == nil || browser?.forceFullLayout == true {
-                    dom.layout = makeLayout(inputs)
-                    state.display.caches = PaintCacheStore()
-                }
-                dom.layout?.tree.refreshInputs(inputs)
-                if viewportGeometryPending {
-                    dom.layout?.tree.markDocumentGeometryDirty()
-                    viewportGeometryPending = false
-                }
-            })
-            let viewport: Size = Size(width: frameWidth, height: frameHeight)
-            profiler.measure("layout.document", {
-                dom.layout?.tree.layoutDocument(viewport: viewport, zoom: 1.0)
-            })
-            layoutSize = viewport
-            profiler.measure("layout.effects", {
-                applyLayoutEffects(dom.layout?.tree.takeEffects() ?? [])
-            })
-            let removed: Set<LayoutID>
-            if dom.layout?.tree.needsSweep == true {
-                removed = profiler.measure("layout.sweep", {
-                    dom.layout?.tree.sweepUnreachable() ?? []
-                })
-            } else {
-                profiler.count("layout.sweep.skipped")
-                removed = []
-            }
-            if !removed.isEmpty {
-                state.display.composite.updates = state.display.composite.updates
-                    .filter({ dom.layout?.tree.primaryLayout(for: $0.key) != nil })
-                state.display.caches.prune(removing: removed)
-            }
-            state.layout.tree.isDirty = false
-            state.layout.tree.forced = false
-            _ = state.layout.tree.takeChange()
-            #if DEBUG
-            if state.runtime.schedule.debugDumpDependencies, let tree: LayoutTree = dom.layout?.tree {
-                dumpDependencies(LaidOutDocument(dom: dom, tree: tree), tree.rootID)
-            }
-            #endif
-            browser?.measure.start("BrowserTab.rebuildScrollTargets")
-            let revision: UInt64 = state.layout.targets.revision
-            if updateScrollTargets(removed: removed, revision: revision) {
-                profiler.count("scrollTargets.rebuilt")
-            } else {
-                profiler.count("scrollTargets.reused")
-            }
-            browser?.measure.stop("BrowserTab.rebuildScrollTargets")
-
-            tab?.needsAccessibility = true
-            state.display.paint.isNeeded = true
-        }
-
+        let key: LayoutJobKey = LayoutJobKey(
+            size: Size(width: frameWidth, height: frameHeight),
+            zoom: pageZoom,
+            targetsRevision: state.layout.targets.revision
+        )
+        _ = installRender(RenderPass.run(prepared.takeInput()), key: key, change: .none, note: note, onLane: false)
         resolveHover()
         resolveCursor()
-
         requestAnimationFrame()
+    }
+
+    private func prepareRender(stylesDirty: Bool, viewportStyle: Bool, onLane: Bool) -> PreparedRender {
+        var run: StyleRun? = nil
+        var flipped: Int = 0
+        if stylesDirty || viewportStyle {
+            let prepared: (run: StyleRun?, flipped: Int) = prepareStyle(stylesDirty: stylesDirty, viewportStyle: viewportStyle, onLane: onLane)
+            run = prepared.run
+            flipped = prepared.flipped
+        }
+        let treeDirty: Bool = state.layout.tree.isDirty
+        var flags: RenderFlags = onLane ? [.onLane] : []
+        if treeDirty { flags.insert(.treeDirty) }
+        if state.layout.tree.forced { flags.insert(.forced) }
+        if viewportGeometryPending { flags.insert(.geometryPending) }
+        if viewportStyle { flags.insert(.viewportStyle) }
+        viewportGeometryPending = false
+        let change: LayoutChange = treeDirty ? state.layout.tree.takeChange() : .none
+        let rebuilds: Bool = dom.layout == nil || state.layout.tree.rebuilds || (!onLane && browser?.forceFullLayout == true)
+        state.layout.tree.rebuilds = false
+        if rebuilds { state.layout.targets.invalidate() }
+        var tree: LayoutTree? = nil
+        if rebuilds {
+            if !onLane { dom.layout = nil }
+        } else if onLane {
+            tree = handOffTree()
+        } else {
+            tree = dom.layout?.takeTree()
+        }
+        var changes: LayoutDomChanges? = nil
+        if treeDirty {
+            browser?.measure.start("layout.async.start.inputs")
+            changes = profiler.measure("layout.inputs.collect", {
+                LayoutDomChanges.collect(dom: dom, previous: tree?.inputs)
+            })
+            browser?.measure.stop("layout.async.start.inputs")
+        }
+        let styles: StyleWork = StyleWork(styles: dom.styleColumn, marks: dom.takeStyleMarks(), cascade: run)
+        let measure: MeasureTime? = browser?.measure
+        let facts: RenderFacts = RenderFacts(
+            viewport: Size(width: frameWidth, height: frameHeight),
+            flags: flags,
+            trace: RenderTrace(measure: measure, frame: onLane ? measure?.frame : nil)
+        )
+        let input: RenderInput = RenderInput(
+            style: styles,
+            layout: LayoutWork(tree: tree, changes: changes, root: dom.root, margin: pageMargin),
+            facts: facts
+        )
+        let holdsPaint: Bool = change == .content && inputsChanged(by: run, viewportStyle: viewportStyle, changes: changes, tree: tree)
+        let note: RenderNote = RenderNote(
+            holdsPaint: holdsPaint,
+            flipped: flipped,
+            viewportStyle: viewportStyle,
+            time: tab?.frameTime ?? 0
+        )
+        return PreparedRender(input: input, note: note)
+    }
+
+    private func inputsChanged(by run: StyleRun?, viewportStyle: Bool, changes: LayoutDomChanges?, tree: LayoutTree?) -> Bool {
+        guard run == nil, !viewportStyle, let changes, let key: LayoutInputsKey = tree?.inputs.key else { return true }
+        let fresh: LayoutInputsKey = changes.key
+        return key.document != fresh.document || key.domRevision != fresh.domRevision
+            || key.imageRevision != fresh.imageRevision || key.styleEpoch != fresh.styleEpoch
+    }
+
+    private func handOffTree() -> LayoutTree? {
+        guard var layout: PageLayout = dom.layout else { return nil }
+        browser?.measure.start("layout.async.start.tree")
+        var tree: LayoutTree = layout.tree
+        layout.startRecordingEdits()
+        layout.tree.dependencies = DependencyIndex()
+        dom.layout = layout
+        let sharedIndex: Bool = !tree.dependencies.hasNoOtherOwner()
+        browser?.measure.counter("layout.async.handoff", ["sharedIndex": sharedIndex ? 1 : 0])
+        browser?.measure.stop("layout.async.start.tree")
+        return tree
+    }
+
+    private func prepareStyle(stylesDirty: Bool, viewportStyle: Bool, onLane: Bool) -> (run: StyleRun?, flipped: Int) {
+        browser?.measure.start("BrowserTab.style")
+        profiler.reset()
+        defer { if onLane { profiler.emitProfile(into: browser?.measure, named: "profile.style") } }
+        defer { browser?.measure.stop("BrowserTab.style") }
+
+        browser?.measure.start("BrowserTab.style.rules")
+        if state.document.sheets.index.list.indexedRevision != state.document.sheets.index.list.rulesRevision {
+            state.document.sheets.index.list.sorted = CascadeOrder.sorted(state.document.sheets.rules)
+            state.document.sheets.index.list.index = RuleIndex(rules: state.document.sheets.index.list.sorted)
+            state.document.sheets.index.shadows.buildIndexes(from: state.document.sheets.index.list.sorted)
+            state.document.sheets.index.relations = RelationRules(allStyleRules.map({ $0.1 }))
+            state.document.sheets.index.media.queries = Set(allStyleRules.compactMap({ $0.0 }))
+            state.document.sheets.index.list.indexedRevision = state.document.sheets.index.list.rulesRevision
+            profiler.count("style.rules", by: state.document.sheets.index.list.sorted.count)
+        }
+        browser?.measure.stop("BrowserTab.style.rules")
+
+        browser?.measure.start("BrowserTab.style.has")
+        if state.document.sheets.pending.needsHasPrecompute {
+            precomputeRelations()
+            state.document.sheets.pending.needsHasPrecompute = false
+        }
+        browser?.measure.stop("BrowserTab.style.has")
+
+        browser?.measure.start("BrowserTab.style.relations")
+        markRelatedNodes()
+        browser?.measure.stop("BrowserTab.style.relations")
+
+        browser?.measure.start("BrowserTab.style.apply")
+        let media: MediaFeatures = currentMedia()
+        let flipped: Set<MediaQuery> = flippedMediaQueries(media)
+        recordMediaMatches(media)
+        browser?.measure.start("BrowserTab.style.scope")
+        let scoped: (scope: StyleScope?, snapshot: StyleSnapshot?) =
+            viewportStyle ? scopedStyleScope(flipped) : (nil, nil)
+        let scope: StyleScope? = scoped.scope
+        profiler.count(scope == nil ? "style.scope.none" : "style.scope.used")
+        browser?.measure.stop("BrowserTab.style.scope")
+        profiler.count("style.flipped.queries", by: flipped.count)
+        profiler.count("style.scope.direct", by: scope?.direct.count ?? 0)
+        let cascade: StyleCascade = StyleCascade(
+            rules: treeRules,
+            media: media,
+            scope: scope,
+            table: tab?.styleTable ?? StyleTable()
+        )
+        var run: StyleRun? = nil
+        if scope?.isEmpty != true || stylesDirty {
+            let snapshot: StyleSnapshot = scoped.snapshot ?? cachedStyleSnapshot()
+            run = StyleRun(
+                snapshot: snapshot,
+                cascade: cascade,
+                watches: StyleWatches(keyframes: keyframeContext(), links: tab?.hasVisitedURLs == true)
+            )
+        }
+        browser?.measure.stop("BrowserTab.style.apply")
+        return (run, flipped.count)
     }
 
     private func windowForScroll() -> PaintWindow {
@@ -1533,152 +1542,153 @@ class Frame {
         }
     }
 
-    private func resolveLayoutInputs(
-        stylesDirty: Bool,
-        viewportStyle: Bool,
-        synchronous: Bool
-    ) -> (inputs: LayoutInputs, reused: Bool) {
-        let previousInputs: LayoutInputs? = dom.layout?.tree.inputs
-        let pendingChanges: Bool = !(previousInputs?.styleChanges.isEmpty ?? true)
-        let keyChanged: Bool = previousInputs?.key.map({ key in
-            key.document != dom.id
-                || key.domRevision != dom.revision
-                || key.imageRevision != dom.side.images.revision
-                || key.styleEpoch != dom.styleEpoch
-        }) ?? true
-        var reusable: LayoutInputs?
-        let blockedByPending: Bool = pendingChanges && synchronous
-        if !stylesDirty, !viewportStyle, !blockedByPending, !keyChanged, let previousInputs {
-            reusable = previousInputs
-            profiler.count("layout.inputs.reused", by: previousInputs.nodes.count)
-        }
-        browser?.measure.counter(
-            "layout.inputs.decision",
-            [
-                "reused": reusable == nil ? 0 : 1,
-                "stylesDirty": stylesDirty ? 1 : 0,
-                "viewportStyle": viewportStyle ? 1 : 0,
-                "pendingChanges": pendingChanges ? 1 : 0,
-                "keyChanged": keyChanged ? 1 : 0,
-            ]
-        )
-        let inputs: LayoutInputs = profiler.measure("layout.inputs.build", {
-            if let reusable {
-                return reusable
-            }
-            return LayoutInputsBuilder.build(dom: dom, previous: previousInputs)
-        })
-        return (inputs, reusable != nil)
-    }
-
-    private func startAsyncLayout(stylesDirty: Bool, viewportStyle: Bool) {
-        browser?.measure.start("layout.async.start")
-        defer { browser?.measure.stop("layout.async.start") }
-
-        browser?.measure.start("layout.async.start.inputs")
-        let resolved: (inputs: LayoutInputs, reused: Bool) = resolveLayoutInputs(
-            stylesDirty: stylesDirty,
-            viewportStyle: viewportStyle,
-            synchronous: false
-        )
-        browser?.measure.stop("layout.async.start.inputs")
-        browser?.measure.start("layout.async.start.tree")
-        var layout: PageLayout = dom.layout ?? makeLayout(resolved.inputs)
-        browser?.measure.stop("layout.async.start.tree")
-        browser?.measure.start("layout.async.start.refresh")
-        var tree: LayoutTree = layout.tree
-        tree.refreshInputs(resolved.inputs)
-        layout.startRecordingEdits()
-        layout.tree.dependencies = DependencyIndex()
-        dom.layout = layout
-        let sharedIndex: Bool = !tree.dependencies.hasNoOtherOwner()
-        browser?.measure.counter("layout.async.handoff", ["sharedIndex": sharedIndex ? 1 : 0])
-        let handoff: LayoutTreeHandoff = LayoutTreeHandoff(consume tree)
-        let marksGeometry: Bool = viewportGeometryPending
-        viewportGeometryPending = false
-        browser?.measure.stop("layout.async.start.refresh")
-
-        let viewport: Size = Size(width: frameWidth, height: frameHeight)
+    private func startPass(_ input: consuming RenderInput, note: RenderNote) {
         let key: LayoutJobKey = LayoutJobKey(
-            size: viewport,
+            size: input.facts.viewport,
             zoom: pageZoom,
             targetsRevision: state.layout.targets.revision
         )
-        let change: LayoutChange = state.layout.tree.takeChange()
-        let slot: LayoutSlot = backgroundLayout.start(key, holdsPaint: change == .content && !resolved.reused)
+        let slot: RenderSlot = passes.start(key, note: note)
+        let handoff: RenderInputHandoff = RenderInputHandoff(input)
         let measure: MeasureTime? = browser?.measure
-        let jobFrame: Int? = measure?.frame
         tab?.renderLane.perform({ [weak self] in
-            var tree: LayoutTree = handoff.take()
             let lane: TraceLane? = measure?.beginThreadLane("browser.layout")
-            profiler.reset()
-            if marksGeometry {
-                tree.markDocumentGeometryDirty()
-            }
-            measure?.start("layout.async.document")
-            tree.layoutDocument(viewport: viewport, zoom: 1.0)
-            let effects: [LayoutEffect] = tree.takeEffects()
-            let removed: Set<LayoutID> = tree.needsSweep ? tree.sweepUnreachable() : []
-            measure?.stop("layout.async.document")
-            profiler.emitProfile(into: measure, named: "profile.layout", frame: jobFrame)
+            let result: RenderResult = RenderPass.run(handoff.take())
             lane?.end()
-            slot.put(FinishedLayout(tree: LayoutTreeHandoff(consume tree), effects: effects, removed: removed))
+            slot.put(result)
             Task(operation: { @MainActor in
-                guard let self, let change: LayoutChange = self.installLayout(from: slot) else { return }
+                guard let self, let change: LayoutChange = self.installPass(from: slot) else { return }
                 self.continueAfterInstall(after: change)
             })
         })
     }
 
-    private func installLayout(from slot: LayoutSlot) -> LayoutChange? {
-        guard let pass: BackgroundLayout.Pass = backgroundLayout.finish(slot) else { return nil }
-        let finished: FinishedLayout = slot.take()
-        let removed: Set<LayoutID> = finished.removed
+    private func installPass(from slot: RenderSlot) -> LayoutChange? {
+        guard let pass: RenderPasses.Pass = passes.finish(slot) else { return nil }
         browser?.measure.start("layout.async.finish")
         defer { browser?.measure.stop("layout.async.finish") }
-        guard let retired: LayoutTree = dom.layout?.install(finished.tree.take()) else {
-            return nil
-        }
-        let job: LayoutJobKey = pass.key
-        let viewportMoved: Bool = job.isStale(
-            currentSize: Size(width: frameWidth, height: frameHeight),
-            currentZoom: pageZoom
-        )
-        layoutSize = job.size
-        for edit in dom.layout?.takeRecordedEdits() ?? [] {
-            LayoutInvalidation.apply(edit, in: dom)
-        }
-        let disposal: LayoutTreeHandoff = LayoutTreeHandoff(consume retired)
-        Task.detached(priority: .utility) { [disposal] in
-            _ = disposal.take()
-        }
-        if viewportMoved {
-            browser?.measure.counter("layout.async.superseded", ["width": Int(job.size.width)])
-        }
-        if !finished.effects.isEmpty {
-            applyLayoutEffects(finished.effects)
-        }
-        if !removed.isEmpty {
-            state.display.composite.updates = state.display.composite.updates
-                .filter({ dom.layout?.tree.primaryLayout(for: $0.key) != nil })
-            state.display.caches.prune(removing: removed)
-        }
-        let rebuilt: Bool = updateScrollTargets(
-            removed: removed,
-            revision: job.targetsRevision
-        )
-        browser?.measure.counter("layout.async.scrollTargets", ["rebuilt": rebuilt ? 1 : 0])
-        tab?.needsAccessibility = true
+        return installRender(slot.take(), key: pass.key, change: pass.change, note: pass.note, onLane: true)
+    }
 
-        let needsRelayout: Bool = pass.change != .none || viewportMoved
+    private func installRender(
+        _ result: consuming RenderResult,
+        key: LayoutJobKey,
+        change: LayoutChange,
+        note: RenderNote,
+        onLane: Bool
+    ) -> LayoutChange? {
+        var result: RenderResult = result
+        let revision: UInt64 = state.layout.targets.revision
+        let animated: [NodeID] = installStyle(&result.style, note: note, onLane: onLane)
+        var key: LayoutJobKey = key
+        if state.layout.targets.revision != revision, onLane { key.targetsRevision &+= 1 }
+        let laidOut: Bool = installLayout(&result.layout, key: key, onLane: onLane)
+        let viewportMoved: Bool = key.isStale(currentSize: Size(width: frameWidth, height: frameHeight), currentZoom: pageZoom)
+        let needsRelayout: Bool = change != .none || viewportMoved
         state.layout.tree.isDirty = needsRelayout
         state.layout.tree.forced = needsRelayout
-        if needsRelayout {
-            state.runtime.schedule.needsRender = true
+        if laidOut && result.layout.progress == .built && needsRelayout { state.layout.tree.rebuilds = true }
+        if needsRelayout { state.runtime.schedule.needsRender = true }
+        if onLane {
+            if viewportMoved { browser?.measure.counter("layout.async.superseded", ["width": Int(key.size.width)]) }
+            state.display.composite.isNeededForPaint = true
+            setNeedsPaint()
+        } else if laidOut {
+            state.display.paint.isNeeded = true
         }
-        state.display.composite.isNeededForPaint = true
-        setNeedsPaint()
-        return pass.change
+        refreshAnimatedStyles(animated)
+        return change
+    }
+
+    private func installStyle(_ outcome: inout StyleOutcome, note: RenderNote, onLane: Bool) -> [NodeID] {
+        browser?.measure.start("BrowserTab.style.diff")
+        defer { browser?.measure.stop("BrowserTab.style.diff") }
+        var animated: [NodeID] = []
+        if onLane, tab?.frameTime != note.time {
+            animated = outcome.result.styled.ids.filter({ !dom.animations(of: $0).isEmpty })
+        }
+        var made: StyleResult = StyleResult.empty
+        swap(&made, &outcome.result)
+        dom.install(made)
+        let copies: Int = dom.takeStyleColumnCopies()
+        if onLane { browser?.measure.counter("style.async.copies", ["copies": copies]) }
+        StyleDiagnostics.begin(
+            width: frameWidth,
+            viewport: note.viewportStyle,
+            flipped: note.flipped,
+            applied: outcome.effects.applied.count
+        )
+        applyStyleEffects(outcome.effects)
+        return animated
+    }
+
+    private func installLayout(_ outcome: inout LayoutOutcome, key: LayoutJobKey, onLane: Bool) -> Bool {
+        let laidOut: Bool = outcome.progress == .laidOut || outcome.progress == .built
+        var tree: LayoutTree? = nil
+        swap(&tree, &outcome.tree)
+        var retired: LayoutTree? = nil
+        if let tree, !onLane || laidOut {
+            if var layout: PageLayout = dom.layout {
+                let replaced: LayoutTree = layout.install(tree)
+                dom.layout = layout
+                if onLane { retired = replaced }
+            } else {
+                dom.layout = PageLayout(tree)
+            }
+        }
+        if onLane {
+            let edits: [LayoutEdit] = dom.layout?.takeRecordedEdits() ?? []
+            if laidOut { for edit in edits { LayoutInvalidation.apply(edit, in: dom) } }
+        }
+        if let retired {
+            let disposal: LayoutTreeHandoff = LayoutTreeHandoff(consume retired)
+            Task.detached(priority: .utility) { [disposal] in
+                _ = disposal.take()
+            }
+        }
+        guard laidOut else { return false }
+        if outcome.progress == .built { state.display.caches = PaintCacheStore() }
+        layoutSize = key.size
+        if !outcome.effects.isEmpty { applyLayoutEffects(outcome.effects) }
+        if !outcome.removed.isEmpty {
+            state.display.composite.updates = state.display.composite.updates
+                .filter({ dom.layout?.tree.primaryLayout(for: $0.key) != nil })
+            state.display.caches.prune(removing: outcome.removed)
+        }
+        let rebuilt: Bool = updateScrollTargets(removed: outcome.removed, revision: onLane ? key.targetsRevision : state.layout.targets.revision)
+        if onLane {
+            browser?.measure.counter("layout.async.scrollTargets", ["rebuilt": rebuilt ? 1 : 0])
+        } else {
+            profiler.count(rebuilt ? "scrollTargets.rebuilt" : "scrollTargets.reused")
+        }
+        tab?.needsAccessibility = true
+        #if DEBUG
+        if !onLane, state.runtime.schedule.debugDumpDependencies, let tree: LayoutTree = dom.layout?.tree {
+            dumpDependencies(LaidOutDocument(dom: dom, tree: tree), tree.rootID)
+        }
+        #endif
+        return true
+    }
+
+    private func refreshAnimatedStyles(_ nodes: [NodeID]) {
+        guard !nodes.isEmpty else { return }
+        let time: TimeInterval = tab?.frameTime ?? 0
+        var layoutMoved: Bool = false
+        var moved: Bool = false
+        for id: NodeID in nodes {
+            for (key, animation): (AnimationKey, StyleAnimation) in dom.animations(of: id) {
+                guard animation.start != nil, let value: AnimatedValue = animation.value(at: time) else { continue }
+                dom.set(value, for: key.property, of: id)
+                moved = true
+            }
+            if dom[marks: id].hasLayoutChanges { layoutMoved = true }
+        }
+        if layoutMoved {
+            setNeedsLayout(after: .animation)
+        } else if moved {
+            state.display.composite.isNeededForPaint = true
+            setNeedsPaint()
+        }
     }
 
     private func continueAfterInstall(after change: LayoutChange) {
@@ -1748,7 +1758,7 @@ class Frame {
     // CSSOM View §6: a script that asks for a size gets the one its latest changes lead to.
     func settleLayout() {
         parentFrame?.settleLayout()
-        if let slot: LayoutSlot = backgroundLayout.pass?.slot { _ = installLayout(from: slot) }
+        if let slot: RenderSlot = passes.pass?.slot { _ = installPass(from: slot) }
         let isStale: Bool = nodes.marks.isDirty || nodes.marks.hasDirtyDescendant || state.layout.tree.isDirty
             || viewportGeometryPending || state.document.sheets.pending.byViewport
         guard isStale else { return }
@@ -2348,7 +2358,7 @@ class Frame {
     }
 
     private func markDocumentDirty(after change: LayoutChange = .content) {
-        backgroundLayout.note(change)
+        passes.note(change)
         state.layout.tree.note(change)
     }
 
@@ -2510,16 +2520,6 @@ class Frame {
             }
         }
         setNeedsViewportResize()
-    }
-
-    private func emitStyleProfileCounters() {
-        for (name, metric) in profiler.snapshot() where name.hasPrefix("style.") {
-            guard metric.nanos > 0 || metric.count > 0 else { continue }
-            browser?.measure.counter(
-                name,
-                ["us": Int(metric.nanos / 1_000), "count": metric.count]
-            )
-        }
     }
 
     private func currentMedia() -> MediaFeatures {

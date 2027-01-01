@@ -13,6 +13,12 @@ struct PageLayout {
         body(&tree)
     }
 
+    mutating func takeTree() -> LayoutTree {
+        var taken: LayoutTree = LayoutTree.vacant
+        swap(&taken, &tree)
+        return taken
+    }
+
     mutating func install(_ finished: LayoutTree) -> LayoutTree {
         let retired: LayoutTree = tree
         tree = finished

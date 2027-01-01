@@ -72,6 +72,8 @@ struct AsyncResizeRestartTests {
     }
 
     @Test func widthOnlyResizeReusesLayoutInputsInTheAsyncPath() async throws {
+        let path: String = NSTemporaryDirectory() + "inputs-reuse-\(UUID().uuidString).trace"
+        defer { try? FileManager.default.removeItem(atPath: path) }
         let html: String = (0..<40).map { index in
             "<p>Paragraph \(index) has words that wrap when the viewport is narrow.</p>"
         }.joined()
@@ -79,7 +81,7 @@ struct AsyncResizeRestartTests {
             html: html,
             rules: "body { display: block; } p { display: block; }"
         )
-        let browser: Browser = Browser()
+        let browser: Browser = Browser(tracePath: path)
         browser.usesAsyncLayout = true
         page.tab.browser = browser
         page.frame.setJSRuntime(JSRuntime(frame: page.frame))
@@ -88,14 +90,15 @@ struct AsyncResizeRestartTests {
         page.tab.resize(width: 400, height: 600)
         page.frame.runAnimationFrame()
         #expect(await ScriptedSite.wait({ !page.frame.isLayoutInFlight }))
-
         page.tab.resize(width: 300, height: 600)
-        profiler.reset()
         page.frame.runAnimationFrame()
-        let reused: Int = profiler.snapshot()["layout.inputs.reused"]?.count ?? 0
-        let asyncOn: Bool = browser.usesAsyncLayout
-        #expect(asyncOn)
-        #expect(reused > 0, "the async pass rebuilt every layout input for a width change")
+        #expect(await ScriptedSite.wait({ !page.frame.isLayoutInFlight }))
+        browser.measure.close()
+
+        let reused: [Int] = try Self.traceEvents(path)
+            .filter({ $0["name"] as? String == "profile.layout" })
+            .compactMap({ ($0["args"] as? [String: Any])?["layout.inputs.reused.count"] as? Int })
+        #expect(reused.contains(where: { $0 > 0 }), "the async pass rebuilt every layout input for a width change")
     }
 
     @Test func consecutiveBackgroundPassesMatchAFullLayout() async throws {

@@ -93,6 +93,8 @@ struct LayoutTree: @unchecked Sendable {
         }
     }
 
+    static let vacant: LayoutTree = LayoutTree(root: NodeID(index: 0), inputs: LayoutInputs(nodes: []))
+
     init(dom: DOMTree) {
         self.init(root: dom.root, inputs: LayoutInputsBuilder.build(dom: dom))
     }

@@ -3,6 +3,7 @@ import Foundation
 struct FrameLayoutTree {
     var isDirty: Bool
     var forced: Bool
+    var rebuilds: Bool = false
     private(set) var change: LayoutChange
 
     init() {

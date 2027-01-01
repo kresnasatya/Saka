@@ -232,14 +232,16 @@ does. `snapshot()` merges both by name.
 | Event | Window | Contains |
 |---|---|---|
 | `profile.load` | `Frame.load`, around `parseHTML` (`Frame.swift:150-152`) | `load.*`, `jsc.*` |
-| `profile.style` | `Frame.render`, style block (`Frame.swift:712-810`) | `style.*` |
-| `profile.layout` | `Frame.render`, layout block (`Frame.swift:817-856`); with async layout (the GUI), the background job in `Frame.startAsyncLayout` instead | `layout.*`, `text.*`; the synchronous (main-thread) window also has `scrollTargets.reused`, `scrollTargets.rebuilt`. The async install reports `layout.async.scrollTargets` instead |
+| `profile.style` | the cascade and its effects in `RenderPass` (main thread for a synchronous pass, the `browser.layout` lane with async layout); with async layout the page work before the pass (rules, relations, scope, snapshot) is a second event from `Frame.prepareStyle` | `style.*` |
+| `profile.layout` | the layout part of `RenderPass` (main thread for a synchronous pass, the `browser.layout` lane with async layout) | `layout.*`, `text.*`; the synchronous (main-thread) window also has `scrollTargets.reused`, `scrollTargets.rebuilt`. The async install reports `layout.async.scrollTargets` instead |
 | `profile.paint` | `Frame.paint` (`Frame.swift:877-884`) | `paint.*`, canvas `text.font*` |
 
-The background job's `profile.layout` is written on the `browser.layout` lane
-with the frame that started the job, not the frame in which it finished. It
-covers the job only (`layout.async.document`): input resolution and the install
-on the main thread are not in it.
+The background pass's `profile.style` and `profile.layout` are written on the
+`browser.layout` lane with the frame that started the pass, not the frame in which
+it finished. They cover the pass only: collecting the page side of the layout
+inputs (`layout.async.start.inputs`), handing over the tree and the install on the
+main thread are not in them. The pass also builds the layout inputs, so
+`layout.inputs.*` and `layout.inputs.decision` are reported from the lane.
 
 A window must not contain an `await`; the reset→emit pair would then include
 unrelated work, and a task may resume on another thread with another table. The
@@ -479,6 +481,10 @@ targets. A change made while the pass ran is picked up by the next pass.
 During a width-only drag, expect 0.
 
 `layout.async.handoff` (`sharedIndex`): one sample per background layout job, taken on the main thread when the job is handed its tree. `sharedIndex` = 1 when another tree still held the job's dependency index at that moment; the job's first write then copies every edge (`layout.dependencies.copy`). Expect 0.
+
+`style.async.copies` (`copies`): one sample per installed background pass. The number of times the page copied the whole style column while the pass or a paint held it (the first write to a shared array copies all of it). Expect 0 for a page where scripts do not change styles during a pass; an animation that moves during a pass costs one.
+
+`layout.inputs.decision` is reported by the pass (on the lane for a background pass); `reused` = 1 when the pass kept the inputs of the tree it was given.
 
 `tiles`: one sample per composite, reset by `TileStore.beginComposite`.
 

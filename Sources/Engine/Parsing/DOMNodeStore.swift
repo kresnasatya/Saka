@@ -80,6 +80,10 @@ struct DOMNodeStore {
 
     var styleColumn: [StyleFields] { lookup.styles.styles }
 
+    mutating func takeStyleColumnCopies() -> Int {
+        return lookup.styles.takeCopies()
+    }
+
     mutating func takeStyleMarks() -> [StyleMarks] {
         return lookup.styles.takeMarks()
     }

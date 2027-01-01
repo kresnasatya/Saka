@@ -195,6 +195,10 @@ final class DOMTree {
 
     var styleColumn: [StyleFields] { store.styleColumn }
 
+    func takeStyleColumnCopies() -> Int {
+        return store.takeStyleColumnCopies()
+    }
+
     func takeStyleMarks() -> [StyleMarks] {
         return store.takeStyleMarks()
     }

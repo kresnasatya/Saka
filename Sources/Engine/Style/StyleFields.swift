@@ -100,6 +100,10 @@ struct StyleFields {
         resolved.dependencies.insert(.parent)
     }
 
+    mutating func raiseRevision(above other: UInt64) {
+        if revision <= other { revision = other &+ 1 }
+    }
+
     mutating func noteRepaint() {
         revision &+= 1
     }
