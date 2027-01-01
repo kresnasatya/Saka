@@ -39,7 +39,7 @@ class Frame {
 
     func replaceDOM(_ newDOM: DOMTree) {
         guard dom !== newDOM else { return }
-        if isLayoutInFlight { abandonBackgroundLayout() }
+        backgroundLayout.abandon()
         dom.layout = nil
         newDOM.setTab(tab)
         newDOM.scheduleNextRelease()
@@ -1657,10 +1657,10 @@ class Frame {
             zoom: pageZoom,
             targetsRevision: state.layout.targets.revision
         )
-        let passID: UInt = backgroundLayout.start(key, movesViewportOnly: resolved.reused)
+        let slot: LayoutSlot = backgroundLayout.start(key, movesViewportOnly: resolved.reused)
         let measure: MeasureTime? = browser?.measure
         let jobFrame: Int? = measure?.frame
-        Task.detached(priority: .userInitiated) { [handoff, marksGeometry, viewport, passID, measure, jobFrame] in
+        tab?.renderLane.perform({ [weak self] in
             var tree: LayoutTree = handoff.take()
             let lane: TraceLane? = measure?.beginThreadLane("browser.layout")
             profiler.reset()
@@ -1674,26 +1674,21 @@ class Frame {
             measure?.stop("layout.async.document")
             profiler.emitProfile(into: measure, named: "profile.layout", frame: jobFrame)
             lane?.end()
-            let result: LayoutTreeHandoff = LayoutTreeHandoff(consume tree)
-            await MainActor.run { [weak self] in
-                guard let self,
-                    self.finishAsyncLayout(result.take(), effects: effects, removed: removed, passID: passID)
-                else { return }
+            slot.put(FinishedLayout(tree: LayoutTreeHandoff(consume tree), effects: effects, removed: removed))
+            Task(operation: { @MainActor in
+                guard let self, self.installLayout(from: slot) else { return }
                 self.continueAfterInstall()
-            }
-        }
+            })
+        })
     }
 
-    private func finishAsyncLayout(
-        _ tree: LayoutTree,
-        effects: [LayoutEffect],
-        removed: Set<LayoutID>,
-        passID: UInt
-    ) -> Bool {
-        guard let pass: BackgroundLayout.Pass = backgroundLayout.finish(passID) else { return false }
+    private func installLayout(from slot: LayoutSlot) -> Bool {
+        guard let pass: BackgroundLayout.Pass = backgroundLayout.finish(slot) else { return false }
+        let finished: FinishedLayout = slot.take()
+        let removed: Set<LayoutID> = finished.removed
         browser?.measure.start("layout.async.finish")
         defer { browser?.measure.stop("layout.async.finish") }
-        guard let retired: LayoutTree = dom.layout?.install(tree) else {
+        guard let retired: LayoutTree = dom.layout?.install(finished.tree.take()) else {
             return false
         }
         let job: LayoutJobKey = pass.key
@@ -1712,8 +1707,8 @@ class Frame {
         if viewportMoved {
             browser?.measure.counter("layout.async.superseded", ["width": Int(job.size.width)])
         }
-        if !effects.isEmpty {
-            applyLayoutEffects(effects)
+        if !finished.effects.isEmpty {
+            applyLayoutEffects(finished.effects)
         }
         if !removed.isEmpty {
             state.display.composite.updates = state.display.composite.updates
@@ -1804,18 +1799,11 @@ class Frame {
     // CSSOM View §6: a script that asks for a size gets the one its latest changes lead to.
     func settleLayout() {
         parentFrame?.settleLayout()
+        if let slot: LayoutSlot = backgroundLayout.pass?.slot { _ = installLayout(from: slot) }
         let isStale: Bool = nodes.style.isDirty || nodes.style.hasDirtyDescendant || state.layout.tree.isDirty
             || viewportGeometryPending || state.document.sheets.pending.byViewport
-        guard isStale || isLayoutInFlight else { return }
-        if isLayoutInFlight { abandonBackgroundLayout() }
+        guard isStale else { return }
         render(inBackground: false)
-    }
-
-    private func abandonBackgroundLayout() {
-        backgroundLayout.abandon()
-        dom.layout = nil
-        state.layout.tree.isDirty = true
-        state.layout.tree.forced = true
     }
 
     func startPendingLayout() {

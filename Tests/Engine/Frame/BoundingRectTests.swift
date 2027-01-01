@@ -79,7 +79,7 @@ struct BoundingRectTests {
         #expect(profiler.snapshot()["layout.visited"] == nil)
     }
 
-    @Test func aLayoutInTheBackgroundIsNotWaitedFor() async throws {
+    @Test func aLayoutInTheBackgroundIsWaitedFor() async throws {
         try await ScriptedSite(files: ["/": "<html><body><div id=a style='height: 40px'>a</div></body></html>"]).open { tab in
             let browser: Browser = try #require(tab.browser)
             browser.usesAsyncLayout = true

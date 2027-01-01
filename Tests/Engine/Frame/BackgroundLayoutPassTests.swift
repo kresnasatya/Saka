@@ -7,46 +7,46 @@ import Testing
     @Test func aPassFinishesOnce() {
         var layout: BackgroundLayout = BackgroundLayout()
         #expect(layout.pass == nil)
-        let id: UInt = layout.start(Self.key(400), movesViewportOnly: true)
-        #expect(layout.pass?.id == id)
+        let slot: LayoutSlot = layout.start(Self.key(400), movesViewportOnly: true)
+        #expect(layout.pass?.slot === slot)
 
-        let finished: BackgroundLayout.Pass? = layout.finish(id)
+        let finished: BackgroundLayout.Pass? = layout.finish(slot)
 
         #expect(finished?.key == Self.key(400))
         #expect(finished?.movesViewportOnly == true)
         #expect(layout.pass == nil)
-        #expect(layout.finish(id) == nil)
+        #expect(layout.finish(slot) == nil)
     }
 
     @Test func anAbandonedPassDoesNotFinish() {
         var layout: BackgroundLayout = BackgroundLayout()
-        let id: UInt = layout.start(Self.key(400), movesViewportOnly: false)
+        let slot: LayoutSlot = layout.start(Self.key(400), movesViewportOnly: false)
         layout.abandon()
         #expect(layout.pass == nil)
-        #expect(layout.finish(id) == nil)
+        #expect(layout.finish(slot) == nil)
     }
 
-    @Test func anOldNumberDoesNotFinishANewerPass() {
+    @Test func anOldSlotDoesNotFinishANewerPass() {
         var layout: BackgroundLayout = BackgroundLayout()
-        let old: UInt = layout.start(Self.key(400), movesViewportOnly: false)
+        let old: LayoutSlot = layout.start(Self.key(400), movesViewportOnly: false)
         layout.abandon()
-        let new: UInt = layout.start(Self.key(300), movesViewportOnly: false)
+        let new: LayoutSlot = layout.start(Self.key(300), movesViewportOnly: false)
 
         #expect(layout.finish(old) == nil)
-        #expect(layout.pass?.id == new)
+        #expect(layout.pass?.slot === new)
         #expect(layout.finish(new)?.key == Self.key(300))
     }
 
     @Test func aChangeIsRememberedOnlyWhileAPassRuns() {
         var layout: BackgroundLayout = BackgroundLayout()
         layout.noteChange()
-        let first: UInt = layout.start(Self.key(400), movesViewportOnly: false)
+        let first: LayoutSlot = layout.start(Self.key(400), movesViewportOnly: false)
         #expect(layout.pass?.isDirty == false)
         layout.noteChange()
         #expect(layout.finish(first)?.isDirty == true)
 
         layout.noteChange()
-        let second: UInt = layout.start(Self.key(400), movesViewportOnly: false)
+        let second: LayoutSlot = layout.start(Self.key(400), movesViewportOnly: false)
         #expect(layout.finish(second)?.isDirty == false)
     }
 

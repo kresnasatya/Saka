@@ -181,10 +181,10 @@ treat it as layout work when reading a trace.
 | `browser.present` | `ContentPresenter.drain` and its deferred drain → `beginStream` | GUI only; synthetic stable tid |
 | `browser.compositor` | `RasterScheduler.drain/finish` → `beginStream` | synthetic stable tid |
 | `browser.raster.workers` | each strip and the `pool` counter → `beginThreadLane` | one synthetic tid per actual thread, all share the name |
-| `browser.layout` | background layout task (`Frame.startAsyncLayout`) → `beginThreadLane` | one synthetic tid per actual thread |
+| `browser.layout` | `RenderLane` of the tab, in the pass that `Frame.startAsyncLayout` starts → `beginThreadLane` | one thread per tab |
 | `worker` | fallback for unlabelled work on a non-main thread | real `pthread_self` id |
 
-GCD queues and Swift tasks share pooled OS threads, so a label must not outlive
+GCD queues share pooled OS threads, so a label must not outlive
 the work it describes. `beginStream` and `beginThreadLane` return a
 `TraceLane`; the work calls `end()` (usually in a `defer`) on the same thread,
 which restores the thread's previous label. `beginStream` puts every block of a
