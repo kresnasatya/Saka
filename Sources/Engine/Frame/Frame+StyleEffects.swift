@@ -3,16 +3,13 @@ import Foundation
 // MARK: - Frame style effects
 
 extension Frame {
-    func applyStyleEffects(_ effects: StyleEffects) -> Bool {
-        var layoutChanged: Bool = effects.changes.kinds.contains(.layout)
+    func applyStyleEffects(_ effects: StyleEffects) {
         let animationsBefore: Int = animationCount(of: effects.applied)
         applyChanges(effects.changes)
         for start: TransitionStart in effects.animations.transitions {
             _ = dom.addAnimation(start.animation, key: .property(start.animation.property), of: start.node)
         }
-        browser?.measure.start("BrowserTab.style.keyframes")
-        if startKeyframes(effects.animations.keyframes) { layoutChanged = true }
-        browser?.measure.stop("BrowserTab.style.keyframes")
+        startKeyframes(effects.animations.keyframes)
 
         state.runtime.animation.activeCount += animationCount(of: effects.applied) - animationsBefore
 
@@ -21,7 +18,6 @@ extension Frame {
         browser?.measure.stop("BrowserTab.style.visited")
 
         loadBackgroundImages(effects.resources.backgrounds)
-        return layoutChanged
     }
 
     private func animationCount(of nodes: [NodeID]) -> Int {
@@ -45,24 +41,10 @@ extension Frame {
         }
     }
 
-    private func startKeyframes(_ runs: [KeyframeRun]) -> Bool {
-        var layoutChanged: Bool = false
-        for run: KeyframeRun in runs {
-            guard let frames: [Keyframe] = keyframes(run.playback.name, for: run.node) else { continue }
-            for animation: StyleAnimation in StyleAnimation.make(frames: frames, pace: run.playback.pace) {
-                let property: StyleProperty = animation.property
-                let key: AnimationKey = .keyframes(run.playback.name, property)
-                if dom.animations(of: run.node)[key] == nil {
-                    _ = dom.addAnimation(animation, key: key, of: run.node)
-                    dom.set(animation.range.from, for: property, of: run.node)
-                    state.display.paint.isNeeded = true
-                } else if let current: AnimatedValue = run.old.value(for: property) {
-                    dom.set(current, for: property, of: run.node)
-                }
-            }
-            if dom[marks: run.node].hasLayoutChanges { layoutChanged = true }
+    private func startKeyframes(_ starts: [KeyframeStart]) {
+        for start: KeyframeStart in starts where dom.animations(of: start.node)[start.key] == nil {
+            _ = dom.addAnimation(start.animation, key: start.key, of: start.node)
         }
-        return layoutChanged
     }
 
     private func checkVisited(_ links: [StyleLink]) {

@@ -1,6 +1,6 @@
 // MARK: - StyleWatches
 
 struct StyleWatches {
-    let keyframes: Bool
+    let keyframes: KeyframeContext?
     let links: Bool
 }

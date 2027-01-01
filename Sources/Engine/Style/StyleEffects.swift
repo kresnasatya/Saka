@@ -19,7 +19,9 @@ struct StyleEffects {
             let started: Bool = startTransitions(old: old, new: new, transition: result.unknownValue("transition", at: id.index), of: id, in: &result)
             let current: ComputedStyle = started ? result.computed(at: id.index) : new
             changes.transforms.append(TransformNote(node: id, hasTransform: current.visual.effects.translation != nil))
-            if watches.keyframes { startKeyframes(of: id, at: position, current: current, in: result) }
+            if let context: KeyframeContext = watches.keyframes {
+                startKeyframes(of: id, at: position, current: current, context: context, snapshot: snapshot, in: &result)
+            }
             collectResources(of: id, in: snapshot, style: current, watches: watches)
         }
     }
@@ -58,10 +60,32 @@ struct StyleEffects {
         return !starts.isEmpty
     }
 
-    private mutating func startKeyframes(of id: NodeID, at position: Int, current: ComputedStyle, in result: StyleResult) {
-        guard let declaration: String = result.unknownValue("animation", at: id.index), let playback: KeyframePlayback = KeyframePlayback.parse(declaration) else { return }
+    private mutating func startKeyframes(
+        of id: NodeID,
+        at position: Int,
+        current: ComputedStyle,
+        context: KeyframeContext,
+        snapshot: StyleSnapshot,
+        in result: inout StyleResult
+    ) {
+        guard let declaration: String = result.unknownValue("animation", at: id.index),
+            let playback: KeyframePlayback = KeyframePlayback.parse(declaration),
+            let frames: [Keyframe] = context.sheets.frames(named: playback.name, for: id.index, in: snapshot)
+        else { return }
         let old: ComputedStyle = result.applied.oldStyle(at: position, new: current)
-        animations.keyframes.append(KeyframeRun(node: id, playback: playback, old: old))
+        let running: [AnimationKey: StyleAnimation] = context.running[id]
+        for animation: StyleAnimation in StyleAnimation.make(frames: frames, pace: playback.pace) {
+            let property: StyleProperty = animation.property
+            let key: AnimationKey = .keyframes(playback.name, property)
+            if running[key] == nil {
+                animations.keyframes.append(KeyframeStart(node: id, key: key, animation: animation))
+                result.set(animation.range.from, for: property, at: id.index)
+                changes.kinds.insert(.paint)
+            } else if let value: AnimatedValue = old.value(for: property) {
+                result.set(value, for: property, at: id.index)
+            }
+        }
+        if result.marks[id.index].hasLayoutChanges { changes.kinds.insert(.layout) }
     }
 
     private mutating func collectResources(of id: NodeID, in snapshot: StyleSnapshot, style: ComputedStyle, watches: StyleWatches) {

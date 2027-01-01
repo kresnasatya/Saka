@@ -82,13 +82,13 @@ class Frame {
     }
 
     // CSS Shadow 1 §4.2: a name is looked for in its own tree first, and then in the trees around it.
-    func keyframes(_ name: String, for node: NodeID) -> [Keyframe]? {
-        var tree: NodeID? = dom.shadowRoot(of: node) ?? dom.shadowRoot(around: node)
-        while let root: NodeID = tree {
-            if let found: [Keyframe] = state.document.sheets.index.shadows.trees[root]?.keyframes[name] { return found }
-            tree = dom.fragment(root)?.host.flatMap({ dom.shadowRoot(around: $0) })
+    func keyframeContext() -> KeyframeContext? {
+        guard !state.document.sheets.keyframes.isEmpty || state.document.sheets.index.shadows.isUsed else { return nil }
+        var sheets: KeyframeSheets = KeyframeSheets(document: state.document.sheets.keyframes)
+        for (root, tree) in state.document.sheets.index.shadows.trees where !tree.keyframes.isEmpty {
+            sheets.shadows[root] = tree.keyframes
         }
-        return state.document.sheets.keyframes[name]
+        return KeyframeContext(sheets: sheets, running: dom.side.index.animations)
     }
 
     func attachShadow(to host: NodeID, mode: DOMFragmentData.Mode) -> NodeID? {
@@ -1217,7 +1217,7 @@ class Frame {
                     &result,
                     snapshot: snapshot,
                     watches: StyleWatches(
-                        keyframes: !state.document.sheets.keyframes.isEmpty || state.document.sheets.index.shadows.isUsed,
+                        keyframes: keyframeContext(),
                         links: tab?.hasVisitedURLs == true
                     )
                 )
@@ -1233,7 +1233,8 @@ class Frame {
             browser?.measure.stop("BrowserTab.style.apply")
 
             browser?.measure.start("BrowserTab.style.diff")
-            if applyStyleEffects(effects) { layoutChanged = true }
+            applyStyleEffects(effects)
+            if effects.changes.kinds.contains(.layout) { layoutChanged = true }
             browser?.measure.stop("BrowserTab.style.diff")
 
             emitStyleProfileCounters()

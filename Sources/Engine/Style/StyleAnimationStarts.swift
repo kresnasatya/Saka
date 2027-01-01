@@ -2,7 +2,7 @@
 
 struct StyleAnimationStarts {
     var transitions: [TransitionStart] = []
-    var keyframes: [KeyframeRun] = []
+    var keyframes: [KeyframeStart] = []
 }
 
 // MARK: - TransitionStart
@@ -12,10 +12,10 @@ struct TransitionStart {
     let animation: StyleAnimation
 }
 
-// MARK: - KeyframeRun
+// MARK: - KeyframeStart
 
-struct KeyframeRun {
+struct KeyframeStart {
     let node: NodeID
-    let playback: KeyframePlayback
-    let old: ComputedStyle
+    let key: AnimationKey
+    let animation: StyleAnimation
 }

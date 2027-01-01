@@ -53,6 +53,14 @@ struct StyleSnapshot {
         return children(of: root.index)
     }
 
+    // DOM §4.8: the shadow root that holds the tree a node is in, if it is in one.
+    func shadowRoot(around index: Int) -> NodeID? {
+        var top: Int = index
+        while let parent: NodeID = nodes[top]?.identity.parent { top = parent.index }
+        guard nodes[top]?.content.tag == nil, nodes[top]?.identity.border != nil else { return nil }
+        return NodeID(index: top)
+    }
+
     func flatParent(of index: Int) -> Int? {
         guard let parent: NodeID = nodes[index]?.identity.parent else { return host(of: index) }
         guard nodes[parent.index]?.content.tag == nil else { return parent.index }
