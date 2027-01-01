@@ -68,7 +68,7 @@ extension Frame {
     private func checkVisited(_ links: [StyleLink]) {
         for link: StyleLink in links {
             let isVisited: Bool = tab?.hasVisited(baseURL.resolve(link.href).toString()) == true
-            guard isVisited != dom.element(link.node)?.slots.isVisitedLink else { continue }
+            guard isVisited != dom.isVisitedLink(link.node) else { continue }
             dom.setVisitedLink(isVisited, of: link.node)
             dom[style: link.node].noteRepaint()
             state.display.paint.isNeeded = true

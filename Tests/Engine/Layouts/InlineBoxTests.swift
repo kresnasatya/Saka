@@ -14,8 +14,8 @@ struct InlineBoxTests {
             rules: "body { display: block; font-size: 20px; } p { display: block; }"
         )
         let tree: LayoutTree = page.tree
-        var builder: PaintSceneBuilder = PaintSceneBuilder(dom: page.frame.dom)
-        _ = builder.build(root: tree.rootID, tree: tree, frame: page.frame)
+        var builder: PaintSceneBuilder = try #require(PaintSceneBuilder(page.frame.paintPages()))
+        _ = builder.build(page.frame.links.id) ?? 0
         let nodes: [PaintNode] = try #require(builder.sink.scenes.first?.nodes)
         let lineWithBoxes: Bool = nodes.contains { node in
             guard case .line(let line) = node.content else { return false }

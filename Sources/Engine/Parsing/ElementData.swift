@@ -25,7 +25,6 @@ struct ElementSlots {
     var nonce: String? = nil
     // DOM §4.9 "shadow root"
     var shadowRoot: NodeID? = nil
-    var isVisitedLink: Bool = false
     // HTML §4.12.3 "template contents"
     var templateContents: NodeID? = nil
 }

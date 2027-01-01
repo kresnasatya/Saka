@@ -133,7 +133,7 @@ struct PaintCullingTests {
         let page: LayoutTestPage = try animatedPage(property)
         let far: ElementRef = try #require(page.firstElement(id: "far"))
 
-        #expect(!sceneNodes(page).contains(far.id))
+        #expect(try !sceneNodes(page).contains(far.id))
         #expect(colorRects(page.frame.displayList, "orange").isEmpty)
     }
 
@@ -165,11 +165,11 @@ struct PaintCullingTests {
         let page: LayoutTestPage = try animatedPage(.width)
         let far: ElementRef = try #require(page.firstElement(id: "far"))
         let animated: ElementRef = try #require(page.firstElement(id: "spacer"))
-        #expect(!sceneNodes(page).contains(far.id))
+        #expect(try !sceneNodes(page).contains(far.id))
 
         page.frame.addAnimation(linearAnimation(.transform, from: .transform(.zero), to: .transform(Point(x: 0, y: 50))), to: animated.ref)
-        #expect(sceneNodes(page).contains(animated.id))
-        #expect(!sceneNodes(page).contains(far.id))
+        #expect(try sceneNodes(page).contains(animated.id))
+        #expect(try !sceneNodes(page).contains(far.id))
     }
 
     @Test func anAnimatedTransformKeepsItsElementInTheScene() throws {
@@ -234,13 +234,9 @@ struct PaintCullingTests {
         let last: ElementRef = try #require(page.firstElement(id: "last"))
         let tree: LayoutTree = page.tree
 
-        var builder: PaintSceneBuilder = PaintSceneBuilder(dom: page.frame.dom)
-        let index: Int = builder.build(
-            root: tree.rootID,
-            tree: tree,
-            frame: page.frame,
-            window: PaintWindow(top: -1200, bottom: 1800)
-        )
+        var builder: PaintSceneBuilder = try #require(PaintSceneBuilder(page.frame.paintPages()))
+        let frame: Int? = builder.build(page.frame.links.id, window: PaintWindow(top: -1200, bottom: 1800))
+        let index: Int = try #require(frame)
         let built: [NodeID] = builder.sink.scenes[index].nodes.map({ $0.links.dom })
 
         #expect(!built.contains(last.id), "a row below the scrollport was built into the scene")
@@ -296,14 +292,10 @@ private func animatedPage(_ property: StyleProperty) throws -> LayoutTestPage {
 }
 
 @MainActor
-private func sceneNodes(_ page: LayoutTestPage) -> [NodeID] {
-    var builder: PaintSceneBuilder = PaintSceneBuilder(dom: page.frame.dom)
-    let index: Int = builder.build(
-        root: page.tree.rootID,
-        tree: page.tree,
-        frame: page.frame,
-        window: page.frame.state.display.painted.window
-    )
+private func sceneNodes(_ page: LayoutTestPage) throws -> [NodeID] {
+    var builder: PaintSceneBuilder = try #require(PaintSceneBuilder(page.frame.paintPages()))
+    let frame: Int? = builder.build(page.frame.links.id, window: page.frame.state.display.painted.window)
+    let index: Int = try #require(frame)
     return builder.sink.scenes[index].nodes.map({ $0.links.dom })
 }
 

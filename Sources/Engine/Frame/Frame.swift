@@ -203,10 +203,6 @@ class Frame {
 
     var displayList: [DisplayOp] { state.display.paint.ops }
     var paintEpoch: UInt { state.display.paint.epoch }
-    var paintCaches: PaintCacheStore {
-        get { state.display.caches }
-        set { state.display.caches = newValue }
-    }
     var title: String { state.document.meta.title }
     func showDocumentTitle() {
         let title: String = documentTitle
@@ -1331,69 +1327,71 @@ class Frame {
     }
 
     func paint(window: PaintWindow) {
-        guard state.display.paint.isNeeded else { return }
-
-        state.display.painted.window = window
-
+        guard state.display.paint.isNeeded, document != nil else { return }
         browser?.measure.start("BrowserTab.paint")
         profiler.reset()
         defer {
             profiler.emitProfile(into: browser?.measure, named: "profile.paint")
             browser?.measure.stop("BrowserTab.paint")
         }
-        guard let doc = document else { return }
+        let job: PaintJob = PaintJob(paintPages(), window: window, revision: state.display.paint.revision, caches: lendPaintCaches())
+        if let painted: PaintedPage = job.run() { install(painted) }
+    }
 
-        var list: [DisplayOp] = []
-        list.reserveCapacity(state.display.paint.ops.count)
-        var session: PaintSession = PaintSession(
-            document: dom.id,
-            paint: state.display.paint.revision,
-            epoch: state.display.paint.epoch,
-            window: window
-        )
-        var builder: PaintSceneBuilder = PaintSceneBuilder(dom: dom)
-        let rootFrame: Int = profiler.measure("paint.scene.build", {
-            builder.build(root: doc.rootID, tree: doc, frame: self, window: window)
-        })
-        profiler.count(
-            "paint.scene.nodes",
-            by: builder.sink.scenes.reduce(0, { (total: Int, scene: PaintFrame) -> Int in
-                total + scene.nodes.count
-            })
-        )
-        var pass: PaintPass = PaintPass(
-            scene: PaintScene(frames: builder.sink.scenes),
-            caches: builder.sink.owners.map({ $0.paintCaches })
-        )
-        profiler.measure("paint.pass", {
-            pass.paint(rootFrame, into: &list, session: &session)
-        })
-        profiler.count("paint.ops.count", by: list.count)
+    private func lendPaintCaches() -> [FrameID: PaintCacheStore] {
+        var lent: [FrameID: PaintCacheStore] = [links.id: takePaintCaches()]
+        for frame: Frame in tab?.allFrames ?? [] where frame !== self { lent[frame.links.id] = frame.takePaintCaches() }
+        return lent
+    }
 
-        for (index, owner) in builder.sink.owners.enumerated() where index != rootFrame {
-            owner.paintCaches = pass.caches[index]
+    private func takePaintCaches() -> PaintCacheStore {
+        var taken: PaintCacheStore = PaintCacheStore()
+        swap(&taken, &state.display.caches)
+        return taken
+    }
+
+    private func install(_ painted: PaintedPage) {
+        for (id, caches): (FrameID, PaintCacheStore) in painted.caches {
+            if id == links.id { state.display.caches = caches } else { tab?.frame(id)?.state.display.caches = caches }
         }
-        state.display.caches = pass.caches[rootFrame]
-
-        state.display.paint.ops = list
-        state.display.painted.bottom = contentBottom
+        state.display.paint.ops = painted.ops
         state.display.paint.revision += 1
         state.display.paint.isNeeded = false
+        state.display.painted.window = painted.window
+        state.display.painted.bottom = painted.bottom
     }
 
-    private var contentBottom: CGFloat {
-        return document.map({ $0.selfRect($0.rootID).bottom }) ?? 0
-    }
-
-    func boxesKeptByTransforms(in tree: LayoutTree) -> Set<LayoutID> {
-        var kept: Set<LayoutID> = []
-        for node: NodeID in transformedNodes.union(dom.nodes(animating: .transform)) {
-            var current: LayoutID? = tree.primaryLayout(for: node)
-            while let id: LayoutID = current, kept.insert(id).inserted {
-                current = tree.parentID(of: id)
-            }
+    func paintPages() -> PaintPages {
+        var all: [FrameID: PaintPage] = [:]
+        if let page: PaintPage = paintPage() { all[links.id] = page }
+        for frame: Frame in tab?.allFrames ?? [] where frame !== self && frame.loaded {
+            if let page: PaintPage = frame.paintPage() { all[frame.links.id] = page }
         }
-        return kept
+        return PaintPages(root: links.id, all: all)
+    }
+
+    private func paintPage() -> PaintPage? {
+        guard let tree: LayoutTree = document else { return nil }
+        return PaintPage(
+            document: paintDocument(),
+            tree: tree,
+            view: PaintView(scroll: scroll, epoch: paintEpoch, margin: pageMargin, usesForcedColors: tab?.forcedColors ?? false)
+        )
+    }
+
+    func paintDocument() -> PaintDocument {
+        return PaintDocument(
+            id: dom.id,
+            nodes: PaintNodes(snapshot: snapshots.restyle ?? StyleSnapshotBuilder.build(dom: dom), styles: dom.styleColumn),
+            marks: PaintMarks(
+                scrollOffsets: dom.side.scrollOffsets, index: dom.side.index, transformed: transformedNodes, selection: textSelection
+            ),
+            media: PaintMedia(
+                images: dom.side.images,
+                canvases: dom.side.embeds.canvases.contexts.mapValues({ PaintCanvas(image: $0.image(), revision: $0.revision) }),
+                frames: dom.side.embeds.frames
+            )
+        )
     }
 
     private func noteTransform(of node: DOMRef) {
@@ -1754,7 +1752,7 @@ class Frame {
                 ops: display.paint.ops,
                 updates: updates,
                 revision: display.paint.revision,
-                canvasBackground: CanvasBackground.color(of: nodes)
+                canvasBackground: CanvasBackground.color(of: paintDocument().root)
             ),
             preferences: ColorPreferences(
                 prefersDark: tab?.prefersDark ?? false,
@@ -2276,13 +2274,6 @@ class Frame {
         let text: PageText = PageText(laidOut)
         guard let span: TextSpan = text.span(covering: [selection.anchor, selection.focus]) else { return "" }
         return text.string(in: span)
-    }
-
-    func selectionHighlights(in document: LaidOutDocument) -> [LayoutID: [Rect]] {
-        guard let selection: TextSelection = textSelection, !selection.isCollapsed else { return [:] }
-        let text: PageText = PageText(document)
-        guard let span: TextSpan = text.span(covering: [selection.anchor, selection.focus]) else { return [:] }
-        return text.highlights(in: span)
     }
 
     private func setTextSelection(_ selection: TextSelection?) {

@@ -10,6 +10,14 @@ struct AnimationTable {
 
     subscript(id: NodeID) -> [AnimationKey: StyleAnimation] { running[id] ?? [:] }
 
+    func animates(_ property: StyleProperty, _ id: NodeID) -> Bool {
+        return running[id]?.keys.contains(where: { (key: AnimationKey) -> Bool in key.property == property }) ?? false
+    }
+
+    func nodes(animating property: StyleProperty) -> Set<NodeID> {
+        return Set(running.keys.filter({ animates(property, $0) }))
+    }
+
     mutating func set(_ animations: [AnimationKey: StyleAnimation], of id: NodeID) {
         running[id] = animations.isEmpty ? nil : animations
     }

@@ -193,8 +193,10 @@ final class DOMTree {
         store.mutateStyle(of: id, body)
     }
 
+    var styleColumn: [StyleFields] { store.styleColumn }
+
     func styleInput(snapshot: StyleSnapshot, cascade: StyleCascade) -> StyleInput {
-        return StyleInput(snapshot: snapshot, styles: store.styleColumn, marks: store.takeStyleMarks(), cascade: cascade)
+        return StyleInput(snapshot: snapshot, styles: styleColumn, marks: store.takeStyleMarks(), cascade: cascade)
     }
 
     func install(_ result: consuming StyleResult) {
@@ -339,11 +341,11 @@ final class DOMTree {
     }
 
     func nodes(animating property: StyleProperty) -> Set<NodeID> {
-        return Set(side.index.animations.nodes.filter({ animates(property, $0) }))
+        return side.index.animations.nodes(animating: property)
     }
 
     func animates(_ property: StyleProperty, _ id: NodeID) -> Bool {
-        return animations(of: id).keys.contains(where: { (key: AnimationKey) -> Bool in key.property == property })
+        return side.index.animations.animates(property, id)
     }
 
     // DOM §4.2.4: the first element in tree order among the descendants of the scope.
@@ -565,11 +567,11 @@ final class DOMTree {
     }
 
     func setVisitedLink(_ isVisited: Bool, of id: NodeID) {
-        mutate(id) { node in
-            guard case .element(var data) = node.kind else { return }
-            data.slots.isVisitedLink = isVisited
-            node.kind = .element(data)
-        }
+        side.index.setVisited(isVisited, id)
+    }
+
+    func isVisitedLink(_ id: NodeID) -> Bool {
+        return side.index.isVisited(id)
     }
 
     func setText(_ text: String, of id: NodeID) {

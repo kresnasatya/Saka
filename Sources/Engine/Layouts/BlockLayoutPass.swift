@@ -2421,11 +2421,11 @@ extension LayoutTree {
 
     // MARK: - Scroll
 
-    func blockScrollOffset(_ id: LayoutID, in dom: DOMTree) -> CGFloat {
+    func blockScrollOffset(_ id: LayoutID, in offsets: [NodeID: CGFloat]) -> CGFloat {
         guard domView(id).element != nil,
             domView(id).style.computed.layout.overflow == .scroll
         else { return 0 }
-        let offset: CGFloat = dom.side.scrollOffsets[domID(of: id)] ?? 0
+        let offset: CGFloat = offsets[domID(of: id)] ?? 0
         return min(offset, blockScrollRange(id))
     }
 

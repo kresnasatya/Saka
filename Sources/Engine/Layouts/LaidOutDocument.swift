@@ -11,6 +11,6 @@ struct LaidOutDocument {
     }
 
     func scrollOffset(_ id: LayoutID) -> CGFloat {
-        return tree.blockScrollOffset(id, in: dom)
+        return tree.blockScrollOffset(id, in: dom.side.scrollOffsets)
     }
 }

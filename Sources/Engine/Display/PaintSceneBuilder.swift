@@ -3,44 +3,38 @@ import Foundation
 // MARK: - PaintBuildSink
 
 struct PaintBuildSink {
-    var owners: [Frame] = []
+    var owners: [FrameID] = []
     var scenes: [PaintFrame] = []
 }
 
 // MARK: - PaintSceneBuilder
 
-@MainActor
 struct PaintSceneBuilder {
     private(set) var sink: PaintBuildSink = PaintBuildSink()
+    private let pages: PaintPages
     private var window: PaintWindow = .full
     private var document: SceneDocument
 
-    init(dom: DOMTree) {
-        self.document = SceneDocument(dom: dom)
+    init?(_ pages: PaintPages) {
+        guard let root: PaintPage = pages.all[pages.root] else { return nil }
+        self.pages = pages
+        self.document = SceneDocument(root)
     }
 
-    mutating func build(
-        root: LayoutID,
-        tree: LayoutTree,
-        frame: Frame,
-        window: PaintWindow = .full
-    ) -> Int {
+    mutating func build(_ frame: FrameID, window: PaintWindow = .full) -> Int? {
+        guard let shown: PaintPage = pages.all[frame] else { return nil }
         let parentWindow: PaintWindow = self.window
         self.window = window
         let index: Int = sink.scenes.count
         sink.owners.append(frame)
-        sink.scenes.append(PaintFrame(document: frame.dom.id, nodes: [], epoch: frame.paintEpoch, revisions: []))
+        sink.scenes.append(PaintFrame(document: shown.document.id, nodes: [], epoch: shown.view.epoch, revisions: []))
 
-        var scene: PaintFrame = PaintFrame(document: frame.dom.id, nodes: [], epoch: frame.paintEpoch, revisions: [])
+        var scene: PaintFrame = PaintFrame(document: shown.document.id, nodes: [], epoch: shown.view.epoch, revisions: [])
         scene.nodes.reserveCapacity(64)
         scene.revisions.reserveCapacity(64)
         let parentDocument: SceneDocument = document
-        document = SceneDocument(
-            dom: frame.dom,
-            highlights: frame.selectionHighlights(in: LaidOutDocument(dom: frame.dom, tree: tree)),
-            keptByTransforms: frame.boxesKeptByTransforms(in: tree)
-        )
-        appendNodes(tree, root, into: &scene)
+        if frame != pages.root { document = SceneDocument(shown) }
+        appendNodes(shown.tree, shown.tree.rootID, into: &scene)
         self.window = parentWindow
         document = parentDocument
         sink.scenes[index] = scene
@@ -90,7 +84,7 @@ struct PaintSceneBuilder {
         }
         let scrollport: PaintWindow? = scrollport(tree, id)
         if tree.isBlock(id) {
-            window = window.scrolled(by: tree.blockScrollOffset(id, in: document.dom))
+            window = window.scrolled(by: tree.blockScrollOffset(id, in: document.page.marks.scrollOffsets))
         }
         return OpenSceneNode(
             slot: SceneSlot(id: id, index: index, parent: parent),
@@ -118,7 +112,7 @@ struct PaintSceneBuilder {
             return nil
         }
         let paddingBox: Rect = tree.selfRect(id).inset(by: tree.borderWidths(id))
-        return .scrollport(paddingBox, offset: tree.blockScrollOffset(id, in: document.dom))
+        return .scrollport(paddingBox, offset: tree.blockScrollOffset(id, in: document.page.marks.scrollOffsets))
     }
 
     private func paintRevision(
@@ -131,7 +125,7 @@ struct PaintSceneBuilder {
         }
         var style: UInt64 = 0xcbf2_9ce4_8422_2325
         for (index, box) in boxes.enumerated() {
-            let owner: DOMRef = DOMRef(id: box.dom, dom: document.dom).inheritedStyleOwner
+            let owner: PaintNodeRef = document.page.ref(box.dom).inheritedStyleOwner
             style ^= owner.style.revision &+ UInt64(index) &* 0x9E37_79B9_7F4A_7C15
             style = style &* 0x0000_0100_0000_01B3
         }
@@ -159,7 +153,7 @@ struct PaintSceneBuilder {
         children: [Int],
         boxes: [InlineBox]?
     ) -> PaintNode {
-        let node: DOMRef = document.ref(id, in: tree)
+        let node: PaintNodeRef = document.ref(id, in: tree)
         let isAnonymous: Bool = tree.isAnonymousBox(id)
         let shared: SharedStyle = isAnonymous
             ? anonymousStyle(in: node, holdsReplaced: tree.holdsReplacedElement(id))
@@ -181,9 +175,9 @@ struct PaintSceneBuilder {
                 font: font(of: tree, id),
                 effects: effects(of: node, isAnonymous: isAnonymous),
                 state: PaintState(
-                    forcedColors: usesForcedColors(node),
+                    forcedColors: node.usesForcedColors,
                     isFocusVisible: node.isFocusVisible,
-                    isFocused: node.element?.isFocused ?? false
+                    isFocused: node.isElement && node.isFocused
                 )
             ),
             content: makeContent(tree, id, boxes: boxes),
@@ -196,7 +190,7 @@ struct PaintSceneBuilder {
         )
     }
 
-    private func effects(of node: DOMRef, isAnonymous: Bool) -> PaintEffects {
+    private func effects(of node: PaintNodeRef, isAnonymous: Bool) -> PaintEffects {
         guard !isAnonymous else { return PaintEffects(style: nil, animatedTransform: false) }
         let movesNow: Bool = node.animates(.transform)
         return PaintEffects(
@@ -205,7 +199,7 @@ struct PaintSceneBuilder {
         )
     }
 
-    private func anonymousStyle(in node: DOMRef, holdsReplaced: Bool) -> SharedStyle {
+    private func anonymousStyle(in node: PaintNodeRef, holdsReplaced: Bool) -> SharedStyle {
         var style: ComputedStyle = .inheriting(from: node.style.computed)
         if holdsReplaced { style.layout = node.style.computed.layout }
         return SharedStyle(style)
@@ -236,19 +230,19 @@ struct PaintSceneBuilder {
         case .document:
             return .document
         case .block:
-            let offset: CGFloat = tree.blockScrollOffset(id, in: document.dom)
+            let offset: CGFloat = tree.blockScrollOffset(id, in: document.page.marks.scrollOffsets)
             var trailing: [DisplayOp] = tree.blockPaintScrollbar(id, scrolledBy: offset)
             tree.blockPaintCaret(id, scrolledBy: offset, into: &trailing)
-            let node: DOMRef = document.ref(id, in: tree)
+            let node: PaintNodeRef = document.ref(id, in: tree)
             let isVisible: Bool = node.style.computed.text.isVisible
-            if isVisible, case .listItem = node.style.computed.layout.display, !tree.hasExtraNodes(id), !node.dom.skipsContents(node.id) {
+            if isVisible, case .listItem = node.style.computed.layout.display, !tree.hasExtraNodes(id), !node.skipsContents {
                 addMarker(of: id, node, in: tree, to: &trailing)
             }
             return .block(PaintBlock(
                 shouldPaint: isVisible && tree.blockShouldPaint(id),
                 scrollOffset: offset,
                 extras: PaintBlockExtras(
-                    backgroundImage: tree.isAnonymousRun(id) ? nil : node.element?.backgroundImage,
+                    backgroundImage: tree.isAnonymousRun(id) ? nil : document.page.media.images.backgrounds[node.id],
                     trailing: isVisible ? trailing : []
                 )
             ))
@@ -273,22 +267,22 @@ struct PaintSceneBuilder {
         }
     }
 
-    private mutating func addMarker(of id: LayoutID, _ node: DOMRef, in tree: LayoutTree, to items: inout [DisplayOp]) {
+    private mutating func addMarker(of id: LayoutID, _ node: PaintNodeRef, in tree: LayoutTree, to items: inout [DisplayOp]) {
         let style: ComputedStyle = node.style.computed
         guard ListMarkerPainter.hasMarker(style) else { return }
-        let color: BrowserColor = usesForcedColors(node) ? BrowserColor(cssName: ForcedColor.canvasText) : style.text.color
+        let color: BrowserColor = node.usesForcedColors ? BrowserColor(cssName: ForcedColor.canvasText) : style.text.color
         let number: Int = style.text.list.marker.text(for: 1) == nil ? 1 : document.numbering.number(of: node)
         ListMarkerPainter(tree: tree, item: id, color: color).emit(style.text, number: number, into: &items)
     }
 
     // Selectors 4 §8.2: a page must not learn which links were visited, so the color is not in the computed style.
-    private func textColor(of node: DOMRef) -> BrowserColor {
-        let owner: DOMRef = node.inheritedStyleOwner
-        guard node.dom.element(owner.id)?.slots.isVisitedLink == true else { return owner.style.computed.text.color }
-        return BrowserColor(cssName: usesForcedColors(owner) ? ForcedColor.visitedText : "purple")
+    private func textColor(of node: PaintNodeRef) -> BrowserColor {
+        let owner: PaintNodeRef = node.inheritedStyleOwner
+        guard owner.isVisitedLink else { return owner.style.computed.text.color }
+        return BrowserColor(cssName: owner.usesForcedColors ? ForcedColor.visitedText : "purple")
     }
 
-    private func isTextVisible(_ node: DOMRef) -> Bool {
+    private func isTextVisible(_ node: PaintNodeRef) -> Bool {
         return node.inheritedStyleOwner.style.computed.text.isVisible
     }
 
@@ -297,8 +291,8 @@ struct PaintSceneBuilder {
         _ id: LayoutID,
         _ boxes: [InlineBox]
     ) -> [PaintInlineText] {
-        return boxes.filter({ isTextVisible(DOMRef(id: $0.dom, dom: document.dom)) }).map { box in
-            let ref: DOMRef = DOMRef(id: box.dom, dom: document.dom)
+        return boxes.filter({ isTextVisible(document.page.ref($0.dom)) }).map { box in
+            let ref: PaintNodeRef = document.page.ref(box.dom)
             return PaintInlineText(
                 string: tree.inlineText(box),
                 font: box.text.font,
@@ -320,66 +314,55 @@ struct PaintSceneBuilder {
         _ id: LayoutID,
         _ data: EmbedData
     ) -> PaintEmbed {
-        let element: ElementRef? = document.ref(id, in: tree).element
-        let isSkipping: Bool = document.dom.skipsContents(tree.domID(of: id))
+        let element: PaintNodeRef = document.ref(id, in: tree)
+        let isSkipping: Bool = element.skipsContents
         switch data {
         case .image(let image):
             return .image(PaintImage(
-                image: isSkipping ? nil : element?.image,
+                image: isSkipping ? nil : document.page.media.images.images[element.id]?.image,
                 height: image.imageHeight
             ))
         case .input:
             return .input(PaintInput(
                 text: isSkipping ? "" : inputText(element),
-                toggle: element?.toggle,
-                isChecked: element?.isChecked ?? false
+                toggle: element.toggle,
+                isChecked: element.isChecked
             ))
         case .button:
             return .button
         case .iframe:
             return .iframe(makeIframe(tree, id, isSkipping ? nil : element))
         case .canvas:
-            let context: CanvasRenderingContext2D? = element?.canvasContext
-            return .canvas(PaintCanvas(
-                image: isSkipping ? nil : context?.image(),
-                revision: context?.revision ?? 0
-            ))
+            let canvas: PaintCanvas? = document.page.media.canvases[element.id]
+            return .canvas(PaintCanvas(image: isSkipping ? nil : canvas?.image, revision: canvas?.revision ?? 0))
         }
     }
 
-    private func inputText(_ element: ElementRef?) -> String {
-        guard let element else { return "" }
+    private func inputText(_ element: PaintNodeRef) -> String {
         if element.tag == "input" {
             let value: String = element.attributes["value"] ?? ""
-            if element.attributes["type"] == "password" {
-                return String(repeating: "*", count: value.count)
-            }
-            return value
+            return element.attributes["type"] == "password" ? String(repeating: "*", count: value.count) : value
         }
-        if element.tag == "button", element.children.count == 1,
-            let textNode = element.children[0].text
-        {
-            return textNode.text
-        }
-        return ""
+        guard element.tag == "button", element.children.count == 1 else { return "" }
+        return element.children[0].text ?? ""
     }
 
     private mutating func makeIframe(
         _ tree: LayoutTree,
         _ id: LayoutID,
-        _ element: ElementRef?
+        _ element: PaintNodeRef?
     ) -> PaintIframe {
         let inner: Rect = tree.contentRect(id)
-        guard let child: Frame = element?.frame, child.loaded, let doc = child.document else {
+        guard let element: PaintNodeRef, let frame: FrameID = document.page.media.frames[element.id], let child: PaintPage = pages.all[frame] else {
             return PaintIframe(frame: nil, inner: inner, scroll: 0, bar: nil)
         }
         var iframe: PaintIframe = PaintIframe(
             frame: nil,
             inner: inner,
-            scroll: child.scroll,
+            scroll: child.view.scroll,
             bar: iframeScrollbar(child, inner: inner)
         )
-        iframe.frame = build(root: doc.rootID, tree: doc, frame: child, window: iframe.windowInside(window))
+        iframe.frame = build(frame, window: iframe.windowInside(window))
         return iframe
     }
 
@@ -387,9 +370,9 @@ struct PaintSceneBuilder {
 
     private func lineFocusRing(_ tree: LayoutTree, _ id: LayoutID) -> [DisplayOp] {
         var outlineRect: Rect? = nil
-        var focused: DOMRef? = nil
+        var focused: PaintNodeRef? = nil
         for child in tree.childrenIDs(of: id) {
-            guard let ancestor: DOMRef = focusVisibleInlineAncestor(
+            guard let ancestor: PaintNodeRef = focusVisibleInlineAncestor(
                 document.ref(child, in: tree),
                 line: id,
                 tree: tree
@@ -405,7 +388,7 @@ struct PaintSceneBuilder {
             return [outline]
         }
         let ring: (outer: String, inner: String) = focusRingColors(
-            forcedColors: usesForcedColors(document.ref(id, in: tree))
+            forcedColors: document.ref(id, in: tree).usesForcedColors
         )
         return [
             .outline(rect: rect, color: BrowserColor(cssName: ring.outer), width: 4),
@@ -419,7 +402,7 @@ struct PaintSceneBuilder {
         var areas: [NodeID: InlineArea] = [:]
         for fragment in tree[line: id].inlineBoxes.fragments {
             let rect: Rect = fragment.rect.translated(dx: tree.x(id), dy: tree.y(id))
-            let node: DOMRef = DOMRef(id: fragment.dom, dom: document.dom)
+            let node: PaintNodeRef = document.page.ref(fragment.dom)
             areas[fragment.dom] = InlineArea(rect: rect, depth: inlineDepth(node, line: id, tree: tree), fragment: fragment)
             coverBackgrounds(rect, from: node.flatParent, line: (id, tree), into: &areas)
         }
@@ -431,7 +414,7 @@ struct PaintSceneBuilder {
                     right: max(box.geometry.x, box.geometry.x + box.geometry.width - tree.spaceAfter(childAt: index, in: id)),
                     bottom: tree.y(id) + box.geometry.y + box.text.font.linespace
                 )
-                coverBackgrounds(rect, from: DOMRef(id: box.dom, dom: document.dom).flatParent, line: (id, tree), into: &areas)
+                coverBackgrounds(rect, from: document.page.ref(box.dom).flatParent, line: (id, tree), into: &areas)
             }
         } else {
             let pieces: [LayoutID] = tree.childrenIDs(of: id)
@@ -448,7 +431,7 @@ struct PaintSceneBuilder {
         var ops: [DisplayOp] = []
         let zoom: CGFloat = tree.zoom(id)
         for (dom, area) in areas.sorted(by: { $0.value.depth < $1.value.depth }) {
-            let style: ComputedStyle = DOMRef(id: dom, dom: document.dom).style.computed
+            let style: ComputedStyle = document.page.ref(dom).style.computed
             guard style.text.isVisible else { continue }
             if let color: BrowserColor = style.visual.background.color {
                 ops.append(.rect(rect: area.rect, color: color))
@@ -466,12 +449,12 @@ struct PaintSceneBuilder {
 
     private func coverBackgrounds(
         _ rect: Rect,
-        from start: DOMRef?,
+        from start: PaintNodeRef?,
         line: (id: LayoutID, tree: LayoutTree),
         into areas: inout [NodeID: InlineArea]
     ) {
         let block: NodeID = containingNode(of: line.id, in: line.tree)
-        var current: DOMRef? = start
+        var current: PaintNodeRef? = start
         while let ancestor = current, ancestor.id != block {
             let style: ComputedStyle = ancestor.style.computed
             guard style.layout.display == .inline else { return }
@@ -487,10 +470,10 @@ struct PaintSceneBuilder {
         }
     }
 
-    private func inlineDepth(_ node: DOMRef, line: LayoutID, tree: LayoutTree) -> Int {
+    private func inlineDepth(_ node: PaintNodeRef, line: LayoutID, tree: LayoutTree) -> Int {
         let block: NodeID = containingNode(of: line, in: tree)
         var depth: Int = 0
-        var current: DOMRef? = node.flatParent
+        var current: PaintNodeRef? = node.flatParent
         while let ancestor = current, ancestor.id != block {
             depth += 1
             current = ancestor.flatParent
@@ -499,12 +482,12 @@ struct PaintSceneBuilder {
     }
 
     private func focusVisibleInlineAncestor(
-        _ start: DOMRef,
+        _ start: PaintNodeRef,
         line: LayoutID,
         tree: LayoutTree
-    ) -> DOMRef? {
+    ) -> PaintNodeRef? {
         let block: NodeID = containingNode(of: line, in: tree)
-        var current: DOMRef? = start.flatParent
+        var current: PaintNodeRef? = start.flatParent
         while let ancestor = current, ancestor.id != block {
             if ancestor.isFocusVisible { return ancestor }
             current = ancestor.flatParent
@@ -512,18 +495,17 @@ struct PaintSceneBuilder {
         return nil
     }
 
-    private func iframeScrollbar(_ frame: Frame, inner: Rect) -> DisplayOp? {
-        guard let doc: LayoutTree = frame.document else { return nil }
+    private func iframeScrollbar(_ shown: PaintPage, inner: Rect) -> DisplayOp? {
         let contentWidth: CGFloat = inner.right - inner.left
         let contentHeight: CGFloat = inner.bottom - inner.top
         guard let bar: DisplayOp = scrollbarBarRect(
             ScrollbarGeometry(
-                docHeight: doc.height(doc.rootID) + 2 * frame.pageMargin.height,
+                docHeight: shown.tree.height(shown.tree.rootID) + 2 * shown.view.margin.height,
                 contentHeight: contentHeight,
                 contentWidth: contentWidth,
-                scroll: frame.scroll
+                scroll: shown.view.scroll
             ),
-            forcedColors: frame.tab?.forcedColors ?? false
+            forcedColors: shown.view.usesForcedColors
         ) else { return nil }
         guard case .rrect(let rect, let radii, let color) = bar else { return nil }
         return .rrect(

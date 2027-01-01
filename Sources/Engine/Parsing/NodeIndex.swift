@@ -4,9 +4,18 @@ struct NodeIndex {
     private(set) var iframes: [NodeID] = []
     var animations: AnimationTable = AnimationTable()
     private var named: [String: [NodeID]] = [:]
+    private var visited: Set<NodeID> = []
 
     func holders(of name: String) -> [NodeID] {
         return named[name] ?? []
+    }
+
+    func isVisited(_ id: NodeID) -> Bool {
+        return visited.contains(id)
+    }
+
+    mutating func setVisited(_ isVisited: Bool, _ id: NodeID) {
+        if isVisited { visited.insert(id) } else { visited.remove(id) }
     }
 
     mutating func addIframe(_ id: NodeID) {
@@ -24,6 +33,7 @@ struct NodeIndex {
 
     mutating func forget(_ freed: [NodeID]) {
         animations.forget(freed)
+        if !visited.isEmpty { visited.subtract(freed) }
         guard !iframes.isEmpty else { return }
         let gone: Set<NodeID> = Set(freed)
         iframes.removeAll(where: { gone.contains($0) })

@@ -9,7 +9,7 @@ import Testing
             html: "<p id=a>one</p><p id=b>two</p><p id=c class=red>three</p>",
             rules: "body, p { display: block; } .red { background-color: red; }"
         )
-        let nodes: [PaintNode] = Self.scene(of: page)
+        let nodes: [PaintNode] = try Self.scene(of: page)
         let surfaces: [PaintSurface] = try ["a", "b", "c"].map({ (id: String) -> PaintSurface in
             let element: ElementRef = try #require(page.firstElement(id: id))
             return try #require(nodes.first(where: { $0.links.dom == element.ref.id })).surface
@@ -35,9 +35,10 @@ import Testing
 
     // MARK: - Helpers
 
-    private static func scene(of page: LayoutTestPage) -> [PaintNode] {
-        var builder: PaintSceneBuilder = PaintSceneBuilder(dom: page.frame.dom)
-        let index: Int = builder.build(root: page.tree.rootID, tree: page.tree, frame: page.frame)
+    private static func scene(of page: LayoutTestPage) throws -> [PaintNode] {
+        var builder: PaintSceneBuilder = try #require(PaintSceneBuilder(page.frame.paintPages()))
+        let frame: Int? = builder.build(page.frame.links.id)
+        let index: Int = try #require(frame)
         return builder.sink.scenes[index].nodes
     }
 }

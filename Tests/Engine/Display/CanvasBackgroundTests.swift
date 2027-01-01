@@ -10,7 +10,7 @@ struct CanvasBackgroundTests {
 
     private func canvas(_ html: String, _ css: String) -> BrowserColor? {
         let page: LayoutTestPage = LayoutTestPage(html: html, rules: "body { display: block; } " + css)
-        return CanvasBackground.color(of: page.frame.nodes)
+        return CanvasBackground.color(of: page.frame.paintDocument().root)
     }
 
     // CSS Backgrounds 3 §2.11.2: when <html> has no background, the canvas takes the
