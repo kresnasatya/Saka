@@ -2,13 +2,19 @@
 
 @MainActor
 final class WorkerStore {
-    static let shared: WorkerStore = WorkerStore()
-
     private static let limitPerPage: Int = 16
-    private static let limit: Int = 64
 
+    private let total: WorkerCount
     private var workers: [Int: PageWorker] = [:]
     private var lastID: Int = 0
+
+    init(total: WorkerCount = WorkerCount.shared) {
+        self.total = total
+    }
+
+    deinit {
+        total.release(workers.count)
+    }
 
     func count(of owner: JSRuntime) -> Int {
         return workers.values.count(where: { $0.owner === owner })
@@ -18,7 +24,7 @@ final class WorkerStore {
         removeAbandoned()
         lastID += 1
         let worker: PageWorker = PageWorker(id: lastID, owner: owner)
-        guard isAllowed(address, in: frame), workers.count < Self.limit, count(of: owner) < Self.limitPerPage else {
+        guard isAllowed(address, in: frame), count(of: owner) < Self.limitPerPage, total.reserve() else {
             print("Blocked worker", address.toString())
             worker.fail()
             return worker.id
@@ -62,11 +68,11 @@ final class WorkerStore {
             guard case .loading = worker.state else { return }
             guard let loaded: (settings: WorkerSettings, code: String) else {
                 print("Could not load worker", request.settings.address.toString())
-                self?.workers[worker.id] = nil
+                self?.remove(worker.id)
                 worker.fail()
                 return
             }
-            worker.run(loaded.code, loaded.settings, atEnd: { [weak self] in self?.workers[worker.id] = nil })
+            worker.run(loaded.code, loaded.settings, atEnd: { [weak self] in self?.remove(worker.id) })
         }
     }
 
@@ -74,8 +80,13 @@ final class WorkerStore {
         return workers[id].flatMap({ $0.owner === owner ? $0 : nil })
     }
 
+    private func remove(_ id: Int) {
+        guard workers.removeValue(forKey: id) != nil else { return }
+        total.release()
+    }
+
     private func end(_ worker: PageWorker) {
-        if case .loading = worker.state { workers[worker.id] = nil }
+        if case .loading = worker.state { remove(worker.id) }
         worker.terminate()
     }
 }

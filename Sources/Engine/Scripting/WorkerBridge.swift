@@ -14,7 +14,7 @@ final class WorkerBridge {
             [page] (address: String, name: String) -> Int in
             MainActor.assumeIsolated({
                 guard let (owner, frame): Page = page() else { return 0 }
-                return WorkerStore.shared.start(WebURL(address), name: name, by: owner, in: frame)
+                return owner.workers.start(WebURL(address), name: name, by: owner, in: frame)
             })
         })
 
@@ -22,7 +22,7 @@ final class WorkerBridge {
             [page] (id: Int, data: String) -> Void in
             MainActor.assumeIsolated({
                 guard let (owner, _): Page = page() else { return }
-                WorkerStore.shared.post(data, to: id, by: owner)
+                owner.workers.post(data, to: id, by: owner)
             })
         })
 
@@ -30,7 +30,7 @@ final class WorkerBridge {
             [page] (id: Int) -> Void in
             MainActor.assumeIsolated({
                 guard let (owner, _): Page = page() else { return }
-                WorkerStore.shared.terminate(id, by: owner)
+                owner.workers.terminate(id, by: owner)
             })
         })
     }

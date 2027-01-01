@@ -42,6 +42,7 @@ public class BrowserTab: Identifiable {
     let styleTable: StyleTable = StyleTable()
     let fieldPattern: FieldPattern = FieldPattern()
     let messagePorts: MessagePortStore = MessagePortStore()
+    let workers: WorkerStore = WorkerStore()
     private var madeScriptGroup: (any ScriptGroup)? = nil
 
     var scriptGroup: any ScriptGroup {

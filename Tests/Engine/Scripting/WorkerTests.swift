@@ -150,7 +150,7 @@ struct WorkerTests {
             #expect(await wait(js, for: 17))
             #expect(js.evaluate("log.filter(function (x) { return x === 'ran'; }).length") == 16)
             run(js, "all.forEach(function (w) { w.terminate(); });")
-            #expect(await ScriptedSite.wait({ WorkerStore.shared.count(of: js) == 0 }))
+            #expect(await ScriptedSite.wait({ js.workers.count(of: js) == 0 }))
             run(js, "log = []; blobWorker(\"postMessage('again');\");")
             #expect(await wait(js, for: 1))
             #expect(js.evaluate("log[0]") == "again")
@@ -176,7 +176,7 @@ struct WorkerTests {
                 w.addEventListener('message', function () { w.terminate(); w.terminate(); w.postMessage(1); });
             """)
             #expect(await wait(js, for: 1))
-            #expect(await ScriptedSite.wait({ WorkerStore.shared.count(of: js) == 0 }))
+            #expect(await ScriptedSite.wait({ js.workers.count(of: js) == 0 }))
             try await Task.sleep(nanoseconds: 30_000_000)
             #expect(js.evaluate("log.join()") == "first")
         }
@@ -187,7 +187,7 @@ struct WorkerTests {
             run(js, "var w = watch(new Worker('/w.js')); w.terminate();")
             try await Task.sleep(nanoseconds: 60_000_000)
             #expect(js.evaluate("log.length") == 0)
-            #expect(WorkerStore.shared.count(of: js) == 0)
+            #expect(js.workers.count(of: js) == 0)
         }
     }
 
@@ -195,7 +195,7 @@ struct WorkerTests {
         try await open { js in
             run(js, "var w = blobWorker(\"postMessage('last'); close(); setTimeout(function () { postMessage('late'); }, 0);\");")
             #expect(await wait(js, for: 1))
-            #expect(await ScriptedSite.wait({ WorkerStore.shared.count(of: js) == 0 }))
+            #expect(await ScriptedSite.wait({ js.workers.count(of: js) == 0 }))
             #expect(js.evaluate("log.join()") == "last")
         }
     }
@@ -205,10 +205,41 @@ struct WorkerTests {
             let old: JSRuntime = tab.rootFrame.js
             run(old, Self.helpers + "blobWorker(\"setInterval(function () { postMessage(1); }, 4);\");")
             #expect(await wait(old, for: 1))
-            #expect(WorkerStore.shared.count(of: old) == 1)
+            #expect(old.workers.count(of: old) == 1)
             tab.load(tab.url.resolve("/next"))
             #expect(await ScriptedSite.wait({ tab.rootFrame.js !== old && tab.isLoaded }))
-            #expect(await ScriptedSite.wait({ WorkerStore.shared.count(of: old) == 0 }))
+            #expect(await ScriptedSite.wait({ old.workers.count(of: old) == 0 }))
+        }
+    }
+
+    @Test func theLimitCountsWorkersOfAllTabs() async throws {
+        let site: ScriptedSite = ScriptedSite(files: ["/": IframePage.inner, "/w.js": "setInterval(function () {}, 1000);"])
+        try await site.open { (first: BrowserTab) in
+            let second: BrowserTab = try await site.openAnotherTab(of: first)
+            let total: WorkerCount = WorkerCount(limit: 2)
+            let inFirst: WorkerStore = WorkerStore(total: total)
+            let inSecond: WorkerStore = WorkerStore(total: total)
+            let address: WebURL = first.url.resolve("/w.js")
+            let firstPage: JSRuntime = first.rootFrame.js
+            let secondPage: JSRuntime = second.rootFrame.js
+            _ = inFirst.start(address, name: "", by: firstPage, in: first.rootFrame)
+            _ = inSecond.start(address, name: "", by: secondPage, in: second.rootFrame)
+            _ = inFirst.start(address, name: "", by: firstPage, in: first.rootFrame)
+            #expect(inFirst.count(of: firstPage) == 1)
+            #expect(inSecond.count(of: secondPage) == 1)
+            inFirst.terminateAll(of: firstPage)
+            inSecond.terminateAll(of: secondPage)
+        }
+    }
+
+    @Test func closingATabEndsItsWorkers() async throws {
+        try await ScriptedSite(files: ["/": IframePage.inner]).open { (tab: BrowserTab) in
+            let js: JSRuntime = tab.rootFrame.js
+            run(js, IframePage.errorName + Self.helpers + "blobWorker(\"setInterval(function () { postMessage(1); }, 4);\");")
+            #expect(await wait(js, for: 1))
+            #expect(tab.workers.count(of: js) == 1)
+            try #require(tab.browser).closeTab(tab)
+            #expect(await ScriptedSite.wait({ tab.workers.count(of: js) == 0 }))
         }
     }
 

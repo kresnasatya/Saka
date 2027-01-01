@@ -3,6 +3,7 @@ import Foundation
 class JSRuntime: @unchecked Sendable {
     let engine: any ScriptEngine
     let messagePorts: MessagePortStore
+    let workers: WorkerStore
     private var intervalTimes: [Int: DispatchSourceTimer] = [:]
     private weak var frame: Frame?
     private(set) var runningScripts: [NodeID?] = []
@@ -15,6 +16,7 @@ class JSRuntime: @unchecked Sendable {
         let log: MissingAPILog? = (missingAPIs ?? MissingAPILog.ifEnabled(page: page))?.alsoWriting(to: calls)
         self.frame = frame
         self.messagePorts = MainActor.assumeIsolated({ frame.tab?.messagePorts ?? MessagePortStore() })
+        self.workers = MainActor.assumeIsolated({ frame.tab?.workers ?? WorkerStore() })
         self.engine = profiler.measure("jsc.context", {
             MainActor.assumeIsolated({ Self.makeEngine(for: frame, watching: log?.globalWatch) })
         })
@@ -52,7 +54,7 @@ class JSRuntime: @unchecked Sendable {
         stopIntervals()
         MainActor.assumeIsolated({ messagePorts.closeAll(of: self) })
         BlobURLStore.shared.removeAll(of: self)
-        MainActor.assumeIsolated({ WorkerStore.shared.terminateAll(of: self) })
+        MainActor.assumeIsolated({ workers.terminateAll(of: self) })
     }
 
     @MainActor
@@ -1332,7 +1334,7 @@ class JSRuntime: @unchecked Sendable {
     deinit {
         stopIntervals()
         BlobURLStore.shared.removeAll(of: self)
-        Task { @MainActor in WorkerStore.shared.removeAbandoned() }
+        Task { @MainActor [workers] in workers.removeAbandoned() }
     }
 
     private func stopIntervals() {
