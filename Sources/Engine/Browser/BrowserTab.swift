@@ -76,6 +76,8 @@ public class BrowserTab: Identifiable, PageHost {
     public private(set) var cursor: CursorKind = .auto
     let laneID: TabID = TabID()
     private(set) var frameTime: TimeInterval = 0
+    private var handover: (started: [StandInStart], time: TimeInterval) = ([], 0)
+    private static let handoverTime: TimeInterval = 0.5
     private(set) var accessibilityTree: AccessibilityNode? = nil
     var needsAccessibility: Bool = false
 
@@ -232,6 +234,7 @@ public class BrowserTab: Identifiable, PageHost {
 
     func runAnimationFrame(at time: TimeInterval? = nil) {
         beginFrame(at: time)
+        takeOverFromStandIn()
         browser?.beginFrame()
         deliverPointerMove()
         let frames: [Frame] = allFrames.sorted(by: { $0.windowID < $1.windowID })
