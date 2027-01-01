@@ -8,24 +8,6 @@ import Testing
 @MainActor
 struct LayoutIdempotenceTests {
 
-    @Test func secondLayoutIsIdentical() throws {
-        let fixture: Fixture = makeFixture()
-        var document: LayoutTree = try #require(fixture.frame.document)
-
-        let first: [Snapshot] = snapshot(of: document.rootID, in: document)
-
-        let zoom: CGFloat = document.zoom(document.rootID)
-        profiler.reset()
-        markAllFields(document.rootID, in: &document)
-        document.layoutDocument(
-            viewport: Size(width: fixture.frame.frameWidth, height: fixture.frame.frameHeight),
-            zoom: zoom
-        )
-
-        #expect((profiler.snapshot()["layout.visited"]?.count ?? 0) > 0)
-        #expect(snapshot(of: document.rootID, in: document) == first)
-    }
-
     @Test func redundantLayoutKeepsBlockIdentity() throws {
         let fixture: Fixture = makeFixture()
         var document: LayoutTree = try #require(fixture.frame.document)

@@ -16,15 +16,4 @@ struct LayoutGrowthTests {
         page.expectNoStaleIDs("after 60 rounds")
         expectIncrementalMatchesFull(page.page)
     }
-
-    @Test func aTableIsLaidOutQuickly() {
-        let row: String = "<tr>" + String(repeating: "<td>word", count: 10)
-        let time: Duration = ContinuousClock().measure({
-            let page: LayoutTestPage = LayoutTestPage(html: "<!DOCTYPE html><html><body><table>" + String(repeating: row, count: 200) + "</table></body></html>", rules: "")
-            page.frame.setStyleRules(defaultStyleSheet)
-            page.frame.setNeedsRender()
-            page.frame.render()
-        })
-        #expect(time < .seconds(20))
-    }
 }

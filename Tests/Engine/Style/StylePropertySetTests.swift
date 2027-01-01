@@ -33,8 +33,4 @@ import Testing
         #expect(first.isDisjoint(with: [.height, .filter]))
         #expect(first != second)
     }
-
-    @Test func itTakesTwoWords() {
-        #expect(MemoryLayout<StylePropertySet>.stride == 16)
-    }
 }

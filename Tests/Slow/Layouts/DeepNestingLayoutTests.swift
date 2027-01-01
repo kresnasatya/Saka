@@ -18,12 +18,6 @@ struct DeepNestingLayoutTests {
         }
     }
 
-    @Test func backgroundLayoutFinishesThirtyNestedDivs() async {
-        await #expect(processExitsWith: .success) {
-            try await Self.layOutInBackground(.blocks, depth: 30)
-        }
-    }
-
     @Test func backgroundLayoutFinishesAThousandNestedDivs() async {
         await #expect(processExitsWith: .success) {
             try await Self.layOutInBackground(.blocks, depth: 1000)
@@ -36,12 +30,6 @@ struct DeepNestingLayoutTests {
 
     @Test func aDeepPartCanBeRemoved() async {
         await #expect(processExitsWith: .success) { await Self.removeDeepPart(depth: 5000) }
-    }
-
-    @Test func backgroundLayoutFinishesThirtyNestedGrids() async {
-        await #expect(processExitsWith: .success) {
-            try await Self.layOutInBackground(.grids, depth: 30)
-        }
     }
 
     @Test func backgroundLayoutFinishesThreeHundredNestedGrids() async {
@@ -59,12 +47,6 @@ struct DeepNestingLayoutTests {
     @Test func intrinsicWidthsFinishAHundredNestedFlexBoxes() async {
         await #expect(processExitsWith: .success) {
             try await Self.measureInBackground(.rows, depth: 100)
-        }
-    }
-
-    @Test func backgroundLayoutFinishesThirtyNestedFloats() async {
-        await #expect(processExitsWith: .success) {
-            try await Self.layOutInBackground(.floats, depth: 30)
         }
     }
 

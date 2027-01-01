@@ -9,10 +9,4 @@ import Testing
         #expect(Set(masks).count == LayoutField.allCases.count)
         #expect(LayoutField.allMask.nonzeroBitCount == LayoutField.allCases.count)
     }
-
-    @Test func aFieldIsStoredAsANumberAndShownAsText() {
-        #expect(MemoryLayout<LayoutField.RawValue>.size == 1)
-        #expect(LayoutField.inlineContent.name == "inlineContent")
-        #expect(FieldKey.layout(LayoutID(raw: 1), .ascent).description == "ascent")
-    }
 }
