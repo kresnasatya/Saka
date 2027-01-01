@@ -69,7 +69,7 @@ extension StylePass {
 
     private mutating func restyle(_ index: Int, force: Bool) -> Bool {
         let id: NodeID = NodeID(index: index)
-        let direct: Bool = cascade.scope.map({ $0.matches(id) }) ?? true
+        let direct: Bool = cascade.scope.map({ $0.matches(id) }) ?? false
         let applies: Bool = force || direct || columns.isDirty(index)
         let oldRevision: UInt64 = columns.revision(index)
         let placed: LayoutStyle.ChildRule = columns.childRule(index)

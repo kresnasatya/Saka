@@ -119,6 +119,7 @@ struct StyleResultTests {
 
         let rules: StyleCascade = cascade("html { font-size: 20px; } " + css)
         page.dom[marks: root].markAll()
+        page.dom[marks: page.dom.root].markAll()
         page.dom[marks: page.dom.root].markDirtyDescendants()
         let changed: StyleResult = applyStyle(page.dom.styleInput(snapshot: StyleSnapshotBuilder.build(dom: page.dom), cascade: rules))
         #expect(page.dom[style: box].computed.box.size.width == .px(32))
@@ -126,5 +127,21 @@ struct StyleResultTests {
 
         #expect(page.dom[style: box].computed.box.size.width == .px(40))
         #expect(!page.dom[marks: box].isDirty)
+    }
+
+    @Test func aNodeThatIsOnlyPassedThroughKeepsItsStyle() {
+        let page: DOMBuilder = DOMBuilder()
+        let outer: NodeID = page.element("div", in: page.dom.root)
+        let inner: NodeID = page.element("p", in: outer)
+        page.dom.install(applyStyle(input(page, "div { font-size: 10px; }")))
+        page.dom.set(.length(24), for: .fontSize, of: outer)
+        page.dom[marks: inner].markAll()
+        page.dom[marks: outer].markDirtyDescendants()
+        page.dom[marks: page.dom.root].markDirtyDescendants()
+
+        page.dom.install(applyStyle(page.dom.styleInput(snapshot: StyleSnapshotBuilder.build(dom: page.dom), cascade: cascade("div { font-size: 10px; }"))))
+
+        #expect(page.dom[style: outer].computed.text.font.size == 24)
+        #expect(page.dom[style: inner].computed.text.font.size == 24)
     }
 }

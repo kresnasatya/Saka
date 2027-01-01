@@ -11,7 +11,7 @@ enum AnimatedValue: Equatable {
         case .opacity:
             guard let v = Double(css) else { return nil }
             self = .number(v)
-        case .width, .height:
+        case .width, .height, .fontSize:
             guard css.hasSuffix("px"), let v = Double(css.dropLast(2)) else { return nil }
             self = .length(CGFloat(v))
         case .backgroundColor:
