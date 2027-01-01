@@ -2,7 +2,7 @@
 
 struct TabShown {
     var facts: TabFacts = TabFacts()
-    var cursor: CursorKind = .auto
+    var look: TabWindowLook = TabWindowLook()
     var sent: TabSent = TabSent()
     var inbox: TabInbox = TabInbox()
 }

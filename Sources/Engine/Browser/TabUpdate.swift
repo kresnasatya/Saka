@@ -7,6 +7,7 @@ enum TabUpdate: Sendable {
     case needsAnimationFrame
     case willPaint(isNew: Bool)
     case scrolled
+    case accessibility(AccessibilityTree)
     case forgotten([NodeID], document: DocumentID)
 }
 

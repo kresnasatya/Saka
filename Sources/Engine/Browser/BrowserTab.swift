@@ -27,7 +27,8 @@ public final class BrowserTab: Identifiable {
     public var didYouMean: WebURL? { shown.facts.didYouMean }
     public var canGoBack: Bool { shown.facts.canGoBack }
     public var canGoForward: Bool { shown.facts.canGoForward }
-    public var cursor: CursorKind { shown.cursor }
+    public var cursor: CursorKind { shown.look.cursor }
+    var accessibility: AccessibilityTree? { shown.look.accessibility }
 
     init(
         tabHeight: CGFloat, tabWidth: CGFloat, services: TabServices = TabServices.standard, lane: FrameLane? = nil, measure: MeasureTime? = nil
@@ -53,7 +54,8 @@ public final class BrowserTab: Identifiable {
     func apply(_ update: TabUpdate) {
         switch update {
         case .facts(let facts): shown.facts = facts
-        case .cursor(let kind): shown.cursor = kind
+        case .cursor(let kind): shown.look.cursor = kind
+        case .accessibility(let tree): shown.look.accessibility = tree
         case .answer(let token, let answer): shown.inbox.answer(token, answer)?(answer)
         case .needsAnimationFrame, .willPaint, .scrolled, .forgotten: break
         }
@@ -123,7 +125,7 @@ public final class BrowserTab: Identifiable {
 
     // The stand-in tells the window its cursor at once, and the page learns which one is shown.
     func showStandInCursor(_ kind: CursorKind) {
-        guard kind != shown.cursor else { return }
+        guard kind != shown.look.cursor else { return }
         link.send(.shownCursor(kind))
         let envelope: TabUpdateEnvelope = TabUpdateEnvelope(tab: tabID, sequence: shown.inbox.lastSequence, update: .cursor(kind))
         if let browser { browser.tabUpdated(envelope, of: self) } else { apply(.cursor(kind)) }

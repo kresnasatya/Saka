@@ -56,9 +56,9 @@ public class Browser {
     private var hasSpokenDocument: Bool = false
     private var announced: AnnouncedContent = AnnouncedContent()
     private var pendingHover: Point? = nil
-    private var hoveredA11yNode: AccessibilityNode? = nil
+    private var hoveredA11yNode: AccessibilityEntry? = nil
     private var needsSpeakHoveredNode: Bool = false
-    private var accessibilityFocusNode: AccessibilityNode? = nil
+    private var accessibilityFocusNode: AccessibilityEntry? = nil
     private var scrollbarPress: ScrollbarPress? = nil
     public var isPressingScrollbar: Bool { scrollbarPress != nil }
 
@@ -120,7 +120,7 @@ public class Browser {
     public var activeTabScroll: CGFloat { frameLane.read({ $0.tabs.current.scroll.scroll }) }
     public var contentImage: (any BrowserImage)? { frameLane.read({ $0.tabs.current.render.content.image }) }
     public var usesSublayers: Bool { frameLane.read({ $0.tabs.current.render.content.usesSublayers }) }
-    public var pageZoom: CGFloat { activeTab?.link.readNow({ $0.pageZoom }) ?? 1.0 }
+    public var pageZoom: CGFloat { frameLane.read({ $0.tabs.current.look.zoom }) }
 
     func settings(for tab: BrowserTab) -> TabSettings {
         return TabSettings(
@@ -327,16 +327,16 @@ public class Browser {
     private func updateAccessibilityBounds() {
         resolvePendingHover()
         frameLane.setAccessibility(AccessibilityBounds(
-            hoveredBounds: hoveredA11yNode?.absoluteBounds(),
-            readBounds: accessibilityFocusNode?.absoluteBounds()
+            hoveredBounds: hoveredA11yNode?.bounds,
+            readBounds: accessibilityFocusNode?.bounds
         ))
     }
 
     private func resolvePendingHover() {
         guard let pending = pendingHover else { return }
         let adjustedY: CGFloat = pending.y / pageZoom + activeTabScroll
-        if let hit = activeTab?.link.readNow({ $0.accessibilityTree })?.hitTest(x: pending.x / pageZoom, y: adjustedY) {
-            if hoveredA11yNode == nil || hit.node.key != hoveredA11yNode!.node.key {
+        if let hit: AccessibilityEntry = activeTab?.accessibility?.hitTest(x: pending.x / pageZoom, y: adjustedY) {
+            if hoveredA11yNode == nil || hit.key != hoveredA11yNode!.key {
                 needsSpeakHoveredNode = true
             }
             hoveredA11yNode = hit
@@ -351,7 +351,7 @@ public class Browser {
             onWillChange?()
             tab.apply(envelope.update)
             if case .cursor = envelope.update { tabCursorChanged(tab) }
-        case .answer:
+        case .answer, .accessibility:
             tab.apply(envelope.update)
         case .needsAnimationFrame:
             if tab === activeTab { needsAnimationFrame = true }
@@ -444,9 +444,9 @@ public class Browser {
     }
 
     private func speakDocument() {
-        guard let tree = activeTab?.link.readNow({ $0.accessibilityTree }) else { return }
+        guard let tree: AccessibilityTree = activeTab?.accessibility else { return }
         var text: String = "Here the document contents: "
-        for node in treeToList(tree) {
+        for node: AccessibilityEntry in tree.entries {
             if !node.text.isEmpty { text += "\n" + node.text }
         }
         speech.stop()
@@ -454,17 +454,17 @@ public class Browser {
     }
 
     public func advanceAccessibility() {
-        guard accessibilityIsOn, let tree = activeTab?.link.readNow({ $0.accessibilityTree }) else { return }
-        let readable: [AccessibilityNode] = treeToList(tree).filter({ !$0.text.isEmpty })
+        guard accessibilityIsOn, let tree: AccessibilityTree = activeTab?.accessibility else { return }
+        let readable: [AccessibilityEntry] = tree.entries.filter({ !$0.text.isEmpty })
         guard !readable.isEmpty else { return }
 
         var nextIndex: Int = 0
-        if let current = accessibilityFocusNode, let idx = readable.firstIndex(where: { $0.node.key == current.node.key }) {
+        if let current = accessibilityFocusNode, let idx = readable.firstIndex(where: { $0.key == current.key }) {
             nextIndex = idx + 1
         }
 
         if nextIndex < readable.count {
-            let next: AccessibilityNode = readable[nextIndex]
+            let next: AccessibilityEntry = readable[nextIndex]
             accessibilityFocusNode = next
             speakNode(next, "")
         } else {
@@ -476,25 +476,25 @@ public class Browser {
         frameLane.drawAgain()
     }
 
-    private func speakNode(_ node: AccessibilityNode, _ prefix: String) {
+    private func speakNode(_ node: AccessibilityEntry, _ prefix: String) {
         let text: String = prefix + node.text
         if !text.isEmpty { speakText(text) }
     }
 
     func updateAccessibility() {
-        guard accessibilityIsOn, let tab: BrowserTab = activeTab, let tree: AccessibilityNode = tab.link.readNow({ $0.accessibilityTree }) else { return }
+        guard accessibilityIsOn, let tab: BrowserTab = activeTab, let tree: AccessibilityTree = tab.accessibility else { return }
 
         if !hasSpokenDocument {
             speakDocument()
             hasSpokenDocument = true
         }
 
-        let allNodes: [AccessibilityNode] = treeToList(tree)
-        announced.keepOnly(Set(tab.link.readNow({ $0.allFrames.map(\.dom.id) }) + allNodes.map(\.node.dom.id)))
+        let allNodes: [AccessibilityEntry] = tree.entries
+        announced.keepOnly(tree.documents)
 
-        let liveNodes: [AccessibilityNode] = allNodes.filter({ $0.live != "off" && $0.role != "alert" })
+        let liveNodes: [AccessibilityEntry] = allNodes.filter({ $0.live != "off" && $0.role != "alert" })
         for node in liveNodes {
-            let key: NodeKey = node.node.key
+            let key: NodeKey = node.key
             let newText: String = node.announcement
             guard let oldText = announced.liveTexts[key] else {
                 announced.liveTexts[key] = newText
@@ -513,17 +513,17 @@ public class Browser {
         }
 
         var alerts: [NodeKey: String] = [:]
-        for alert: AccessibilityNode in allNodes where alert.role == "alert" {
+        for alert: AccessibilityEntry in allNodes where alert.role == "alert" {
             let text: String = alert.announcement
-            if !text.isEmpty, text != announced.alerts[alert.node.key] { speakText("New alert " + text) }
-            alerts[alert.node.key] = text
+            if !text.isEmpty, text != announced.alerts[alert.key] { speakText("New alert " + text) }
+            alerts[alert.key] = text
         }
         announced.alerts = alerts
 
-        let currentFocus: NodeKey? = tab.link.readNow({ $0.focus?.ref.key })
+        let currentFocus: NodeKey? = tree.focus
         if currentFocus != announced.focus {
             if let currentFocus: NodeKey,
-                let focused = allNodes.first(where: { $0.node.key == currentFocus })
+                let focused = allNodes.first(where: { $0.key == currentFocus })
             {
                 speakNode(focused, "element focused ")
             }
@@ -549,7 +549,7 @@ public class Browser {
 
     public func handleHover(_ input: MouseInput) {
         activeTab?.move(input)
-        guard accessibilityIsOn, activeTab?.link.readNow({ $0.accessibilityTree }) != nil else { return }
+        guard accessibilityIsOn, activeTab?.accessibility != nil else { return }
         pendingHover = input.position
         updateAccessibilityBounds()
         frameLane.drawAgain()

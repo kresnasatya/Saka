@@ -41,7 +41,6 @@ extension BrowserTab {
         get { content.forcedColors }
         set { content.forcedColors = newValue }
     }
-    @MainActor var accessibilityTree: AccessibilityNode? { content.accessibilityTree }
     @MainActor var pointer: PointerState { content.pointer }
 
     @MainActor var selectedText: String { content.selectedText }

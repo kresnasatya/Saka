@@ -198,6 +198,8 @@ class AccessibilityNode {
         return result
     }
 
+    var clip: FrameClip? { nil }
+
     func mapToParent(_ rect: inout Rect) {}
 
     func absoluteBounds() -> Rect {

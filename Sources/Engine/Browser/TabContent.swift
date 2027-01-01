@@ -86,7 +86,6 @@ final class TabContent: Identifiable, PageHost {
     private(set) var frameTime: TimeInterval = 0
     private var handover: (started: [StandInStart], time: TimeInterval) = ([], 0)
     private static let handoverTime: TimeInterval = 0.5
-    private(set) var accessibilityTree: AccessibilityNode? = nil
     var needsAccessibility: Bool = false
 
     init(
@@ -259,7 +258,8 @@ final class TabContent: Identifiable, PageHost {
             measure?.start("BrowserTab.a11y")
             let tree: AccessibilityNode = AccessibilityNode(node: rootFrame.nodes)
             tree.build()
-            accessibilityTree = tree
+            let documents: Set<DocumentID> = Set(allFrames.map(\.dom.id) + treeToList(tree).map(\.node.dom.id))
+            emit?(.accessibility(AccessibilityTree(tree, focus: focus?.ref.key, documents: documents)))
             measure?.stop("BrowserTab.a11y")
             needsAccessibility = false
         }
