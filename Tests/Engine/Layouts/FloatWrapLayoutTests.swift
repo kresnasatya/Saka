@@ -234,6 +234,16 @@ struct FloatWrapLayoutTests {
         expectIncrementalMatchesFull(page)
     }
 
+    // CSS 2.1 §9.5
+    @Test func aLineGoesBelowAFloatAtAnyHeight() throws {
+        let page: LayoutTestPage = page(#"<div id="f"></div><div id="s"></div><p id="p">\#(Self.words)</p>"#, "#f { float: left; width: 100%; height: 32.4px; }")
+        for tenths: Int in 1...60 {
+            page.apply([.style("height", of: "s", to: "\(CGFloat(tenths) / 10)px")])
+            let word: LayoutID = try #require(page.tree.children(of: try paragraph(page).lines[0]).first)
+            #expect(page.tree.y(word) >= (try floatRect(page).bottom))
+        }
+    }
+
     // MARK: - Floats that move among their siblings
 
     private func movedPage(_ html: String, _ rules: String = "", _ edit: PageEdit) -> LayoutTestPage {

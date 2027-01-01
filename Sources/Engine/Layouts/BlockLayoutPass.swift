@@ -2751,7 +2751,7 @@ struct InlinePlacement {
             )
         {
             let top: CGFloat = state.cursor.band.top
-            state.cursor.band.insets = floats.insets(top: top, gap: next - top, height: height)
+            state.cursor.band.insets = floats.insets(top: top, gap: FloatExclusions.gap(from: top, to: next), height: height)
         }
     }
 

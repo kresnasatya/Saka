@@ -36,6 +36,11 @@ struct FloatExclusions {
         return next
     }
 
+    static func gap(from top: CGFloat, to next: CGFloat) -> CGFloat {
+        let gap: CGFloat = next - top
+        return top + gap < next ? gap.nextUp : gap
+    }
+
     private func overlaps(_ box: FloatBox, top: CGFloat, height: CGFloat) -> Bool {
         return box.rect.bottom > top && box.rect.top < top + max(strut, height)
     }
