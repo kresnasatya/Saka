@@ -1,7 +1,7 @@
 import Foundation
 
 @MainActor
-public class BrowserTab: Identifiable {
+public class BrowserTab: Identifiable, PageHost {
     public private(set) var didYouMean: WebURL? = nil
     private var isSelectingText: Bool = false
     private var navigationSequence: UInt64 = 0
@@ -88,6 +88,7 @@ public class BrowserTab: Identifiable {
             frameWidth: tabWidth,
             frameHeight: tabHeight
         )
+        taskRunner.host = self
         rootFrameID = frame.links.id
         focusedFrameID = frame.links.id
     }
@@ -144,12 +145,11 @@ public class BrowserTab: Identifiable {
     private func offerIfItExists(_ alternate: WebURL) {
         let sequence: UInt64 = navigationSequence
         let hostExists: TabServices.HostCheck = services.hostExists
-        Task { [weak self] in
-            guard await hostExists(alternate.host) else { return }
-            guard let self, self.navigationSequence == sequence else { return }
+        _ = fetch({ await hostExists(alternate.host) }, then: { [weak self] (exists: Bool) -> Void in
+            guard exists, let self, self.navigationSequence == sequence else { return }
             self.didYouMean = alternate
             self.browser?.navigationStateChanged()
-        }
+        })
     }
 
     func startTopLevelNavigation() {

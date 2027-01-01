@@ -4,18 +4,19 @@ class TaskRunner {
     private var highQueue: [BrowserTask] = []
     private var lowQueue: [BrowserTask] = []
     private var needsQuit: Bool = false
+    weak var host: (any PageHost)?
 
     private static let lowPriorityMaxWait: TimeInterval = 0.1
 
     func scheduleTask(_ task: BrowserTask) {
-        DispatchQueue.main.async {
+        host?.perform({ [self] in
             if task.priority == .high {
-                self.highQueue.append(task)
+                highQueue.append(task)
             } else {
-                self.lowQueue.append(task)
+                lowQueue.append(task)
             }
-            self.runNext()
-        }
+            runNext()
+        })
     }
 
     private func runNext() {
