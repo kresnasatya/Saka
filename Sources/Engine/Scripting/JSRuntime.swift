@@ -36,7 +36,9 @@ class JSRuntime: @unchecked Sendable {
         let related: Frame? = frame.tab?.allFrames.first(where: { (other: Frame) -> Bool in
             other !== frame && other.js != nil && other.origin.isSameOrigin(as: origin)
         })
-        return related?.js.engine.makeRelated(watching: watch) ?? PlatformServices.backend.makePageEngine(watching: watch)
+        if let related: Frame { return related.js.engine.makeRelated(watching: watch) }
+        guard let tab: BrowserTab = frame.tab else { return PlatformServices.backend.makeScriptEngine(watching: watch) }
+        return PlatformServices.backend.makePageEngine(in: tab.scriptGroup, watching: watch)
     }
 
     var isAttached: Bool { frame != nil }

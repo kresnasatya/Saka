@@ -5,8 +5,10 @@ import Testing
 @Suite(.serialized)
 @MainActor
 struct PageEngineTests {
+    private let group: any ScriptGroup = PlatformServices.backend.makeScriptGroup()
+
     private func page() throws -> any ScriptEngine {
-        return try opened(PlatformServices.backend.makePageEngine(watching: nil))
+        return try opened(PlatformServices.backend.makePageEngine(in: group, watching: nil))
     }
 
     private func opened(_ engine: any ScriptEngine) throws -> any ScriptEngine {
@@ -61,7 +63,7 @@ struct PageEngineTests {
         do {
             let token: Token = Token()
             released = token
-            let closed: any ScriptEngine = PlatformServices.backend.makePageEngine(watching: nil)
+            let closed: any ScriptEngine = PlatformServices.backend.makePageEngine(in: group, watching: nil)
             let scope: ScriptScope = ScriptScope(source: "return { hold: hold };")
             scope.define("hold", { () -> Bool in token === token })
             try closed.openScope(scope)

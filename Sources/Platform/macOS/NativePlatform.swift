@@ -44,9 +44,13 @@ private struct MacOSBackend: PlatformBackend {
         return JSCScriptEngine(watching: watch)
     }
 
-    @MainActor
-    func makePageEngine(watching watch: GlobalWatch?) -> any ScriptEngine {
-        return JSCScriptEngine(pageWatching: watch)
+    func makeScriptGroup() -> any ScriptGroup {
+        return JSCScriptGroup()
+    }
+
+    func makePageEngine(in group: any ScriptGroup, watching watch: GlobalWatch?) -> any ScriptEngine {
+        guard let group: JSCScriptGroup = group as? JSCScriptGroup else { preconditionFailure("a script group of another platform") }
+        return JSCScriptEngine(in: group, watching: watch)
     }
 
     func digest(_ data: Data, using algorithm: DigestAlgorithm) -> Data {

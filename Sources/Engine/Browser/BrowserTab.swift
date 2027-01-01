@@ -41,6 +41,14 @@ public class BrowserTab: Identifiable {
     let renderLane: RenderLane = RenderLane()
     let styleTable: StyleTable = StyleTable()
     let fieldPattern: FieldPattern = FieldPattern()
+    private var madeScriptGroup: (any ScriptGroup)? = nil
+
+    var scriptGroup: any ScriptGroup {
+        if let madeScriptGroup { return madeScriptGroup }
+        let group: any ScriptGroup = PlatformServices.backend.makeScriptGroup()
+        madeScriptGroup = group
+        return group
+    }
     weak var browser: Browser?
 
     var prefersDark: Bool = false {

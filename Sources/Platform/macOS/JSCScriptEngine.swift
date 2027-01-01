@@ -4,8 +4,6 @@ import JavaScriptCore
 // MARK: - JSCScriptEngine
 
 final class JSCScriptEngine: ScriptEngine {
-    @MainActor private static let pageGroup: JSContextGroupRef = JSContextGroupCreate()
-
     private let context: JSGlobalContextRef
     private let family: JSCEngineFamily
     private var scope: JSObjectRef?
@@ -21,9 +19,8 @@ final class JSCScriptEngine: ScriptEngine {
         JSContextGroupRelease(group)
     }
 
-    @MainActor
-    convenience init(pageWatching watch: GlobalWatch?) {
-        self.init(in: Self.pageGroup, family: JSCEngineFamily(), watching: watch)
+    convenience init(in group: JSCScriptGroup, watching watch: GlobalWatch?) {
+        self.init(in: group.reference, family: JSCEngineFamily(), watching: watch)
     }
 
     func makeRelated(watching watch: GlobalWatch?) -> any ScriptEngine {
@@ -38,6 +35,8 @@ final class JSCScriptEngine: ScriptEngine {
         if let scope: JSObjectRef { JSValueUnprotect(context, scope) }
         JSGlobalContextRelease(context)
     }
+
+    var group: JSContextGroupRef { JSContextGetGroup(context) }
 
     private var values: JSCValueConverter { JSCValueConverter(context: context, family: family) }
 

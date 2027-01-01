@@ -27,8 +27,11 @@ struct FakePlatform: PlatformBackend {
         Self.refuse("a script engine")
     }
 
-    @MainActor
-    func makePageEngine(watching watch: GlobalWatch?) -> any ScriptEngine {
+    func makeScriptGroup() -> any ScriptGroup {
+        Self.refuse("a script engine")
+    }
+
+    func makePageEngine(in group: any ScriptGroup, watching watch: GlobalWatch?) -> any ScriptEngine {
         Self.refuse("a script engine")
     }
 
