@@ -20,10 +20,8 @@ struct CryptoBridge {
         functions.define("_cryptoStart", {
             [host] (id: Int, request: String) -> Void in
             let task: CryptoTask? = CryptoTask(request, vault)
-            Task.detached(priority: .userInitiated, operation: {
-                let answer: [String: String] = task?.answer() ?? [:]
-                guard let owner: any ScriptRequestHost = host() else { return }
-                owner.performRequestWork({ host()?.finishRequest("finishCrypto", id, answer) })
+            _ = host()?.fetchRequest({ () -> [String: String] in task?.answer() ?? [:] }, then: { (answer: [String: String]) -> Void in
+                host()?.finishRequest("finishCrypto", id, answer)
             })
         })
     }

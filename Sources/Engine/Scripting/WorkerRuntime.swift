@@ -124,10 +124,6 @@ extension WorkerRuntime: ScriptRequestHost {
 
     var resourceTimeline: JSRuntime? { nil }
 
-    func performRequestWork(_ work: @escaping @Sendable () -> Void) {
-        thread.perform(work)
-    }
-
     func fetchRequest<Value: Sendable>(_ work: @escaping @Sendable () async -> Value, then: @escaping @Sendable (Value) -> Void) -> PageWork? {
         let page: PageWork = PageWork()
         let task: Task<Void, Never> = Task(operation: { [thread] in

@@ -1381,10 +1381,6 @@ extension JSRuntime: ScriptRequestHost {
 
     var resourceTimeline: JSRuntime? { self }
 
-    func performRequestWork(_ work: @escaping @Sendable () -> Void) {
-        host?.perform({ work() })
-    }
-
     func fetchRequest<Value: Sendable>(_ work: @escaping @Sendable () async -> Value, then: @escaping @Sendable (Value) -> Void) -> PageWork? {
         return host?.fetch(work, then: { (value: Value) -> Void in then(value) })
     }

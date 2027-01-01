@@ -434,7 +434,9 @@ class Frame {
 
     private func traceCache() {
         guard let measure: MeasureTime = browser?.measure else { return }
-        Task { measure.counter("load.cache", await ResponseCache.shared.statistics.counters) }
+        _ = tab?.fetch({ await ResponseCache.shared.statistics.counters }, then: { (counters: [String: Int]) -> Void in
+            measure.counter("load.cache", counters)
+        })
     }
 
     private func isShowing(_ runtime: JSRuntime) -> Bool {

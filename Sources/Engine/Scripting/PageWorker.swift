@@ -12,21 +12,22 @@ final class PageWorker {
 
     let id: Int
     private(set) weak var owner: JSRuntime?
+    private(set) weak var host: (any PageHost)?
     private(set) var state: State = .loading(waiting: [])
 
-    init(id: Int, owner: JSRuntime) {
+    init(id: Int, owner: JSRuntime, host: (any PageHost)?) {
         self.id = id
         self.owner = owner
+        self.host = host
     }
 
     func run(_ code: String, _ settings: WorkerSettings, atEnd end: @escaping @MainActor () -> Void) {
         guard case .loading(let waiting) = state else { return }
-        let runtime: WorkerRuntime = WorkerRuntime(settings: settings, output: { [weak self] (output: WorkerOutput) -> Void in
-            DispatchQueue.main.async(execute: {
-                MainActor.assumeIsolated({
-                    self?.receive(output)
-                    if case .ended = output { end() }
-                })
+        let host: (any PageHost)? = self.host
+        let runtime: WorkerRuntime = WorkerRuntime(settings: settings, output: { [weak self, weak host] (output: WorkerOutput) -> Void in
+            host?.perform({ [weak self] in
+                self?.receive(output)
+                if case .ended = output { end() }
             })
         })
         state = .running(runtime)

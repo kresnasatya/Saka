@@ -23,7 +23,7 @@ final class WorkerStore {
     func start(_ address: WebURL, name: String, by owner: JSRuntime, in frame: Frame) -> Int {
         removeAbandoned()
         lastID += 1
-        let worker: PageWorker = PageWorker(id: lastID, owner: owner)
+        let worker: PageWorker = PageWorker(id: lastID, owner: owner, host: frame.tab)
         guard isAllowed(address, in: frame), count(of: owner) < Self.limitPerPage, total.reserve() else {
             print("Blocked worker", address.toString())
             worker.fail()
@@ -62,19 +62,21 @@ final class WorkerStore {
     }
 
     private func load(_ request: WorkerRequest, into worker: PageWorker) {
-        Task { @MainActor [weak self] in
+        typealias Loaded = (settings: WorkerSettings, code: String)
+        _ = worker.host?.fetch({ () async -> (timer: ResourceTimer?, loaded: Loaded?) in
             let timer: ResourceTimer? = ResourceTimer.make(for: request.settings.address, initiator: "script")
-            let loaded: (settings: WorkerSettings, code: String)? = try? await request.load(timer: timer)
-            if let timer: ResourceTimer { worker.owner?.addResource(timer.finish(for: request.settings.origin)) }
+            return (timer, try? await request.load(timer: timer))
+        }, then: { [weak self] (answer: (timer: ResourceTimer?, loaded: Loaded?)) -> Void in
+            if let timer: ResourceTimer = answer.timer { worker.owner?.addResource(timer.finish(for: request.settings.origin)) }
             guard case .loading = worker.state else { return }
-            guard let loaded: (settings: WorkerSettings, code: String) else {
+            guard let loaded: Loaded = answer.loaded else {
                 print("Could not load worker", request.settings.address.toString())
                 self?.remove(worker.id)
                 worker.fail()
                 return
             }
             worker.run(loaded.code, loaded.settings, atEnd: { [weak self] in self?.remove(worker.id) })
-        }
+        })
     }
 
     private func worker(_ id: Int, of owner: JSRuntime) -> PageWorker? {
