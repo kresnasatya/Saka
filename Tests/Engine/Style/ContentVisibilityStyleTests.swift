@@ -17,6 +17,16 @@ struct ContentVisibilityStyleTests {
         #expect(page.style("content-visibility", of: "p") == innerValue)
     }
 
+    // CSS 2.1 §4.2: a declaration with an illegal value is ignored.
+    @Test(arguments: [
+        ("hidden", "nonsense", "hidden"), ("hidden", "hidden visible", "hidden"), ("hidden", "1", "hidden"), ("hidden", "", "hidden"), ("hidden", "VISIBLE", "visible"), ("hidden", "auto", "visible"),
+        ("hidden", "initial", "visible"), ("hidden", "var(--none, visible)", "visible"), ("hidden !important", "visible", "hidden"),
+    ])
+    func aWrongValueIsDropped(first: String, second: String, expected: String) {
+        let page: LayoutTestPage = LayoutTestPage(html: "<html><body><div id=x>word</div></body></html>", rules: "html, body, div { display: block; } #x { content-visibility: \(first); content-visibility: \(second); }")
+        #expect(page.style("content-visibility") == expected)
+    }
+
     @Test(arguments: [("visible", true), ("hidden", true), ("auto", false), ("nonsense", false)])
     func supportsTellsWhatWorks(value: String, expected: Bool) {
         #expect(DeclarationSupport.supports("content-visibility", value) == expected)
