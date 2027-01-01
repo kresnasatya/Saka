@@ -20,6 +20,12 @@ struct FontFallbackTests {
         #expect(familyName(list) == expected)
     }
 
+    @Test func familiesThatFallBackToTheSameFontAreEqual() {
+        let serif: BrowserFont = getFont(size: 16, weight: "normal", style: "roman", family: "serif")
+        let unknown: BrowserFont = getFont(size: 16, weight: "normal", style: "roman", family: "no-such-family")
+        #expect(serif == unknown)
+    }
+
     @Test func aSystemFontListUsesTheInterfaceFont() {
         #expect(familyName(#"-apple-system, system-ui, blinkmacsystemfont, "Segoe UI", roboto, sans-serif"#) == familyName("system-ui"))
     }

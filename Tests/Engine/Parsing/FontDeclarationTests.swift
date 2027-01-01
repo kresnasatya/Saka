@@ -11,12 +11,9 @@ struct FontDeclarationTests {
             html: "<!DOCTYPE html><html><body><div id=o><p id=x>word</p></div></body></html>",
             rules: "#o { font-family: serif; font-size: 20px; font-style: italic; } #x { \(css) }"
         )
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        page.frame.setJSRuntime(js)
-        return withExtendedLifetime(
-            page,
-            { js.evaluate("var s = getComputedStyle(document.getElementById('x')); [s.fontStyle, s.fontWeight, s.fontSize, s.fontFamily].join(' | ')") }
-        )
+        return page.firstElement(id: "x").map({ (element: ElementRef) -> String in
+            ["font-style", "font-weight", "font-size", "font-family"].map({ page.frame.resolvedStyle($0, of: element.id) }).joined(separator: " | ")
+        })
     }
 
     // CSS Fonts 4 §2.7

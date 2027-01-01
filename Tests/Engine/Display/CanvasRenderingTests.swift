@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import RealPlatformSupport
 @testable import TestSupport
 
 @Suite struct CanvasRenderingTests {

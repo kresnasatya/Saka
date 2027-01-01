@@ -39,12 +39,6 @@ import Testing
         #expect(copy == font)
     }
 
-    @Test func familiesThatFallBackToTheSameFontAreEqual() {
-        let serif: BrowserFont = getFont(size: 16, weight: "normal", style: "roman", family: "serif")
-        let unknown: BrowserFont = getFont(size: 16, weight: "normal", style: "roman", family: "no-such-family")
-        #expect(serif == unknown)
-    }
-
     @Test func differentFontsAreNotEqual() {
         let font: BrowserFont = getFont(size: 16, weight: "normal", style: "roman")
         #expect(font != getFont(size: 17, weight: "normal", style: "roman"))

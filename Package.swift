@@ -3,21 +3,25 @@
 
 import PackageDescription
 
-let testGroups: [(name: String, folders: [String])] = [
-    (name: "ScriptingTests", folders: ["Scripting"]),
-    (name: "LayoutTests", folders: ["Layouts", "Style", "Text"]),
-    (name: "PageTests", folders: ["Accessibility", "Animation", "Browser", "Diagnostic", "Frame", "Scheduling"]),
-    (name: "LoadingTests", folders: ["Networking", "Parsing"]),
-    (name: "RenderingTests", folders: ["Display", "Geometry", "Images", "Presentation", "Raster"]),
+// A test target links one of these. FakePlatformSupport has a fixed-width font and no JavaScriptCore.
+let realPlatform: [Target.Dependency] = ["Platform", "RealPlatformSupport"]
+let fakePlatform: [Target.Dependency] = ["FakePlatformSupport"]
+let testGroups: [(name: String, folders: [String], platform: [Target.Dependency])] = [
+    (name: "CoreTests", folders: ["Animation", "Geometry", "Parsing", "Scheduling", "Text"], platform: fakePlatform),
+    (name: "ScriptingTests", folders: ["Scripting"], platform: realPlatform),
+    (name: "LayoutTests", folders: ["Layouts", "Style"], platform: realPlatform),
+    (name: "PageTests", folders: ["Accessibility", "Browser", "Diagnostic", "Frame"], platform: realPlatform),
+    (name: "LoadingTests", folders: ["Networking"], platform: realPlatform),
+    (name: "RenderingTests", folders: ["Display", "Images", "Presentation", "Raster"], platform: realPlatform),
 ]
 let groupedFolders: [String] = testGroups.flatMap({ $0.folders })
 // Folders of Tests/Engine outside testGroups. SwiftPM warns about files a target neither builds nor excludes.
 let ungroupedFolders: [String] = ["PlatformInterface", "Resources"]
-let groupTargets: [Target] = testGroups.map({ (group: (name: String, folders: [String])) -> Target in
+let groupTargets: [Target] = testGroups.map({ (group: (name: String, folders: [String], platform: [Target.Dependency])) -> Target in
     let otherGroups: [String] = groupedFolders.filter({ !group.folders.contains($0) })
     return .testTarget(
         name: group.name,
-        dependencies: ["Engine", "Platform", "TestSupport"],
+        dependencies: ["Engine", "TestSupport"] + group.platform,
         path: "Tests/Engine",
         exclude: ungroupedFolders + otherGroups,
         sources: group.folders
@@ -171,34 +175,44 @@ let package = Package(
         ),
         .testTarget(
             name: "TestSupport",
-            dependencies: ["Engine", "Platform", "PlatformBootstrap"],
+            dependencies: ["Engine"],
             path: "Tests/Support/TestSupport"
+        ),
+        .testTarget(
+            name: "RealPlatformSupport",
+            dependencies: ["Engine", "Platform", "PlatformBootstrap"],
+            path: "Tests/Support/RealPlatformSupport"
+        ),
+        .testTarget(
+            name: "FakePlatformSupport",
+            dependencies: ["Engine", "PlatformBootstrap"],
+            path: "Tests/Support/FakePlatformSupport"
         ),
         // Runs every folder of Tests/Engine that testGroups does not list.
         .testTarget(
             name: "EngineTests",
-            dependencies: ["Engine", "Platform", "TestSupport"],
+            dependencies: ["Engine", "TestSupport"] + realPlatform,
             path: "Tests/Engine",
             exclude: groupedFolders
         ),
         .testTarget(
             name: "SlowTests",
-            dependencies: ["Engine", "Platform", "TestSupport"],
+            dependencies: ["Engine", "TestSupport"] + realPlatform,
             path: "Tests/Slow"
         ),
         .testTarget(
             name: "PlatformTests",
-            dependencies: ["Engine", "Platform", "TestSupport"],
+            dependencies: ["Engine", "TestSupport"] + realPlatform,
             path: "Tests/Platform"
         ),
         .testTarget(
             name: "SakaTests",
-            dependencies: ["Engine", "Platform", "TestSupport", "Saka"],
+            dependencies: ["Engine", "TestSupport", "Saka"] + realPlatform,
             path: "Tests/Saka"
         ),
         .testTarget(
             name: "SakaHeadlessTests",
-            dependencies: ["Engine", "Platform", "TestSupport", "SakaHeadless"],
+            dependencies: ["Engine", "TestSupport", "SakaHeadless"] + realPlatform,
             path: "Tests/SakaHeadless"
         ),
     ] + groupTargets
