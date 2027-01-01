@@ -95,6 +95,8 @@ struct IntersectionObserverTests {
     @Test func aFrameIsCutByTheWindowAroundIt() async throws {
         let inner: String = "<html><head>\(ObservedPage.style)</head><body><div id=\"x\" style=\"height: 40px\"></div><script>var log = []; new IntersectionObserver(function (list) { list.forEach(function (e) { log.push(e.isIntersecting); }); }).observe(document.getElementById('x'));</script></body></html>"
         try await ObservedPage.open("<div style=\"height: 3000px\"></div><iframe id=\"f\" src=\"/inner\"></iframe><div style=\"height: 3000px\"></div>", files: ["/inner": inner]) { page in
+            try #require(await ScriptedSite.wait({ page.tab.allFrames.count >= 2 && !page.tab.isLoading }))
+            await page.draw()
             #expect(page.value("id('f').contentWindow.log.join()") == "false")
             page.tab.scrollTo(offset: 2900)
             await page.draw()
