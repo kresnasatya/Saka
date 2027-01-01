@@ -30,17 +30,17 @@ final class StorageBridge {
 
         functions.define("_storageLength", {
             [frame] (kind: String) -> Int in
-            MainActor.assumeIsolated({ Self.area(kind, frame()).count })
+            MainActor.assumeIsolated({ Self.read(kind, frame(), { (area: StorageArea) -> Int in area.count }) ?? 0 })
         })
 
         functions.define("_storageKey", {
             [frame] (kind: String, index: Int) -> String? in
-            MainActor.assumeIsolated({ Self.area(kind, frame()).key(at: index) })
+            MainActor.assumeIsolated({ Self.read(kind, frame(), { (area: StorageArea) -> String? in area.key(at: index) }) ?? nil })
         })
 
         functions.define("_storageGet", {
             [frame] (kind: String, key: String) -> String? in
-            MainActor.assumeIsolated({ Self.area(kind, frame())[key] })
+            MainActor.assumeIsolated({ Self.read(kind, frame(), { (area: StorageArea) -> String? in area[key] }) ?? nil })
         })
     }
 
@@ -98,8 +98,8 @@ final class StorageBridge {
     }
 
     @MainActor
-    private static func area(_ name: String, _ frame: Frame?) -> StorageArea {
-        guard let access: Access = access(name, frame) else { return StorageArea() }
-        return access.store.area(access.origin)
+    private static func read<T>(_ name: String, _ frame: Frame?, _ body: (StorageArea) -> T) -> T? {
+        guard let access: Access = access(name, frame) else { return nil }
+        return access.store.read(access.origin, body)
     }
 }

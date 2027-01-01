@@ -156,8 +156,8 @@ struct LocalStorageTests {
                         _ = area.set("v", for: "b\(index)")
                     })
                 } else {
-                    let area: StorageArea = storage.area(Self.site)
-                    #expect(area.count % 2 == 0)
+                    let count: Int = storage.read(Self.site, { (area: StorageArea) -> Int in area.count })
+                    #expect(count % 2 == 0)
                 }
             }
         }

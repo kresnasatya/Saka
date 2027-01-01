@@ -27,8 +27,8 @@ public final class LocalStorage: StorageStore, @unchecked Sendable {
         }
     }
 
-    func area(_ origin: String) -> StorageArea {
-        return lock.withLock({ loaded(origin) })
+    func read<T>(_ origin: String, _ body: (StorageArea) -> T) -> T {
+        return lock.withLock({ body(loaded(origin)) })
     }
 
     func update<T>(_ origin: String, _ body: (inout StorageArea) -> T) -> T {

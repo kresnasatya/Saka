@@ -4,8 +4,8 @@
 final class SessionStorage: StorageStore {
     private var areas: [String: StorageArea] = [:]
 
-    func area(_ origin: String) -> StorageArea {
-        return areas[origin] ?? StorageArea()
+    func read<T>(_ origin: String, _ body: (StorageArea) -> T) -> T {
+        return body(areas[origin] ?? StorageArea())
     }
 
     func update<T>(_ origin: String, _ body: (inout StorageArea) -> T) -> T {
