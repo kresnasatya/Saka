@@ -2,7 +2,6 @@ import Foundation
 
 // MARK: - ListMarkerPainter
 
-@MainActor
 struct ListMarkerPainter {
     private static let space: CGFloat = 8
 

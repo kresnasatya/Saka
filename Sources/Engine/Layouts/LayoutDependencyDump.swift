@@ -1,7 +1,6 @@
 import Foundation
 
 #if DEBUG
-@MainActor
 func dumpDependencies(_ document: LaidOutDocument, _ id: LayoutID, indent: Int = 0) {
     let tree: LayoutTree = document.tree
     let padding: String = String(repeating: "  ", count: indent)

@@ -14,12 +14,11 @@ struct StyleScope {
 
 // MARK: - StyleCascade
 
-@MainActor
 final class StyleCascade {
     let rules: TreeRules
     let media: MediaFeatures
     let scope: StyleScope?
-    private var pass: StylePass = StylePass()
+    private var pass: StylePass
 
     var ancestorKeys: AncestorSelectorKeys { pass.ancestorKeys }
     var appliedNodes: [DOMRef] { pass.applied.nodes }
@@ -28,18 +27,19 @@ final class StyleCascade {
         set { pass.tree = newValue }
     }
 
-    var document: DocumentMetrics {
-        return DocumentMetrics(rootFontSize: pass.rootFontSize, viewport: media.viewport)
-    }
+    var surroundings: StyleSurroundings { pass.surroundings }
 
     init(
         rules: TreeRules,
         media: MediaFeatures,
-        scope: StyleScope?
+        scope: StyleScope?,
+        table: StyleTable = StyleTable()
     ) {
         self.rules = rules
         self.media = media
         self.scope = scope
+        let document: DocumentMetrics = DocumentMetrics(rootFontSize: TextStyle.initial.font.size, viewport: media.viewport)
+        self.pass = StylePass(surroundings: StyleSurroundings(document: document, table: table))
     }
 
     func pushAncestor(_ snapshot: StyleSnapshot, _ index: Int) -> [SelectorKey] {
@@ -51,7 +51,7 @@ final class StyleCascade {
     }
 
     func setRootFontSize(_ size: CGFloat) {
-        pass.rootFontSize = size
+        pass.surroundings.document = DocumentMetrics(rootFontSize: size, viewport: media.viewport)
     }
 
     func record(_ node: DOMRef, old: ComputedStyle) {
@@ -81,6 +81,6 @@ final class StyleCascade {
 private struct StylePass {
     var ancestorKeys: AncestorSelectorKeys = AncestorSelectorKeys()
     var applied: (nodes: [DOMRef], oldStyles: PrePassStyles) = ([], PrePassStyles())
-    var rootFontSize: CGFloat = TextStyle.initial.font.size
+    var surroundings: StyleSurroundings
     var tree: NodeID?
 }

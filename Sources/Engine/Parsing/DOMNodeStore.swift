@@ -1,6 +1,5 @@
 // MARK: - DOMNodeStore
 
-@MainActor
 struct DOMNodeStore {
     private var nodes: [DOMNode?]
     private var lookup: DOMNodeLookup

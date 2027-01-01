@@ -24,7 +24,6 @@ public enum CursorKind: Equatable, Sendable {
     // CSS UI 4 §5.1.1: `cursor` is inherited with initial value `auto`. The
     // nearest element in the chain that declares a supported value wins, which
     // also makes `inherit`, `unset`, and unsupported values defer to the parent.
-    @MainActor
     static func inherited(along chain: [NodeID], in dom: DOMTree) -> CursorKind {
         for id in chain {
             if let raw: String = dom[style: id].unknownValue("cursor"),

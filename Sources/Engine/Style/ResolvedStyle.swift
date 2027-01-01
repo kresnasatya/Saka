@@ -8,16 +8,15 @@ struct ResolvedStyle {
 }
 
 extension ResolvedStyle {
-    @MainActor
     init(
         _ declarations: [String: String],
         parent: ComputedStyle?,
         textDeclarations: [String: String]?,
-        document: DocumentMetrics
+        in around: StyleSurroundings
     ) {
         let parsed: (style: ComputedStyle, unknown: [String: String]) =
-            ComputedStyleParser.parse(declarations, parent: parent, document: document)
-        self.shared = profiler.measure("style.table.share", { StyleTable.shared.share(parsed.style) })
+            ComputedStyleParser.parse(declarations, parent: parent, document: around.document)
+        self.shared = profiler.measure("style.table.share", { around.table.share(parsed.style) })
         self.unknown = parsed.unknown
         self.inherited = InheritedText(
             declarations: textDeclarations ?? [:],

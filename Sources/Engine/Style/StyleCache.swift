@@ -1,8 +1,7 @@
 // MARK: - StyleCache
 
-@MainActor
 final class StyleCache {
-    nonisolated static let defaultLimit: Int = 4096
+    static let defaultLimit: Int = 4096
 
     private let limit: Int
     private var document: DocumentMetrics = .initial
@@ -14,7 +13,7 @@ final class StyleCache {
         let style: ResolvedStyle
     }
 
-    nonisolated init(limit: Int = StyleCache.defaultLimit) {
+    init(limit: Int = StyleCache.defaultLimit) {
         self.limit = limit
     }
 

@@ -2,7 +2,6 @@ import Foundation
 
 // MARK: - ListNumbering
 
-@MainActor
 struct ListNumbering {
     private var known: [NodeID: [NodeID: Int]] = [:]
 

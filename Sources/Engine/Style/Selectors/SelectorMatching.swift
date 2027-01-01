@@ -9,7 +9,6 @@ func isDescendantRule(_ selector: any CSSSelector) -> Bool {
     return false
 }
 
-@MainActor
 func precomputeHas(node: DOMRef, selectors allHasSelectors: [HasSelector]) {
     guard !allHasSelectors.isEmpty else { return }
 
@@ -51,7 +50,6 @@ private func fillSiblingHas(_ snapshot: inout StyleSnapshot, selector: HasSelect
     }
 }
 
-@MainActor
 private func writeBack(_ snapshot: inout StyleSnapshot, into root: DOMRef) {
     for node in shadowIncludingTree(root) {
         guard let index: Int = snapshot.index(of: node.id) else { continue }

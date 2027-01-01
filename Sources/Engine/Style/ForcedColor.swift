@@ -18,7 +18,6 @@ private let borderColorKeys: [String] = [
     "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
 ]
 
-@MainActor
 func usesForcedColors(_ node: DOMRef) -> Bool {
     node.style.unknownValue(forcedColorsAppliedKey) == "active"
 }

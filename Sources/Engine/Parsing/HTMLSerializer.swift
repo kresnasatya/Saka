@@ -1,7 +1,6 @@
 // MARK: - HTMLSerializer
 
 // HTML §13.3 "Serializing HTML fragments"
-@MainActor
 enum HTMLSerializer {
     static func markup(of node: DOMRef) -> String {
         if let text: DOMTextData = node.dom.text(node.id) {

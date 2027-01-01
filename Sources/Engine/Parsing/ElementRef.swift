@@ -1,6 +1,5 @@
 import Foundation
 
-@MainActor
 struct ElementRef {
     let ref: DOMRef
 }
@@ -41,7 +40,8 @@ extension ElementRef {
 
     var backgroundImageSource: String? { dom.side.images.backgroundSources[id] }
 
-    var frame: Frame? { dom.links.tab?.frame(dom.side.embeds.frames[id]) }
+    @MainActor
+    var frame: Frame? { dom.links.owner.tab?.frame(dom.side.embeds.frames[id]) }
 
     var frameSource: String? { dom.side.embeds.frameSources[id] }
 

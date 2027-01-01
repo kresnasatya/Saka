@@ -1,11 +1,10 @@
 // MARK: - FieldPattern
 
 // HTML §4.10.5.3.6 "compiled pattern regular expression": the patterns run apart from the scripts of the page.
-@MainActor
-enum FieldPattern {
-    private static let engine: any ScriptEngine = makeEngine()
+final class FieldPattern {
+    private lazy var engine: any ScriptEngine = Self.makeEngine()
 
-    static func matches(_ pattern: String, _ text: String) -> Bool {
+    func matches(_ pattern: String, _ text: String) -> Bool {
         return (try? engine.call("matches", [pattern.scriptValue, text.scriptValue])) ?? true
     }
 

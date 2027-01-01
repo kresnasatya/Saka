@@ -1,8 +1,6 @@
 // MARK: - StyleTable
 
-@MainActor
 final class StyleTable {
-    static let shared: StyleTable = StyleTable()
     private static let smallestLimit: Int = 256
 
     private var stylesByHash: [Int: [SharedStyle]] = [:]

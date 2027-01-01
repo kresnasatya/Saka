@@ -1,6 +1,5 @@
 import Foundation
 
-@MainActor
 struct StyleFields {
     private(set) var revision: UInt64 = 0
     private var storage: StyleStorage = StyleStorage()
@@ -52,25 +51,7 @@ struct StyleFields {
     }
 
     mutating func apply(_ newValues: [String: String], parent: ComputedStyle? = nil) {
-        applyValues(newValues, parent: parent, textDeclarations: nil, document: .initial)
-    }
-
-    mutating func apply(
-        _ newValues: [String: String],
-        parent: ComputedStyle?,
-        textDeclarations: [String: String]?,
-        document: DocumentMetrics
-    ) {
-        applyValues(newValues, parent: parent, textDeclarations: textDeclarations, document: document)
-    }
-
-    private mutating func applyValues(
-        _ newValues: [String: String],
-        parent: ComputedStyle?,
-        textDeclarations: [String: String]?,
-        document: DocumentMetrics
-    ) {
-        adopt(ResolvedStyle(newValues, parent: parent, textDeclarations: textDeclarations, document: document))
+        adopt(ResolvedStyle(newValues, parent: parent, textDeclarations: nil, in: StyleSurroundings()))
     }
 
     mutating func adopt(_ new: ResolvedStyle) {
@@ -89,14 +70,14 @@ struct StyleFields {
         profiler.count("style.fields.changed", by: changed.count)
     }
 
-    mutating func reapplyInherited(parent: ComputedStyle?, document: DocumentMetrics) -> Bool? {
+    mutating func reapplyInherited(parent: ComputedStyle?, in around: StyleSurroundings) -> Bool? {
         guard storage.resolved.inherited.canReapply else { return nil }
         let oldText: TextStyle = computed.text
         let newText: TextStyle
         if storage.resolved.inherited.declarations.isEmpty {
             newText = ComputedStyle.inheritingText(from: parent)
         } else {
-            newText = ComputedStyleParser.parseText(storage.resolved.inherited.declarations, parent: parent, document: document)
+            newText = ComputedStyleParser.parseText(storage.resolved.inherited.declarations, parent: parent, document: around.document)
         }
         guard oldText != newText else { return false }
         var changedCount: Int = 0
@@ -110,7 +91,7 @@ struct StyleFields {
 
         var style: ComputedStyle = computed
         style.text = newText
-        storage.resolved.shared = StyleTable.shared.share(style)
+        storage.resolved.shared = around.table.share(style)
         invalidation.needsRestyle = false
         revision &+= 1
         return true
@@ -156,7 +137,7 @@ struct StyleFields {
         body(&style)
         let changed: StylePropertySet = style.changed(from: old)
         guard !changed.isEmpty else { return }
-        storage.resolved.shared = StyleTable.shared.share(style)
+        storage.resolved.shared = SharedStyle(style)
         storage.resolved.inherited.canReapply = false
         invalidation.dirtyKeys.subtract(changed)
         revision &+= 1

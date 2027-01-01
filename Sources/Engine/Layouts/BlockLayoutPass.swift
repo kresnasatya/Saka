@@ -2327,7 +2327,6 @@ extension LayoutTree {
         return contentRect(id).outset(by: clamped).outset(by: border)
     }
 
-    @MainActor
     func blockPaintCaret(_ id: LayoutID, scrolledBy offset: CGFloat, into items: inout [DisplayOp]) {
         guard let el = domView(id).element, el.isFocused,
             el.attributes["contenteditable"] != nil || el.tag == "textarea"
@@ -2367,7 +2366,6 @@ extension LayoutTree {
         return childrenIDs(of: id).first(where: { isLine($0) }).map({ self.height($0) }) ?? fontFor(id, zoom: zoom(id)).linespace
     }
 
-    @MainActor
     func blockPaintScrollbar(_ id: LayoutID, scrolledBy offset: CGFloat) -> [DisplayOp] {
         let contentHeight: CGFloat = blockContentHeight(id)
         guard domView(id).style.computed.layout.overflow == .scroll,
@@ -2423,7 +2421,6 @@ extension LayoutTree {
 
     // MARK: - Scroll
 
-    @MainActor
     func blockScrollOffset(_ id: LayoutID, in dom: DOMTree) -> CGFloat {
         guard domView(id).element != nil,
             domView(id).style.computed.layout.overflow == .scroll

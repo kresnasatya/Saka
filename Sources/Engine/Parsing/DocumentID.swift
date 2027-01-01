@@ -7,11 +7,23 @@ public struct DocumentID: Hashable, Sendable {
 }
 
 extension DocumentID {
-    @MainActor private static var last: UInt32 = 0
+    private static let counter: DocumentCounter = DocumentCounter()
 
-    @MainActor
     static func make() -> DocumentID {
-        last += 1
-        return DocumentID(raw: last)
+        return DocumentID(raw: counter.next())
+    }
+}
+
+// MARK: - DocumentCounter
+
+private final class DocumentCounter: @unchecked Sendable {
+    private let lock: NSLock = NSLock()
+    private var last: UInt32 = 0
+
+    func next() -> UInt32 {
+        return lock.withLock({
+            last += 1
+            return last
+        })
     }
 }

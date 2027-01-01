@@ -1,7 +1,6 @@
 import Foundation
 
 // MARK: - applyStyle
-@MainActor
 func applyStyle(
     node: DOMRef,
     cascade: StyleCascade,
@@ -17,7 +16,6 @@ func applyStyle(
 
 // MARK: - Walk
 
-@MainActor
 private func applyStyles(from root: DOMRef, cascade: StyleCascade, snapshot: StyleSnapshot) {
     var open: [OpenStyleNode] = []
     if let node: OpenStyleNode = enter(root, cascade: cascade, snapshot: snapshot, force: false) {
@@ -34,7 +32,6 @@ private func applyStyles(from root: DOMRef, cascade: StyleCascade, snapshot: Sty
     }
 }
 
-@MainActor
 private func enter(
     _ node: DOMRef,
     cascade: StyleCascade,
@@ -71,7 +68,6 @@ private func enter(
     )
 }
 
-@MainActor
 private func leave(_ open: OpenStyleNode, cascade: StyleCascade) {
     cascade.tree = open.outerTree
     if let pushedKeys: [SelectorKey] = open.pushedKeys {
@@ -82,7 +78,6 @@ private func leave(_ open: OpenStyleNode, cascade: StyleCascade) {
 
 // MARK: - One node
 
-@MainActor
 private func restyle(
     _ node: DOMRef,
     cascade: StyleCascade,
@@ -110,7 +105,7 @@ private func restyle(
             let oldText: TextStyle = node.style.computed.text
             let changed: Bool? = dom[style: node.id].reapplyInherited(
                 parent: node.flatParent?.style.computed,
-                document: cascade.document
+                in: cascade.surroundings
             )
             if let changed {
                 dom[style: node.id].customProperties = node.flatParent?.style.customProperties ?? .none
@@ -157,10 +152,8 @@ private func restyle(
     return inheritsChange
 }
 
-@MainActor
 private let inheritedTextKeys: Set<String> = Set(StyleProperty.inherited.map(\.cssName))
 
-@MainActor
 private func applyNodeStyle(
     node: DOMRef,
     cascade: StyleCascade,
@@ -257,24 +250,23 @@ private func applyNodeStyle(
             ? nil
             : newStyle.filter({ inheritedTextKeys.contains($0.key) })
 
-        dom[style: node.id].apply(
+        dom[style: node.id].adopt(ResolvedStyle(
             newStyle,
             parent: node.flatParent?.style.computed,
             textDeclarations: textDeclarations,
-            document: cascade.document
-        )
+            in: cascade.surroundings
+        ))
         if takesFromParent || node.element?.tag == "th" || node.element?.tag == "table" || ListHints.isList(node.element?.tag) { dom[style: node.id].noteParentDependency() }
         if isCacheable, !usesVariables, let parent: SharedStyle = node.flatParent?.style.shared {
             profiler.count("style.cache.store")
             let key: StyleCacheKey = StyleCacheKey(rules: matched, parent: ObjectIdentifier(parent), isElement: node.element != nil)
-            cascade.rules.document.styles.store(node.style.resolved, for: key, parent: parent, in: cascade.document)
+            cascade.rules.document.styles.store(node.style.resolved, for: key, parent: parent, in: cascade.surroundings.document)
         }
     })
 }
 
 // MARK: - Cached styles
 
-@MainActor
 private func canCacheStyle(of node: DOMRef, cascade: StyleCascade) -> Bool {
     guard node.flatParent != nil, !cascade.media.preferences.usesForcedColors else { return false }
     guard let element: ElementRef = node.element else { return true }
@@ -286,11 +278,10 @@ private func canCacheStyle(of node: DOMRef, cascade: StyleCascade) -> Bool {
     return PresentationalHints.declarations(tag: tag, attributes: attributes).isEmpty
 }
 
-@MainActor
 private func reuseStyle(for matched: [Int], of node: DOMRef, cascade: StyleCascade) -> Bool {
     guard let parent: DOMRef = node.flatParent else { return false }
     let key: StyleCacheKey = StyleCacheKey(rules: matched, parent: ObjectIdentifier(parent.style.shared), isElement: node.element != nil)
-    guard let known: ResolvedStyle = cascade.rules.document.styles.style(for: key, in: cascade.document) else { return false }
+    guard let known: ResolvedStyle = cascade.rules.document.styles.style(for: key, in: cascade.surroundings.document) else { return false }
     profiler.count("style.cache.hit")
     let dom: DOMTree = node.dom
     dom[style: node.id].customProperties = parent.style.customProperties
@@ -300,7 +291,6 @@ private func reuseStyle(for matched: [Int], of node: DOMRef, cascade: StyleCasca
 
 // MARK: - Document rules
 
-@MainActor
 private func matchingDocumentRules(
     cascade: StyleCascade,
     snapshot: StyleSnapshot,
@@ -335,7 +325,6 @@ private func matchingDocumentRules(
     return matched
 }
 
-@MainActor
 private func applyDocumentRules(_ matched: [Int], to newStyle: inout [String: String], cascade: StyleCascade) {
     var bodyWrites: Int = 0
     for rule: Int in matched {

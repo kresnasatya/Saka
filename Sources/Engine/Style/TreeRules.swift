@@ -6,7 +6,6 @@ struct TreeRules {
     let userAgent: RuleIndex
     let shadows: [NodeID: RuleIndex]
 
-    @MainActor
     func declarations(for subject: StyleSubject, _ snapshot: StyleSnapshot, _ cascade: StyleCascade) -> [[String: String]] {
         var found: [(rank: Int, body: [String: String])] = []
         if let tree: NodeID = subject.tree {

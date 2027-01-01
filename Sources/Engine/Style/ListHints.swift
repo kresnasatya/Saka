@@ -10,7 +10,6 @@ enum ListHints {
         return tag == "li" || isList(tag)
     }
 
-    @MainActor
     static func declarations(for node: DOMRef, direction: TextDirection?) -> [String: String] {
         guard let element: ElementRef = node.element else { return [:] }
         let marker: ListStyle.Marker? = marker(element.attributes["type"])
@@ -38,7 +37,6 @@ enum ListHints {
         }
     }
 
-    @MainActor
     private static func bullet(for node: DOMRef) -> ListStyle.Marker {
         var isInList: Bool = false
         var current: DOMRef? = node.flatParent

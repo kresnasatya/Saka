@@ -1,4 +1,3 @@
-@MainActor
 class HTMLSyntaxHighlighter: HTMLParser {
     private(set) var result = ""
 

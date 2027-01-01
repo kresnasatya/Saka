@@ -1,6 +1,5 @@
 import Foundation
 
-@MainActor
 enum LayoutInvalidation {
 
     static func childrenChanged(_ node: DOMRef) {

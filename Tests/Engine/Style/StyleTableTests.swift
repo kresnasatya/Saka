@@ -50,11 +50,13 @@ struct StyleTableTests {
     }
 
     @Test func animatingDoesNotFillTheTable() {
-        var fields: StyleFields = StyleFields()
-        let before: Int = StyleTable.shared.count
+        let page: LayoutTestPage = list(count: 1)
+        var fields: StyleFields = rows(page)[0].style
+        let before: Int = page.tab.styleTable.count
+        #expect(before > 0)
         for step in 0..<500 { fields.set(.number(Double(step) / 1000), for: .opacity) }
         #expect(fields.computed.visual.effects.opacity == 0.499)
-        #expect(StyleTable.shared.count == before)
+        #expect(page.tab.styleTable.count == before)
     }
 
     @Test func applyingTheSameDeclarationsIsNotAChange() {

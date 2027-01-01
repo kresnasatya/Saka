@@ -2,7 +2,6 @@ import Foundation
 
 // MARK: - SceneDocument
 
-@MainActor
 struct SceneDocument {
     let dom: DOMTree
     var highlights: [LayoutID: [Rect]] = [:]

@@ -7,7 +7,6 @@ struct PageText {
     private let pieces: [TextPiece]
     private let piecesByNode: [NodeID: [Int]]
 
-    @MainActor
     init(_ document: LaidOutDocument) {
         var collector: TextPieceCollector = TextPieceCollector(document: document)
         collector.collect(from: document.tree.rootID)
@@ -303,7 +302,6 @@ private struct ShiftedBox {
 
 // MARK: - TextPieceCollector
 
-@MainActor
 private struct TextPieceCollector {
     let document: LaidOutDocument
     var pieces: [TextPiece] = []

@@ -1,6 +1,5 @@
 import Foundation
 
-@MainActor
 struct DOMRef {
     let id: NodeID
     let dom: DOMTree

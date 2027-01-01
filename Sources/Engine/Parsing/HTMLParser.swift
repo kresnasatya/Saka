@@ -2,7 +2,6 @@ import Foundation
 
 // MARK: - HTMLParser
 
-@MainActor
 class HTMLParser {
     private let input: Input
     let dom: DOMTree = DOMTree()

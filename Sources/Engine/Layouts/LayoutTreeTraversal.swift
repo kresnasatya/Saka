@@ -1,6 +1,5 @@
 // MARK: - Layout tree traversal
 
-@MainActor
 func treeToList(_ tree: LayoutTree, _ root: LayoutID) -> [LayoutID] {
     var list: [LayoutID] = []
     var stack: [LayoutID] = [root]

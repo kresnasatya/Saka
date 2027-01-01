@@ -1,6 +1,5 @@
 import Foundation
 
-@MainActor
 enum StyleInvalidation {
 
     static func markNodeAndAncestors(_ node: DOMRef) {

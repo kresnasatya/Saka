@@ -2,7 +2,6 @@ import Foundation
 
 // MARK: - StyleSnapshotBuilder
 
-@MainActor
 enum StyleSnapshotBuilder {
     static func build(root: DOMRef) -> StyleSnapshot {
         return build(dom: root.dom)

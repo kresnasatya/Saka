@@ -1,6 +1,5 @@
 import Foundation
 
-@MainActor
 struct TextRef {
     let ref: DOMRef
 }

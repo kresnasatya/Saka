@@ -93,7 +93,6 @@ struct LayoutTree: @unchecked Sendable {
         }
     }
 
-    @MainActor
     init(dom: DOMTree) {
         self.init(root: dom.root, inputs: LayoutInputsBuilder.build(dom: dom))
     }

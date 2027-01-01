@@ -2,7 +2,6 @@ import Foundation
 
 // MARK: - LayoutInputsBuilder
 
-@MainActor
 enum LayoutInputsBuilder {
     static func build(dom: DOMTree) -> LayoutInputs {
         return build(dom: dom, previous: nil)

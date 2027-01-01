@@ -2,7 +2,6 @@ import Foundation
 
 // MARK: - LaidOutDocument
 
-@MainActor
 struct LaidOutDocument {
     let dom: DOMTree
     let tree: LayoutTree

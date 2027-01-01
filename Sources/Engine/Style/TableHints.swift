@@ -11,7 +11,6 @@ enum TableHints {
         }
     }
 
-    @MainActor
     static func declarations(for node: DOMRef) -> [String: String] {
         guard let element: ElementRef = node.element else { return [:] }
         var found: [String: String] = [:]
@@ -63,7 +62,6 @@ enum TableHints {
 
     // MARK: - Around the element
 
-    @MainActor
     private static func table(around cell: DOMRef) -> ElementRef? {
         return sequence(first: cell, next: { $0.flatParent }).dropFirst().prefix(3).lazy.compactMap({ $0.element }).first(where: { $0.tag == "table" })
     }

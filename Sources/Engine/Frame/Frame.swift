@@ -1189,7 +1189,8 @@ class Frame {
             let cascade: StyleCascade = StyleCascade(
                 rules: treeRules,
                 media: media,
-                scope: scope
+                scope: scope,
+                table: tab?.styleTable ?? StyleTable()
             )
             if scope?.isEmpty != true || stylesDirty {
                 let snapshot: StyleSnapshot = scoped.snapshot ?? cachedStyleSnapshot()

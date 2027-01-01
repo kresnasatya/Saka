@@ -16,7 +16,6 @@ enum PointerEvents: String {
     }
 
     // CSS UI 4 §6.2: inherited, with the initial value auto.
-    @MainActor
     static func used(by node: NodeID, in dom: DOMTree) -> PointerEvents {
         var current: NodeID? = node
         while let id: NodeID = current {

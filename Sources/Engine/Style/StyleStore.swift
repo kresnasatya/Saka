@@ -1,6 +1,5 @@
 // MARK: - StyleStore
 
-@MainActor
 struct StyleStore {
     private var fields: [StyleFields] = []
     private(set) var epoch: UInt64 = 0

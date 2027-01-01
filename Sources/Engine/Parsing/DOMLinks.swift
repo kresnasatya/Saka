@@ -2,13 +2,13 @@ import Foundation
 
 struct DOMLinks {
     let id: DocumentID
-    weak var tab: BrowserTab?
+    var owner: DOMOwner
     var treeRevision: UInt64
     var documents: DOMDocuments
 
     init(id: DocumentID) {
         self.id = id
-        self.tab = nil
+        self.owner = DOMOwner()
         self.treeRevision = 0
         self.documents = DOMDocuments()
     }

@@ -109,7 +109,7 @@ extension DOMTree {
         if type == "url", !URLParts.isAbsolute(value) { problems.insert(.typeMismatch) }
         if let pattern: String = attribute("pattern", of: id) {
             let values: [String] = isList ? value.split(separator: ",", omittingEmptySubsequences: false).map({ String($0.trimmed()) }) : [value]
-            if !values.allSatisfy({ FieldPattern.matches(pattern, $0) }) { problems.insert(.patternMismatch) }
+            if !values.allSatisfy({ links.owner.fieldPattern.matches(pattern, $0) }) { problems.insert(.patternMismatch) }
         }
         return problems
     }

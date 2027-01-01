@@ -39,6 +39,8 @@ public class BrowserTab: Identifiable {
     let sessionStorage: SessionStorage = SessionStorage()
     private(set) var taskRunner: TaskRunner = TaskRunner()
     let renderLane: RenderLane = RenderLane()
+    let styleTable: StyleTable = StyleTable()
+    let fieldPattern: FieldPattern = FieldPattern()
     weak var browser: Browser?
 
     var prefersDark: Bool = false {

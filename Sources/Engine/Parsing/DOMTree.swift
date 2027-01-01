@@ -1,6 +1,5 @@
 import Foundation
 
-@MainActor
 final class DOMTree {
     private var store: DOMNodeStore
     var side: DOMSideTables
@@ -23,8 +22,9 @@ final class DOMTree {
 
     var root: NodeID { NodeID(raw: 0) }
 
+    @MainActor
     func setTab(_ tab: BrowserTab?) {
-        links.tab = tab
+        links.owner = DOMOwner(tab: tab)
     }
 
     func setPageDoctype(_ doctype: NodeID?) {
