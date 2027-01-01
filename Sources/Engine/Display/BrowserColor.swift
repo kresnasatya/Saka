@@ -43,28 +43,8 @@ func cssColorToRGBA(_ cssName: String) -> RGBAColor? {
 // MARK: - Color parsing helpers
 
 func namedColor(_ name: String) -> RGBColor? {
-    switch name {
-        case "white": return (255, 255, 255)
-        case "black": return (0, 0, 0)
-        case "red": return (255, 0, 0)
-        case "blue": return (0, 0, 255)
-        case "green": return (0, 128, 0)
-        case "gray", "grey": return (128, 128, 128)
-        case "orange": return (255, 165, 0)
-        case "lightblue": return (173, 216, 230)
-        case "lightgreen": return (144, 238, 144)
-        case "steelblue": return (70, 130, 180)
-        case "lightgray", "lightgrey": return (211, 211, 211)
-        case "yellow": return (255, 255, 0)
-        case "purple": return (128, 0, 128)
-        case "salmon": return (250, 128, 114)
-        case "whitesmoke": return (245, 245, 245)
-        case "khaki": return (240, 230, 140)
-        case "tomato": return (255, 99, 71)
-        case "gold": return (255, 215, 0)
-        case "orchid": return (218, 112, 214)
-        default: return nil
-    }
+    guard let value: UInt32 = ColorNames.values[name] else { return nil }
+    return (Double(value >> 16), Double(value >> 8 & 0xFF), Double(value & 0xFF))
 }
 
 func cssHexToRGBA(_ name: String) -> RGBAColor? {
