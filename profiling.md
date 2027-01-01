@@ -181,6 +181,7 @@ treat it as layout work when reading a trace.
 | `browser.present` | `ContentPresenter.drain` and its deferred drain → `beginStream` | GUI only; synthetic stable tid |
 | `browser.compositor` | `RasterScheduler.drain/finish` → `beginStream` | synthetic stable tid |
 | `browser.raster.workers` | each strip and the `pool` counter → `beginThreadLane` | one synthetic tid per actual thread, all share the name |
+| `browser.render` | `StandIn` of the tab, on its `RenderLane` → `beginThreadLane` | only while the page does not answer |
 | `browser.layout` | `RenderLane` of the tab, in the pass that `Frame.startAsyncLayout` starts → `beginThreadLane` | one thread per tab |
 | `worker` | fallback for unlabelled work on a non-main thread | real `pthread_self` id |
 
@@ -441,6 +442,7 @@ and `profiler.snapshot()` after it.
 | `raster.plan.tiles`, `raster.install.tiles` | compositor | tile bookkeeping |
 | `raster.install`, `raster.bitmap` | compositor | tile install and bitmap composition |
 | `raster.strip` | worker | one span per strip; runs on a worker thread |
+| `standIn.tick` | `browser.render` | one frame drawn for a busy page: animations, and layout and paint if they need it |
 | `present.frame` | main or `browser.compositor` | `FrameLane` hands a frame to the presenter |
 | `view.apply`, `view.commit`, `view.updateSublayers` | presenter (GUI) | Core Animation work |
 | `composite_raster_and_draw` | `X` | enqueue → main-thread install completion |

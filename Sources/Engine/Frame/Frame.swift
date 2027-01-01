@@ -20,7 +20,7 @@ class Frame {
     private var passes: RenderPasses = RenderPasses()
     private var viewportGeometryPending: Bool = false
     private var hoversText: Bool = false
-    private var layoutSize: Size = .zero
+    private var installedLayout: PaintedLayout = PaintedLayout(size: .zero, time: 0)
     private(set) var paintedLayoutSize: Size = .zero
     private(set) var textSelection: TextSelection?
 
@@ -1135,7 +1135,7 @@ class Frame {
     // MARK: - Render
 
     var isLayoutInFlight: Bool { passes.pass != nil }
-    var installedLayoutSize: Size { layoutSize }
+    var installedLayoutSize: Size { installedLayout.size }
     var needsPaint: Bool { state.display.paint.isNeeded }
 
     var layoutBlocksPaint: Bool {
@@ -1194,7 +1194,8 @@ class Frame {
             zoom: pageZoom,
             targetsRevision: state.layout.targets.revision
         )
-        _ = installRender(RenderPass.run(prepared.takeInput()), key: key, change: .none, note: note, onLane: false)
+        let result: RenderResult = tab?.standIn.whilePaused({ RenderPass.run(prepared.takeInput()) }) ?? RenderPass.run(prepared.takeInput())
+        _ = installRender(result, key: key, change: .none, note: note, onLane: false)
         resolveHover()
         resolveCursor()
         requestAnimationFrame()
@@ -1406,7 +1407,7 @@ class Frame {
         return PaintPage(
             document: paintDocument(),
             tree: tree,
-            view: PaintView(scroll: scroll, epoch: paintEpoch, margin: pageMargin, usesForcedColors: tab?.forcedColors ?? false)
+            view: PaintView(scroll: scroll, epoch: paintEpoch, place: PaintPlaceOnPage(size: Size(width: frameWidth, height: frameHeight), margin: pageMargin), usesForcedColors: tab?.forcedColors ?? false)
         )
     }
 
@@ -1458,6 +1459,7 @@ class Frame {
                 if let value: AnimatedValue = dom.advanceAnimation(key, of: node.id, to: time) {
                     needsAnotherFrame = true
                     dom.set(value, for: property, of: node.id)
+                    if StyleProperty.inherited.contains(property) { restyleChildren(of: node) }
                     if property.affectsLayout, !isLayoutInFlight {
                         dom.layout?.tree.noteStyleChange(node.id, property)
                         dom.layout?.tree.consumeStyleChanges(for: node.id)
@@ -1542,6 +1544,12 @@ class Frame {
         }
     }
 
+    private func restyleChildren(of node: DOMRef) {
+        for child: DOMRef in node.flatChildren { StyleInvalidation.markNode(child) }
+        markDocumentDirty(after: .animation)
+        state.runtime.schedule.needsRender = true
+    }
+
     private func startPass(_ input: consuming RenderInput, note: RenderNote) {
         let key: LayoutJobKey = LayoutJobKey(
             size: input.facts.viewport,
@@ -1587,6 +1595,7 @@ class Frame {
         let needsRelayout: Bool = change != .none || viewportMoved
         state.layout.tree.isDirty = needsRelayout
         state.layout.tree.forced = needsRelayout
+        if laidOut { installedLayout.time = note.time }
         if laidOut && result.layout.progress == .built && needsRelayout { state.layout.tree.rebuilds = true }
         if needsRelayout { state.runtime.schedule.needsRender = true }
         if onLane {
@@ -1648,7 +1657,7 @@ class Frame {
         }
         guard laidOut else { return false }
         if outcome.progress == .built { state.display.caches = PaintCacheStore() }
-        layoutSize = key.size
+        installedLayout.size = key.size
         if !outcome.effects.isEmpty { applyLayoutEffects(outcome.effects) }
         if !outcome.removed.isEmpty {
             state.display.composite.updates = state.display.composite.updates
@@ -1771,7 +1780,7 @@ class Frame {
     }
 
     private func makeSnapshot(updates: [NodeKey: EffectUpdate]?) -> FrameSnapshot {
-        paintedLayoutSize = layoutSize
+        paintedLayoutSize = installedLayout.size
         let display: FrameDisplayState = state.display
         return FrameSnapshot(
             scroll: ScrollState(
@@ -1790,14 +1799,16 @@ class Frame {
                 prefersDark: tab?.prefersDark ?? false,
                 usesForcedColors: tab?.forcedColors ?? false
             ),
-            layoutSize: paintedLayoutSize
+            layout: PaintedLayout(size: paintedLayoutSize, time: tab?.shownTime ?? 0)
         )
     }
 
     func commitFrame() {
         guard let tab else { return }
         state.layout.scroll.offset = min(scroll, maxScroll)
-        browser?.commit(tab: tab, data: makeSnapshot(updates: takeUpdates(of: tab.allFrames)))
+        let data: FrameSnapshot = makeSnapshot(updates: takeUpdates(of: tab.allFrames))
+        browser?.commit(tab: tab, data: data)
+        tab.handToStandIn(data, window: state.display.painted.window)
     }
 
     private func takeUpdates(of frames: [Frame]) -> [NodeKey: EffectUpdate]? {
@@ -1810,6 +1821,18 @@ class Frame {
             all?.merge(updates, uniquingKeysWith: { (_: EffectUpdate, new: EffectUpdate) -> EffectUpdate in new })
         }
         return all
+    }
+
+    var layoutAnimationTime: TimeInterval? {
+        let moves: Bool = dom.side.index.animations.nodes.contains(where: { (id: NodeID) -> Bool in
+            dom.animations(of: id).keys.contains(where: { $0.property.affectsLayout && $0.property != .transform })
+        })
+        return moves ? installedLayout.time : nil
+    }
+
+    func standInFrame() -> StandInFrame? {
+        dom.beginAnimations(at: tab?.frameTime ?? 0)
+        return paintPage().map({ StandInFrame($0, cascade: StyleCascade(rules: treeRules, media: currentMedia(), scope: nil, table: tab?.styleTable ?? StyleTable())) })
     }
 
     func takeEffects() -> [NodeKey: EffectUpdate] {

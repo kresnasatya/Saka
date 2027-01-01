@@ -10,6 +10,7 @@ public class Browser {
         didSet {
             guard isWindowVisible != oldValue else { return }
             activeTab?.visibilityChanged()
+            if !isWindowVisible { activeTab?.standIn.dismiss() }
         }
     }
     public var hasSystemFocus: Bool = true {
@@ -21,6 +22,7 @@ public class Browser {
         willSet { onWillChange?() }
         didSet {
             guard activeTab !== oldValue else { return }
+            oldValue?.standIn.dismiss()
             frameLane.activate(activeTab?.laneID)
             oldValue?.visibilityChanged()
             activeTab?.visibilityChanged()
@@ -40,6 +42,7 @@ public class Browser {
         }
     }
     public var usesAsyncLayout: Bool = false
+    public var drawsBesideScripts: Bool = false
     public var services: TabServices = TabServices.standard
     private var animationTimer: Timer?
     private var nextFrameTime: Date = .distantPast
@@ -100,6 +103,7 @@ public class Browser {
     public init(tracePath: String? = nil) {
         measure = MeasureTime(path: tracePath)
         usesAsyncLayout = ProcessInfo.processInfo.environment["SAKA_ASYNC_LAYOUT"] == "1"
+        drawsBesideScripts = ProcessInfo.processInfo.environment["SAKA_BESIDE_SCRIPTS"] == "1"
         frameLane = FrameLane(measure: measure)
         frameLane.reportFrames(to: { [weak self] (finished: FinishedFrame) in
             Task(operation: { @MainActor in self?.frameFinished(finished) })
@@ -135,6 +139,7 @@ public class Browser {
         tabs.remove(at: index)
         tab.browser = nil
         frameLane.close(tab.laneID)
+        tab.standIn.dismiss()
         defer { tab.rootFrame.closePage() }
         guard tab === activeTab else { return }
         guard !tabs.isEmpty else {
@@ -243,6 +248,7 @@ public class Browser {
     }
 
     private func animationTick(at time: TimeInterval? = nil) {
+        activeTab?.standIn.noteAnswer()
         guard needsAnimationFrame else {
             return
         }
@@ -271,8 +277,8 @@ public class Browser {
         activeTab?.runAnimationFrame(at: time)
     }
 
-    public func advanceFrame() {
-        animationTick()
+    public func advanceFrame(at time: TimeInterval? = nil) {
+        animationTick(at: time)
     }
 
     public var isRenderIdle: Bool {

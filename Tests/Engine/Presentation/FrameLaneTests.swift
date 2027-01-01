@@ -83,6 +83,30 @@ struct FrameLaneTests {
         }
     }
 
+    @Test func aFrameOfThePageThatIsOlderThanTheOneDrawnForItIsDropped() async throws {
+        try await Self.open { browser, tab in
+            let revision: () -> UInt = { browser.frameLane.read({ $0.tabs.current.display.revisions.paint }) }
+            browser.frameLane.standIn(Self.snapshot(revision: 500, time: 20), of: tab.laneID)
+            #expect(revision() == 500)
+
+            browser.frameLane.commit(Self.snapshot(revision: 501, time: 19), of: tab.laneID)
+            #expect(revision() == 500, "the page jumped back")
+
+            browser.frameLane.commit(Self.snapshot(revision: 502, time: 21), of: tab.laneID)
+            #expect(revision() == 502)
+            browser.frameLane.commit(Self.snapshot(revision: 503, time: 3), of: tab.laneID)
+            #expect(revision() == 503, "the page has to win once it is back")
+        }
+    }
+
+    @Test func aFrameDrawnForThePageKeepsWhereTheUserScrolled() async throws {
+        try await Self.open { browser, tab in
+            tab.scrollTo(offset: 40)
+            browser.frameLane.standIn(Self.snapshot(revision: 500, time: 20), of: tab.laneID)
+            #expect(browser.activeTabScroll == 40)
+        }
+    }
+
     @Test func aLaneWithoutATabIsIdle() {
         let lane: FrameLane = FrameLane(measure: MeasureTime(path: nil))
         lane.drawAgain()
@@ -96,12 +120,12 @@ struct FrameLaneTests {
         while !isDone(), Date() < deadline { Thread.sleep(forTimeInterval: 0.002) }
     }
 
-    private static func snapshot(revision: UInt) -> FrameSnapshot {
+    private static func snapshot(revision: UInt, time: TimeInterval = 0) -> FrameSnapshot {
         return FrameSnapshot(
             scroll: ScrollState(scroll: 0, interestTop: 0, interestBottom: 1000, maxScroll: 0),
             display: DisplaySnapshot(ops: [], updates: nil, revision: revision, canvasBackground: nil),
             preferences: ColorPreferences(prefersDark: false, usesForcedColors: false),
-            layoutSize: Size(width: 100, height: 100)
+            layout: PaintedLayout(size: Size(width: 100, height: 100), time: time)
         )
     }
 

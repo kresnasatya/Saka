@@ -638,6 +638,10 @@ final class DOMTree {
         return side.index.animations.add(animation, key: key, to: id)
     }
 
+    func beginAnimations(at time: TimeInterval) {
+        side.index.animations.begin(at: time)
+    }
+
     func advanceAnimation(_ key: AnimationKey, of id: NodeID, to time: TimeInterval) -> AnimatedValue? {
         return side.index.animations.advance(key, of: id, to: time)
     }

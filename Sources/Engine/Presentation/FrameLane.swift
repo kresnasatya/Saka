@@ -4,7 +4,7 @@ import Foundation
 
 public final class FrameLane: @unchecked Sendable {
     private let lock: NSLock = NSLock()
-    private let measure: MeasureTime
+    let measure: MeasureTime
     private let scheduler: RasterScheduler = RasterScheduler()
     private var state: FrameLaneState = FrameLaneState()
 
@@ -107,30 +107,46 @@ public final class FrameLane: @unchecked Sendable {
 
     func commit(_ data: FrameSnapshot, of tab: TabID) {
         lock.withLock({
-            guard tab == state.tabs.active else { return }
-            state.output.numbers.content += 1
-            var shown: TabPresentation = state.tabs.current
-            let updates: [NodeKey: EffectUpdate] = data.display.updates ?? [:]
-            shown.display.displayList = data.display.ops
-            shown.display.compositedUpdates = updates
-            shown.display.revisions.paint = data.display.revision
-            if !updates.isEmpty { shown.display.revisions.effects += 1 }
-            shown.display.layoutSize = data.layoutSize
-            shown.scroll = data.scroll
-            shown.look.colors = PageColors(preferences: data.preferences, canvasBackground: data.display.canvasBackground)
-            state.tabs.current = shown
-
-            if !updates.isEmpty, showEffects(updates) { return }
-            if data.display.updates == nil { needAll() } else { state.work.needs.draw = true }
-            schedule()
+            guard tab == state.tabs.active, data.layout.time >= state.tabs.current.look.standInTime else { return }
+            state.tabs.current.look.standInTime = 0
+            show(data)
         })
     }
 
-    func commitEffects(_ effects: [NodeKey: EffectUpdate], of tab: TabID) {
+    func standIn(_ data: FrameSnapshot, of tab: TabID) {
+        lock.withLock({
+            guard tab == state.tabs.active else { return }
+            let scroll: CGFloat = state.tabs.current.scroll.scroll
+            state.tabs.current.look.standInTime = data.layout.time
+            show(data, scrolledTo: scroll)
+        })
+    }
+
+    private func show(_ data: FrameSnapshot, scrolledTo scroll: CGFloat? = nil) {
+        state.output.numbers.content += 1
+        var shown: TabPresentation = state.tabs.current
+        let updates: [NodeKey: EffectUpdate] = data.display.updates ?? [:]
+        shown.display.displayList = data.display.ops
+        shown.display.compositedUpdates = updates
+        shown.display.revisions.paint = data.display.revision
+        if !updates.isEmpty { shown.display.revisions.effects += 1 }
+        shown.display.layoutSize = data.layout.size
+        shown.scroll = data.scroll
+        if let scroll: CGFloat { shown.scroll.scroll = scroll }
+        shown.look.colors = PageColors(preferences: data.preferences, canvasBackground: data.display.canvasBackground)
+        state.tabs.current = shown
+
+        if !updates.isEmpty, showEffects(updates) { return }
+        if data.display.updates == nil { needAll() } else { state.work.needs.draw = true }
+        schedule()
+    }
+
+    func commitEffects(_ effects: [NodeKey: EffectUpdate], of tab: TabID, at standInTime: TimeInterval? = nil) {
         lock.withLock({
             guard tab == state.tabs.active, !state.tabs.current.display.displayList.isEmpty else { return }
             state.output.numbers.content += 1
             state.tabs.update(tab, {
+                if let standInTime: TimeInterval { $0.look.standInTime = max($0.look.standInTime, standInTime) }
                 $0.display.compositedUpdates = effects
                 $0.display.revisions.effects += 1
             })

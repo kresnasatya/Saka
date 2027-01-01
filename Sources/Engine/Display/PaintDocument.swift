@@ -26,14 +26,14 @@ final class PaintDocument: @unchecked Sendable {
 
 struct PaintNodes {
     let snapshot: StyleSnapshot
-    let styles: [StyleFields]
+    var styles: [StyleFields]
 }
 
 // MARK: - PaintMarks
 
 struct PaintMarks {
     let scrollOffsets: [NodeID: CGFloat]
-    let index: NodeIndex
+    var index: NodeIndex
     let transformed: Set<NodeID>
     let selection: TextSelection?
 }

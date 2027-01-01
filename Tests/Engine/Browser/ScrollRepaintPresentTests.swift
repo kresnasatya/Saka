@@ -92,14 +92,14 @@ struct ScrollRepaintPresentTests {
         try #require(await page.waitUntilRepainted())
 
         let shown: ShownFrames = ShownFrames(page.browser)
-        let painted: Int = page.browser.presentedFrame.revision.content
+        let painted: UInt64 = page.browser.presentedFrame.content.source.generation
         page.scroll(by: 1.55 * height)
         let target: CGFloat = frame.scroll * page.browser.pageZoom
         action()
 
         try #require(await page.waitUntilRepainted())
         let first: PresentedFrame? = shown.all.first(where: { $0.viewport.contentOffset.scroll == target })
-        return first.map({ $0.revision.content > painted })
+        return first.map({ $0.content.source.generation > painted })
     }
 
     @Test func aFlickOfAlmostOneViewportAfterARepaintShowsAtOnce() async throws {

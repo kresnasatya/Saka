@@ -36,6 +36,10 @@ struct StyleAnimation {
         return pace.repetition == .once && frames(until: time) >= Double(pace.timing.totalFrames)
     }
 
+    mutating func begin(at time: TimeInterval) {
+        progress.start = time
+    }
+
     mutating func advance(to time: TimeInterval) -> AnimatedValue? {
         guard !progress.showsEnd else { return nil }
         if progress.start == nil { progress.start = time - secondsPerFrame }

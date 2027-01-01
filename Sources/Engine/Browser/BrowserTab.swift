@@ -27,6 +27,7 @@ public class BrowserTab: Identifiable, PageHost {
     let sessionStorage: SessionStorage = SessionStorage()
     private(set) var taskRunner: TaskRunner = TaskRunner()
     let renderLane: RenderLane = RenderLane()
+    private(set) lazy var standIn: StandIn = StandIn(for: laneID, on: renderLane)
     let styleTable: StyleTable = StyleTable()
     let fieldPattern: FieldPattern = FieldPattern()
     let services: TabServices
@@ -294,6 +295,19 @@ public class BrowserTab: Identifiable, PageHost {
         inlineCacheProbe(rootFrame, "tab-before-commit")
         rootFrame.commitFrame()
         inlineCacheProbe(rootFrame, "tab-after-commit")
+    }
+
+    var shownTime: TimeInterval {
+        return allFrames.compactMap({ $0.layoutAnimationTime }).min() ?? frameTime
+    }
+
+    func handToStandIn(_ data: FrameSnapshot, window: PaintWindow) {
+        guard let browser: Browser, browser.drawsBesideScripts, browser.activeTab === self else { return }
+        let frames: [Frame] = allFrames.filter({ $0.loaded || $0 === rootFrame })
+        guard !frames.contains(where: { $0.isLayoutInFlight }) else { return }
+        var given: [FrameID: StandInFrame] = [:]
+        for frame: Frame in frames { given[frame.links.id] = frame.standInFrame() }
+        standIn.take(StandInPicture(root: rootFrameID, frames: given, shown: data, window: window), to: browser.frameLane)
     }
 
     private func commitEffects(of frames: [Frame]) {

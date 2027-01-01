@@ -26,6 +26,12 @@ struct AnimationTable {
         return running[id, default: [:]].updateValue(animation, forKey: key) == nil
     }
 
+    mutating func begin(at time: TimeInterval) {
+        for id: NodeID in Array(running.keys) {
+            for key: AnimationKey in Array(running[id, default: [:]].keys) where running[id]?[key]?.start == nil { running[id]?[key]?.begin(at: time) }
+        }
+    }
+
     mutating func advance(_ key: AnimationKey, of id: NodeID, to time: TimeInterval) -> AnimatedValue? {
         return running[id]?[key]?.advance(to: time)
     }

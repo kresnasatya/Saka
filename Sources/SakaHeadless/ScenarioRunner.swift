@@ -48,7 +48,7 @@ func runScene(_ options: HeadlessOptions) -> Never {
             stop.eventApplied()
         }
 
-        browser.advanceFrame()
+        browser.advanceFrame(at: browser.drawsBesideScripts ? ProcessInfo.processInfo.systemUptime : nil)
         pumpRenderIdle(browser)
         if waitsForLoads, tab.isLoading {
             waitsForLoads = pump({ !tab.isLoading }, timeout: 30)

@@ -12,9 +12,16 @@ struct PaintPage {
 
 struct PaintView {
     let scroll: CGFloat
-    let epoch: UInt
-    let margin: Size
+    var epoch: UInt
+    let place: PaintPlaceOnPage
     let usesForcedColors: Bool
+}
+
+// MARK: - PaintPlaceOnPage
+
+struct PaintPlaceOnPage {
+    let size: Size
+    let margin: Size
 }
 
 // MARK: - PaintPages

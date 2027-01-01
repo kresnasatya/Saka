@@ -229,6 +229,7 @@ public struct BrowserView: View {
         )
         .task {
             app.usesAsyncLayout = true
+            app.drawsBesideScripts = true
             if let screen: NSScreen = NSScreen.main {
                 app.display = DisplayInfo(screen)
             }
