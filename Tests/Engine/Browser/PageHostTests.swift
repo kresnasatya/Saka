@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 private final class Ran: @unchecked Sendable {
     private let lock: NSLock = NSLock()
@@ -19,6 +20,24 @@ private final class Ran: @unchecked Sendable {
 struct PageHostTests {
     private func wait(_ condition: () -> Bool) async -> Bool {
         return await PageHostWait.until(condition)
+    }
+
+    @Test func timersThatAreDueTogetherRunInTheOrderTheyWereSet() async {
+        let tab: BrowserTab = BrowserTab(tabHeight: 600, tabWidth: 800)
+        let order: TimerOrder = TimerOrder()
+        for number: Int in 0..<200 { _ = tab.later(0, { order.add(number) }) }
+        #expect(await ScriptedSite.wait({ order.numbers.count == 200 }))
+        #expect(order.numbers == Array(0..<200))
+    }
+
+    @Test func anEarlierTimerRunsFirstAlsoWhenItWasSetLater() async {
+        let tab: BrowserTab = BrowserTab(tabHeight: 600, tabWidth: 800)
+        let order: TimerOrder = TimerOrder()
+        for (number, delay): (Int, TimeInterval) in [(3, 0.06), (2, 0.03), (1, 0), (4, 0.06)] { _ = tab.later(delay, { order.add(number) }) }
+        let cancelled: PageWork = tab.later(0.01, { order.add(9) })
+        cancelled.cancel()
+        #expect(await ScriptedSite.wait({ order.numbers.count == 4 }))
+        #expect(order.numbers == [1, 2, 3, 4])
     }
 
     @Test func performRunsLaterAndInOrder() async {
@@ -91,4 +110,15 @@ private enum PageHostWait {
         }
         return true
     }
+}
+
+// MARK: - TimerOrder
+
+@MainActor
+private final class TimerOrder {
+    private(set) var numbers: [Int] = []
+
+    nonisolated init() {}
+
+    func add(_ number: Int) { numbers.append(number) }
 }

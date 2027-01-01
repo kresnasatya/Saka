@@ -27,6 +27,7 @@ public class BrowserTab: Identifiable, PageHost {
     let sessionStorage: SessionStorage = SessionStorage()
     private(set) var taskRunner: TaskRunner = TaskRunner()
     let renderLane: RenderLane = RenderLane()
+    let timers: PageTimers = PageTimers()
     private(set) lazy var standIn: StandIn = StandIn(for: laneID, on: renderLane)
     let styleTable: StyleTable = StyleTable()
     let fieldPattern: FieldPattern = FieldPattern()
