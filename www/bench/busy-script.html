@@ -1,0 +1,235 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Saka bench: busy script</title>
+<style>
+  body { margin: 0; font-family: monospace; font-size: 12px; line-height: 16px; }
+  .moves { width: 60px; height: 40px; background-color: #a40000; animation: 2s infinite alternate slide; }
+  .grows { width: 400px; height: 40px; background-color: #3a5fcd; animation: 2s infinite alternate grow; }
+  .hover { width: 300px; height: 80px; background-color: #eef2ff; cursor: pointer; }
+  .hover:hover { background-color: #ffd700; height: 120px; }
+  .row { margin: 0; padding: 2px 0; }
+  @keyframes slide { from { transform: translate(0px, 0px); } to { transform: translate(400px, 0px); } }
+  @keyframes grow { from { width: 400px; } to { width: 100px; } }
+</style>
+</head>
+<body>
+<div class="moves"></div>
+<div class="grows"></div>
+<div class="hover">hover me while the script is busy</div>
+<p id="state">idle</p>
+<p class="row">block 0000 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0001 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0002 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0003 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0004 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0005 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0006 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0007 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0008 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0009 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0010 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0011 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0012 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0013 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0014 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0015 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0016 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0017 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0018 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0019 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0020 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0021 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0022 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0023 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0024 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0025 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0026 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0027 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0028 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0029 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0030 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0031 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0032 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0033 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0034 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0035 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0036 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0037 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0038 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0039 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0040 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0041 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0042 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0043 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0044 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0045 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0046 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0047 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0048 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0049 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0050 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0051 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0052 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0053 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0054 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0055 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0056 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0057 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0058 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0059 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0060 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0061 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0062 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0063 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0064 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0065 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0066 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0067 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0068 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0069 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0070 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0071 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0072 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0073 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0074 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0075 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0076 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0077 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0078 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0079 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0080 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0081 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0082 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0083 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0084 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0085 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0086 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0087 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0088 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0089 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0090 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0091 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0092 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0093 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0094 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0095 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0096 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0097 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0098 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0099 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0100 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0101 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0102 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0103 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0104 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0105 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0106 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0107 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0108 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0109 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0110 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0111 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0112 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0113 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0114 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0115 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0116 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0117 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0118 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0119 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0120 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0121 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0122 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0123 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0124 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0125 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0126 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0127 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0128 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0129 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0130 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0131 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0132 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0133 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0134 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0135 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0136 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0137 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0138 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0139 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0140 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0141 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0142 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0143 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0144 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0145 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0146 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0147 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0148 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0149 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0150 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0151 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0152 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0153 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0154 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0155 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0156 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0157 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0158 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0159 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0160 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0161 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0162 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0163 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0164 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0165 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0166 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0167 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0168 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0169 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0170 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0171 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0172 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0173 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0174 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0175 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0176 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0177 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0178 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0179 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0180 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0181 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0182 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0183 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0184 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0185 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0186 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0187 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0188 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0189 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0190 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0191 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0192 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0193 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0194 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0195 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0196 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0197 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0198 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<p class="row">block 0199 <span>alpha</span> beta gamma delta epsilon zeta eta theta</p>
+<script>
+  var state = document.getElementById('state');
+  var runs = 0;
+  function work() {
+    var end = Date.now() + 1500;
+    while (Date.now() < end) {}
+    runs += 1;
+    state.textContent = 'scripts run: ' + runs;
+    setTimeout(work, 1500);
+  }
+  setTimeout(work, 1500);
+</script>
+</body>
+</html>
