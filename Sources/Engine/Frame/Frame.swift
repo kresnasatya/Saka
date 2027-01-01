@@ -295,88 +295,141 @@ class Frame {
         guard let tab, tab.browser != nil else { return }
         let referrer: WebURL? = effectiveReferrer(for: url)
         let timer: ResourceTimer = ResourceTimer(url, initiator: "navigation")
-        var content: RequestContent = request.navigating(to: self === tab.rootFrame ? .document : .iframe)
-        content.modes.pageSource = tab.services.pageSource
+        var navigating: RequestContent = request.navigating(to: self === tab.rootFrame ? .document : .iframe)
+        navigating.modes.pageSource = tab.services.pageSource
+        let content: RequestContent = navigating
 
         cancelPageLoad()
-        tab.loadStarted()
-        state.runtime.schedule.pageLoad = Task { [weak tab] in
-            defer { tab?.loadEnded() }
-            self.browser?.measure.start("BrowserTab.load")
-            defer { self.browser?.measure.stop("BrowserTab.load") }
+        let load: PageLoad = PageLoad(tab: tab)
+        state.runtime.schedule.pageLoad = load
+        browser?.measure.start("BrowserTab.load.page")
+        let navigation: Navigation = (kind, timer)
+        continueLoad(load, after: { await Self.fetchPage(url, fallback: fallback, referrer: referrer, content: content, navigation) }, then: {
+            (frame: Frame, fetched: FetchedPage) -> Void in
+            frame.browser?.measure.stop("BrowserTab.load.page")
+            frame.state.runtime.schedule.pageLoad = nil
+            frame.showPage(fetched, referrer: referrer, navigation, load)
+        })
+    }
 
-            self.browser?.measure.start("BrowserTab.load.page")
-            let (target, result): FetchedPage = await withFallback(url, fallback, fetch: { (address: WebURL) -> FetchedPage in
-                await self.fetchPage(url: address, referrer: referrer, content: content, (kind, timer))
-            })
-            self.browser?.measure.stop("BrowserTab.load.page")
-            guard !Task.isCancelled else { return }
-            state.runtime.schedule.pageLoad = nil
-            self.browser?.measure.start("BrowserTab.load.parseHTML")
-            profiler.reset()
-            let parsedPage: ResourceLoads? = self.parseHTML(url: target, result: result, (kind, timer))
-            self.browser?.measure.stop("BrowserTab.load.parseHTML")
-            profiler.emitProfile(into: self.browser?.measure, named: "profile.load")
-            guard let resources = parsedPage else {
-                announceToContainer()
-                return
-            }
-            let runtime: JSRuntime = js
-            state.document.resources.network.referrer = referrer?.toString() ?? ""
+    // Each step of a load asks the tab for the next answer. The frame is looked up again when it
+    // comes, because the page may have been left in the meantime.
+    private func continueLoad<Value: Sendable>(
+        _ load: PageLoad, after work: @escaping @Sendable () async -> Value, then: @escaping @MainActor @Sendable (Frame, Value) -> Void
+    ) {
+        let id: FrameID = links.id
+        load.next(tab?.fetch(work, then: { [weak tab] (value: Value) -> Void in
+            guard let frame: Frame = tab?.frame(id) else { return load.end() }
+            then(frame, value)
+        }))
+    }
 
-            self.browser?.measure.start("BrowserTab.load.styles")
-            let styleBodies: [(url: WebURL, sheet: FetchedStylesheet)] = await fetchStyles(urls: resources.styleURLs)
-            self.browser?.measure.stop("BrowserTab.load.styles")
-            guard isShowing(runtime) else { return }
-
-            self.browser?.measure.start("BrowserTab.load.applyStyles")
-            self.applyStyles(bodies: styleBodies)
-            self.browser?.measure.stop("BrowserTab.load.applyStyles")
-
-            self.browser?.measure.start("BrowserTab.load.scripts")
-            let scriptBodies: [(index: Int, url: WebURL, body: String)] = await fetchScripts(urls: resources.scriptURLs)
-            self.browser?.measure.stop("BrowserTab.load.scripts")
-            guard isShowing(runtime) else { return }
-
-            self.browser?.measure.start("BrowserTab.load.images")
-            let images: [(load: ImageLoad, image: FetchedImage?)] = await fetchImages(resources.images)
-            if isShowing(runtime) { self.showImages(images) }
-            self.browser?.measure.stop("BrowserTab.load.images")
-            guard isShowing(runtime) else { return }
-
-            self.browser?.measure.start("BrowserTab.load.iframes")
-            let blankFrames: [Frame] = self.updateIframes()
-            self.browser?.measure.stop("BrowserTab.load.iframes")
-
-            self.browser?.measure.start("BrowserTab.load.exec")
-            let scripts: [ScriptTiming: [PageScript]] = self.prepareScripts(scriptBodies)
-            self.js.defineIDs()
-            self.runScripts(scripts[.inOrder] ?? [])
-            self.setNeedsRender()
-            if let fragment: String = target.fragment { self.scrollToFragment(fragment) }
-            self.browser?.measure.stop("BrowserTab.load.exec")
-            guard isShowing(runtime) else { return }
-
-            self.announceBlankFrames(blankFrames)
-            self.js.finishParsing()
-            guard isShowing(runtime) else { return }
-            self.runScripts(scripts[.deferred] ?? [])
-            guard isShowing(runtime) else { return }
-            self.js.announceParsed()
-            guard isShowing(runtime) else { return }
-            // HTML §13.2.7 "the end": only the load event waits for these. Saka runs them after
-            // DOMContentLoaded, as if they had arrived late.
-            self.runScripts(scripts[.async] ?? [])
-            guard isShowing(runtime) else { return }
-            self.announceStylesheets()
-            for (load, _) in images { self.announceImage(load) }
-            self.js.finishLoading()
-
-            state.document.meta.loaded = true
-            fitContainer()
+    private func showPage(_ fetched: FetchedPage, referrer: WebURL?, _ navigation: Navigation, _ load: PageLoad) {
+        let target: WebURL = fetched.url
+        browser?.measure.start("BrowserTab.load.parseHTML")
+        profiler.reset()
+        let parsedPage: ResourceLoads? = parseHTML(url: target, result: fetched.result, navigation)
+        browser?.measure.stop("BrowserTab.load.parseHTML")
+        profiler.emitProfile(into: browser?.measure, named: "profile.load")
+        guard let resources = parsedPage else {
             announceToContainer()
-            traceCache()
+            return load.end()
         }
+        let runtime: JSRuntime = js
+        state.document.resources.network.referrer = referrer?.toString() ?? ""
+
+        browser?.measure.start("BrowserTab.load.styles")
+        let content: RequestContent = request(for: .style)
+        let styleURLs: [ResourceLoad] = resources.styleURLs
+        continueLoad(load, after: { await Self.requestResources(styleURLs, content, initiator: "link") }, then: {
+            (frame: Frame, raw: [RawResource]) -> Void in
+            frame.browser?.measure.stop("BrowserTab.load.styles")
+            frame.showStyles(raw, resources, runtime, target, load)
+        })
+    }
+
+    private func showStyles(_ raw: [RawResource], _ resources: ResourceLoads, _ runtime: JSRuntime, _ target: WebURL, _ load: PageLoad) {
+        var styleBodies: [(url: WebURL, sheet: FetchedStylesheet)] = []
+        for (_, timer, styleURL, response) in raw {
+            report(timer, to: runtime)
+            guard let response, BrowserTab.isUsableStylesheet(status: response.status, headers: response.headers, url: styleURL) else { continue }
+            styleBodies.append((styleURL, FetchedStylesheet(text: response.content, address: response.url)))
+        }
+        guard isShowing(runtime) else { return load.end() }
+
+        browser?.measure.start("BrowserTab.load.applyStyles")
+        applyStyles(bodies: styleBodies)
+        browser?.measure.stop("BrowserTab.load.applyStyles")
+
+        browser?.measure.start("BrowserTab.load.scripts")
+        let content: RequestContent = request(for: .script)
+        let scriptURLs: [ResourceLoad] = resources.scriptURLs
+        continueLoad(load, after: { await Self.requestResources(scriptURLs, content, initiator: "script") }, then: {
+            (frame: Frame, raw: [RawResource]) -> Void in
+            frame.browser?.measure.stop("BrowserTab.load.scripts")
+            frame.showScripts(raw, resources, runtime, target, load)
+        })
+    }
+
+    private func showScripts(_ raw: [RawResource], _ resources: ResourceLoads, _ runtime: JSRuntime, _ target: WebURL, _ load: PageLoad) {
+        var scriptBodies: [(index: Int, url: WebURL, body: String)] = []
+        for (index, timer, scriptURL, response) in raw {
+            report(timer, to: runtime)
+            guard let response, BrowserTab.isExecutableScript(status: response.status, headers: response.headers, url: scriptURL) else { continue }
+            scriptBodies.append((index, scriptURL, response.content))
+        }
+        guard isShowing(runtime) else { return load.end() }
+
+        browser?.measure.start("BrowserTab.load.images")
+        let (plans, blocked): ([ImagePlan], [ImageLoad]) = planImages(resources.images)
+        continueLoad(load, after: { await Self.decodeImages(plans) }, then: {
+            (frame: Frame, decoded: [DecodedImage]) -> Void in
+            let images: [(load: ImageLoad, image: FetchedImage?)] = frame.collectImages(decoded, blocked: blocked, runtime)
+            if frame.isShowing(runtime) { frame.showImages(images) }
+            frame.browser?.measure.stop("BrowserTab.load.images")
+            frame.finishLoad(images, scriptBodies, runtime, target, load)
+        })
+    }
+
+    private func finishLoad(
+        _ images: [(load: ImageLoad, image: FetchedImage?)], _ scriptBodies: [(index: Int, url: WebURL, body: String)], _ runtime: JSRuntime,
+        _ target: WebURL, _ load: PageLoad
+    ) {
+        defer { load.end() }
+        guard isShowing(runtime) else { return }
+
+        browser?.measure.start("BrowserTab.load.iframes")
+        let blankFrames: [Frame] = updateIframes()
+        browser?.measure.stop("BrowserTab.load.iframes")
+
+        browser?.measure.start("BrowserTab.load.exec")
+        let scripts: [ScriptTiming: [PageScript]] = prepareScripts(scriptBodies)
+        js.defineIDs()
+        runScripts(scripts[.inOrder] ?? [])
+        setNeedsRender()
+        if let fragment: String = target.fragment { scrollToFragment(fragment) }
+        browser?.measure.stop("BrowserTab.load.exec")
+        guard isShowing(runtime) else { return }
+
+        announceBlankFrames(blankFrames)
+        js.finishParsing()
+        guard isShowing(runtime) else { return }
+        runScripts(scripts[.deferred] ?? [])
+        guard isShowing(runtime) else { return }
+        js.announceParsed()
+        guard isShowing(runtime) else { return }
+        // HTML §13.2.7 "the end": only the load event waits for these. Saka runs them after
+        // DOMContentLoaded, as if they had arrived late.
+        runScripts(scripts[.async] ?? [])
+        guard isShowing(runtime) else { return }
+        announceStylesheets()
+        for (load, _) in images { announceImage(load) }
+        js.finishLoading()
+
+        state.document.meta.loaded = true
+        fitContainer()
+        announceToContainer()
+        traceCache()
     }
 
     private func traceCache() {
@@ -402,26 +455,28 @@ class Frame {
     private typealias Navigation = (kind: NavigationKind, timer: ResourceTimer)
     private typealias FetchedPage = (url: WebURL, result: Result<(status: Int, headers: [String: String], content: String), any Error>)
 
-    private func withFallback(_ url: WebURL, _ fallback: WebURL?, fetch: (WebURL) async -> FetchedPage) async -> FetchedPage {
+    private nonisolated static func fetchPage(
+        _ url: WebURL, fallback: WebURL?, referrer: WebURL?, content: RequestContent, _ navigation: Navigation
+    ) async -> FetchedPage {
         let first: WebURL = await HTTPFallback.firstAttempt(url, fallback: fallback)
-        let fetched: FetchedPage = await fetch(first)
+        let fetched: FetchedPage = await fetchPage(url: first, referrer: referrer, content: content, navigation)
         guard first === url, case .failure(let error) = fetched.result,
             let retry: WebURL = await HTTPFallback.retry(after: error, fallback: fallback)
         else {
             return fetched
         }
-        let retried: FetchedPage = await fetch(retry)
+        let retried: FetchedPage = await fetchPage(url: retry, referrer: referrer, content: content, navigation)
         if case .success = retried.result {
             await HTTPFallback.noteLoaded(retry)
         }
         return retried
     }
 
-    private func fetchPage(url: WebURL, referrer: WebURL?, content: RequestContent, _ navigation: Navigation) async -> FetchedPage {
+    private nonisolated static func fetchPage(url: WebURL, referrer: WebURL?, content: RequestContent, _ navigation: Navigation) async -> FetchedPage {
         let target: WebURL = await HSTSStore.shared.upgrade(url)
         do {
             let response: (url: WebURL, status: Int, headers: [String: String], content: String) =
-                try await Self.page(target).request(
+                try await page(target).request(
                     referrer: referrer, content: content, bypassingCache: navigation.kind == .reload, timer: navigation.timer
                 )
             return (response.url, .success((response.status, response.headers, response.content)))
@@ -432,7 +487,7 @@ class Frame {
 
     // HTML §7.1.7 "create a policy container from a fetch response": a page from a blob has the
     // policies of the page that made it. Saka cannot do that yet, so it does not open one.
-    private static func page(_ url: WebURL) throws -> WebURL {
+    private nonisolated static func page(_ url: WebURL) throws -> WebURL {
         guard url.scheme != "blob" else { throw URLError(.unsupportedURL) }
         return url
     }
@@ -526,25 +581,18 @@ class Frame {
         }
     }
 
-    private func fetchStyles(urls: [ResourceLoad]) async -> [(url: WebURL, sheet: FetchedStylesheet)] {
-        typealias Response = (url: WebURL, status: Int, headers: [String: String], content: String)
-        let runtime: JSRuntime? = js
-        let content: RequestContent = request(for: .style)
-        var result: [(url: WebURL, sheet: FetchedStylesheet)] = []
-        await withTaskGroup(of: (ResourceTimer?, WebURL, Response?).self) { group in
-            for (_, styleURL, ref) in urls {
-                let timer: ResourceTimer? = ResourceTimer.make(for: styleURL, initiator: "link")
+    fileprivate typealias RawResource = (index: Int, timer: ResourceTimer?, url: WebURL, response: (url: WebURL, status: Int, headers: [String: String], content: String)?)
+
+    private nonisolated static func requestResources(_ urls: [ResourceLoad], _ content: RequestContent, initiator: String) async -> [RawResource] {
+        var result: [RawResource] = []
+        await withTaskGroup(of: RawResource.self) { group in
+            for (index, url, ref) in urls {
+                let timer: ResourceTimer? = ResourceTimer.make(for: url, initiator: initiator)
                 group.addTask {
-                    return (timer, styleURL, try? await styleURL.request(referrer: ref, content: content, timer: timer))
+                    return (index, timer, url, try? await url.request(referrer: ref, content: content, timer: timer))
                 }
             }
-            for await (timer, styleURL, response) in group {
-                report(timer, to: runtime)
-                guard let response,
-                    BrowserTab.isUsableStylesheet(status: response.status, headers: response.headers, url: styleURL)
-                else { continue }
-                result.append((styleURL, FetchedStylesheet(text: response.content, address: response.url)))
-            }
+            for await raw in group { result.append(raw) }
         }
         return result
     }
@@ -556,29 +604,6 @@ class Frame {
         appendPageStylesheets(textOf: { [self] (styleURL: WebURL) -> String? in
             state.document.resources.stylesheets.fetched[styleURL.toString()]?.text
         })
-    }
-
-    private func fetchScripts(urls: [ResourceLoad]) async -> [(index: Int, url: WebURL, body: String)] {
-        typealias Response = (url: WebURL, status: Int, headers: [String: String], content: String)
-        let runtime: JSRuntime? = js
-        let content: RequestContent = request(for: .script)
-        var result: [(index: Int, url: WebURL, body: String)] = []
-        await withTaskGroup(of: (Int, ResourceTimer?, WebURL, Response?).self) { group in
-            for (i, scriptURL, ref) in urls {
-                let timer: ResourceTimer? = ResourceTimer.make(for: scriptURL, initiator: "script")
-                group.addTask {
-                    return (i, timer, scriptURL, (try? await scriptURL.request(referrer: ref, content: content, timer: timer)))
-                }
-            }
-            for await (i, timer, scriptURL, response) in group {
-                report(timer, to: runtime)
-                guard let response,
-                    BrowserTab.isExecutableScript(status: response.status, headers: response.headers, url: scriptURL)
-                else { continue }
-                result.append((i, scriptURL, response.content))
-            }
-        }
-        return result
     }
 
     func runInlineScript(_ element: ElementRef) {
@@ -650,17 +675,17 @@ class Frame {
             let content: RequestContent = request(for: .image)
             let timer: ResourceTimer? = ResourceTimer.make(for: resolved, initiator: "css")
             let runtime: JSRuntime? = js
-            let page: DOMTree = dom
             tab.loadStarted()
-            state.document.resources.images.backgroundFetches[key] = Task { @MainActor [weak tab] in
-                defer { tab?.loadEnded() }
-                let image: (any BrowserImage)? = await self.decodeImage(url: resolved, content, referrer: referrer, timer: timer)?.image
-                self.report(timer, to: runtime)
-                guard let image, self.dom === page else { return }
-                self.state.document.resources.images.backgroundCache[key] = image
+            let work: PageWork? = fetch({ await Self.decodeImage(url: resolved, content, referrer: referrer, timer: timer) }, then: {
+                (frame: Frame, fetched: FetchedImage?) -> Void in
+                frame.report(timer, to: runtime)
+                guard let image: any BrowserImage = fetched?.image else { return }
+                frame.state.document.resources.images.backgroundCache[key] = image
                 for el in elements where el.dom.contains(el.id) { el.dom.setBackgroundImage(image, of: el.id) }
-                self.setNeedsPaint()
-            }
+                frame.setNeedsPaint()
+            })
+            work?.whenEnded({ [weak tab] in MainActor.assumeIsolated({ tab?.loadEnded() }) })
+            state.document.resources.images.backgroundFetches[key] = work
         }
     }
 
@@ -954,15 +979,13 @@ class Frame {
     }
 
     private func announceScript(_ element: ElementRef, ran: Bool) {
-        let page: DOMTree = dom
-        Task { @MainActor [weak self] in
-            guard let self, dom === page else { return }
+        perform({ (frame: Frame) -> Void in
             if ran {
-                js.dispatchLoad(element.ref)
+                frame.js.dispatchLoad(element.ref)
             } else {
-                js.dispatchError(element.ref)
+                frame.js.dispatchError(element.ref)
             }
-        }
+        })
     }
 
     // HTML §4.2.6: a style element's style block is updated when the element becomes
@@ -993,11 +1016,7 @@ class Frame {
         appendPageStylesheets(textOf: { [self] (styleURL: WebURL) -> String? in stylesheetText(at: styleURL) })
         StyleInvalidation.markDocument(nodes)
         guard !stylesheetsToAnnounce().isEmpty else { return }
-        let page: DOMTree = dom
-        Task { @MainActor [weak self] in
-            guard let self, dom === page else { return }
-            announceStylesheets()
-        }
+        perform({ (frame: Frame) -> Void in frame.announceStylesheets() })
     }
 
     private func appendPageStylesheets(textOf text: (WebURL) -> String?) {

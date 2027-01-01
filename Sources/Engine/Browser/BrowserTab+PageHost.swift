@@ -4,17 +4,18 @@ import Foundation
 
 extension BrowserTab {
     nonisolated func perform(_ work: @escaping Work) {
-        DispatchQueue.main.async(execute: { MainActor.assumeIsolated({ work() }) })
+        Task(operation: { @MainActor in work() })
     }
 
     nonisolated func later(_ delay: TimeInterval, _ work: @escaping Work) -> PageWork {
         let page: PageWork = PageWork()
-        let item: DispatchWorkItem = DispatchWorkItem(block: {
-            guard !page.isCancelled else { return }
-            MainActor.assumeIsolated({ work() })
+        let task: Task<Void, Never> = Task(operation: { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(max(0, delay) * 1_000_000_000))
+            guard !Task.isCancelled, !page.isCancelled else { return }
+            work()
+            page.complete()
         })
-        page.onCancel({ item.cancel() })
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+        page.onCancel({ task.cancel() })
         return page
     }
 
@@ -27,6 +28,7 @@ extension BrowserTab {
             perform({
                 guard !page.isCancelled else { return }
                 then(value)
+                page.complete()
             })
         })
         page.onCancel({ task.cancel() })

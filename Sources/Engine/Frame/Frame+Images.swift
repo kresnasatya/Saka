@@ -13,24 +13,37 @@ extension Frame {
         })
     }
 
-    func fetchImages(_ loads: [ImageLoad]) async -> [(load: ImageLoad, image: FetchedImage?)] {
-        let runtime: JSRuntime? = js
-        var result: [(load: ImageLoad, image: FetchedImage?)] = []
-        await withTaskGroup(of: (ImageLoad, ResourceTimer?, FetchedImage?).self) { group in
-            for load: ImageLoad in loads {
-                guard let url: WebURL = load.request.url, allowedLoad(url, for: .image, by: load.element) else {
-                    result.append((load, nil))
-                    continue
-                }
-                let timer: ResourceTimer? = ResourceTimer.make(for: url, initiator: "img")
+    func planImages(_ loads: [ImageLoad]) -> (plans: [ImagePlan], blocked: [ImageLoad]) {
+        var plans: [ImagePlan] = []
+        var blocked: [ImageLoad] = []
+        for load: ImageLoad in loads {
+            guard let url: WebURL = load.request.url, allowedLoad(url, for: .image, by: load.element) else {
+                blocked.append(load)
+                continue
+            }
+            plans.append(ImagePlan(load: load, url: url, timer: ResourceTimer.make(for: url, initiator: "img")))
+        }
+        return (plans, blocked)
+    }
+
+    nonisolated static func decodeImages(_ plans: [ImagePlan]) async -> [DecodedImage] {
+        var result: [DecodedImage] = []
+        await withTaskGroup(of: DecodedImage.self) { group in
+            for plan: ImagePlan in plans {
                 group.addTask(operation: {
-                    return await (load, timer, self.decodeImage(url: url, load.content, referrer: load.referrer, timer: timer))
+                    return DecodedImage(plan: plan, image: await decodeImage(url: plan.url, plan.load.content, referrer: plan.load.referrer, timer: plan.timer))
                 })
             }
-            for await (load, timer, image) in group {
-                report(timer, to: runtime)
-                result.append((load, image))
-            }
+            for await decoded: DecodedImage in group { result.append(decoded) }
+        }
+        return result
+    }
+
+    func collectImages(_ decoded: [DecodedImage], blocked: [ImageLoad], _ runtime: JSRuntime?) -> [(load: ImageLoad, image: FetchedImage?)] {
+        var result: [(load: ImageLoad, image: FetchedImage?)] = blocked.map({ (load: $0, image: nil) })
+        for item: DecodedImage in decoded {
+            report(item.plan.timer, to: runtime)
+            result.append((item.plan.load, item.image))
         }
         return result
     }
@@ -76,14 +89,14 @@ extension Frame {
         guard let load: ImageLoad = beginImage(id) else { return }
         // HTML §4.8.4.3.5: the rest waits for the script, which may still change the image.
         let runtime: JSRuntime? = js
-        Task { @MainActor in
-            guard js === runtime, state.document.resources.images.requests.isLatest(load.request, of: id) else { return }
-            if load.request.url != nil, waitsToBeNear(load) {
-                requestAnimationFrame()
+        perform({ (frame: Frame) -> Void in
+            guard frame.js === runtime, frame.state.document.resources.images.requests.isLatest(load.request, of: id) else { return }
+            if load.request.url != nil, frame.waitsToBeNear(load) {
+                frame.requestAnimationFrame()
                 return
             }
-            loadImage(load)
-        }
+            frame.loadImage(load)
+        })
     }
 
     // HTML §2.5.7: an image that no longer waits is loaded at once.
@@ -159,15 +172,16 @@ extension Frame {
         state.document.resources.images.requests.setState(load.request.url == nil ? .broken : .loading, of: load.element)
         let runtime: JSRuntime? = js
         tab.loadStarted()
-        let fetch: Task<Void, Never> = Task { @MainActor [weak tab] in
-            defer { tab?.loadEnded() }
-            let images: [(load: ImageLoad, image: FetchedImage?)] = await self.fetchImages([load])
-            guard self.js === runtime, runtime?.isAttached == true else { return }
-            self.showImages(images)
-            self.setNeedsLayout()
-            self.announceImage(load)
-        }
-        state.document.resources.images.requests.track(fetch, of: load.element)
+        let (plans, blocked): ([ImagePlan], [ImageLoad]) = planImages([load])
+        let fetched: PageWork? = fetch({ await Self.decodeImages(plans) }, then: { (frame: Frame, decoded: [DecodedImage]) -> Void in
+            let images: [(load: ImageLoad, image: FetchedImage?)] = frame.collectImages(decoded, blocked: blocked, runtime)
+            guard frame.js === runtime, runtime?.isAttached == true else { return }
+            frame.showImages(images)
+            frame.setNeedsLayout()
+            frame.announceImage(load)
+        })
+        fetched?.whenEnded({ [weak tab] in MainActor.assumeIsolated({ tab?.loadEnded() }) })
+        if let fetched { state.document.resources.images.requests.track(fetched, of: load.element) }
     }
 }
 
@@ -181,7 +195,7 @@ extension Frame {
         return WebURL("data:\(source.dropFirst(5))")
     }
 
-    nonisolated func decodeImage(url: WebURL, _ content: RequestContent, referrer: WebURL?, timer: ResourceTimer?) async -> FetchedImage? {
+    nonisolated static func decodeImage(url: WebURL, _ content: RequestContent, referrer: WebURL?, timer: ResourceTimer?) async -> FetchedImage? {
         guard let (_, headers, data, addresses) = try? await url.requestRawBytes(content, referrer: referrer, timer: timer) else { return nil }
         return ImageFile.decode(data, contentType: headers["content-type"], path: url.path).map({ FetchedImage(image: $0, addresses: addresses) })
     }

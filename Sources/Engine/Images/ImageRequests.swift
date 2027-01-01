@@ -10,7 +10,7 @@ struct ImageRequests {
     }
 
     private(set) var pairs: [NodeID: Pair] = [:]
-    private var fetches: [NodeID: Task<Void, Never>] = [:]
+    private var fetches: [NodeID: PageWork] = [:]
     private var lastNumber: Int = 0
 
     var loading: [NodeID] { pairs.filter({ $0.value.latest.state == .loading }).map(\.key) }
@@ -50,7 +50,7 @@ struct ImageRequests {
         pairs[image] = Pair(current: ImageRequest(number: lastNumber, url: request.url, state: request.state), pending: nil)
     }
 
-    mutating func track(_ fetch: Task<Void, Never>, of image: NodeID) {
+    mutating func track(_ fetch: PageWork, of image: NodeID) {
         fetches[image] = fetch
     }
 
@@ -60,7 +60,7 @@ struct ImageRequests {
     }
 
     func abortAll() {
-        for fetch: Task<Void, Never> in fetches.values { fetch.cancel() }
+        for fetch: PageWork in fetches.values { fetch.cancel() }
     }
 
     mutating func forget(_ image: NodeID) {

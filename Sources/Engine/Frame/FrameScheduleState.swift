@@ -1,6 +1,6 @@
 struct FrameScheduleState {
     var needsRender: Bool
-    var pageLoad: Task<Void, Never>?
+    var pageLoad: PageLoad?
 
     #if DEBUG
     var debugDumpDependencies: Bool

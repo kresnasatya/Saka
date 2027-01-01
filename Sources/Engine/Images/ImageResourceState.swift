@@ -1,7 +1,7 @@
 import Foundation
 
 struct ImageResourceState {
-    var backgroundFetches: [String: Task<Void, Never>]
+    var backgroundFetches: [String: PageWork]
     var backgroundCache: [String: any BrowserImage]
     var lazy: [NodeID]
     var requests: ImageRequests
@@ -14,7 +14,7 @@ struct ImageResourceState {
     }
 
     func abortAll() {
-        for fetch: Task<Void, Never> in backgroundFetches.values { fetch.cancel() }
+        for fetch: PageWork in backgroundFetches.values { fetch.cancel() }
         requests.abortAll()
     }
 }
