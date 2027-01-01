@@ -38,19 +38,19 @@ private func enter(
     snapshot: StyleSnapshot,
     force: Bool
 ) -> OpenStyleNode? {
-    guard force || node.style.isDirty || node.style.hasDirtyDescendant else {
+    guard force || node.marks.isDirty || node.marks.hasDirtyDescendant else {
         profiler.count("style.skipped")
         return nil
     }
     profiler.count("style.visited")
-    if node.style.hasDirtyDescendant {
+    if node.marks.hasDirtyDescendant {
         profiler.count("style.dirtyDescendants")
     }
 
     let inheritsChange: Bool = restyle(node, cascade: cascade, snapshot: snapshot, force: force)
     let children: [DOMRef] = node.flatChildren
     guard !children.isEmpty else {
-        node.dom[style: node.id].clearDirtyDescendants()
+        node.dom[marks: node.id].clearDirtyDescendants()
         return nil
     }
 
@@ -73,7 +73,7 @@ private func leave(_ open: OpenStyleNode, cascade: StyleCascade) {
     if let pushedKeys: [SelectorKey] = open.pushedKeys {
         profiler.measure("style.apply.pop", { cascade.popAncestor(pushedKeys) })
     }
-    open.node.dom[style: open.node.id].clearDirtyDescendants()
+    open.node.dom[marks: open.node.id].clearDirtyDescendants()
 }
 
 // MARK: - One node
@@ -86,7 +86,7 @@ private func restyle(
 ) -> Bool {
     let dom: DOMTree = node.dom
     let direct: Bool = cascade.scope.map({ $0.matches(node) }) ?? true
-    let applies: Bool = force || direct || node.style.isDirty
+    let applies: Bool = force || direct || node.marks.isDirty
     let oldRevision: UInt64 = node.style.revision
     let placed: LayoutStyle.ChildRule = node.style.computed.layout.childRule
     var inheritsChange: Bool = false
@@ -100,10 +100,11 @@ private func restyle(
         } else {
             profiler.count("style.apply.dirtyNode")
         }
-        let forceOnly: Bool = force && !direct && !node.style.isDirty
+        let forceOnly: Bool = force && !direct && !node.marks.isDirty
         if forceOnly {
             let oldText: TextStyle = node.style.computed.text
-            let changed: Bool? = dom[style: node.id].reapplyInherited(
+            let changed: Bool? = dom.reapplyInherited(
+                of: node.id,
                 parent: node.flatParent?.style.computed,
                 in: cascade.surroundings
             )
@@ -134,11 +135,11 @@ private func restyle(
         inheritsChange = inheritsChange || oldCustom != node.style.customProperties
     }
     if placed != node.style.computed.layout.childRule {
-        for child in node.flatChildren { dom[style: child.id].markAll() }
+        for child in node.flatChildren { dom[marks: child.id].markAll() }
     }
     // CSS Cascading 4 §7.3.2: an explicit inherit follows every change of the parent.
     if oldRevision != node.style.revision {
-        for child in node.flatChildren where child.style.dependencies.contains(.parent) { dom[style: child.id].markAll() }
+        for child in node.flatChildren where child.style.dependencies.contains(.parent) { dom[marks: child.id].markAll() }
     }
     if let oldRootFontSize {
         let rootFontSize: CGFloat = node.style.computed.text.font.size
@@ -250,12 +251,12 @@ private func applyNodeStyle(
             ? nil
             : newStyle.filter({ inheritedTextKeys.contains($0.key) })
 
-        dom[style: node.id].adopt(ResolvedStyle(
+        dom.adopt(ResolvedStyle(
             newStyle,
             parent: node.flatParent?.style.computed,
             textDeclarations: textDeclarations,
             in: cascade.surroundings
-        ))
+        ), for: node.id)
         if takesFromParent || node.element?.tag == "th" || node.element?.tag == "table" || ListHints.isList(node.element?.tag) { dom[style: node.id].noteParentDependency() }
         if isCacheable, !usesVariables, let parent: SharedStyle = node.flatParent?.style.shared {
             profiler.count("style.cache.store")
@@ -285,7 +286,7 @@ private func reuseStyle(for matched: [Int], of node: DOMRef, cascade: StyleCasca
     profiler.count("style.cache.hit")
     let dom: DOMTree = node.dom
     dom[style: node.id].customProperties = parent.style.customProperties
-    dom[style: node.id].adopt(known)
+    dom.adopt(known, for: node.id)
     return true
 }
 

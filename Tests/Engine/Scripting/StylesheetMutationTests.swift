@@ -16,7 +16,7 @@ struct StylesheetMutationTests {
             html: #"<div id="log"></div><p id="other">other</p>"#
         )
         let other: ElementRef = try #require(page.firstElement(id: "other"))
-        try #require(!other.style.isDirty)
+        try #require(!other.marks.isDirty)
 
         page.frame.js.run(
             script: "appendRow",
@@ -27,7 +27,7 @@ struct StylesheetMutationTests {
             """
         )
 
-        #expect(!other.style.isDirty, "a plain row restyled the whole document")
+        #expect(!other.marks.isDirty, "a plain row restyled the whole document")
     }
 
     @Test func appendedStyleElementAppliesItsRules() throws {

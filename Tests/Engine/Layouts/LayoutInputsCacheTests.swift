@@ -38,7 +38,7 @@ struct LayoutInputsCacheTests {
         )
         let box: ElementRef = try #require(page.firstElement(id: "box"))
 
-        box.dom[style: box.id].mutate({ style in
+        box.dom.mutateStyle(of: box.id, { style in
             style.text.color = BrowserColor(cssName: "blue")
         })
         page.frame.setNeedsLayout()
@@ -118,7 +118,7 @@ struct LayoutInputsCacheTests {
         let paragraph: ElementRef = try #require(page.firstElement(id: "p"))
         let text: TextRef = try #require(paragraph.children.first?.text)
 
-        paragraph.dom[style: paragraph.id].mutate({ style in
+        paragraph.dom.mutateStyle(of: paragraph.id, { style in
             style.text.font.size = 40
         })
         page.frame.setNeedsLayout()

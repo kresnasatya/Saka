@@ -1,108 +1,76 @@
 import Foundation
 
+// MARK: - StyleFields
+
 struct StyleFields {
+    private(set) var resolved: ResolvedStyle = ResolvedStyle()
+    var customProperties: CustomProperties = .none
     private(set) var revision: UInt64 = 0
-    private var storage: StyleStorage = StyleStorage()
-    private var invalidation: StyleInvalidationState = StyleInvalidationState()
 
     init() {}
 
-    var dependencies: StyleDependencies { return storage.resolved.dependencies }
-    var resolved: ResolvedStyle { return storage.resolved }
-    var shared: SharedStyle { return storage.resolved.shared }
-    var computed: ComputedStyle { return storage.resolved.shared.value }
-    var unknown: [String: String] { return storage.resolved.unknown }
-
-    var customProperties: CustomProperties {
-        get { return storage.custom }
-        set { storage.custom = newValue }
-    }
-
-    mutating func takeLayoutChanges() -> StylePropertySet {
-        guard !invalidation.layoutChanges.isEmpty else { return [] }
-        let taken: StylePropertySet = invalidation.layoutChanges
-        invalidation.layoutChanges = []
-        return taken
-    }
-
-    var hasLayoutChanges: Bool {
-        return !invalidation.layoutChanges.subtracting(StyleProperty.paintOnly).isEmpty
-    }
+    var dependencies: StyleDependencies { return resolved.dependencies }
+    var shared: SharedStyle { return resolved.shared }
+    var computed: ComputedStyle { return resolved.shared.value }
+    var unknown: [String: String] { return resolved.unknown }
 
     func unknownValue(_ key: String) -> String? {
-        return storage.resolved.unknown[key]
+        return resolved.unknown[key]
     }
 
-    mutating func markAll() {
-        invalidation.needsRestyle = true
-        invalidation.dirtyKeys = StyleProperty.all
+    mutating func apply(_ newValues: [String: String], parent: ComputedStyle? = nil, marks: inout StyleMarks) {
+        adopt(ResolvedStyle(newValues, parent: parent, textDeclarations: nil, in: StyleSurroundings()), marks: &marks)
     }
 
-    var hasDirtyDescendant: Bool {
-        return invalidation.descendantsDirty
-    }
-
-    mutating func markDirtyDescendants() {
-        invalidation.descendantsDirty = true
-    }
-
-    mutating func clearDirtyDescendants() {
-        invalidation.descendantsDirty = false
-    }
-
-    mutating func apply(_ newValues: [String: String], parent: ComputedStyle? = nil) {
-        adopt(ResolvedStyle(newValues, parent: parent, textDeclarations: nil, in: StyleSurroundings()))
-    }
-
-    mutating func adopt(_ new: ResolvedStyle) {
-        let old: ResolvedStyle = storage.resolved
+    mutating func adopt(_ new: ResolvedStyle, marks: inout StyleMarks) {
+        let old: ResolvedStyle = resolved
         let changed: StylePropertySet = new.shared === old.shared ? [] : new.shared.value.changed(from: old.shared.value)
-        storage.resolved = new
+        resolved = new
 
-        invalidation.dirtyKeys = []
-        invalidation.needsRestyle = false
+        marks.dirtyKeys = []
+        marks.needsRestyle = false
         if !changed.isEmpty || new.unknown != old.unknown {
             revision &+= 1
         }
-        noteLayoutChanges(changed, from: old.shared.value)
+        noteLayoutChanges(changed, from: old.shared.value, marks: &marks)
         recordInheritedChanges(changed)
         profiler.count("style.fields.set", by: StyleProperty.allCases.count)
         profiler.count("style.fields.changed", by: changed.count)
     }
 
-    mutating func reapplyInherited(parent: ComputedStyle?, in around: StyleSurroundings) -> Bool? {
-        guard storage.resolved.inherited.canReapply else { return nil }
+    mutating func reapplyInherited(parent: ComputedStyle?, in around: StyleSurroundings, marks: inout StyleMarks) -> Bool? {
+        guard resolved.inherited.canReapply else { return nil }
         let oldText: TextStyle = computed.text
         let newText: TextStyle
-        if storage.resolved.inherited.declarations.isEmpty {
+        if resolved.inherited.declarations.isEmpty {
             newText = ComputedStyle.inheritingText(from: parent)
         } else {
-            newText = ComputedStyleParser.parseText(storage.resolved.inherited.declarations, parent: parent, document: around.document)
+            newText = ComputedStyleParser.parseText(resolved.inherited.declarations, parent: parent, document: around.document)
         }
         guard oldText != newText else { return false }
         var changedCount: Int = 0
         for property in StyleProperty.inherited
         where !oldText.matches(newText, for: property) {
             changedCount += 1
-            invalidation.layoutChanges.insert(property)
-            invalidation.dirtyKeys.remove(property)
+            marks.layoutChanges.insert(property)
+            marks.dirtyKeys.remove(property)
         }
         guard changedCount > 0 else { return false }
 
         var style: ComputedStyle = computed
         style.text = newText
-        storage.resolved.shared = around.table.share(style)
-        invalidation.needsRestyle = false
+        resolved.shared = around.table.share(style)
+        marks.needsRestyle = false
         revision &+= 1
         return true
     }
 
     // CSS Transforms 1 §2: a transform makes a box a containing block, as a position does. Saka
     // reports a transform that comes or goes as a change of the position.
-    private mutating func noteLayoutChanges(_ changed: StylePropertySet, from old: ComputedStyle) {
-        invalidation.layoutChanges.formUnion(changed)
+    private func noteLayoutChanges(_ changed: StylePropertySet, from old: ComputedStyle, marks: inout StyleMarks) {
+        marks.layoutChanges.formUnion(changed)
         if (old.visual.effects.translation == nil) != (computed.visual.effects.translation == nil) {
-            invalidation.layoutChanges.insert(.position)
+            marks.layoutChanges.insert(.position)
         }
     }
 
@@ -112,56 +80,35 @@ struct StyleFields {
         }
     }
 
-    mutating func set(_ value: AnimatedValue, for property: StyleProperty) {
+    mutating func set(_ value: AnimatedValue, for property: StyleProperty, marks: inout StyleMarks) {
         let old: ComputedStyle = computed
         var style: ComputedStyle = old
         guard style.set(value, for: property) else { return }
-        storage.resolved.shared = SharedStyle(style)
-        invalidation.dirtyKeys.remove(property)
-        storage.resolved.inherited.canReapply = false
+        resolved.shared = SharedStyle(style)
+        marks.dirtyKeys.remove(property)
+        resolved.inherited.canReapply = false
         revision &+= 1
-        noteLayoutChanges([property], from: old)
+        noteLayoutChanges([property], from: old, marks: &marks)
     }
 
     mutating func noteParentDependency() {
-        storage.resolved.dependencies.insert(.parent)
+        resolved.dependencies.insert(.parent)
     }
 
     mutating func noteRepaint() {
         revision &+= 1
     }
 
-    mutating func mutate(_ body: (inout ComputedStyle) -> Void) {
+    mutating func mutate(_ body: (inout ComputedStyle) -> Void, marks: inout StyleMarks) {
         let old: ComputedStyle = computed
         var style: ComputedStyle = old
         body(&style)
         let changed: StylePropertySet = style.changed(from: old)
         guard !changed.isEmpty else { return }
-        storage.resolved.shared = SharedStyle(style)
-        storage.resolved.inherited.canReapply = false
-        invalidation.dirtyKeys.subtract(changed)
+        resolved.shared = SharedStyle(style)
+        resolved.inherited.canReapply = false
+        marks.dirtyKeys.subtract(changed)
         revision &+= 1
-        noteLayoutChanges(changed, from: old)
+        noteLayoutChanges(changed, from: old, marks: &marks)
     }
-
-    var isDirty: Bool {
-        if invalidation.needsRestyle { return true }
-        return !invalidation.dirtyKeys.isEmpty
-    }
-}
-
-// MARK: - StyleStorage
-
-private struct StyleStorage {
-    var resolved: ResolvedStyle = ResolvedStyle()
-    var custom: CustomProperties = .none
-}
-
-// MARK: - StyleInvalidationState
-
-private struct StyleInvalidationState {
-    var dirtyKeys: StylePropertySet = []
-    var needsRestyle: Bool = true
-    var descendantsDirty: Bool = false
-    var layoutChanges: StylePropertySet = []
 }

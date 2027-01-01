@@ -47,14 +47,14 @@ struct HoverTests {
         page.frame.render()
 
         #expect(a.isHovered)
-        #expect(a.style.isDirty)
+        #expect(a.marks.isDirty)
         #expect(a.style.computed.text.color == BrowserColor(cssName: "black"))
 
         page.frame.render()
 
         #expect(a.style.computed.text.color == BrowserColor(cssName: "red"))
         #expect(b.style.computed.text.color == BrowserColor(cssName: "black"))
-        #expect(!a.style.isDirty)
+        #expect(!a.marks.isDirty)
     }
 
     @Test func ancestorHoverKeepsDescendantLinkTypography() throws {

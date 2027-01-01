@@ -36,7 +36,7 @@ struct DOMNodeStore {
     subscript(style id: NodeID) -> StyleFields {
         _read {
             precondition(id.raw < nodes.count, "NodeID points at a missing node")
-            yield lookup.styles[Int(id.raw)]
+            yield lookup.styles[style: Int(id.raw)]
         }
         _modify {
             guard contains(id) else {
@@ -44,8 +44,48 @@ struct DOMNodeStore {
                 yield &ignored
                 return
             }
-            yield &lookup.styles[Int(id.raw)]
+            yield &lookup.styles[style: Int(id.raw)]
         }
+    }
+
+    subscript(marks id: NodeID) -> StyleMarks {
+        _read {
+            precondition(id.raw < nodes.count, "NodeID points at a missing node")
+            yield lookup.styles[marks: Int(id.raw)]
+        }
+        _modify {
+            guard contains(id) else {
+                var ignored: StyleMarks = StyleMarks()
+                yield &ignored
+                return
+            }
+            yield &lookup.styles[marks: Int(id.raw)]
+        }
+    }
+
+    mutating func adopt(_ new: ResolvedStyle, for id: NodeID) {
+        guard contains(id) else { return }
+        lookup.styles.adopt(new, at: Int(id.raw))
+    }
+
+    mutating func apply(_ declarations: [String: String], parent: ComputedStyle?, for id: NodeID) {
+        guard contains(id) else { return }
+        lookup.styles.apply(declarations, parent: parent, at: Int(id.raw))
+    }
+
+    mutating func set(_ value: AnimatedValue, for property: StyleProperty, of id: NodeID) {
+        guard contains(id) else { return }
+        lookup.styles.set(value, for: property, at: Int(id.raw))
+    }
+
+    mutating func mutateStyle(of id: NodeID, _ body: (inout ComputedStyle) -> Void) {
+        guard contains(id) else { return }
+        lookup.styles.mutate(at: Int(id.raw), body)
+    }
+
+    mutating func reapplyInherited(of id: NodeID, parent: ComputedStyle?, in around: StyleSurroundings) -> Bool? {
+        guard contains(id) else { return nil }
+        return lookup.styles.reapplyInherited(at: Int(id.raw), parent: parent, in: around)
     }
 
     func changeRevision(of id: NodeID) -> UInt64 {

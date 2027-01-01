@@ -14,6 +14,10 @@ extension DOMRef {
         _read { yield dom[style: id] }
     }
 
+    var marks: StyleMarks {
+        _read { yield dom[marks: id] }
+    }
+
     var animations: [AnimationKey: StyleAnimation] { dom.animations(of: id) }
 
     func animates(_ property: StyleProperty) -> Bool { dom.animates(property, id) }

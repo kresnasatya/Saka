@@ -23,7 +23,7 @@ struct StyleInvalidationTests {
         _ = block
         let normal: BrowserFont = getFont(size: 16, weight: "normal", style: "roman")
 
-        p.dom[style: p.id].mutate { $0.text.font.size = 32 }
+        p.dom.mutateStyle(of: p.id) { $0.text.font.size = 32 }
 
         let inputs: LayoutInputs = LayoutInputsBuilder.build(dom: page.frame.dom)
         let style: TextStyle.Font = inputs.font(text.ref.id)
@@ -90,7 +90,7 @@ struct StyleInvalidationTests {
             treeToList(page.tree, block).first(where: { page.tree.isText($0) })
         )
 
-        p.dom[style: p.id].mutate { $0.text.font.size = 32 }
+        p.dom.mutateStyle(of: p.id) { $0.text.font.size = 32 }
         page.withTree { tree in
             tree.refreshInputs(LayoutInputsBuilder.build(dom: page.frame.dom))
             tree.consumeStyleChanges()
@@ -128,8 +128,8 @@ struct StyleInvalidationTests {
         #expect(page.tree.height(aAfter) > aHeightBefore)
         #expect(page.tree.height(bAfter) == bHeightBefore)
         #expect(bAfter == bBefore)
-        #expect(!a.style.isDirty)
-        #expect(!b.style.isDirty)
+        #expect(!a.marks.isDirty)
+        #expect(!b.marks.isDirty)
     }
 
     @Test func forcedColorsRestylesTextWithoutLayout() throws {
@@ -166,7 +166,7 @@ struct StyleInvalidationTests {
         page.frame.render()
 
         for node in treeToList(page.frame.nodes) {
-            #expect(!node.style.isDirty)
+            #expect(!node.marks.isDirty)
         }
     }
 
@@ -186,18 +186,18 @@ struct StyleInvalidationTests {
         let target: ElementRef = try #require(page.firstElement(id: "target"))
         let clean: ElementRef = try #require(page.firstElement(id: "clean"))
 
-        clean.dom[style: clean.id].mutate { $0.text.color = BrowserColor(cssName: "red") }
+        clean.dom.mutateStyle(of: clean.id) { $0.text.color = BrowserColor(cssName: "red") }
 
         page.frame.setNeedsStyle(target.ref)
-        #expect(page.frame.nodes.style.hasDirtyDescendant)
+        #expect(page.frame.nodes.marks.hasDirtyDescendant)
         page.frame.render()
 
         #expect(target.style.computed.text.color == BrowserColor(cssName: "blue"))
         #expect(clean.style.computed.text.color == BrowserColor(cssName: "red"))
-        #expect(!clean.style.hasDirtyDescendant)
+        #expect(!clean.marks.hasDirtyDescendant)
 
         for node in treeToList(page.frame.nodes) {
-            #expect(!node.style.hasDirtyDescendant)
+            #expect(!node.marks.hasDirtyDescendant)
         }
     }
 

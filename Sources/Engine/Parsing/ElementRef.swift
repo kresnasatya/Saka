@@ -20,6 +20,10 @@ extension ElementRef {
         _read { yield ref.style }
     }
 
+    var marks: StyleMarks {
+        _read { yield ref.marks }
+    }
+
     var children: [DOMRef] { ref.children }
 
     var isFocused: Bool { ref.isFocused }

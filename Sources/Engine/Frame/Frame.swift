@@ -1143,7 +1143,7 @@ class Frame {
         var layoutChanged: Bool = false
         state.document.sheets.pending.byViewport = false
         state.document.sheets.pending.byOther = false
-        let stylesDirty: Bool = nodes.style.isDirty || nodes.style.hasDirtyDescendant
+        let stylesDirty: Bool = nodes.marks.isDirty || nodes.marks.hasDirtyDescendant
         if stylesDirty || viewportStyle {
             browser?.measure.start("BrowserTab.style")
             profiler.reset()
@@ -1223,7 +1223,7 @@ class Frame {
                 if Self.paintStyleChanged(old: old, new: new) {
                     paintedChanged = true
                 }
-                if node.style.hasLayoutChanges {
+                if node.marks.hasLayoutChanges {
                     layoutChanged = true
                 }
                 if old.layout.display != new.layout.display
@@ -1262,13 +1262,13 @@ class Frame {
                         let key: AnimationKey = .keyframes(playback.name, property)
                         if node.animations[key] == nil {
                             _ = dom.addAnimation(animation, key: key, of: node.id)
-                            dom[style: node.id].set(animation.range.from, for: property)
+                            dom.set(animation.range.from, for: property, of: node.id)
                             state.display.paint.isNeeded = true
                         } else if let current: AnimatedValue = cascade.oldStyle(at: appliedIndex).value(for: property) {
-                            dom[style: node.id].set(current, for: property)
+                            dom.set(current, for: property, of: node.id)
                         }
                     }
-                    if node.style.hasLayoutChanges { layoutChanged = true }
+                    if node.marks.hasLayoutChanges { layoutChanged = true }
                 }
             }
             browser?.measure.stop("BrowserTab.style.keyframes")
@@ -1496,7 +1496,7 @@ class Frame {
         js.runAnimationFrameCallbacks()
         browser?.measure.stop("BrowserTab.raf")
         var needsAnotherFrame: Bool = false
-        state.display.composite.isNeeded = nodes.style.isDirty || state.layout.tree.isDirty || state.display.paint.isNeeded
+        state.display.composite.isNeeded = nodes.marks.isDirty || state.layout.tree.isDirty || state.display.paint.isNeeded
         var needsLayoutUpdate: Bool = false
         var animationFallbacks: Int = 0
         browser?.measure.start("BrowserTab.animScan")
@@ -1507,7 +1507,7 @@ class Frame {
                 let property: StyleProperty = key.property
                 if let value: AnimatedValue = dom.advanceAnimation(key, of: node.id, to: time) {
                     needsAnotherFrame = true
-                    dom[style: node.id].set(value, for: property)
+                    dom.set(value, for: property, of: node.id)
                     if property.affectsLayout, !isLayoutInFlight {
                         dom.layout?.tree.noteStyleChange(node.id, property)
                         dom.layout?.tree.consumeStyleChanges(for: node.id)
@@ -1808,7 +1808,7 @@ class Frame {
     func settleLayout() {
         parentFrame?.settleLayout()
         if let slot: LayoutSlot = backgroundLayout.pass?.slot { _ = installLayout(from: slot) }
-        let isStale: Bool = nodes.style.isDirty || nodes.style.hasDirtyDescendant || state.layout.tree.isDirty
+        let isStale: Bool = nodes.marks.isDirty || nodes.marks.hasDirtyDescendant || state.layout.tree.isDirty
             || viewportGeometryPending || state.document.sheets.pending.byViewport
         guard isStale else { return }
         render(inBackground: false)

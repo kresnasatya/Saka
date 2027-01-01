@@ -19,7 +19,7 @@ struct LayoutTreePruningTests {
         let tree: LayoutTree = try #require(page.frame.document)
         let before: Int = tree.liveIDs.count
         let b: ElementRef = try #require(page.firstElement(id: "b"))
-        b.dom[style: b.id].mutate { $0.layout.display = .none }
+        b.dom.mutateStyle(of: b.id) { $0.layout.display = .none }
         page.frame.setNeedsStyle(b.ref)
         page.frame.render()
 

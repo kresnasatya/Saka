@@ -65,7 +65,7 @@ enum StyleCachePage {
             #expect(a.style.unknown == b.style.unknown, "\(label)")
             #expect(a.style.dependencies == b.style.dependencies, "\(label)")
             #expect(a.style.customProperties == b.style.customProperties, "\(label)")
-            #expect(a.style.hasLayoutChanges == b.style.hasLayoutChanges, "\(label)")
+            #expect(a.marks.hasLayoutChanges == b.marks.hasLayoutChanges, "\(label)")
             #expect(a.style.resolved.inherited.canReapply == b.style.resolved.inherited.canReapply, "\(label)")
             #expect(a.style.resolved.inherited.declarations == b.style.resolved.inherited.declarations, "\(label)")
         }

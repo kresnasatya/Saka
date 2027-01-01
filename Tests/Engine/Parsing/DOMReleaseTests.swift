@@ -46,7 +46,7 @@ struct DOMReleaseTests {
         let animation: StyleAnimation = linearAnimation(.opacity, from: .number(1), to: .number(0), frames: 9)
         dom.setAnimations([.property(.opacity): animation], of: loose)
         dom.setScrollOffset(5, of: loose)
-        dom[style: loose].apply(["color": "red"])
+        dom.apply(["color": "red"], for: loose)
         _ = dom.release(keeping: [])
         let next: NodeID = dom.createElement(tag: "b", attributes: [:])
         #expect(next.raw > loose.raw && !dom.contains(loose))
@@ -69,7 +69,7 @@ struct DOMReleaseTests {
         let second: NodeID = tree(in: dom, parent: nil)
         _ = dom.release(keeping: [])
 
-        dom[style: first].apply(["color": "red"])
+        dom.apply(["color": "red"], for: first)
 
         #expect(dom[style: second].computed == .initial)
     }

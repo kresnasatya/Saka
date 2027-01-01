@@ -42,7 +42,7 @@ enum LayoutInputsBuilder {
                 continue
             }
             touched += 1
-            let changes: StylePropertySet = dom[style: id].takeLayoutChanges()
+            let changes: StylePropertySet = dom[marks: id].takeLayoutChanges()
             if !changes.isEmpty { styleChanges[id, default: []].formUnion(changes) }
             if node.element != nil { restyled.append(id) }
             var fontOwner: NodeID = id

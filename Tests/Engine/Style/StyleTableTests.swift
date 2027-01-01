@@ -40,8 +40,8 @@ struct StyleTableTests {
     @Test func changingOneNodeLeavesTheOthersAlone() {
         let page: LayoutTestPage = list(count: 3)
         let items: [ElementRef] = rows(page)
-        items[0].dom[style: items[0].id].mutate({ $0.text.color = BrowserColor(cssName: "blue") })
-        items[1].dom[style: items[1].id].set(.number(0.5), for: .opacity)
+        items[0].dom.mutateStyle(of: items[0].id, { $0.text.color = BrowserColor(cssName: "blue") })
+        items[1].dom.set(.number(0.5), for: .opacity, of: items[1].id)
 
         #expect(items[0].style.computed.text.color == BrowserColor(cssName: "blue"))
         #expect(items[1].style.computed.visual.effects.opacity == 0.5)
@@ -52,22 +52,24 @@ struct StyleTableTests {
     @Test func animatingDoesNotFillTheTable() {
         let page: LayoutTestPage = list(count: 1)
         var fields: StyleFields = rows(page)[0].style
+        var marks: StyleMarks = StyleMarks()
         let before: Int = page.tab.styleTable.count
         #expect(before > 0)
-        for step in 0..<500 { fields.set(.number(Double(step) / 1000), for: .opacity) }
+        for step in 0..<500 { fields.set(.number(Double(step) / 1000), for: .opacity, marks: &marks) }
         #expect(fields.computed.visual.effects.opacity == 0.499)
         #expect(page.tab.styleTable.count == before)
     }
 
     @Test func applyingTheSameDeclarationsIsNotAChange() {
         var fields: StyleFields = StyleFields()
-        fields.apply(["width": "10px"])
-        _ = fields.takeLayoutChanges()
+        var marks: StyleMarks = StyleMarks()
+        fields.apply(["width": "10px"], marks: &marks)
+        _ = marks.takeLayoutChanges()
         let revision: UInt64 = fields.revision
-        fields.apply(["width": "10px"])
-        #expect(fields.revision == revision && !fields.hasLayoutChanges)
-        fields.apply(["width": "11px"])
-        #expect(fields.revision > revision && fields.takeLayoutChanges() == [.width])
+        fields.apply(["width": "10px"], marks: &marks)
+        #expect(fields.revision == revision && !marks.hasLayoutChanges)
+        fields.apply(["width": "11px"], marks: &marks)
+        #expect(fields.revision > revision && marks.takeLayoutChanges() == [.width])
     }
 
     // MARK: - The table

@@ -63,7 +63,7 @@ struct DeepNestingStyleTests {
         page.dom.append(page.wrap(inside, in: "div", times: depth)[0], to: outer)
         let after: NodeID = page.element("p", in: root)
         StyleInvalidation.markDocument(page.dom.ref(root))
-        page.dom[style: root].markDirtyDescendants()
+        page.dom[marks: root].markDirtyDescendants()
 
         let rules: [RuleIndex.Rule] = CSSParser(
             "html { color: blue; } .outer { color: green; } p { background-color: yellow; } .outer p { background-color: red; }"
@@ -89,7 +89,7 @@ struct DeepNestingStyleTests {
         #expect(!cascade.ancestorKeys.contains(.tag("html")))
         #expect(!cascade.ancestorKeys.contains(.className("outer")))
         #expect(cascade.appliedNodes.map(\.id) == flatOrder(page, from: root))
-        #expect(cascade.appliedNodes.allSatisfy({ !$0.style.isDirty && !$0.style.hasDirtyDescendant }))
+        #expect(cascade.appliedNodes.allSatisfy({ !$0.marks.isDirty && !$0.marks.hasDirtyDescendant }))
     }
 
     @MainActor

@@ -176,6 +176,31 @@ final class DOMTree {
         _modify { yield &store[style: id] }
     }
 
+    subscript(marks id: NodeID) -> StyleMarks {
+        _read { yield store[marks: id] }
+        _modify { yield &store[marks: id] }
+    }
+
+    func adopt(_ new: ResolvedStyle, for id: NodeID) {
+        store.adopt(new, for: id)
+    }
+
+    func apply(_ declarations: [String: String], parent: ComputedStyle? = nil, for id: NodeID) {
+        store.apply(declarations, parent: parent, for: id)
+    }
+
+    func set(_ value: AnimatedValue, for property: StyleProperty, of id: NodeID) {
+        store.set(value, for: property, of: id)
+    }
+
+    func mutateStyle(of id: NodeID, _ body: (inout ComputedStyle) -> Void) {
+        store.mutateStyle(of: id, body)
+    }
+
+    func reapplyInherited(of id: NodeID, parent: ComputedStyle?, in around: StyleSurroundings) -> Bool? {
+        return store.reapplyInherited(of: id, parent: parent, in: around)
+    }
+
     func flags(of id: NodeID) -> DOMFlags {
         return node(id)?.base.flags ?? DOMFlags()
     }

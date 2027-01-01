@@ -330,7 +330,7 @@ struct LayoutOracleTests {
         let document: LayoutTree = try #require(page.frame.document)
         expectAllLayoutFieldsClean(document)
         for node in treeToList(page.frame.nodes) {
-            #expect(!node.style.isDirty)
+            #expect(!node.marks.isDirty)
         }
         expectIncrementalMatchesFull(page)
     }

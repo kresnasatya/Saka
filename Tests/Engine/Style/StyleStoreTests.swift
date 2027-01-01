@@ -12,7 +12,7 @@ struct StyleStoreTests {
         let change: UInt64 = dom.changeRevision(of: node)
         let style: UInt64 = dom.styleRevision(of: node)
 
-        dom[style: node].apply(["width": "10px"])
+        dom.apply(["width": "10px"], for: node)
 
         #expect(dom.styleRevision(of: node) == style + 1)
         #expect(dom.revision == page && dom.changeRevision(of: node) == change)
@@ -24,12 +24,12 @@ struct StyleStoreTests {
         let node: NodeID = dom.createElement(tag: "p", attributes: [:])
         let before: UInt64 = dom.styleEpoch
 
-        dom[style: node].set(.length(10), for: .width)
-        dom[style: dom.root].apply(["color": "red"])
+        dom.set(.length(10), for: .width, of: node)
+        dom.apply(["color": "red"], for: dom.root)
         #expect(dom.styleEpoch == before + 2)
 
-        dom[style: node].set(.length(10), for: .width)
-        dom[style: node].markAll()
+        dom.set(.length(10), for: .width, of: node)
+        dom[marks: node].markAll()
         #expect(dom.styleEpoch == before + 2)
         #expect(other.styleEpoch == 0)
     }
@@ -37,7 +37,7 @@ struct StyleStoreTests {
     @Test func addingAndFreeingNodesKeepsTheEpoch() {
         let dom: DOMTree = DOMTree()
         let loose: NodeID = dom.createElement(tag: "p", attributes: [:])
-        dom[style: loose].apply(["width": "10px"])
+        dom.apply(["width": "10px"], for: loose)
         let before: UInt64 = dom.styleEpoch
 
         _ = dom.release(keeping: [])
@@ -50,10 +50,10 @@ struct StyleStoreTests {
 
     @Test func aCopyOfAStyleDoesNotFollowTheNode() {
         let dom: DOMTree = DOMTree()
-        dom[style: dom.root].apply(["width": "10px"])
+        dom.apply(["width": "10px"], for: dom.root)
         let copy: StyleFields = dom[style: dom.root]
 
-        dom[style: dom.root].apply(["width": "20px"])
+        dom.apply(["width": "20px"], for: dom.root)
 
         #expect(copy.computed.box.size.width == .px(10))
         #expect(dom[style: dom.root].computed.box.size.width == .px(20))

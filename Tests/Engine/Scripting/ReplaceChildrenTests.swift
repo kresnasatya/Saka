@@ -29,7 +29,7 @@ struct ReplaceChildrenTests {
         #expect(box.children.isEmpty)
         #expect(removed.count == 2)
         #expect(removed.allSatisfy({ $0.parent == nil }))
-        #expect(page.frame.nodes.style.isDirty)
+        #expect(page.frame.nodes.marks.isDirty)
 
         page.frame.render()
         #expect((page.ref(of: box).layoutID.map({ page.tree.height($0) }) ?? 0) < heightBefore)
@@ -72,7 +72,7 @@ struct ReplaceChildrenTests {
         #expect(box.children[1].id == two)
         #expect(page.frame.dom.parent(of: one) == box.id)
         #expect(page.frame.dom.parent(of: two) == box.id)
-        #expect(page.frame.nodes.style.isDirty)
+        #expect(page.frame.nodes.marks.isDirty)
 
         page.frame.render()
         #expect((page.ref(of: box).layoutID.map({ page.tree.height($0) }) ?? 0) > boxHeightBefore)
