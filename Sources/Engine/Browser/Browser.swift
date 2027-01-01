@@ -125,6 +125,9 @@ public class Browser {
         )
         tab.browser = self
         frameLane.open(tab.laneID, zoom: tab.pageZoom)
+        tab.standIn.reportCursor(to: { [weak tab] (kind: CursorKind) in
+            Task(operation: { @MainActor in tab?.setCursor(kind) })
+        })
         tab.prefersDark = prefersDark
         tab.forcedColors = forcedColors
         tab.load(url)
@@ -248,7 +251,7 @@ public class Browser {
     }
 
     private func animationTick(at time: TimeInterval? = nil) {
-        activeTab?.standIn.noteAnswer()
+        notePageAnswers()
         guard needsAnimationFrame else {
             return
         }
@@ -279,6 +282,10 @@ public class Browser {
 
     public func advanceFrame(at time: TimeInterval? = nil) {
         animationTick(at: time)
+    }
+
+    public func notePageAnswers() {
+        activeTab?.standIn.noteAnswer()
     }
 
     public var isRenderIdle: Bool {

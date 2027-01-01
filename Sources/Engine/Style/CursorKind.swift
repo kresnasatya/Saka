@@ -25,8 +25,12 @@ public enum CursorKind: Equatable, Sendable {
     // nearest element in the chain that declares a supported value wins, which
     // also makes `inherit`, `unset`, and unsupported values defer to the parent.
     static func inherited(along chain: [NodeID], in dom: DOMTree) -> CursorKind {
+        return inherited(along: chain, declared: { dom[style: $0].unknownValue("cursor") })
+    }
+
+    static func inherited(along chain: [NodeID], declared: (NodeID) -> String?) -> CursorKind {
         for id in chain {
-            if let raw: String = dom[style: id].unknownValue("cursor"),
+            if let raw: String = declared(id),
                 let kind: CursorKind = CursorKind(css: raw)
             {
                 return kind

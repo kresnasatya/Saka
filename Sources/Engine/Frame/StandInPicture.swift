@@ -10,6 +10,11 @@ struct StandInPicture {
 
     var animates: Bool { frames.values.contains(where: { $0.animates }) }
 
+    mutating func hover(at point: Point?, time: TimeInterval, _ trace: RenderTrace) -> StandInStep {
+        guard let scroll: CGFloat = frames[root]?.scroll else { return StandInStep() }
+        return frames[root]?.hover(at: point.map({ Point(x: $0.x, y: $0.y + scroll) }), time: time, trace) ?? StandInStep()
+    }
+
     mutating func animate(to time: TimeInterval, _ trace: RenderTrace) -> StandInStep {
         var all: StandInStep = StandInStep()
         for id: FrameID in Array(frames.keys) {

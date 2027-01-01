@@ -7,7 +7,8 @@ extension Frame {
         let animationsBefore: Int = animationCount(of: effects.applied)
         applyChanges(effects.changes)
         for start: TransitionStart in effects.animations.transitions {
-            _ = dom.addAnimation(start.animation, key: .property(start.animation.property), of: start.node)
+            let key: AnimationKey = .property(start.animation.property)
+            _ = dom.addAnimation(continued(start.animation, key, of: start.node), key: key, of: start.node)
         }
         startKeyframes(effects.animations.keyframes)
 
@@ -18,6 +19,13 @@ extension Frame {
         browser?.measure.stop("BrowserTab.style.visited")
 
         loadBackgroundImages(effects.resources.backgrounds)
+    }
+
+    private func continued(_ animation: StyleAnimation, _ key: AnimationKey, of node: NodeID) -> StyleAnimation {
+        guard let drawn: StyleAnimation = tab?.takeStandInStart(of: NodeKey(document: dom.id, node: node), key), drawn.range.to == animation.range.to else {
+            return animation
+        }
+        return drawn
     }
 
     private func animationCount(of nodes: [NodeID]) -> Int {
@@ -42,7 +50,7 @@ extension Frame {
 
     private func startKeyframes(_ starts: [KeyframeStart]) {
         for start: KeyframeStart in starts where dom.animations(of: start.node)[start.key] == nil {
-            _ = dom.addAnimation(start.animation, key: start.key, of: start.node)
+            _ = dom.addAnimation(continued(start.animation, start.key, of: start.node), key: start.key, of: start.node)
         }
     }
 

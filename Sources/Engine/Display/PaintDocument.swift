@@ -25,7 +25,7 @@ final class PaintDocument: @unchecked Sendable {
 // MARK: - PaintNodes
 
 struct PaintNodes {
-    let snapshot: StyleSnapshot
+    var snapshot: StyleSnapshot
     var styles: [StyleFields]
 }
 

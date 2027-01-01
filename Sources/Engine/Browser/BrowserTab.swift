@@ -298,6 +298,26 @@ public class BrowserTab: Identifiable, PageHost {
         inlineCacheProbe(rootFrame, "tab-after-commit")
     }
 
+    private func takeOverFromStandIn() {
+        let report: StandInReport = standIn.takeReport()
+        if report.hovered {
+            handover = (report.started, frameTime)
+            rootFrame.takeOverHover()
+        }
+    }
+
+    func takeStandInStart(of node: NodeKey, _ key: AnimationKey) -> StyleAnimation? {
+        guard continuesStandIn else { return nil }
+        guard let index: Int = handover.started.lastIndex(where: { $0.node == node && $0.key == key }) else { return nil }
+        return handover.started.remove(at: index).animation
+    }
+
+    var standInStartCount: Int { handover.started.count }
+
+    var continuesStandIn: Bool {
+        return !handover.started.isEmpty && frameTime - handover.time < Self.handoverTime
+    }
+
     var shownTime: TimeInterval {
         return allFrames.compactMap({ $0.layoutAnimationTime }).min() ?? frameTime
     }
@@ -474,12 +494,14 @@ public class BrowserTab: Identifiable, PageHost {
 
     public func hover(x: CGFloat, y: CGFloat) {
         let zoom: CGFloat = rootFrame.pageZoom
+        standIn.point(at: Point(x: x / zoom, y: y / zoom))
         pendingHover = Point(x: x / zoom, y: y / zoom)
         rootFrame.setNeedsHoverCheck()
     }
 
     public func clearHover() {
         pendingHover = nil
+        standIn.point(at: nil)
         leavePage()
         rootFrame.clearHover()
     }

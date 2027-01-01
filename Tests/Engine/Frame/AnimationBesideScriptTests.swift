@@ -11,12 +11,12 @@ struct AnimationBesideScriptTests {
         .bar { width: 400px; height: 20px; background-color: blue; }
         @keyframes grow { from { width: 400px; } to { width: 100px; } }
         @keyframes slide { from { transform: translate(0px, 0px); } to { transform: translate(400px, 0px); } }
-        @keyframes read { from { font-size: 10px; } to { font-size: 40px; } }
+        @keyframes read { from { font-size: 10px; } to { font-size: 400px; } }
         @keyframes tint { from { background-color: rgb(0, 0, 0); } to { background-color: rgb(250, 0, 0); } }
         """
 
     @Test func aMoveGoesOn() async throws {
-        try await Self.open(".bar { animation: 2s infinite linear slide; }") { page in
+        try await Self.open(".bar { animation: 20s infinite linear slide; }") { page in
             let moves: [CGFloat] = page.whileBusy(0.4, { $0.presentedFrame.content.placements.compactMap(\.effect).map(\.translation.x).max() })
 
             #expect(Set(moves).count > 5, "the box stood still: \(moves)")
@@ -25,7 +25,7 @@ struct AnimationBesideScriptTests {
     }
 
     @Test func aWidthGoesOnAndLaysOutWhatIsBesideIt() async throws {
-        try await Self.open(".bar { animation: 2s infinite linear grow; float: left; } #after { float: left; width: 30px; height: 20px; background-color: red; }") { page in
+        try await Self.open(".bar { animation: 20s infinite linear grow; float: left; } #after { float: left; width: 30px; height: 20px; background-color: red; }") { page in
             let widths: [CGFloat] = page.whileBusy(0.4, { Self.box("blue", in: $0).map({ $0.right - $0.left }) })
             let after: [CGFloat] = page.whileBusy(0.2, { Self.box("red", in: $0).map(\.left) })
 
@@ -36,14 +36,14 @@ struct AnimationBesideScriptTests {
     }
 
     @Test func childrenInheritAFontSizeThatGrows() async throws {
-        try await Self.open("#text { animation: 2s infinite linear read; }", body: "<p id=text>out <b><i>inner</i></b></p>") { page in
+        try await Self.open("#text { animation: 20s infinite linear read; }", body: "<p id=text>out <b><i>inner</i></b></p>") { page in
             let heights: [CGFloat] = page.whileBusy(0.4, { Self.text("inner", in: $0).map({ $0.bottom - $0.top }) })
             #expect(Set(heights).count > 3, "the text inside kept its size: \(heights)")
         }
     }
 
     @Test func childrenInheritAFontSizeThatGrowsWhenThePageIsFreeToo() async throws {
-        try await Self.open("#text { animation: 2s infinite linear read; }", body: "<p id=text>out <b><i>inner</i></b></p>") { page in
+        try await Self.open("#text { animation: 20s infinite linear read; }", body: "<p id=text>out <b><i>inner</i></b></p>") { page in
             let before: CGFloat = try #require(Self.text("inner", in: page.browser).map({ $0.bottom - $0.top }))
             try await page.run(for: 0.3)
             let after: CGFloat = try #require(Self.text("inner", in: page.browser).map({ $0.bottom - $0.top }))
@@ -52,14 +52,14 @@ struct AnimationBesideScriptTests {
     }
 
     @Test func aColorGoesOn() async throws {
-        try await Self.open(".bar { animation: 2s infinite linear tint; }") { page in
+        try await Self.open(".bar { animation: 20s infinite linear tint; }") { page in
             let signatures: [String] = page.whileBusy(0.3, { displaySignature(Self.list(of: $0)) })
             #expect(Set(signatures).count > 5)
         }
     }
 
     @Test func thePageDoesNotJumpBackAfterTheScript() async throws {
-        try await Self.open(".bar { animation: 3s infinite linear grow; }") { page in
+        try await Self.open(".bar { animation: 20s infinite linear grow; }") { page in
             var widths: [CGFloat] = page.whileBusy(0.4, { Self.box("blue", in: $0).map({ $0.right - $0.left }) })
             for _ in 0..<20 {
                 page.browser.advanceFrame(at: RenderClock.now)
@@ -86,7 +86,7 @@ struct AnimationBesideScriptTests {
     }
 
     @Test func aScriptThatAsksForASizeDuringATickGetsTheRightOne() async throws {
-        try await Self.open(".bar { animation: 2s infinite linear grow; }") { page in
+        try await Self.open(".bar { animation: 20s infinite linear grow; }") { page in
             let busy: String = "var end = Date.now() + 200; while (Date.now() < end) {}"
             page.tab.rootFrame.js.run(script: "test", code: "var heights = [];")
             for height: Int in [33, 44, 55] {
@@ -106,7 +106,7 @@ struct AnimationBesideScriptTests {
     }
 
     @Test func aHiddenWindowIsNotWatched() async throws {
-        try await Self.open(".bar { animation: 2s infinite linear grow; }") { page in
+        try await Self.open(".bar { animation: 20s infinite linear grow; }") { page in
             try #require(page.tab.standIn.isWatching)
             page.browser.isWindowVisible = false
             #expect(!page.tab.standIn.isWatching)
@@ -114,14 +114,14 @@ struct AnimationBesideScriptTests {
     }
 
     @Test func aFreePageDrawsAlone() async throws {
-        try await Self.open(".bar { animation: 2s infinite linear grow; }") { page in
+        try await Self.open(".bar { animation: 20s infinite linear grow; }") { page in
             try await page.run(for: 0.2)
             #expect(page.browser.frameLane.read({ $0.tabs.current.display.revisions.paint }) < 1 << 32)
         }
     }
 
     @Test func withTheSwitchOffNothingMoves() async throws {
-        try await Self.open(".bar { animation: 2s infinite linear slide; }", (6, false)) { page in
+        try await Self.open(".bar { animation: 20s infinite linear slide; }", (6, false)) { page in
             let moves: [CGFloat] = page.whileBusy(0.2, { $0.presentedFrame.content.placements.compactMap(\.effect).map(\.translation.x).max() })
             #expect(Set(moves).count == 1)
         }
@@ -167,7 +167,10 @@ struct AnimationBesideScriptTests {
             defer { tab.standIn.dismiss() }
             for _ in 0..<setting.frames {
                 browser.advanceFrame(at: RenderClock.now)
-                try #require(await ScriptedSite.wait({ browser.isRenderIdle }))
+                try #require(await ScriptedSite.wait({
+                    browser.notePageAnswers()
+                    return browser.isRenderIdle
+                }))
             }
             try await check(BusyPage(tab: tab, browser: browser))
         }

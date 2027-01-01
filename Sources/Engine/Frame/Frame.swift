@@ -1587,6 +1587,7 @@ class Frame {
     ) -> LayoutChange? {
         var result: RenderResult = result
         let revision: UInt64 = state.layout.targets.revision
+        let waiting: Int = tab?.standInStartCount ?? 0
         let animated: [NodeID] = installStyle(&result.style, note: note, onLane: onLane)
         var key: LayoutJobKey = key
         if state.layout.targets.revision != revision, onLane { key.targetsRevision &+= 1 }
@@ -1606,6 +1607,7 @@ class Frame {
             state.display.paint.isNeeded = true
         }
         refreshAnimatedStyles(animated)
+        if (tab?.standInStartCount ?? 0) < waiting { installedLayout.time = 0 }
         return change
     }
 
@@ -1613,7 +1615,8 @@ class Frame {
         browser?.measure.start("BrowserTab.style.diff")
         defer { browser?.measure.stop("BrowserTab.style.diff") }
         var animated: [NodeID] = []
-        if onLane, tab?.frameTime != note.time {
+        let continues: Bool = tab?.continuesStandIn == true
+        if onLane, tab?.frameTime != note.time || continues {
             animated = outcome.result.styled.ids.filter({ !dom.animations(of: $0).isEmpty })
         }
         var made: StyleResult = StyleResult.empty
@@ -1832,7 +1835,12 @@ class Frame {
 
     func standInFrame() -> StandInFrame? {
         dom.beginAnimations(at: tab?.frameTime ?? 0)
-        return paintPage().map({ StandInFrame($0, cascade: StyleCascade(rules: treeRules, media: currentMedia(), scope: nil, table: tab?.styleTable ?? StyleTable())) })
+        let rules: StandInRules = StandInRules(
+            cascade: StyleCascade(rules: treeRules, media: currentMedia(), scope: nil, table: tab?.styleTable ?? StyleTable()),
+            keyframes: keyframeContext()?.sheets,
+            pointerReachesOthers: pointerReachesOtherNodes || !state.document.sheets.index.relations.isEmpty
+        )
+        return paintPage().map({ StandInFrame($0, rules: rules) })
     }
 
     func takeEffects() -> [NodeKey: EffectUpdate] {
@@ -2189,6 +2197,10 @@ class Frame {
         hoversText = false
         setHoveredElements([])
         resolveCursor()
+    }
+
+    func takeOverHover() {
+        resolveHover()
     }
 
     private func resolveHover() {

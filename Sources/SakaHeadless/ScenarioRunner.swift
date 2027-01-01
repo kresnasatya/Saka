@@ -105,7 +105,10 @@ private func apply(
 
 @MainActor
 private func pumpRenderIdle(_ browser: Browser) {
-    _ = pump({ browser.isRenderIdle }, timeout: 10)
+    _ = pump({
+        browser.notePageAnswers()
+        return browser.isRenderIdle
+    }, timeout: 10)
 }
 
 @MainActor

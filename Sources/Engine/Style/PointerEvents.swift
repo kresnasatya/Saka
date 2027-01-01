@@ -17,10 +17,12 @@ enum PointerEvents: String {
 
     // CSS UI 4 §6.2: inherited, with the initial value auto.
     static func used(by node: NodeID, in dom: DOMTree) -> PointerEvents {
-        var current: NodeID? = node
-        while let id: NodeID = current {
-            if let raw: String = dom[style: id].unknownValue("pointer-events"), let value: PointerEvents = PointerEvents(css: raw) { return value }
-            current = dom.flatParent(of: id)
+        return used(along: sequence(first: node, next: { dom.flatParent(of: $0) }), declared: { dom[style: $0].unknownValue("pointer-events") })
+    }
+
+    static func used(along chain: some Sequence<NodeID>, declared: (NodeID) -> String?) -> PointerEvents {
+        for id: NodeID in chain {
+            if let raw: String = declared(id), let value: PointerEvents = PointerEvents(css: raw) { return value }
         }
         return .auto
     }
