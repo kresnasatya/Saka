@@ -126,8 +126,8 @@ public class Browser {
         return TabSettings(
             window: WindowSettings(display: display, isVisible: isWindowVisible, hasFocus: hasSystemFocus),
             layout: LayoutSettings(usesAsyncLayout: usesAsyncLayout, forcesFullLayout: forceFullLayout, drawsBesideScripts: drawsBesideScripts),
-            isActive: tab === activeTab,
-            accessibilityIsOn: accessibilityIsOn
+            activity: TabActivity(isActive: tab === activeTab, accessibilityIsOn: accessibilityIsOn),
+            environment: TabEnvironment(lane: frameLane, measure: measure)
         )
     }
 
@@ -139,9 +139,7 @@ public class Browser {
         let tab: BrowserTab = BrowserTab(
             tabHeight: windowSize.height,
             tabWidth: windowSize.width,
-            services: services,
-            lane: frameLane,
-            measure: measure
+            services: services
         )
         tab.browser = self
         openTabs.insert(tab.tabID)

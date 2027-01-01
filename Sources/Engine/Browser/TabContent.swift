@@ -32,10 +32,8 @@ final class TabContent: Identifiable, PageHost {
     let styleTable: StyleTable = StyleTable()
     let fieldPattern: FieldPattern = FieldPattern()
     let services: TabServices
-    private let ownLane: FrameLane?
-    private let ownMeasure: MeasureTime?
-    var lane: FrameLane? { ownLane ?? browser?.frameLane }
-    var measure: MeasureTime? { ownMeasure ?? browser?.measure }
+    var lane: FrameLane? { settings?.environment.lane }
+    var measure: MeasureTime? { settings?.environment.measure }
     var scrollPaint: ScrollPaintState = ScrollPaintState()
     let messagePorts: MessagePortStore = MessagePortStore()
     let workers: WorkerStore = WorkerStore()
@@ -47,7 +45,6 @@ final class TabContent: Identifiable, PageHost {
         madeScriptGroup = group
         return group
     }
-    weak var browser: Browser?
     var settings: TabSettings? = nil
     var emit: (@Sendable (TabUpdate) -> Void)? = nil
     var lastFacts: TabFacts? = nil
@@ -88,12 +85,8 @@ final class TabContent: Identifiable, PageHost {
     private static let handoverTime: TimeInterval = 0.5
     var needsAccessibility: Bool = false
 
-    init(
-        tabHeight: CGFloat, tabWidth: CGFloat, services: TabServices = TabServices.standard, lane: FrameLane? = nil, measure: MeasureTime? = nil
-    ) {
+    init(tabHeight: CGFloat, tabWidth: CGFloat, services: TabServices = TabServices.standard) {
         self.services = services
-        self.ownLane = lane
-        self.ownMeasure = measure
         self.tabHeight = tabHeight
         self.tabWidth = tabWidth
         let frame: Frame = Frame(

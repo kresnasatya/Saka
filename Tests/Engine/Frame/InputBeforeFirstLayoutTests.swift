@@ -20,7 +20,7 @@ struct InputBeforeFirstLayoutTests {
 
     @Test func aMoveWaitsForTheFirstLayout() async throws {
         try await Self.open { tab in
-            try Self.startFirstLayout(of: tab.rootFrame)
+            try Self.startFirstLayout(in: tab)
             tab.move(MouseInput(position: Self.inside))
             tab.deliverPointerMove()
             #expect(tab.rootFrame.js.evaluate("log.join()") == "")
@@ -34,7 +34,7 @@ struct InputBeforeFirstLayoutTests {
 
     @Test func aClickBeforeTheFirstLayoutHitsNothing() async throws {
         try await Self.open { tab in
-            try Self.startFirstLayout(of: tab.rootFrame)
+            try Self.startFirstLayout(in: tab)
             tab.click(x: Self.inside.x, y: Self.inside.y)
             #expect(tab.rootFrame.js.evaluate("log.join()") == "")
 
@@ -46,7 +46,7 @@ struct InputBeforeFirstLayoutTests {
 
     @Test func thereIsNoLinkBeforeTheFirstLayout() async throws {
         try await Self.open { tab in
-            try Self.startFirstLayout(of: tab.rootFrame)
+            try Self.startFirstLayout(in: tab)
             #expect(tab.linkURL(at: Self.inside.x, y: Self.inside.y) == nil)
 
             try await Self.finishLayout(of: tab.rootFrame)
@@ -63,7 +63,7 @@ struct InputBeforeFirstLayoutTests {
             tab.rootFrame.settleLayout()
             try #require(tab.rootFrame.pointerTarget(at: Self.inside)?.frame === child)
 
-            try Self.startFirstLayout(of: child)
+            try Self.startFirstLayout(in: tab, of: child)
             #expect(tab.rootFrame.pointerTarget(at: Self.inside) == nil)
 
             try await Self.finishLayout(of: child)
@@ -78,7 +78,7 @@ struct InputBeforeFirstLayoutTests {
             let frame: Frame = tab.rootFrame
             frame.paint()
             frame.setScroll(4800)
-            try Self.startFirstLayout(of: frame)
+            try Self.startFirstLayout(in: tab, of: frame)
             frame.repaintForScroll()
             #expect(frame.needsPaint)
 
@@ -91,7 +91,7 @@ struct InputBeforeFirstLayoutTests {
 
     @Test func thereIsNoScrollbarBeforeTheFirstLayout() async throws {
         try await Self.open { tab in
-            try Self.startFirstLayout(of: tab.rootFrame)
+            try Self.startFirstLayout(in: tab)
             #expect(tab.scrollbarCommands().isEmpty)
 
             try await Self.finishLayout(of: tab.rootFrame)
@@ -109,8 +109,9 @@ struct InputBeforeFirstLayoutTests {
         }
     }
 
-    private static func startFirstLayout(of frame: Frame) throws {
-        let browser: Browser = try #require(frame.tab?.browser)
+    private static func startFirstLayout(in tab: BrowserTab, of target: Frame? = nil) throws {
+        let frame: Frame = target ?? tab.rootFrame
+        let browser: Browser = try #require(tab.browser)
         browser.usesAsyncLayout = true
         frame.setLayoutTree(nil)
         frame.setNeedsLayout()

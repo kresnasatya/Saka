@@ -1,14 +1,16 @@
 // MARK: - TabSettings
 
-// What a page asks the browser: the window it is in and how it is to be laid out.
+// What a page asks the browser: the window it is in, how it is to be laid out, and where to hand its work.
 struct TabSettings: Sendable, Equatable {
     var window: WindowSettings
     var layout: LayoutSettings
-    var isActive: Bool
-    var accessibilityIsOn: Bool
+    var activity: TabActivity
+    let environment: TabEnvironment
 
-    var isVisible: Bool { window.isVisible && isActive }
-    var hasFocus: Bool { window.hasFocus && isActive }
+    var isActive: Bool { activity.isActive }
+    var accessibilityIsOn: Bool { activity.accessibilityIsOn }
+    var isVisible: Bool { window.isVisible && activity.isActive }
+    var hasFocus: Bool { window.hasFocus && activity.isActive }
 }
 
 // MARK: - WindowSettings

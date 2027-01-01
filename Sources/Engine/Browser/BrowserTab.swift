@@ -10,7 +10,6 @@ public final class BrowserTab: Identifiable {
     let link: any TabLink
     weak var browser: Browser? {
         didSet {
-            link.readNow({ $0.browser = browser })
             updateSettings(browser?.settings(for: self))
         }
     }
@@ -30,10 +29,8 @@ public final class BrowserTab: Identifiable {
     public var cursor: CursorKind { shown.look.cursor }
     var accessibility: AccessibilityTree? { shown.look.accessibility }
 
-    init(
-        tabHeight: CGFloat, tabWidth: CGFloat, services: TabServices = TabServices.standard, lane: FrameLane? = nil, measure: MeasureTime? = nil
-    ) {
-        let content: TabContent = TabContent(tabHeight: tabHeight, tabWidth: tabWidth, services: services, lane: lane, measure: measure)
+    init(tabHeight: CGFloat, tabWidth: CGFloat, services: TabServices = TabServices.standard) {
+        let content: TabContent = TabContent(tabHeight: tabHeight, tabWidth: tabWidth, services: services)
         self.link = LocalTabLink(content: content)
         shown.sent.size = Size(width: tabWidth, height: tabHeight)
         let sequence: TabSequence = TabSequence()
@@ -119,7 +116,7 @@ public final class BrowserTab: Identifiable {
 
     // The stand-in draws hover and animations while the page does not answer, so it hears of the pointer from the window.
     private func pointStandIn(at position: Point) {
-        let zoom: CGFloat = browser?.frameLane.read({ $0.tabs[tabID]?.look.zoom }) ?? 1
+        let zoom: CGFloat = shown.sent.settings?.environment.lane.read({ $0.tabs[tabID]?.look.zoom }) ?? 1
         standIn.point(at: Point(x: position.x / zoom, y: position.y / zoom))
     }
 
