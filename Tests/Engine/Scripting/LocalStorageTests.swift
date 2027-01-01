@@ -127,6 +127,42 @@ struct LocalStorageTests {
         #expect(area.items.map(\.key) == ["a"])
     }
 
+    // MARK: - Threads
+
+    @Test func writesOfTwoThreadsToTheSameAndToOtherKeysAreAllKept() {
+        let storage: LocalStorage = LocalStorage()
+        let count: Int = 2000
+        DispatchQueue.concurrentPerform(iterations: 2) { (thread: Int) -> Void in
+            for index in 0..<count {
+                storage.update(Self.site, { (area: inout StorageArea) -> Void in
+                    _ = area.set("\(thread)", for: "own-\(thread)-\(index)")
+                    _ = area.set("\(thread)-\(index)", for: "same")
+                })
+            }
+        }
+        let area: StorageArea = storage.area(Self.site)
+        #expect(area.count == 2 * count + 1)
+        #expect(area["own-0-\(count - 1)"] == "0" && area["own-1-\(count - 1)"] == "1")
+        #expect(["0-\(count - 1)", "1-\(count - 1)"].contains(area["same"]))
+    }
+
+    @Test func readingWhileAnotherThreadWritesSeesWholeAreas() {
+        let storage: LocalStorage = LocalStorage()
+        DispatchQueue.concurrentPerform(iterations: 2) { (thread: Int) -> Void in
+            for index in 0..<1000 {
+                if thread == 0 {
+                    storage.update(Self.site, { (area: inout StorageArea) -> Void in
+                        _ = area.set("v", for: "a\(index)")
+                        _ = area.set("v", for: "b\(index)")
+                    })
+                } else {
+                    let area: StorageArea = storage.area(Self.site)
+                    #expect(area.count % 2 == 0)
+                }
+            }
+        }
+    }
+
     // MARK: - Helpers
 
     private static func newFolder() -> URL {

@@ -2,19 +2,18 @@ import Foundation
 
 // MARK: - LocalStorage
 
-@MainActor
-public final class LocalStorage: StorageStore {
+public final class LocalStorage: StorageStore, @unchecked Sendable {
     public static let shared: LocalStorage = LocalStorage()
 
-    private static let saveDelay: UInt64 = 500_000_000
+    private static let saveDelay: DispatchTimeInterval = .milliseconds(500)
 
+    private let lock: NSLock = NSLock()
     private var areas: [String: StorageArea] = [:]
-    private var folder: URL? = nil
-    private var unsaved: Set<String> = []
+    private var files: StorageFiles = StorageFiles()
     private let writer: DispatchQueue = DispatchQueue(label: "saka.local-storage")
 
     public func persist(to folder: URL) {
-        self.folder = folder
+        lock.withLock({ files.folder = folder })
     }
 
     // HTML §12.2.2 and §12.2.3: a page with an opaque origin has no storage. Saka gives all
@@ -29,17 +28,16 @@ public final class LocalStorage: StorageStore {
     }
 
     func area(_ origin: String) -> StorageArea {
-        if let area: StorageArea = areas[origin] { return area }
-        let area: StorageArea = load(origin)
-        areas[origin] = area
-        return area
+        return lock.withLock({ loaded(origin) })
     }
 
     func update<T>(_ origin: String, _ body: (inout StorageArea) -> T) -> T {
-        _ = area(origin)
-        let result: T = body(&areas[origin, default: StorageArea()])
-        scheduleSave(of: origin)
-        return result
+        return lock.withLock({
+            _ = loaded(origin)
+            let result: T = body(&areas[origin, default: StorageArea()])
+            scheduleSave(of: origin)
+            return result
+        })
     }
 
     public func flush() {
@@ -49,13 +47,15 @@ public final class LocalStorage: StorageStore {
 
     // MARK: - Files
 
-    private func file(for origin: String) -> URL? {
-        guard let name: String = origin.addingPercentEncoding(withAllowedCharacters: .alphanumerics) else { return nil }
-        return folder?.appendingPathComponent(name + ".json")
+    private func loaded(_ origin: String) -> StorageArea {
+        if let area: StorageArea = areas[origin] { return area }
+        let area: StorageArea = load(origin)
+        areas[origin] = area
+        return area
     }
 
     private func load(_ origin: String) -> StorageArea {
-        guard let file: URL = file(for: origin),
+        guard let file: URL = files.file(for: origin),
             let data: Data = try? Data(contentsOf: file),
             let items: [StorageItem] = try? JSONDecoder().decode([StorageItem].self, from: data)
         else { return StorageArea() }
@@ -63,25 +63,28 @@ public final class LocalStorage: StorageStore {
     }
 
     private func scheduleSave(of origin: String) {
-        guard folder != nil else { return }
-        let isScheduled: Bool = !unsaved.isEmpty
-        unsaved.insert(origin)
+        guard files.folder != nil else { return }
+        let isScheduled: Bool = !files.unsaved.isEmpty
+        files.unsaved.insert(origin)
         guard !isScheduled else { return }
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: Self.saveDelay)
-            save()
-        }
+        writer.asyncAfter(deadline: .now() + Self.saveDelay, execute: { [self] in save() })
     }
 
     private func save() {
-        for origin in unsaved {
-            guard let file: URL = file(for: origin), let area: StorageArea = areas[origin] else { continue }
-            writer.async(execute: { Self.write(area.items, to: file) })
+        let pending: [(file: URL, items: [StorageItem])] = lock.withLock({
+            let pending: [(file: URL, items: [StorageItem])] = files.unsaved.compactMap({ (origin: String) -> (file: URL, items: [StorageItem])? in
+                guard let file: URL = files.file(for: origin), let area: StorageArea = areas[origin] else { return nil }
+                return (file, area.items)
+            })
+            files.unsaved.removeAll()
+            return pending
+        })
+        for (file, items) in pending {
+            writer.async(execute: { Self.write(items, to: file) })
         }
-        unsaved.removeAll()
     }
 
-    private nonisolated static func write(_ items: [StorageItem], to file: URL) {
+    private static func write(_ items: [StorageItem], to file: URL) {
         do {
             if items.isEmpty {
                 guard FileManager.default.fileExists(atPath: file.path) else { return }

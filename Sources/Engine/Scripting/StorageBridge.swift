@@ -50,11 +50,13 @@ final class StorageBridge {
             [frame, announce] (name: String, key: String, value: String) -> Bool in
             MainActor.assumeIsolated({
                 guard let kind: StorageKind = StorageKind(rawValue: name), let access: Access = Self.access(name, frame()) else { return false }
-                let old: String? = access.store.area(access.origin)[key]
-                if old == value { return true }
-                guard access.store.update(access.origin, { $0.set(value, for: key) }) else { return false }
-                announce(StorageChange(key: key, oldValue: old, newValue: value, url: access.url.toString()), kind)
-                return true
+                switch access.store.update(access.origin, { (area: inout StorageArea) -> StorageWrite in area.write(value, for: key) }) {
+                case .refused: return false
+                case .unchanged: return true
+                case .stored(let old):
+                    announce(StorageChange(key: key, oldValue: old, newValue: value, url: access.url.toString()), kind)
+                    return true
+                }
             })
         })
 
@@ -62,9 +64,8 @@ final class StorageBridge {
             [frame, announce] (name: String, key: String) -> Void in
             MainActor.assumeIsolated({
                 guard let kind: StorageKind = StorageKind(rawValue: name), let access: Access = Self.access(name, frame()),
-                    access.store.area(access.origin)[key] != nil
+                    let old: String = access.store.update(access.origin, { (area: inout StorageArea) -> String? in area.remove(key) })
                 else { return }
-                let old: String? = access.store.update(access.origin, { $0.remove(key) })
                 announce(StorageChange(key: key, oldValue: old, newValue: nil, url: access.url.toString()), kind)
             })
         })
@@ -73,9 +74,11 @@ final class StorageBridge {
             [frame, announce] (name: String) -> Void in
             MainActor.assumeIsolated({
                 guard let kind: StorageKind = StorageKind(rawValue: name), let access: Access = Self.access(name, frame()),
-                    access.store.area(access.origin).count > 0
+                    access.store.update(access.origin, { (area: inout StorageArea) -> Bool in
+                        defer { area.removeAll() }
+                        return area.count > 0
+                    })
                 else { return }
-                access.store.update(access.origin, { $0.removeAll() })
                 announce(StorageChange(key: nil, oldValue: nil, newValue: nil, url: access.url.toString()), kind)
             })
         })

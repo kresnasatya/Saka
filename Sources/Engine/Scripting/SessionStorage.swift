@@ -1,7 +1,6 @@
 // MARK: - SessionStorage
 
 // HTML §12.2.2: each tab has its own session storage, separate for every origin.
-@MainActor
 final class SessionStorage: StorageStore {
     private var areas: [String: StorageArea] = [:]
 

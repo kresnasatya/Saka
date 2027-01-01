@@ -38,6 +38,12 @@ struct StorageArea {
         return true
     }
 
+    mutating func write(_ value: String, for key: String) -> StorageWrite {
+        let old: String? = values[key]
+        if old == value { return .unchanged }
+        return set(value, for: key) ? .stored(old: old) : .refused
+    }
+
     mutating func remove(_ key: String) -> String? {
         guard let old: String = values.removeValue(forKey: key) else { return nil }
         keys.removeAll(where: { $0 == key })
