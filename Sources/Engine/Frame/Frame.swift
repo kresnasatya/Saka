@@ -1194,7 +1194,9 @@ class Frame {
             var applied: AppliedStyles = AppliedStyles()
             if scope?.isEmpty != true || stylesDirty {
                 let snapshot: StyleSnapshot = scoped.snapshot ?? cachedStyleSnapshot()
-                applied = applyStyle(in: dom, cascade: cascade, snapshot: snapshot)
+                var result: StyleResult = applyStyle(dom.styleInput(snapshot: snapshot, cascade: cascade))
+                applied = result.applied
+                dom.install(consume result)
             }
             let appliedNodes: [DOMRef] = applied.nodes.map({ dom.ref($0) })
             profiler.count("style.applied", by: appliedNodes.count)

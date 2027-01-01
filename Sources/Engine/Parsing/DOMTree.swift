@@ -181,10 +181,6 @@ final class DOMTree {
         _modify { yield &store[marks: id] }
     }
 
-    func adopt(_ new: ResolvedStyle, for id: NodeID) {
-        store.adopt(new, for: id)
-    }
-
     func apply(_ declarations: [String: String], parent: ComputedStyle? = nil, for id: NodeID) {
         store.apply(declarations, parent: parent, for: id)
     }
@@ -197,8 +193,12 @@ final class DOMTree {
         store.mutateStyle(of: id, body)
     }
 
-    func reapplyInherited(of id: NodeID, parent: ComputedStyle?, in around: StyleSurroundings) -> Bool? {
-        return store.reapplyInherited(of: id, parent: parent, in: around)
+    func styleInput(snapshot: StyleSnapshot, cascade: StyleCascade) -> StyleInput {
+        return StyleInput(snapshot: snapshot, styles: store.styleColumn, marks: store.takeStyleMarks(), cascade: cascade)
+    }
+
+    func install(_ result: consuming StyleResult) {
+        store.install(result)
     }
 
     func flags(of id: NodeID) -> DOMFlags {

@@ -2,23 +2,16 @@ import Foundation
 
 // MARK: - applyStyle
 
-func applyStyle(
-    in dom: DOMTree,
-    cascade: StyleCascade,
-    snapshot provided: StyleSnapshot? = nil
-) -> AppliedStyles {
-    let snapshot: StyleSnapshot = provided ?? profiler.measure("style.snapshot.apply", {
-        StyleSnapshotBuilder.build(dom: dom)
-    })
-    let pass: StylePass = StylePass(cascade: cascade, snapshot: snapshot, columns: StyleColumns(dom: dom))
+func applyStyle(_ input: consuming StyleInput) -> StyleResult {
+    var pass: StylePass = StylePass(input)
     profiler.measure("style.traverse", { pass.run() })
-    return pass.progress.applied
+    return pass.finish()
 }
 
 // MARK: - Walk
 
 extension StylePass {
-    func run() {
+    mutating func run() {
         var open: [OpenStyleNode] = []
         if let node: OpenStyleNode = enter(snapshot.root, force: false) {
             open.append(node)
@@ -34,7 +27,7 @@ extension StylePass {
         }
     }
 
-    private func enter(_ index: Int, force: Bool) -> OpenStyleNode? {
+    private mutating func enter(_ index: Int, force: Bool) -> OpenStyleNode? {
         guard force || columns.isDirty(index) || columns.hasDirtyDescendant(index) else {
             profiler.count("style.skipped")
             return nil
@@ -64,7 +57,7 @@ extension StylePass {
         )
     }
 
-    private func leave(_ open: OpenStyleNode) {
+    private mutating func leave(_ open: OpenStyleNode) {
         progress.tree = open.outerTree
         if let pushedKeys: [SelectorKey] = open.pushedKeys {
             profiler.measure("style.apply.pop", { progress.ancestorKeys.pop(pushedKeys) })
@@ -74,16 +67,16 @@ extension StylePass {
 
     // MARK: - One node
 
-    private func restyle(_ index: Int, force: Bool) -> Bool {
+    private mutating func restyle(_ index: Int, force: Bool) -> Bool {
         let id: NodeID = NodeID(index: index)
         let direct: Bool = cascade.scope.map({ $0.matches(id) }) ?? true
         let applies: Bool = force || direct || columns.isDirty(index)
         let oldRevision: UInt64 = columns.revision(index)
-        let placed: LayoutStyle.ChildRule = columns.computed(index).layout.childRule
+        let placed: LayoutStyle.ChildRule = columns.childRule(index)
         var inheritsChange: Bool = false
         let oldCustom: CustomProperties = columns.customProperties(index)
         let flatParent: Int? = snapshot.flatParent(of: index)
-        let oldRootFontSize: CGFloat? = flatParent == nil ? columns.computed(index).text.font.size : nil
+        let oldRootFontSize: CGFloat? = flatParent == nil ? columns.text(index).font.size : nil
         if applies {
             if force {
                 profiler.count("style.apply.force")
@@ -94,10 +87,10 @@ extension StylePass {
             }
             let forceOnly: Bool = force && !direct && !columns.isDirty(index)
             if forceOnly {
-                let oldText: TextStyle = columns.computed(index).text
+                let oldText: TextStyle = columns.text(index)
                 let changed: Bool? = columns.reapplyInherited(
                     at: index,
-                    parent: parentStyle(of: index),
+                    parent: parentStyle(flatParent),
                     in: progress.surroundings
                 )
                 if let changed {
@@ -107,14 +100,14 @@ extension StylePass {
                     }
                     inheritsChange = changed
                 } else {
-                    inheritsChange = applyFull(index)
+                    inheritsChange = applyFull(index, parent: flatParent)
                 }
             } else {
-                inheritsChange = applyFull(index)
+                inheritsChange = applyFull(index, parent: flatParent)
             }
             inheritsChange = inheritsChange || oldCustom != columns.customProperties(index)
         }
-        if placed != columns.computed(index).layout.childRule {
+        if placed != columns.childRule(index) {
             markChildren(of: index)
         }
         // CSS Cascading 4 §7.3.2: an explicit inherit follows every change of the parent.
@@ -122,7 +115,7 @@ extension StylePass {
             markParentDependents(of: index)
         }
         if let oldRootFontSize {
-            let rootFontSize: CGFloat = columns.computed(index).text.font.size
+            let rootFontSize: CGFloat = columns.text(index).font.size
             setRootFontSize(rootFontSize)
             if rootFontSize != oldRootFontSize {
                 for child: NodeID in snapshot.flatChildren(of: index) {
@@ -133,18 +126,17 @@ extension StylePass {
         return inheritsChange
     }
 
-    private func applyFull(_ index: Int) -> Bool {
+    private mutating func applyFull(_ index: Int, parent: Int?) -> Bool {
         let old: ComputedStyle = columns.computed(index)
         progress.applied.record(NodeID(index: index), old: old)
-        profiler.measure("style.apply.node", { applyNodeStyle(index) })
-        return old.text != columns.computed(index).text
+        profiler.measure("style.apply.node", { applyNodeStyle(index, flatParent: parent) })
+        return old.text != columns.text(index)
     }
 
-    private func applyNodeStyle(_ index: Int) {
+    private mutating func applyNodeStyle(_ index: Int, flatParent: Int?) {
         let content: StyleContent = snapshot.node(index).content
-        let flatParent: Int? = snapshot.flatParent(of: index)
-        let isCacheable: Bool = canCacheStyle(index)
-        if isCacheable, content.tag == nil, reuseStyle(for: [], at: index) { return }
+        let isCacheable: Bool = canCacheStyle(index, content: content, hasParent: flatParent != nil)
+        if isCacheable, content.tag == nil, reuseStyle(for: [], at: index, parent: flatParent) { return }
 
         var newStyle: [String: String] = [:]
         var matched: [Int] = []
@@ -161,7 +153,7 @@ extension StylePass {
                         in: snapshot,
                         at: index,
                         direction: newStyle["direction"].map({ TextDirection(cssValue: $0) }),
-                        parentDirection: parentStyle(of: index)?.text.direction
+                        parentDirection: parentStyle(flatParent)?.text.direction
                     ),
                     uniquingKeysWith: { $1 }
                 )
@@ -169,7 +161,7 @@ extension StylePass {
 
             if TableHints.apply(to: tag) {
                 newStyle.merge(
-                    TableHints.declarations(in: snapshot, at: index, parentAlign: parentStyle(of: index)?.text.align),
+                    TableHints.declarations(in: snapshot, at: index, parentAlign: parentStyle(flatParent)?.text.align),
                     uniquingKeysWith: { $1 }
                 )
             }
@@ -177,7 +169,7 @@ extension StylePass {
             let subject: StyleSubject = StyleSubject(index: index, tree: progress.tree, shadowRoot: snapshot.shadowRoot(of: index))
             if subject.tree == nil, subject.shadowRoot == nil {
                 matched = matchingDocumentRules(index)
-                if isCacheable, reuseStyle(for: matched, at: index) { return }
+                if isCacheable, reuseStyle(for: matched, at: index, parent: flatParent) { return }
                 applyDocumentRules(matched, to: &newStyle)
             } else {
                 for body: [String: String] in cascade.rules.declarations(
@@ -199,19 +191,19 @@ extension StylePass {
             }
         })
 
+        var custom: CustomProperties = .none
         let usesVariables: Bool = profiler.measure("style.apply.variables", {
             let inherited: CustomProperties = flatParent.map({ columns.customProperties($0) }) ?? .none
             guard CustomProperties.usesVariables(newStyle) else {
-                columns.setCustomProperties(inherited, at: index)
+                custom = inherited
                 return false
             }
-            let custom: CustomProperties = CustomProperties(declarations: newStyle, inherited: inherited)
+            custom = CustomProperties(declarations: newStyle, inherited: inherited)
             newStyle = custom.substituted(into: newStyle)
-            columns.setCustomProperties(custom, at: index)
             return true
         })
 
-        let parent: ComputedStyle? = parentStyle(of: index)
+        let parent: ComputedStyle? = parentStyle(flatParent)
         let takesFromParent: Bool = WideKeyword.resolve(in: &newStyle, parent: parent)
 
         profiler.measure("style.apply.post", {
@@ -251,7 +243,7 @@ extension StylePass {
                 parent: parent,
                 textDeclarations: textDeclarations,
                 in: progress.surroundings
-            ), at: index)
+            ), custom: custom, at: index)
             if takesFromParent || content.tag == "th" || content.tag == "table" || ListHints.isList(content.tag) { columns.noteParentDependency(at: index) }
             if isCacheable, !usesVariables, let flatParent: Int = flatParent {
                 profiler.count("style.cache.store")
@@ -264,9 +256,8 @@ extension StylePass {
 
     // MARK: - Cached styles
 
-    private func canCacheStyle(_ index: Int) -> Bool {
-        guard snapshot.flatParent(of: index) != nil, !cascade.media.preferences.usesForcedColors else { return false }
-        let content: StyleContent = snapshot.node(index).content
+    private func canCacheStyle(_ index: Int, content: StyleContent, hasParent: Bool) -> Bool {
+        guard hasParent, !cascade.media.preferences.usesForcedColors else { return false }
         guard let tag: String = content.tag else { return true }
         guard progress.tree == nil, snapshot.shadowRoot(of: index) == nil else { return false }
         guard tag != "br", tag != "bdi", !ListHints.apply(to: tag), !TableHints.apply(to: tag) else { return false }
@@ -274,8 +265,8 @@ extension StylePass {
         return PresentationalHints.declarations(tag: tag, attributes: content.attributes).isEmpty
     }
 
-    private func reuseStyle(for matched: [Int], at index: Int) -> Bool {
-        guard let parent: Int = snapshot.flatParent(of: index) else { return false }
+    private mutating func reuseStyle(for matched: [Int], at index: Int, parent: Int?) -> Bool {
+        guard let parent else { return false }
         let key: StyleCacheKey = StyleCacheKey(
             rules: matched,
             parent: ObjectIdentifier(columns.shared(parent)),
@@ -283,8 +274,7 @@ extension StylePass {
         )
         guard let known: ResolvedStyle = cascade.rules.document.styles.style(for: key, in: progress.surroundings.document) else { return false }
         profiler.count("style.cache.hit")
-        columns.setCustomProperties(columns.customProperties(parent), at: index)
-        columns.adopt(known, at: index)
+        columns.adopt(known, custom: columns.customProperties(parent), at: index)
         return true
     }
 

@@ -63,11 +63,6 @@ struct DOMNodeStore {
         }
     }
 
-    mutating func adopt(_ new: ResolvedStyle, for id: NodeID) {
-        guard contains(id) else { return }
-        lookup.styles.adopt(new, at: Int(id.raw))
-    }
-
     mutating func apply(_ declarations: [String: String], parent: ComputedStyle?, for id: NodeID) {
         guard contains(id) else { return }
         lookup.styles.apply(declarations, parent: parent, at: Int(id.raw))
@@ -83,9 +78,14 @@ struct DOMNodeStore {
         lookup.styles.mutate(at: Int(id.raw), body)
     }
 
-    mutating func reapplyInherited(of id: NodeID, parent: ComputedStyle?, in around: StyleSurroundings) -> Bool? {
-        guard contains(id) else { return nil }
-        return lookup.styles.reapplyInherited(at: Int(id.raw), parent: parent, in: around)
+    var styleColumn: [StyleFields] { lookup.styles.styles }
+
+    mutating func takeStyleMarks() -> [StyleMarks] {
+        return lookup.styles.takeMarks()
+    }
+
+    mutating func install(_ result: consuming StyleResult) {
+        lookup.styles.install(result)
     }
 
     func changeRevision(of id: NodeID) -> UInt64 {

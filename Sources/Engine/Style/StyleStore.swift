@@ -4,6 +4,7 @@ struct StyleStore {
     private var fields: [StyleFields] = []
     private var marks: [StyleMarks] = []
     private(set) var epoch: UInt64 = 0
+    private var collected: [Int]?
 
     subscript(style index: Int) -> StyleFields {
         _read { yield fields[index] }
@@ -16,8 +17,13 @@ struct StyleStore {
 
     subscript(marks index: Int) -> StyleMarks {
         _read { yield marks[index] }
-        _modify { yield &marks[index] }
+        _modify {
+            collected?.append(index)
+            yield &marks[index]
+        }
     }
+
+    var styles: [StyleFields] { fields }
 
     mutating func append() {
         fields.append(StyleFields())
@@ -27,12 +33,31 @@ struct StyleStore {
     mutating func reset(at index: Int) {
         fields[index] = StyleFields()
         marks[index] = StyleMarks()
+        collected?.append(index)
     }
 
-    mutating func adopt(_ new: ResolvedStyle, at index: Int) {
-        let before: UInt64 = fields[index].revision
-        fields[index].adopt(new, marks: &marks[index])
-        epoch &+= fields[index].revision &- before
+    // MARK: - Passes
+
+    mutating func takeMarks() -> [StyleMarks] {
+        let taken: [StyleMarks] = marks
+        marks = Array(repeating: .clean, count: taken.count)
+        collected = []
+        return taken
+    }
+
+    mutating func install(_ result: consuming StyleResult) {
+        var result: StyleResult = result
+        for (slot, id): (Int, NodeID) in result.styled.ids.enumerated() {
+            let before: UInt64 = fields[id.index].revision
+            swap(&fields[id.index], &result.styled.fields[slot])
+            epoch &+= fields[id.index].revision &- before
+        }
+        var column: [StyleMarks] = []
+        swap(&column, &result.marks)
+        if column.count < marks.count { column.append(contentsOf: marks[column.count...]) }
+        for index: Int in collected ?? Array(marks.indices) where index < marks.count { column[index].merge(marks[index]) }
+        marks = column
+        collected = nil
     }
 
     mutating func apply(_ declarations: [String: String], parent: ComputedStyle?, at index: Int) {
@@ -51,11 +76,5 @@ struct StyleStore {
         let before: UInt64 = fields[index].revision
         fields[index].mutate(body, marks: &marks[index])
         epoch &+= fields[index].revision &- before
-    }
-
-    mutating func reapplyInherited(at index: Int, parent: ComputedStyle?, in around: StyleSurroundings) -> Bool? {
-        let before: UInt64 = fields[index].revision
-        defer { epoch &+= fields[index].revision &- before }
-        return fields[index].reapplyInherited(parent: parent, in: around, marks: &marks[index])
     }
 }

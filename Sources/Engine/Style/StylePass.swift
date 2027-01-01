@@ -2,41 +2,45 @@ import Foundation
 
 // MARK: - StylePass
 
-final class StylePass {
+struct StylePass {
     let cascade: StyleCascade
     let snapshot: StyleSnapshot
-    let columns: StyleColumns
+    var columns: StyleColumns
     var progress: StyleProgress
 
-    init(cascade: StyleCascade, snapshot: StyleSnapshot, columns: StyleColumns) {
-        self.cascade = cascade
-        self.snapshot = snapshot
-        self.columns = columns
-        let document: DocumentMetrics = DocumentMetrics(rootFontSize: TextStyle.initial.font.size, viewport: cascade.media.viewport)
-        self.progress = StyleProgress(surroundings: StyleSurroundings(document: document, table: cascade.table))
+    init(_ input: consuming StyleInput) {
+        self.cascade = input.cascade
+        self.snapshot = input.snapshot
+        self.columns = StyleColumns(styles: input.styles, marks: input.marks)
+        let document: DocumentMetrics = DocumentMetrics(rootFontSize: TextStyle.initial.font.size, viewport: input.cascade.media.viewport)
+        self.progress = StyleProgress(surroundings: StyleSurroundings(document: document, table: input.cascade.table))
     }
 
-    func setRootFontSize(_ size: CGFloat) {
+    consuming func finish() -> StyleResult {
+        return StyleResult(styled: columns.styled, applied: progress.applied, marks: columns.marks)
+    }
+
+    mutating func setRootFontSize(_ size: CGFloat) {
         progress.surroundings.document = DocumentMetrics(rootFontSize: size, viewport: cascade.media.viewport)
     }
 
-    func parentStyle(of index: Int) -> ComputedStyle? {
-        return snapshot.flatParent(of: index).map({ columns.computed($0) })
+    func parentStyle(_ parent: Int?) -> ComputedStyle? {
+        return parent.map({ columns.computed($0) })
     }
 
     // MARK: - Marks
 
-    func markChildren(of index: Int) {
+    mutating func markChildren(of index: Int) {
         for child: NodeID in snapshot.flatChildren(of: index) { columns.markAll(child.index) }
     }
 
-    func markParentDependents(of index: Int) {
+    mutating func markParentDependents(of index: Int) {
         for child: NodeID in snapshot.flatChildren(of: index) where columns.dependencies(child.index).contains(.parent) {
             columns.markAll(child.index)
         }
     }
 
-    func markDependents(under root: Int, on dependency: StyleDependencies) {
+    mutating func markDependents(under root: Int, on dependency: StyleDependencies) {
         var order: [Int] = []
         snapshot.preorder(from: root, into: &order)
         for index: Int in order where columns.dependencies(index).contains(dependency) {

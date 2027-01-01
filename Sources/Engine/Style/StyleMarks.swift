@@ -40,4 +40,11 @@ struct StyleMarks: Equatable {
     mutating func clearDirtyDescendants() {
         descendantsDirty = false
     }
+
+    mutating func merge(_ other: StyleMarks) {
+        dirtyKeys.formUnion(other.dirtyKeys)
+        needsRestyle = needsRestyle || other.needsRestyle
+        descendantsDirty = descendantsDirty || other.descendantsDirty
+        layoutChanges.formUnion(other.layoutChanges)
+    }
 }

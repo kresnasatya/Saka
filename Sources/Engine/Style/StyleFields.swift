@@ -22,20 +22,25 @@ struct StyleFields {
         adopt(ResolvedStyle(newValues, parent: parent, textDeclarations: nil, in: StyleSurroundings()), marks: &marks)
     }
 
-    mutating func adopt(_ new: ResolvedStyle, marks: inout StyleMarks) {
-        let old: ResolvedStyle = resolved
-        let changed: StylePropertySet = new.shared === old.shared ? [] : new.shared.value.changed(from: old.shared.value)
-        resolved = new
+    init(adopting new: ResolvedStyle, custom: CustomProperties, over old: StyleFields, marks: inout StyleMarks) {
+        let changed: StylePropertySet = new.shared === old.resolved.shared ? [] : new.shared.value.changed(from: old.resolved.shared.value)
+        self.resolved = new
+        self.customProperties = custom
+        self.revision = old.revision
 
         marks.dirtyKeys = []
         marks.needsRestyle = false
-        if !changed.isEmpty || new.unknown != old.unknown {
+        if !changed.isEmpty || new.unknown != old.resolved.unknown {
             revision &+= 1
         }
-        noteLayoutChanges(changed, from: old.shared.value, marks: &marks)
+        noteLayoutChanges(changed, from: old.resolved.shared.value, marks: &marks)
         recordInheritedChanges(changed)
         profiler.count("style.fields.set", by: StyleProperty.allCases.count)
         profiler.count("style.fields.changed", by: changed.count)
+    }
+
+    mutating func adopt(_ new: ResolvedStyle, marks: inout StyleMarks) {
+        self = StyleFields(adopting: new, custom: customProperties, over: self, marks: &marks)
     }
 
     mutating func reapplyInherited(parent: ComputedStyle?, in around: StyleSurroundings, marks: inout StyleMarks) -> Bool? {

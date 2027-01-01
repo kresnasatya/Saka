@@ -29,7 +29,11 @@ enum StyleCachePage {
         )
         let rules: TreeRules = TreeRules(document: index, userAgent: RuleIndex(rules: []), shadows: [:])
         StyleInvalidation.markDocument(dom.ref(dom.root))
-        _ = applyStyle(in: dom, cascade: StyleCascade(rules: rules, media: media, scope: nil))
+        let input: StyleInput = dom.styleInput(
+            snapshot: StyleSnapshotBuilder.build(dom: dom),
+            cascade: StyleCascade(rules: rules, media: media, scope: nil)
+        )
+        dom.install(applyStyle(input))
     }
 
     // MARK: - Random pages

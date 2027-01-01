@@ -14,7 +14,7 @@ struct StyleScope {
 
 // MARK: - StyleCascade
 
-final class StyleCascade {
+struct StyleCascade {
     let rules: TreeRules
     let media: MediaFeatures
     let scope: StyleScope?
