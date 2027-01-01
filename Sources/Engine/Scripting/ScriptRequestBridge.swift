@@ -5,14 +5,14 @@ import Foundation
 final class ScriptRequestBridge: @unchecked Sendable {
     private weak var host: (any ScriptRequestHost)?
     private var drafts: [Int: RequestDraft] = [:]
-    private var running: [Int: Task<Void, Never>] = [:]
+    private var running: [Int: PageWork] = [:]
 
     init(host: any ScriptRequestHost) {
         self.host = host
     }
 
     deinit {
-        for task in running.values { task.cancel() }
+        for work: PageWork in running.values { work.cancel() }
     }
 
     func register(on functions: any ScriptFunctions) {
@@ -141,22 +141,24 @@ final class ScriptRequestBridge: @unchecked Sendable {
 
     private func start(_ id: Int, for client: ScriptRequestClient) {
         guard let (request, origin): Prepared = prepare(id) else {
-            running[id] = Task { [weak self] in self?.finish(id, [:]) }
+            running[id] = host?.fetchRequest({ () -> [String: String] in [:] }, then: { [weak self] (fields: [String: String]) -> Void in
+                self?.finish(id, fields)
+            })
             return
         }
         let timer: ResourceTimer? = timer(for: request, by: client)
-        running[id] = Task { [weak self] in
+        running[id] = host?.fetchRequest({ () async -> [String: String] in
             let response: ScriptResponse? = try? await request.send(timer: timer)
-            self?.finish(id, response.map({ client.fields(of: $0, to: request) }) ?? [:], (timer, origin))
-        }
+            return response.map({ client.fields(of: $0, to: request) }) ?? [:]
+        }, then: { [weak self] (fields: [String: String]) -> Void in
+            self?.finish(id, fields, (timer, origin))
+        })
     }
 
     private func finish(_ id: Int, _ fields: [String: String], _ timing: (timer: ResourceTimer?, origin: DocumentOrigin)? = nil) {
-        host?.performRequestWork({ [weak self] in
-            guard let self, running.removeValue(forKey: id) != nil else { return }
-            if let timing { report(timing.timer, to: timing.origin) }
-            host?.finishRequest("finishRequest", id, fields)
-        })
+        guard running.removeValue(forKey: id) != nil else { return }
+        if let timing { report(timing.timer, to: timing.origin) }
+        host?.finishRequest("finishRequest", id, fields)
     }
 
     // MARK: - Timing

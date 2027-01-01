@@ -128,6 +128,19 @@ extension WorkerRuntime: ScriptRequestHost {
         thread.perform(work)
     }
 
+    func fetchRequest<Value: Sendable>(_ work: @escaping @Sendable () async -> Value, then: @escaping @Sendable (Value) -> Void) -> PageWork? {
+        let page: PageWork = PageWork()
+        let task: Task<Void, Never> = Task(operation: { [thread] in
+            let value: Value = await work()
+            thread.perform({
+                guard !page.isCancelled else { return }
+                then(value)
+            })
+        })
+        page.onCancel({ task.cancel() })
+        return page
+    }
+
     func finishRequest(_ name: String, _ id: Int, _ response: [String: String]) {
         call(name, [id.scriptValue, response.scriptValue])
     }

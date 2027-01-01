@@ -215,6 +215,27 @@ struct TimerTests {
         #expect(await ScriptedSite.wait({ released == nil }))
     }
 
+    @Test func aClearedIntervalStopsFiring() async throws {
+        try await open { tab in
+            tab.rootFrame.js.run(script: "test", code: "var n = 0; var id = setInterval(function () { n++; }, 2);")
+            #expect(await wait(tab, "n >= 3"))
+            tab.rootFrame.js.run(script: "test", code: "clearInterval(id); var at = n;")
+            try await Task.sleep(nanoseconds: 80_000_000)
+            #expect(tab.rootFrame.js.evaluate("n - at <= 1") == true)
+        }
+    }
+
+    @Test func aTimerOfAReplacedPageNeverRuns() async throws {
+        try await open { tab in
+            tab.rootFrame.js.run(script: "test", code: "setTimeout(function () { parent.late = true; }, 60); window.name = 'first';")
+            let old: JSRuntime = tab.rootFrame.js
+            tab.load(tab.url.resolve("/second"))
+            #expect(await ScriptedSite.wait({ tab.rootFrame.js !== old && tab.isLoaded }))
+            try await Task.sleep(nanoseconds: 120_000_000)
+            #expect(tab.rootFrame.js.evaluate("typeof late") == "undefined")
+        }
+    }
+
     private func wait(_ tab: BrowserTab, _ condition: String) async -> Bool {
         return await ScriptedSite.wait({ tab.rootFrame.js.evaluate(condition) == true })
     }

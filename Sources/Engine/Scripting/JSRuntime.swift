@@ -4,7 +4,8 @@ class JSRuntime: @unchecked Sendable {
     let engine: any ScriptEngine
     let messagePorts: MessagePortStore
     let workers: WorkerStore
-    private var intervalTimes: [Int: DispatchSourceTimer] = [:]
+    private var intervalTimes: [Int: PageWork] = [:]
+    private weak var host: (any PageHost)?
     private weak var frame: Frame?
     private(set) var runningScripts: [NodeID?] = []
     var currentScript: NodeID? { runningScripts.last ?? nil }
@@ -15,6 +16,7 @@ class JSRuntime: @unchecked Sendable {
         let calls: APICallLog? = calls ?? APICallLog.ifEnabled(page: page)
         let log: MissingAPILog? = (missingAPIs ?? MissingAPILog.ifEnabled(page: page))?.alsoWriting(to: calls)
         self.frame = frame
+        self.host = MainActor.assumeIsolated({ frame.tab })
         self.messagePorts = MainActor.assumeIsolated({ frame.tab?.messagePorts ?? MessagePortStore() })
         self.workers = MainActor.assumeIsolated({ frame.tab?.workers ?? WorkerStore() })
         self.engine = profiler.measure("jsc.context", {
@@ -30,7 +32,7 @@ class JSRuntime: @unchecked Sendable {
         profiler.measure("jsc.runtime", { open(scope) })
         log?.start()
         StorageListeners.shared.add(ObjectIdentifier(self), { [weak self] (message: StorageMessage) -> Void in
-            DispatchQueue.main.async(execute: { MainActor.assumeIsolated({ self?.hear(message) }) })
+            self?.host?.perform({ [weak self] in self?.hear(message) })
         })
     }
 
@@ -300,9 +302,7 @@ class JSRuntime: @unchecked Sendable {
 
         functions.define("_scheduleNodeSweep", {
             [weak self] () -> Void in
-            Task { @MainActor in
-                self?.sweepNodes()
-            }
+            self?.host?.perform({ [weak self] in self?.sweepNodes() })
         })
     }
 
@@ -549,14 +549,7 @@ class JSRuntime: @unchecked Sendable {
             guard let self, let frame = self.frame else { return "" }
             guard let url: WebURL = MainActor.assumeIsolated({ frame.origin.address }), !url.host.isEmpty else { return "" }
             let initiator: RequestInitiator = MainActor.assumeIsolated({ frame.initiator })
-            var result: String = ""
-            let semaphore: DispatchSemaphore = DispatchSemaphore(value: 0)
-            Task {
-                result = await CookieJar.shared.scriptCookies(for: url, by: initiator)
-                semaphore.signal()
-            }
-            semaphore.wait()
-            return result
+            return BlockingCall.run({ await CookieJar.shared.scriptCookies(for: url, by: initiator) }) ?? ""
         })
 
         functions.define("_setCookie", {
@@ -564,12 +557,7 @@ class JSRuntime: @unchecked Sendable {
             guard let self, let frame = self.frame else { return }
             guard let url: WebURL = MainActor.assumeIsolated({ frame.origin.address }), !url.host.isEmpty else { return }
             let initiator: RequestInitiator = MainActor.assumeIsolated({ frame.initiator })
-            let semaphore: DispatchSemaphore = DispatchSemaphore(value: 0)
-            Task {
-                await CookieJar.shared.receiveFromScript(cookieStr, page: url, by: initiator)
-                semaphore.signal()
-            }
-            semaphore.wait()
+            _ = BlockingCall.run({ await CookieJar.shared.receiveFromScript(cookieStr, page: url, by: initiator) })
         })
 
         functions.define("_currentScript", {
@@ -740,50 +728,28 @@ class JSRuntime: @unchecked Sendable {
         functions.define("__setTimeout", {
             [weak self] (handle: Int, time: Double) -> Void in
             let delay: Double = time / 1000.0
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                Task { @MainActor in
-                    guard let self, let frame = self.frame, let tab = frame.tab else { return }
-                    let task: BrowserTask = BrowserTask(
-                        name: "runSetTimeout", priority: .low, measure: tab.browser?.measure
-                    ) {
-                        guard frame.js === self else { return }
-                        self.call("runTimeout", [handle.scriptValue], for: "setTimeout")
-                    }
-                    tab.taskRunner.scheduleTask(task)
+            _ = self?.host?.later(delay, { [weak self] in
+                guard let self, let frame = self.frame, let tab = frame.tab else { return }
+                let task: BrowserTask = BrowserTask(
+                    name: "runSetTimeout", priority: .low, measure: tab.browser?.measure
+                ) {
+                    guard frame.js === self else { return }
+                    self.call("runTimeout", [handle.scriptValue], for: "setTimeout")
                 }
-            }
+                tab.taskRunner.scheduleTask(task)
+            })
         })
 
         functions.define("__setInterval", {
             [weak self] (handle: Int, time: Double) -> Void in
             guard let self else { return }
             let interval: Double = time / 1000.0
-            let timer: any DispatchSourceTimer = DispatchSource.makeTimerSource(queue: .main)
-            timer.schedule(deadline: .now() + interval, repeating: interval)
-            timer.setEventHandler(handler: { [weak self] in
-                Task { @MainActor in
-                    guard let self, let frame = self.frame, let tab = frame.tab, tab.browser?.activeTab === tab else { return }
-                    let task: BrowserTask = BrowserTask(
-                        name: "runSetInterval", priority: .low, measure: tab.browser?.measure
-                    ) {
-                        guard frame.js === self else { return }
-                        self.call("runInterval", [handle.scriptValue], for: "setInterval")
-                    }
-                    tab.taskRunner.scheduleTask(task)
-                }
-            })
-            timer.resume()
-            self.intervalTimes[handle] = timer
+            MainActor.assumeIsolated({ self.arm(interval: handle, every: interval, at: Date().addingTimeInterval(interval)) })
         })
 
         functions.define("__clearInterval", {
             [weak self] (handle: Int) -> Void in
-            guard let self else { return }
-            if let timer = self.intervalTimes[handle] {
-                timer.setEventHandler(handler: nil)
-                timer.cancel()
-                self.intervalTimes.removeValue(forKey: handle)
-            }
+            self?.intervalTimes.removeValue(forKey: handle)?.cancel()
         })
 
         functions.define("_setScrollTop", {
@@ -1342,15 +1308,34 @@ class JSRuntime: @unchecked Sendable {
         StorageListeners.shared.remove(ObjectIdentifier(self))
         stopIntervals()
         BlobURLStore.shared.removeAll(of: self)
-        Task { @MainActor [workers] in workers.removeAbandoned() }
+        host?.perform({ [workers] in workers.removeAbandoned() })
     }
 
     private func stopIntervals() {
-        for timer in intervalTimes.values {
-            timer.setEventHandler(handler: nil)
-            timer.cancel()
-        }
+        for timer: PageWork in intervalTimes.values { timer.cancel() }
         intervalTimes.removeAll()
+    }
+
+    @MainActor
+    private func arm(interval handle: Int, every interval: TimeInterval, at deadline: Date) {
+        let delay: TimeInterval = max(0, deadline.timeIntervalSinceNow)
+        intervalTimes[handle] = host?.later(delay, { [weak self] in
+            guard let self, intervalTimes[handle] != nil else { return }
+            var next: Date = deadline.addingTimeInterval(interval)
+            while next < Date() { next = next.addingTimeInterval(interval) }
+            arm(interval: handle, every: interval, at: next)
+            fire(interval: handle)
+        })
+    }
+
+    @MainActor
+    private func fire(interval handle: Int) {
+        guard let frame, let tab = frame.tab, tab.browser?.activeTab === tab else { return }
+        let task: BrowserTask = BrowserTask(name: "runSetInterval", priority: .low, measure: tab.browser?.measure) { [self] in
+            guard frame.js === self else { return }
+            call("runInterval", [handle.scriptValue], for: "setInterval")
+        }
+        tab.taskRunner.scheduleTask(task)
     }
 
     // CSP Level 3 §4.4.1: Saka replaces eval and the function constructors, before any script
@@ -1397,7 +1382,11 @@ extension JSRuntime: ScriptRequestHost {
     var resourceTimeline: JSRuntime? { self }
 
     func performRequestWork(_ work: @escaping @Sendable () -> Void) {
-        Task { @MainActor in work() }
+        host?.perform({ work() })
+    }
+
+    func fetchRequest<Value: Sendable>(_ work: @escaping @Sendable () async -> Value, then: @escaping @Sendable (Value) -> Void) -> PageWork? {
+        return host?.fetch(work, then: { (value: Value) -> Void in then(value) })
     }
 
     func finishRequest(_ name: String, _ id: Int, _ response: [String: String]) {
