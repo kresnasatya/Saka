@@ -34,6 +34,19 @@ struct APICallLogTests {
         ]),
     ]
 
+    @Test nonisolated func pagesNumberedOnManyThreadsAtOnceAllGetADifferentNumber() {
+        let count: Int = 400
+        let lock: NSLock = NSLock()
+        nonisolated(unsafe) var numbers: Set<Int> = []
+        DispatchQueue.concurrentPerform(iterations: 8) { (_: Int) -> Void in
+            for _ in 0..<count {
+                let number: Int = APICallLog.nextPageNumber()
+                lock.withLock({ _ = numbers.insert(number) })
+            }
+        }
+        #expect(numbers.count == 8 * count)
+    }
+
     @Test(arguments: calls)
     func eachCallIsOneLine(code: String, expected: [String]) {
         #expect(lines(code) == expected)

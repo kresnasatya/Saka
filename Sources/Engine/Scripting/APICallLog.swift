@@ -7,7 +7,7 @@ final class APICallLog {
 
     private static let lineLimit: Int = 200_000
     private static let startedAt: Date = Date()
-    nonisolated(unsafe) private static var pageCount: Int = 0
+    private static let pages: PageCounter = PageCounter()
     private static let file: FileHandle? = {
         FileManager.default.createFile(atPath: "api-calls.log", contents: nil)
         return FileHandle(forWritingAtPath: "api-calls.log")
@@ -24,14 +24,17 @@ final class APICallLog {
 
     static func ifEnabled(page: String) -> APICallLog? {
         guard isEnabled else { return nil }
-        pageCount += 1
-        let number: Int = pageCount
+        let number: Int = nextPageNumber()
         let log: APICallLog = APICallLog(output: { (line: String) -> Void in
             let time: String = String(format: "%9.3f", Date().timeIntervalSince(startedAt))
             file?.write(Data("\(time) #\(number) \(line)\n".utf8))
         })
         log.output("page \(page)")
         return log
+    }
+
+    static func nextPageNumber() -> Int {
+        return pages.next()
     }
 
     func note(_ line: String) {
@@ -49,5 +52,19 @@ final class APICallLog {
         guard lineCount < Self.lineLimit else { return }
         lineCount += 1
         output(line)
+    }
+}
+
+// MARK: - PageCounter
+
+private final class PageCounter: @unchecked Sendable {
+    private let lock: NSLock = NSLock()
+    private var last: Int = 0
+
+    func next() -> Int {
+        return lock.withLock({
+            last += 1
+            return last
+        })
     }
 }
