@@ -9,7 +9,7 @@ public class BrowserTab: Identifiable {
         print("[confirm] \(title): \(message)")
         return true
     }
-    public nonisolated(unsafe) static var pageSource: (@Sendable (_ scheme: String, _ path: String) async -> (
+    public nonisolated(unsafe) static var pageSource: (@Sendable (_ address: WebURL) async -> (
         status: Int, headers: [String: String], content: String
     )?)? = nil
     public nonisolated(unsafe) static var hostExists: (String) async -> Bool = HostLookup.exists

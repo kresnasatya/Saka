@@ -15,8 +15,11 @@ enum PageSourceOverride {
             try? await Task.sleep(nanoseconds: 1_000_000)
         }
         isTaken = true
-        let original: Source? = BrowserTab.pageSource
-        BrowserTab.pageSource = source
+        let original: (@Sendable (WebURL) async -> (status: Int, headers: [String: String], content: String)?)? = BrowserTab.pageSource
+        BrowserTab.pageSource = { (address: WebURL) in
+            guard address.host.hasSuffix(".example") else { return nil }
+            return await source(address.scheme, address.path)
+        }
         defer {
             BrowserTab.pageSource = original
             isTaken = false

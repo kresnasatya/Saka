@@ -247,8 +247,8 @@ public struct BrowserView: View {
             if let screen: NSScreen = NSScreen.main {
                 app.display = DisplayInfo(screen)
             }
-            BrowserTab.pageSource = { scheme, path in
-                guard scheme == "about", path == "bookmarks" else { return nil }
+            BrowserTab.pageSource = { (address: WebURL) in
+                guard address.toString() == "about:bookmarks" else { return nil }
                 let items = await MainActor.run {
                     bookmarks.urls.map { url in
                     " <li><a href=\"\(url)\">\(url)</a></li>"

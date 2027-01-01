@@ -37,6 +37,25 @@ struct PageSourceTests {
         #expect(loaded)
     }
 
+    @Test func aFakeSiteAnswersOnlyForItself() async throws {
+        let server: LocalPageServer = try LocalPageServer(reply: .page("server"))
+        defer { server.stop() }
+        let port: Int = WebURL(try await server.start()).port
+        let path: String = NSTemporaryDirectory() + "page-source-\(UUID().uuidString).html"
+        try "file".write(toFile: path, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(atPath: path) }
+
+        let answers: [String] = try await PageSourceOverride.with({ (_: String, requested: String) in requested == path ? (200, [:], "fake") : nil }) {
+            var answers: [String] = []
+            for site: String in ["https://fake.example", "http://127.0.0.1:\(port)", "http://[::1]:\(port)", "file://"] {
+                answers.append(try await WebURL(site + path).request(bypassingCache: true).content)
+            }
+            return answers
+        }
+
+        #expect(answers == ["fake", "server", "server", "file"])
+    }
+
     private static func pump(_ condition: () -> Bool) async -> Bool {
         let deadline: Date = Date().addingTimeInterval(10)
         while !condition() {

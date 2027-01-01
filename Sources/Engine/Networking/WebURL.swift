@@ -143,7 +143,7 @@ public class WebURL: @unchecked Sendable {
     func load(
         referrer: WebURL? = nil, content outgoing: RequestContent, bypassingCache: Bool = false, timer: ResourceTimer? = nil
     ) async throws -> Loaded {
-        if let source = BrowserTab.pageSource, let page = await source(scheme, path) {
+        if let source = BrowserTab.pageSource, let page = await source(self) {
             timer?.arrived(from: self, (page.status, page.headers, page.content.utf8.count), isCached: false)
             return (url: self, status: page.status, headers: page.headers, body: Data(page.content.utf8))
         }
