@@ -16,7 +16,7 @@ class Frame {
 
     var state: FrameState
     private var snapshots: FrameSnapshots = FrameSnapshots()
-    private var transformedNodes: Set<NodeID> = []
+    var transformedNodes: Set<NodeID> = []
     private var backgroundLayout: BackgroundLayout = BackgroundLayout()
     private var viewportGeometryPending: Bool = false
     private var hoversText: Bool = false
@@ -82,7 +82,7 @@ class Frame {
     }
 
     // CSS Shadow 1 §4.2: a name is looked for in its own tree first, and then in the trees around it.
-    private func keyframes(_ name: String, for node: NodeID) -> [Keyframe]? {
+    func keyframes(_ name: String, for node: NodeID) -> [Keyframe]? {
         var tree: NodeID? = dom.shadowRoot(of: node) ?? dom.shadowRoot(around: node)
         while let root: NodeID = tree {
             if let found: [Keyframe] = state.document.sheets.index.shadows.trees[root]?.keyframes[name] { return found }
@@ -249,7 +249,7 @@ class Frame {
     var pageMargin: Size { links.parent == nil ? PageBox.windowMargin : .zero }
     private var userAgentRules: [RuleIndex.Rule] { links.parent == nil ? defaultStyleSheet : framedStyleSheet }
 
-    private var browser: Browser? { tab?.browser }
+    var browser: Browser? { tab?.browser }
 
     init(
         tab: BrowserTab,
@@ -615,17 +615,16 @@ class Frame {
         runtime.addResource(timer.finish(for: origin))
     }
 
-    private func loadBackgroundImages(_ nodes: [DOMRef]) {
+    func loadBackgroundImages(_ backgrounds: [StyleBackground]) {
         guard let tab, tab.browser != nil, let base = baseURL else { return }
 
         var order: [String] = []
         var urlByKey: [String: WebURL] = [:]
         var elementsByKey: [String: [ElementRef]] = [:]
 
-        for node in nodes {
-            guard let el = node.element,
-                let raw: String = el.style.computed.visual.background.image
-            else { continue }
+        for background: StyleBackground in backgrounds {
+            guard let el: ElementRef = dom.ref(background.node).element else { continue }
+            let raw: String = background.image
 
             if el.backgroundImageSource != raw {
                 dom.setBackgroundSource(raw, of: el.id)
@@ -1191,111 +1190,33 @@ class Frame {
                 scope: scope,
                 table: tab?.styleTable ?? StyleTable()
             )
-            var applied: AppliedStyles = AppliedStyles()
+            var effects: StyleEffects = StyleEffects()
             if scope?.isEmpty != true || stylesDirty {
                 let snapshot: StyleSnapshot = scoped.snapshot ?? cachedStyleSnapshot()
                 var result: StyleResult = applyStyle(dom.styleInput(snapshot: snapshot, cascade: cascade))
-                applied = result.applied
+                effects = StyleEffects(
+                    &result,
+                    snapshot: snapshot,
+                    watches: StyleWatches(
+                        keyframes: !state.document.sheets.keyframes.isEmpty || state.document.sheets.index.shadows.isUsed,
+                        links: tab?.hasVisitedURLs == true
+                    )
+                )
                 dom.install(consume result)
             }
-            let appliedNodes: [DOMRef] = applied.nodes.map({ dom.ref($0) })
-            profiler.count("style.applied", by: appliedNodes.count)
+            profiler.count("style.applied", by: effects.applied.count)
             StyleDiagnostics.begin(
                 width: frameWidth,
                 viewport: viewportStyle,
                 flipped: flipped.count,
-                applied: appliedNodes.count
+                applied: effects.applied.count
             )
             browser?.measure.stop("BrowserTab.style.apply")
 
             browser?.measure.start("BrowserTab.style.diff")
-            let animationsBefore: Int = appliedNodes.reduce(0) { $0 + $1.animations.count }
-            var paintedChanged: Bool = false
-            var fontChangesByTag: [String: Int] = [:]
-            for (appliedIndex, node) in appliedNodes.enumerated() {
-                let old: ComputedStyle = applied.oldStyle(at: appliedIndex, new: node.style.computed)
-                let new: ComputedStyle = node.style.computed
-                if old.text.font.size != new.text.font.size {
-                    StyleDiagnostics.fontChange(
-                        node: node,
-                        from: old.text.font.size,
-                        to: new.text.font.size
-                    )
-                    fontChangesByTag[node.element?.tag ?? "text", default: 0] += 1
-                }
-                if Self.paintStyleChanged(old: old, new: new) {
-                    paintedChanged = true
-                }
-                if node.marks.hasLayoutChanges {
-                    layoutChanged = true
-                }
-                if old.layout.display != new.layout.display
-                    || old.layout.overflow != new.layout.overflow
-                {
-                    markStructureChanged()
-                }
-                if old.layout.contentVisibility != new.layout.contentVisibility { LayoutInvalidation.childrenChanged(node) }
-                let newAnimations: [StyleProperty: StyleAnimation] = StyleTransitions.diff(
-                    node: node,
-                    oldStyle: old,
-                    newStyle: new
-                )
-                for (property, animation) in newAnimations {
-                    _ = dom.addAnimation(animation, key: .property(property), of: node.id)
-                }
-                noteTransform(of: node)
-            }
-            for (tag, count) in fontChangesByTag {
-                browser?.measure.counter("style.font-size.changed.\(tag)", ["count": count])
-            }
-            if paintedChanged {
-                state.display.paint.isNeeded = true
-            }
+            if applyStyleEffects(effects) { layoutChanged = true }
             browser?.measure.stop("BrowserTab.style.diff")
 
-            browser?.measure.start("BrowserTab.style.keyframes")
-            if !state.document.sheets.keyframes.isEmpty || state.document.sheets.index.shadows.isUsed {
-                for (appliedIndex, node) in appliedNodes.enumerated() {
-                    guard let animDecl = node.style.unknownValue("animation"),
-                        let playback = KeyframePlayback.parse(animDecl),
-                        let frames = keyframes(playback.name, for: node.id)
-                    else { continue }
-                    for animation: StyleAnimation in StyleAnimation.make(frames: frames, pace: playback.pace) {
-                        let property: StyleProperty = animation.property
-                        let key: AnimationKey = .keyframes(playback.name, property)
-                        if node.animations[key] == nil {
-                            _ = dom.addAnimation(animation, key: key, of: node.id)
-                            dom.set(animation.range.from, for: property, of: node.id)
-                            state.display.paint.isNeeded = true
-                        } else if let current: AnimatedValue = applied.oldStyle(at: appliedIndex, new: node.style.computed).value(for: property) {
-                            dom.set(current, for: property, of: node.id)
-                        }
-                    }
-                    if node.marks.hasLayoutChanges { layoutChanged = true }
-                }
-            }
-            browser?.measure.stop("BrowserTab.style.keyframes")
-
-            state.runtime.animation.activeCount += appliedNodes.reduce(0) { $0 + $1.animations.count } - animationsBefore
-
-            browser?.measure.start("BrowserTab.style.visited")
-            if tab?.hasVisitedURLs == true {
-                for node in appliedNodes {
-                    guard let el = node.element, el.tag == "a",
-                        let href = el.attributes["href"]
-                    else {
-                        continue
-                    }
-                    let isVisited: Bool = tab?.hasVisited(baseURL.resolve(href).toString()) == true
-                    guard isVisited != dom.element(node.id)?.slots.isVisitedLink else { continue }
-                    dom.setVisitedLink(isVisited, of: node.id)
-                    dom[style: node.id].noteRepaint()
-                    state.display.paint.isNeeded = true
-                }
-            }
-            browser?.measure.stop("BrowserTab.style.visited")
-
-            loadBackgroundImages(appliedNodes)
             emitStyleProfileCounters()
         }
 
@@ -1387,15 +1308,6 @@ class Frame {
         requestAnimationFrame()
     }
 
-    private static func paintStyleChanged(
-        old: ComputedStyle,
-        new: ComputedStyle
-    ) -> Bool {
-        return StyleProperty.paintStyle.contains {
-            !old.matches(new, for: $0)
-        }
-    }
-
     private func windowForScroll() -> PaintWindow {
         let overscan: CGFloat = 2 * frameHeight
         return PaintWindow(
@@ -1483,10 +1395,14 @@ class Frame {
     }
 
     private func noteTransform(of node: DOMRef) {
-        if node.style.computed.visual.effects.translation != nil {
-            transformedNodes.insert(node.id)
+        noteTransform(node.id, hasTransform: node.style.computed.visual.effects.translation != nil)
+    }
+
+    func noteTransform(_ node: NodeID, hasTransform: Bool) {
+        if hasTransform {
+            transformedNodes.insert(node)
         } else {
-            transformedNodes.remove(node.id)
+            transformedNodes.remove(node)
         }
     }
 

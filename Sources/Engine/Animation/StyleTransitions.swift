@@ -1,17 +1,15 @@
-@MainActor
 enum StyleTransitions {
-    static func diff(
-        node: DOMRef,
-        oldStyle: ComputedStyle,
-        newStyle: ComputedStyle
+    static func starts(
+        old: ComputedStyle,
+        new: ComputedStyle,
+        transition: String?
     ) -> [StyleProperty: StyleAnimation] {
         var animations: [StyleProperty: StyleAnimation] = [:]
-        let transitions: [String: FrameTiming] =
-            FrameTiming.parse(node.style.unknownValue("transition") ?? "")
+        let transitions: [String: FrameTiming] = FrameTiming.parse(transition ?? "")
         for (property, timing) in transitions {
             guard let key = StyleProperty(cssName: property),
-                let oldValue = oldStyle.value(for: key),
-                let newValue = newStyle.value(for: key),
+                let oldValue = old.value(for: key),
+                let newValue = new.value(for: key),
                 oldValue != newValue,
                 let animation: StyleAnimation = StyleAnimation(
                     property: key,
@@ -20,7 +18,6 @@ enum StyleTransitions {
                 )
             else { continue }
             animations[key] = animation
-            node.dom.set(oldValue, for: key, of: node.id)
         }
         return animations
     }
