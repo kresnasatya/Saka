@@ -70,7 +70,7 @@ struct MissingAPILogTests {
         let page: LayoutTestPage = LayoutTestPage(html: "<p>x</p>", rules: "")
         page.frame.setJSRuntime(JSRuntime(frame: page.frame, missingAPIs: MissingAPILog(output: { _ in })))
         let iframe: NodeID = page.frame.dom.createElement(tag: "iframe", attributes: [:])
-        let child: Frame = Frame(tab: page.tab, parentID: page.frame.links.id, element: iframe, frameWidth: 10, frameHeight: 10)
+        let child: Frame = Frame(tab: page.tab.content, parentID: page.frame.links.id, element: iframe, frameWidth: 10, frameHeight: 10)
         child.setURL(WebURL("about:blank"))
         var found: [String] = []
         let js: JSRuntime = JSRuntime(frame: child, missingAPIs: MissingAPILog(output: { found.append($0) }))

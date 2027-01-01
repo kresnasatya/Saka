@@ -40,7 +40,7 @@ final class HistoryBridge {
         functions.define("_travel", {
             [frame] (delta: Int) -> Void in
             MainActor.assumeIsolated({
-                guard let frame: Frame = frame(), let tab: BrowserTab = frame.tab else { return }
+                guard let frame: Frame = frame(), let tab: TabContent = frame.tab else { return }
                 guard delta != 0 else { return tab.reload(frame) }
                 frame.js.schedule("history", { [weak tab] in MainActor.assumeIsolated({ tab?.travel(by: delta) }) })
             })

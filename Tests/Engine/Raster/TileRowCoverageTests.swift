@@ -2,6 +2,7 @@ import CoreGraphics
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 @testable import Platform
 
 @Suite

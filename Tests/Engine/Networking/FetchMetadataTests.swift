@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite struct FetchMetadataTests {
     private static let page: WebURL = WebURL("https://app.example.com/page")

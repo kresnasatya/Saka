@@ -45,7 +45,7 @@ class JSRuntime: @unchecked Sendable {
             other !== frame && other.js != nil && other.origin.isSameOrigin(as: origin)
         })
         if let related: Frame { return related.js.engine.makeRelated(watching: watch) }
-        guard let tab: BrowserTab = frame.tab else { return PlatformServices.backend.makeScriptEngine(watching: watch) }
+        guard let tab: TabContent = frame.tab else { return PlatformServices.backend.makeScriptEngine(watching: watch) }
         return PlatformServices.backend.makePageEngine(in: tab.scriptGroup, watching: watch)
     }
 
@@ -63,7 +63,7 @@ class JSRuntime: @unchecked Sendable {
 
     @MainActor
     func schedule(_ name: String, _ work: @escaping () -> Void) {
-        guard let tab: BrowserTab = frame?.tab else { return }
+        guard let tab: TabContent = frame?.tab else { return }
         tab.taskRunner.scheduleTask(BrowserTask(name: name, priority: .low, measure: tab.browser?.measure, work))
     }
 
@@ -695,8 +695,8 @@ class JSRuntime: @unchecked Sendable {
             [weak self] () -> Void in
             guard let frame = self?.frame else { return }
             MainActor.assumeIsolated({
-                guard let tab = frame.tab, tab.browser?.activeTab === tab else { return }
-                tab.browser?.setNeedsAnimationFrame(tab)
+                guard let tab = frame.tab, tab.isActive else { return }
+                tab.browser?.setNeedsAnimationFrame(tab.laneID)
             })
         })
 
@@ -1330,7 +1330,7 @@ class JSRuntime: @unchecked Sendable {
 
     @MainActor
     private func fire(interval handle: Int) {
-        guard let frame, let tab = frame.tab, tab.browser?.activeTab === tab else { return }
+        guard let frame, let tab = frame.tab, tab.isActive else { return }
         let task: BrowserTask = BrowserTask(name: "runSetInterval", priority: .low, measure: tab.browser?.measure) { [self] in
             guard frame.js === self else { return }
             call("runInterval", [handle.scriptValue], for: "setInterval")

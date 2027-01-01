@@ -3,6 +3,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 @testable import Platform
 
 @Suite(.serialized)

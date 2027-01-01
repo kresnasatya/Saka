@@ -1,6 +1,8 @@
 import Testing
 
 @testable import Engine
+@testable import TestSupport
+@testable import TestSupport
 
 @Suite
 @MainActor
@@ -12,7 +14,7 @@ struct FrameLinksTests {
         root.dom.append(iframe, to: root.dom.root)
 
         let child: Frame = Frame(
-            tab: tab,
+            tab: tab.content,
             parentID: root.links.id,
             element: iframe,
             frameWidth: 100,

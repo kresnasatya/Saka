@@ -23,7 +23,7 @@ final class DOMTree {
     var root: NodeID { NodeID(raw: 0) }
 
     @MainActor
-    func setTab(_ tab: BrowserTab?) {
+    func setTab(_ tab: TabContent?) {
         links.owner = DOMOwner(tab: tab)
     }
 

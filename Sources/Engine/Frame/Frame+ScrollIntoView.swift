@@ -53,7 +53,7 @@ extension Frame {
         if request.isSmooth {
             state.runtime.animation.tween = ScrollTween(from: old, to: new)
             requestAnimationFrame()
-        } else if let tab: BrowserTab, tab.browser?.activeTab === tab {
+        } else if let tab: TabContent, tab.isActive {
             scrollTo(offset: new)
         } else {
             state.runtime.animation.tween = nil

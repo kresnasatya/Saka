@@ -23,12 +23,12 @@ struct KeyActionTests {
 
     @Test func arrowsScrollUnlessThePageStopsThem() {
         let tab: BrowserTab = Self.open(nil)
-        #expect(tab.pressKey(KeyInput(key: "ArrowDown", code: "ArrowDown")))
+        #expect(tab.content.pressKey(KeyInput(key: "ArrowDown", code: "ArrowDown")))
         #expect(tab.rootFrame.state.runtime.animation.tween != nil)
 
         let stopped: BrowserTab = Self.open(nil)
         _ = Self.value("stop('keydown')", stopped)
-        #expect(stopped.pressKey(KeyInput(key: "ArrowDown", code: "ArrowDown")))
+        #expect(stopped.content.pressKey(KeyInput(key: "ArrowDown", code: "ArrowDown")))
         #expect(stopped.rootFrame.state.runtime.animation.tween == nil)
     }
 
@@ -36,10 +36,10 @@ struct KeyActionTests {
         let tab: BrowserTab = Self.open(nil)
         let key: KeyInput = KeyInput(key: "Tab", code: "Tab")
         var order: [String] = []
-        while order.count < 20, tab.pressKey(key) { order.append(Self.value("document.activeElement.id", tab) ?? "?") }
+        while order.count < 20, tab.content.pressKey(key) { order.append(Self.value("document.activeElement.id", tab) ?? "?") }
         #expect(order == ["t", "b", "s", "n", "c", "r", "a", "z"])
         _ = Self.value("e.t.focus(); stop('keydown')", tab)
-        #expect(tab.pressKey(key))
+        #expect(tab.content.pressKey(key))
         #expect(Self.value("document.activeElement.id", tab) == "t")
     }
 
@@ -47,12 +47,12 @@ struct KeyActionTests {
         let tab: BrowserTab = Self.open(nil)
         let back: KeyInput = KeyInput(key: "Tab", code: "Tab", modifiers: .shift)
         var order: [String] = []
-        while order.count < 20, tab.pressKey(back) { order.append(Self.value("document.activeElement.id", tab) ?? "?") }
+        while order.count < 20, tab.content.pressKey(back) { order.append(Self.value("document.activeElement.id", tab) ?? "?") }
         #expect(order == ["z", "a", "r", "c", "n", "s", "b", "t"])
         #expect(Self.value("document.activeElement.nodeName", tab) == "BODY")
         _ = Self.value("e.s.focus()", tab)
-        tab.pressKey(KeyInput(key: "Tab", code: "Tab"))
-        tab.pressKey(back)
+        tab.content.pressKey(KeyInput(key: "Tab", code: "Tab"))
+        tab.content.pressKey(back)
         #expect(Self.value("document.activeElement.id", tab) == "s")
     }
 
@@ -62,7 +62,7 @@ struct KeyActionTests {
             try #require(await ScriptedSite.wait({ tab.allFrames.count == 2 && !tab.isLoading && tab.allFrames.allSatisfy({ $0.loaded }) }))
             tab.browser?.advanceFrame()
             var order: [String] = []
-            while order.count < 20, tab.pressKey(KeyInput(key: "Tab", code: "Tab", modifiers: .shift)) { order.append(tab.focus?.attributes["id"] ?? "?") }
+            while order.count < 20, tab.content.pressKey(KeyInput(key: "Tab", code: "Tab", modifiers: .shift)) { order.append(tab.focus?.attributes["id"] ?? "?") }
             #expect(order == ["y", "q", "p", "x"])
         }
     }
@@ -71,7 +71,7 @@ struct KeyActionTests {
     func otherKeysDoNothingButReachThePage(key: String) {
         let tab: BrowserTab = Self.open("t")
         _ = Self.value("['keydown', 'keypress', 'keyup'].forEach(function (type) { document.addEventListener(type, function (event) { log.push(type + event.key); }); })", tab)
-        #expect(!tab.pressKey(KeyInput(key: key, code: key)))
+        #expect(!tab.content.pressKey(KeyInput(key: key, code: key)))
         tab.releaseKey(KeyInput(key: key, code: key))
         #expect(Self.value("[log.join(), e.t.value]", tab) == "keydown\(key),keyup\(key),")
     }
@@ -92,10 +92,10 @@ struct KeyActionTests {
 
     @Test func enterClicksAtOnceAndSpaceAtTheRelease() {
         let tab: BrowserTab = Self.open("b")
-        tab.pressKey(Self.enter)
+        tab.content.pressKey(Self.enter)
         #expect(Self.value("log.join()", tab) == "click:b")
         tab.releaseKey(Self.enter)
-        tab.pressKey(Self.space)
+        tab.content.pressKey(Self.space)
         #expect(Self.value("log.join()", tab) == "click:b")
         tab.releaseKey(Self.space)
         #expect(Self.value("log.join()", tab) == "click:b,click:b")
@@ -105,8 +105,8 @@ struct KeyActionTests {
         let tab: BrowserTab = Self.open("b")
         for key: KeyInput in [Self.enter, Self.space] {
             _ = Self.value("log = []", tab)
-            tab.pressKey(key)
-            for _: Int in 0..<3 { tab.pressKey(KeyInput(key: key.key, code: key.code, isRepeat: true)) }
+            tab.content.pressKey(key)
+            for _: Int in 0..<3 { tab.content.pressKey(KeyInput(key: key.key, code: key.code, isRepeat: true)) }
             tab.releaseKey(key)
             #expect(Self.value("log.join()", tab) == "click:b")
         }
@@ -137,7 +137,7 @@ struct KeyActionTests {
     @Test(arguments: ["e.t.focus()", "e.b.remove()", "e.b.disabled = true", "e.n.focus()"])
     func spaceThatWasPressedElsewhereClicksNothing(change: String) {
         let tab: BrowserTab = Self.open("b")
-        tab.pressKey(Self.space)
+        tab.content.pressKey(Self.space)
         _ = Self.value("\(change); ''", tab)
         tab.releaseKey(Self.space)
         #expect(Self.value("[log.join(), e.t.value]", tab) == ",")
@@ -152,7 +152,7 @@ struct KeyActionTests {
     @Test func aHeldKeyIsForgottenWhenTheWindowLosesTheFocus() async throws {
         try await ScriptedSite(files: ["/": "<html><body>\(Self.html)</body></html>"]).open { tab in
             tab.rootFrame.js.run(script: "watch", code: Self.watch + "e.b.focus();")
-            tab.pressKey(Self.space)
+            tab.content.pressKey(Self.space)
             tab.browser?.hasSystemFocus = false
             tab.browser?.hasSystemFocus = true
             tab.releaseKey(Self.space)

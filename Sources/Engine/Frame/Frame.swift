@@ -24,7 +24,7 @@ class Frame {
     private(set) var paintedLayoutSize: Size = .zero
     private(set) var textSelection: TextSelection?
 
-    var tab: BrowserTab? { links.tab }
+    var tab: TabContent? { links.tab }
     var parentFrame: Frame? { tab?.frame(links.parent) }
     var frameElement: NodeID? { links.element }
     var windowID: Int { links.id.raw }
@@ -241,7 +241,7 @@ class Frame {
     var browser: Browser? { tab?.browser }
 
     init(
-        tab: BrowserTab,
+        tab: TabContent,
         parentID: FrameID?,
         element: NodeID?,
         frameWidth: CGFloat,
@@ -265,7 +265,7 @@ class Frame {
     }
 
     func requestAnimationFrame() {
-        if let tab { tab.browser?.setNeedsAnimationFrame(tab) }
+        if let tab { tab.browser?.setNeedsAnimationFrame(tab.laneID) }
     }
 
     func watchLayout() {
@@ -345,7 +345,7 @@ class Frame {
         var styleBodies: [(url: WebURL, sheet: FetchedStylesheet)] = []
         for (_, timer, styleURL, response) in raw {
             report(timer, to: runtime)
-            guard let response, BrowserTab.isUsableStylesheet(status: response.status, headers: response.headers, url: styleURL) else { continue }
+            guard let response, TabContent.isUsableStylesheet(status: response.status, headers: response.headers, url: styleURL) else { continue }
             styleBodies.append((styleURL, FetchedStylesheet(text: response.content, address: response.url)))
         }
         guard isShowing(runtime) else { return load.end() }
@@ -368,7 +368,7 @@ class Frame {
         var scriptBodies: [(index: Int, url: WebURL, body: String)] = []
         for (index, timer, scriptURL, response) in raw {
             report(timer, to: runtime)
-            guard let response, BrowserTab.isExecutableScript(status: response.status, headers: response.headers, url: scriptURL) else { continue }
+            guard let response, TabContent.isExecutableScript(status: response.status, headers: response.headers, url: scriptURL) else { continue }
             scriptBodies.append((index, scriptURL, response.content))
         }
         guard isShowing(runtime) else { return load.end() }
@@ -753,7 +753,7 @@ class Frame {
 
     // HTML §7.3.1.3 "create a new child navigable": every frame starts with a blank page, and keeps
     // the same window for the pages after it.
-    private func openIframe(_ source: IframeSource, in tab: BrowserTab) {
+    private func openIframe(_ source: IframeSource, in tab: TabContent) {
         let child: Frame = Frame(
             tab: tab,
             parentID: links.id,
@@ -965,7 +965,7 @@ class Frame {
         let response: (url: WebURL, status: Int, headers: [String: String], content: String)? = scriptURL.requestSync(request(for: .script), timer: timer)
         report(timer)
         guard let (_, status, headers, body) = response,
-            BrowserTab.isExecutableScript(status: status, headers: headers, url: scriptURL)
+            TabContent.isExecutableScript(status: status, headers: headers, url: scriptURL)
         else { return false }
         let address: String = scriptURL.toString()
         state.document.resources.scripts.loaded.insert(address)
@@ -1124,7 +1124,7 @@ class Frame {
         let response: (url: WebURL, status: Int, headers: [String: String], content: String)? = styleURL.requestSync(request(for: .style), timer: timer)
         report(timer)
         guard let (address, status, headers, body) = response,
-            BrowserTab.isUsableStylesheet(status: status, headers: headers, url: styleURL)
+            TabContent.isUsableStylesheet(status: status, headers: headers, url: styleURL)
         else {
             return nil
         }
@@ -1810,7 +1810,7 @@ class Frame {
         guard let tab else { return }
         state.layout.scroll.offset = min(scroll, maxScroll)
         let data: FrameSnapshot = makeSnapshot(updates: takeUpdates(of: tab.allFrames))
-        browser?.commit(tab: tab, data: data)
+        browser?.commit(tab: tab.laneID, data: data)
         tab.handToStandIn(data, window: state.display.painted.window)
     }
 
@@ -1987,7 +1987,7 @@ class Frame {
             interestTop: interestTop,
             interestBottom: interestBottom
         )
-        browser?.navigationStateChanged()
+        tab?.publishFacts()
         scrollMoved()
     }
 

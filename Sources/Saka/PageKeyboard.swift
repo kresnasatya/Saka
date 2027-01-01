@@ -39,14 +39,12 @@ struct PageKeyboard {
             run({ browser.activeTab?.reload() })
             return true
         }
-        let isUsed: Bool = KeyInput.inputs(for: event).reduce(false, { (isUsed: Bool, input: KeyInput) -> Bool in
-            browser.activeTab?.pressKey(input) == true || isUsed
-        })
-        if isUsed { return true }
-        if let action: () -> Void = unusedAction(for: event) {
+        if let action: () -> Void = windowAction(for: event) {
             run(action)
             return true
         }
+        let unused: (() -> Void)? = event.keyCode == KeyCode.tab ? { addressFocus.focus() } : nil
+        for input: KeyInput in KeyInput.inputs(for: event) { browser.activeTab?.pressKey(input, unused: unused) }
         return !hasCommand
     }
 
@@ -86,8 +84,7 @@ struct PageKeyboard {
         }
     }
 
-    private func unusedAction(for event: NSEvent) -> (() -> Void)? {
-        if event.keyCode == KeyCode.tab { return { addressFocus.focus() } }
+    private func windowAction(for event: NSEvent) -> (() -> Void)? {
         guard event.modifierFlags.contains(.command) else { return nil }
         switch event.keyCode {
         case KeyCode.r: return { browser.activeTab?.reload() }

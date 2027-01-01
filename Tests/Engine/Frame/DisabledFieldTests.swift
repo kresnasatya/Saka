@@ -77,7 +77,7 @@ struct DisabledFieldTests {
     @Test func theTabKeySkipsIt() {
         let page: LayoutTestPage = Self.page()
         var order: [String] = []
-        while order.count < 20, page.tab.advanceTab() { order.append(page.tab.focus?.attributes["id"] ?? "?") }
+        while order.count < 20, page.tab.content.advanceTab() { order.append(page.tab.focus?.attributes["id"] ?? "?") }
         #expect(order == ["top", "on", "free"])
     }
 

@@ -3,7 +3,7 @@
 extension Frame {
     // HTML §7.3.1.5 "document-tree child navigables": in the order of their elements.
     var childFrames: [Frame] {
-        guard let tab: BrowserTab else { return [] }
+        guard let tab: TabContent else { return [] }
         let children: [(path: [Int], frame: Frame)] = tab.allFrames.compactMap({ (frame: Frame) -> (path: [Int], frame: Frame)? in
             guard frame.links.parent == links.id, let element: NodeID = frame.links.element else { return nil }
             return (dom.treeIndexPath(of: element), frame)

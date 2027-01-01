@@ -2,15 +2,15 @@ import Foundation
 
 // MARK: - Tab history
 
-extension BrowserTab {
-    public var canGoBack: Bool { step(by: -1) != nil }
-    public var canGoForward: Bool { step(by: 1) != nil }
+extension TabContent {
+    var canGoBack: Bool { step(by: -1) != nil }
+    var canGoForward: Bool { step(by: 1) != nil }
 
-    public func goBack() {
+    func goBack() {
         travel(by: -1)
     }
 
-    public func goForward() {
+    func goForward() {
         travel(by: 1)
     }
 
@@ -24,7 +24,7 @@ extension BrowserTab {
             frame(id).map({ enter($0, entry, isBack: delta < 0) })
         }
         startTopLevelNavigation()
-        browser?.navigationStateChanged()
+        publishFacts()
     }
 
     func pageShown(in frame: Frame) {
@@ -36,7 +36,7 @@ extension BrowserTab {
     // HTML §7.4.4 "URL and history update steps"
     func updateHistory(of frame: Frame, to url: WebURL, state: String, isPush: Bool) {
         moveInPage(frame, to: url, state: state, isPush: isPush)
-        browser?.navigationStateChanged()
+        publishFacts()
     }
 
     // HTML §7.4.2.3.3 "navigate to a fragment"

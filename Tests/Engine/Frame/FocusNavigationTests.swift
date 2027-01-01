@@ -19,9 +19,9 @@ struct FocusNavigationTests {
                 """
         )
 
-        #expect(page.tab.advanceTab())
+        #expect(page.tab.content.advanceTab())
         #expect(page.tab.focus?.attributes["id"] == "first")
-        #expect(page.tab.advanceTab())
+        #expect(page.tab.content.advanceTab())
         #expect(page.tab.focus?.attributes["id"] == "second")
     }
 
@@ -31,7 +31,7 @@ struct FocusNavigationTests {
             html: "<button id=a>a</button><div id=box tabindex=0 style='display: block; content-visibility: hidden'><p><button id=b>b</button></p></div><button id=c style='content-visibility: hidden'>c</button>", rules: ""
         )
         let order: [String?] = (0..<3).map { _ in
-            page.tab.advanceTab()
+            page.tab.content.advanceTab()
             return page.tab.focus?.attributes["id"]
         }
         #expect(order == ["a", "box", "c"])
@@ -52,11 +52,11 @@ struct FocusNavigationTests {
         )
 
         let order: [String?] = (0..<4).map { _ in
-            page.tab.advanceTab()
+            page.tab.content.advanceTab()
             return page.tab.focus?.attributes["id"]
         }
         #expect(order == ["early", "late", "plain", "zero"])
-        #expect(!page.tab.advanceTab())
+        #expect(!page.tab.content.advanceTab())
     }
 
     @Test func equalPositiveTabIndexKeepsDocumentOrder() {
@@ -67,9 +67,9 @@ struct FocusNavigationTests {
             """
         )
 
-        #expect(page.tab.advanceTab())
+        #expect(page.tab.content.advanceTab())
         #expect(page.tab.focus?.attributes["id"] == "a")
-        #expect(page.tab.advanceTab())
+        #expect(page.tab.content.advanceTab())
         #expect(page.tab.focus?.attributes["id"] == "b")
     }
 

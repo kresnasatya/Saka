@@ -43,7 +43,7 @@ struct KeyboardInputTests {
     @Test func anEventIsARealOne() {
         let tab: BrowserTab = Self.open("i")
         _ = Self.value("var k; document.addEventListener('keydown', function (event) { k = event; })", tab)
-        tab.pressKey(KeyInput(key: "A", code: "KeyA", modifiers: [.shift, .capsLock], isRepeat: true))
+        tab.content.pressKey(KeyInput(key: "A", code: "KeyA", modifiers: [.shift, .capsLock], isRepeat: true))
         #expect(Self.value("[k instanceof KeyboardEvent, k.isTrusted, k.bubbles, k.cancelable, k.composed, k.view === window, k.detail, k.repeat, k.isComposing]", tab) == "true,true,true,true,true,true,0,true,false")
         #expect(Self.value("[k.shiftKey, k.ctrlKey, k.altKey, k.metaKey, k.getModifierState('Shift'), k.getModifierState('CapsLock')]", tab) == "true,false,false,false,true,true")
     }
@@ -51,8 +51,8 @@ struct KeyboardInputTests {
     @Test func aHeldKeyRepeatsAndIsReleasedOnce() {
         let tab: BrowserTab = Self.open("i")
         _ = Self.value("log = []; read('keydown', 'repeat')", tab)
-        tab.pressKey(KeyInput(typing: "a"))
-        for _: Int in 0..<2 { tab.pressKey(KeyInput(key: "a", code: "KeyA", isRepeat: true)) }
+        tab.content.pressKey(KeyInput(typing: "a"))
+        for _: Int in 0..<2 { tab.content.pressKey(KeyInput(key: "a", code: "KeyA", isRepeat: true)) }
         tab.releaseKey(KeyInput(typing: "a"))
         #expect(Self.value("[log.filter(function (l) { return /true|false|keyup/.test(l); }).join(), e.i.value]", tab) == "false,true,true,keyup:i,aaa")
     }
@@ -117,10 +117,10 @@ struct KeyboardInputTests {
     @Test(arguments: [KeyModifiers.command, .control])
     func aShortcutTypesNothing(modifier: KeyModifiers) {
         let tab: BrowserTab = Self.open("i")
-        #expect(!tab.pressKey(KeyInput(key: "q", code: "KeyQ", modifiers: modifier)))
+        #expect(!tab.content.pressKey(KeyInput(key: "q", code: "KeyQ", modifiers: modifier)))
         #expect(Self.value("[log.join(), e.i.value]", tab) == "keydown:i,")
         _ = Self.value("document.addEventListener('keydown', function (event) { event.preventDefault(); })", tab)
-        #expect(tab.pressKey(KeyInput(key: "q", code: "KeyQ", modifiers: modifier)))
+        #expect(tab.content.pressKey(KeyInput(key: "q", code: "KeyQ", modifiers: modifier)))
     }
 
     // MARK: - A page that changes while a key is on its way

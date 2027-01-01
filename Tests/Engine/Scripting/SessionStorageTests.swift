@@ -126,7 +126,7 @@ struct SessionStorageTests {
     }
 
     private func makeFrame(in page: LayoutTestPage, _ address: String) -> Frame {
-        let frame: Frame = Frame(tab: page.tab, parentID: page.frame.links.id, element: nil, frameWidth: 100, frameHeight: 100)
+        let frame: Frame = Frame(tab: page.tab.content, parentID: page.frame.links.id, element: nil, frameWidth: 100, frameHeight: 100)
         frame.setURL(WebURL(address))
         frame.setJSRuntime(JSRuntime(frame: frame))
         return frame

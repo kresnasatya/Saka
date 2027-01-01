@@ -31,7 +31,7 @@ struct FocusTarget {
 
 @MainActor
 func focusOrder(of root: Frame) -> [FocusTarget] {
-    let tab: BrowserTab? = root.tab
+    let tab: TabContent? = root.tab
     return inDocumentOrder(of: root)
         .enumerated()
         .sorted { tabOrderKey($0.element, tab: tab, offset: $0.offset)  < tabOrderKey($1.element, tab: tab, offset: $1.offset) }
@@ -39,7 +39,7 @@ func focusOrder(of root: Frame) -> [FocusTarget] {
 }
 
 @MainActor
-private func tabOrderKey(_ target: FocusTarget, tab: BrowserTab?, offset: Int) -> TabOrderKey {
+private func tabOrderKey(_ target: FocusTarget, tab: TabContent?, offset: Int) -> TabOrderKey {
     guard let frame: Frame = tab?.frame(target.frame) else { return (.documentOrder, 0, offset) }
     let node: DOMRef = frame.dom.ref(target.element)
     if let idx = explicitTabIndex(node), idx > 0 {

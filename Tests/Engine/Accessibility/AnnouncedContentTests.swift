@@ -1,6 +1,7 @@
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite struct AnnouncedContentTests {
     private static let page: NodeKey = NodeKey(document: DocumentID(raw: 1), node: NodeID(raw: 4))

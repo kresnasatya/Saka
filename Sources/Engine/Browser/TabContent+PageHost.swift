@@ -2,17 +2,23 @@ import Foundation
 
 // MARK: - PageHost on the main thread
 
-extension BrowserTab {
+extension TabContent {
     nonisolated func perform(_ work: @escaping Work) {
         let scope: HostScope = .current
         DispatchQueue.main.async(execute: {
-            scope.run({ MainActor.assumeIsolated({ work() }) })
+            scope.run({ MainActor.assumeIsolated({
+                work()
+                self.publishFacts()
+            }) })
         })
     }
 
     nonisolated func later(_ delay: TimeInterval, _ work: @escaping Work) -> PageWork {
         let page: PageWork = PageWork()
-        timers.add(after: delay, for: page, work)
+        timers.add(after: delay, for: page, { [weak self] in
+            work()
+            self?.publishFacts()
+        })
         page.onCancel({ [weak timers] in timers?.forget(page) })
         return page
     }
@@ -23,9 +29,10 @@ extension BrowserTab {
         let page: PageWork = PageWork()
         let task: Task<Void, Never> = Task(operation: {
             let value: Value = await work()
-            perform({
+            perform({ [self] in
                 guard !page.isCancelled else { return }
                 then(value)
+                publishFacts()
                 page.complete()
             })
         })

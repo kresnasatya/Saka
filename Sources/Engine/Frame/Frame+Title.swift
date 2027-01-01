@@ -15,8 +15,8 @@ extension Frame {
     // nothing happens.
     func setDocumentTitle(_ value: String) {
         guard setTitle(value, in: dom.root) else { return }
-        tab?.browser?.navigationStateChanged()
         showDocumentTitle()
+        tab?.publishFacts()
     }
 
     func setTitle(_ value: String, in root: NodeID) -> Bool {

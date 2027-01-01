@@ -2,22 +2,22 @@ import Foundation
 
 // MARK: - Mouse input
 
-extension BrowserTab {
+extension TabContent {
     private static let dragDistance: CGFloat = 4
 
-    public func click(x: CGFloat, y: CGFloat) {
+    func click(x: CGFloat, y: CGFloat) {
         let input: MouseInput = MouseInput(position: Point(x: x, y: y))
         press(input)
         release(input)
     }
 
-    public func move(_ input: MouseInput) {
+    func move(_ input: MouseInput) {
         hover(x: input.position.x, y: input.position.y)
         pointer.pendingMove = inPage(input)
     }
 
     // Pointer Events 4 §11.2.12 "handle native mouse down" and §10: a canceled pointerdown keeps the mouse events away.
-    public func press(_ input: MouseInput) {
+    func press(_ input: MouseInput) {
         deliverPointerMove()
         let input: MouseInput = inPage(input)
         guard let target: PointerTarget = rootFrame.pointerTarget(at: input.position) else { return }
@@ -30,7 +30,7 @@ extension BrowserTab {
     }
 
     // Pointer Events 4 §11.2.13 "handle native mouse up" and §11.2.15 "send click event"
-    public func release(_ input: MouseInput) {
+    func release(_ input: MouseInput) {
         deliverPointerMove()
         let input: MouseInput = inPage(input)
         let pressed: PointerTarget? = pointer.pressed

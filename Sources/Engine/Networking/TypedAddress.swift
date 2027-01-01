@@ -1,4 +1,4 @@
-public struct TypedAddress {
+public struct TypedAddress: Sendable {
     public let url: WebURL
     let fallback: WebURL?
     let alternate: WebURL?

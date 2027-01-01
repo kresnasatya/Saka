@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite struct GridTracksTests {
     private func fixed(_ px: CGFloat) -> TrackSize { return TrackSize(.length(.px(px))) }

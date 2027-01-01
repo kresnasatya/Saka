@@ -2,11 +2,11 @@
 
 @MainActor
 final class PageLoad {
-    private weak var tab: BrowserTab?
+    private weak var tab: TabContent?
     private var work: PageWork? = nil
     private var isEnded: Bool = false
 
-    init(tab: BrowserTab) {
+    init(tab: TabContent) {
         self.tab = tab
         tab.loadStarted()
         tab.browser?.measure.start("BrowserTab.load")

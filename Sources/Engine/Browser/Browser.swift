@@ -15,7 +15,7 @@ public class Browser {
     }
     public var hasSystemFocus: Bool = true {
         didSet {
-            if !hasSystemFocus { activeTab?.pressedByKey = nil }
+            if !hasSystemFocus { activeTab?.systemFocusLost() }
         }
     }
     public private(set) var activeTab: BrowserTab? {
@@ -23,7 +23,7 @@ public class Browser {
         didSet {
             guard activeTab !== oldValue else { return }
             oldValue?.standIn.dismiss()
-            frameLane.activate(activeTab?.laneID)
+            frameLane.activate(activeTab?.tabID)
             oldValue?.visibilityChanged()
             activeTab?.visibilityChanged()
             showCursor(of: activeTab)
@@ -74,6 +74,7 @@ public class Browser {
 
     public var activeSidebar: (frame: Rect, color: BrowserColor)? { frameLane.read(\.sidebar) }
 
+    private var openTabs: Set<TabID> = []
     private var needsAnimationFrame: Bool = true
     private var needsScrollPaint: Bool = false
     private var pendingScrollTarget: CGFloat? = nil
@@ -115,7 +116,7 @@ public class Browser {
     public var activeTabScroll: CGFloat { frameLane.read({ $0.tabs.current.scroll.scroll }) }
     public var contentImage: (any BrowserImage)? { frameLane.read({ $0.tabs.current.render.content.image }) }
     public var usesSublayers: Bool { frameLane.read({ $0.tabs.current.render.content.usesSublayers }) }
-    public var pageZoom: CGFloat { activeTab?.pageZoom ?? 1.0 }
+    public var pageZoom: CGFloat { activeTab?.link.readNow({ $0.pageZoom }) ?? 1.0 }
 
     public func newTab(_ url: WebURL) {
         let tab: BrowserTab = BrowserTab(
@@ -124,12 +125,13 @@ public class Browser {
             services: services
         )
         tab.browser = self
-        frameLane.open(tab.laneID, zoom: tab.pageZoom)
+        openTabs.insert(tab.tabID)
+        frameLane.open(tab.tabID, zoom: 1)
         tab.standIn.reportCursor(to: { [weak tab] (kind: CursorKind) in
-            Task(operation: { @MainActor in tab?.setCursor(kind) })
+            Task(operation: { @MainActor in tab?.showStandInCursor(kind) })
         })
-        tab.prefersDark = prefersDark
-        tab.forcedColors = forcedColors
+        tab.setPrefersDark(prefersDark)
+        tab.setForcedColors(forcedColors)
         tab.load(url)
         activeTab = tab
         tabs.append(tab)
@@ -141,9 +143,10 @@ public class Browser {
         guard let index: Int = tabs.firstIndex(where: { $0 === tab }) else { return }
         tabs.remove(at: index)
         tab.browser = nil
-        frameLane.close(tab.laneID)
+        openTabs.remove(tab.tabID)
+        frameLane.close(tab.tabID)
         tab.standIn.dismiss()
-        defer { tab.rootFrame.closePage() }
+        defer { tab.close() }
         guard tab === activeTab else { return }
         guard !tabs.isEmpty else {
             activeTab = nil
@@ -180,7 +183,7 @@ public class Browser {
             if usesAsyncLayout {
                 tab.startPendingLayout()
             }
-            setNeedsAnimationFrame(tab)
+            setNeedsAnimationFrame(tab.tabID)
         }
     }
 
@@ -289,24 +292,24 @@ public class Browser {
     }
 
     public var isRenderIdle: Bool {
-        let layoutInFlight: Bool = activeTab?.allFrames.contains(where: { $0.isLayoutInFlight }) ?? false
+        let layoutInFlight: Bool = activeTab?.link.readNow({ $0.allFrames.contains(where: { $0.isLayoutInFlight }) }) ?? false
         return frameLane.isIdle && !layoutInFlight
     }
 
-    func commit(tab: BrowserTab, data: FrameSnapshot) {
-        guard tab === activeTab else { return }
+    func commit(tab: TabID, data: FrameSnapshot) {
+        guard tab == activeTab?.tabID else { return }
         if frameLane.read({ $0.tabs.current.display.revisions.paint }) != data.display.revision { onWillChange?() }
         updateAccessibilityBounds()
-        frameLane.commit(data, of: tab.laneID)
+        frameLane.commit(data, of: tab)
     }
 
-    func commitEffects(_ effects: [NodeKey: EffectUpdate], of tab: BrowserTab) {
-        frameLane.commitEffects(effects, of: tab.laneID)
+    func commitEffects(_ effects: [NodeKey: EffectUpdate], of tab: TabID) {
+        frameLane.commitEffects(effects, of: tab)
     }
 
     private func frameFinished(_ finished: FinishedFrame) {
         defer { frameLane.noteReportRead() }
-        if finished.tab == activeTab?.laneID {
+        if finished.tab == activeTab?.tabID {
             if commitedPrefersDark != finished.preferences.prefersDark { commitedPrefersDark = finished.preferences.prefersDark }
             if commitedForcedColors != finished.preferences.usesForcedColors { commitedForcedColors = finished.preferences.usesForcedColors }
         }
@@ -325,7 +328,7 @@ public class Browser {
     private func resolvePendingHover() {
         guard let pending = pendingHover else { return }
         let adjustedY: CGFloat = pending.y / pageZoom + activeTabScroll
-        if let hit = activeTab?.accessibilityTree?.hitTest(x: pending.x / pageZoom, y: adjustedY) {
+        if let hit = activeTab?.link.readNow({ $0.accessibilityTree })?.hitTest(x: pending.x / pageZoom, y: adjustedY) {
             if hoveredA11yNode == nil || hit.node.key != hoveredA11yNode!.node.key {
                 needsSpeakHoveredNode = true
             }
@@ -334,12 +337,18 @@ public class Browser {
         pendingHover = nil
     }
 
-    func navigationStateChanged() {
-        onWillChange?()
+    func tabUpdated(_ envelope: TabUpdateEnvelope, of tab: BrowserTab) {
+        guard openTabs.contains(tab.tabID) else { return }
+        if case .keyAnswer = envelope.update {
+        } else {
+            onWillChange?()
+        }
+        tab.apply(envelope.update)
+        if case .cursor = envelope.update { tabCursorChanged(tab) }
     }
 
-    func setNeedsAnimationFrame(_ tab: BrowserTab) {
-        if tab === activeTab {
+    func setNeedsAnimationFrame(_ tab: TabID) {
+        if tab == activeTab?.tabID {
             needsAnimationFrame = true
         }
     }
@@ -364,7 +373,7 @@ public class Browser {
     }
 
     private func showsScrollBeforeRepaint(_ scroll: CGFloat) -> Bool {
-        guard let frame: Frame = activeTab?.rootFrame, frame.scrollNeedsPaint() else {
+        guard let frame: Frame = activeTab?.link.readNow({ $0.rootFrame }), frame.scrollNeedsPaint() else {
             needsScrollPaint = false
             pendingScrollTarget = nil
             return true
@@ -386,9 +395,9 @@ public class Browser {
     private func flushScrollPaint() -> Bool {
         guard needsScrollPaint else { return false }
         needsScrollPaint = false
-        let target: CGFloat = pendingScrollTarget ?? activeTab?.rootFrame.scroll ?? 0
+        let target: CGFloat = pendingScrollTarget ?? activeTab?.link.readNow({ $0.rootFrame.scroll }) ?? 0
         pendingScrollTarget = nil
-        if activeTab?.rootFrame.repaintForScroll() ?? false {
+        if activeTab?.link.readNow({ $0.rootFrame.repaintForScroll() }) ?? false {
             return true
         }
         frameLane.presentScrolled(to: target)
@@ -397,12 +406,12 @@ public class Browser {
 
     public func togglePrefersDark() {
         prefersDark = !prefersDark
-        activeTab?.prefersDark = prefersDark
+        activeTab?.setPrefersDark(prefersDark)
     }
 
     public func toggleForcedColors() {
         forcedColors = !forcedColors
-        activeTab?.forcedColors = forcedColors
+        activeTab?.setForcedColors(forcedColors)
     }
 
     // MARK: - Scroll
@@ -474,7 +483,7 @@ public class Browser {
     }
 
     private func speakDocument() {
-        guard let tree = activeTab?.accessibilityTree else { return }
+        guard let tree = activeTab?.link.readNow({ $0.accessibilityTree }) else { return }
         var text: String = "Here the document contents: "
         for node in treeToList(tree) {
             if !node.text.isEmpty { text += "\n" + node.text }
@@ -484,7 +493,7 @@ public class Browser {
     }
 
     public func advanceAccessibility() {
-        guard accessibilityIsOn, let tree = activeTab?.accessibilityTree else { return }
+        guard accessibilityIsOn, let tree = activeTab?.link.readNow({ $0.accessibilityTree }) else { return }
         let readable: [AccessibilityNode] = treeToList(tree).filter({ !$0.text.isEmpty })
         guard !readable.isEmpty else { return }
 
@@ -516,7 +525,7 @@ public class Browser {
     }
 
     func updateAccessibility() {
-        guard accessibilityIsOn, let tab: BrowserTab = activeTab, let tree: AccessibilityNode = tab.accessibilityTree else { return }
+        guard accessibilityIsOn, let tab: BrowserTab = activeTab, let tree: AccessibilityNode = tab.link.readNow({ $0.accessibilityTree }) else { return }
 
         if !hasSpokenDocument {
             speakDocument()
@@ -524,7 +533,7 @@ public class Browser {
         }
 
         let allNodes: [AccessibilityNode] = treeToList(tree)
-        announced.keepOnly(Set(tab.allFrames.map(\.dom.id) + allNodes.map(\.node.dom.id)))
+        announced.keepOnly(Set(tab.link.readNow({ $0.allFrames.map(\.dom.id) }) + allNodes.map(\.node.dom.id)))
 
         let liveNodes: [AccessibilityNode] = allNodes.filter({ $0.live != "off" && $0.role != "alert" })
         for node in liveNodes {
@@ -554,7 +563,7 @@ public class Browser {
         }
         announced.alerts = alerts
 
-        let currentFocus: NodeKey? = tab.focus?.ref.key
+        let currentFocus: NodeKey? = tab.link.readNow({ $0.focus?.ref.key })
         if currentFocus != announced.focus {
             if let currentFocus: NodeKey,
                 let focused = allNodes.first(where: { $0.node.key == currentFocus })
@@ -575,7 +584,7 @@ public class Browser {
     public func toggleAccessibility() {
         accessibilityIsOn = !accessibilityIsOn
         if accessibilityIsOn { hasSpokenDocument = false }
-        activeTab?.needsAccessibility = true
+        activeTab?.needAccessibility()
         hoveredA11yNode = nil
         accessibilityFocusNode = nil
         needsSpeakHoveredNode = false
@@ -583,7 +592,7 @@ public class Browser {
 
     public func handleHover(_ input: MouseInput) {
         activeTab?.move(input)
-        guard accessibilityIsOn, activeTab?.accessibilityTree != nil else { return }
+        guard accessibilityIsOn, activeTab?.link.readNow({ $0.accessibilityTree }) != nil else { return }
         pendingHover = input.position
         updateAccessibilityBounds()
         frameLane.drawAgain()
