@@ -14,10 +14,9 @@ struct LineHeightTests {
     }
 
     private static func measure(_ page: BoxPage) throws -> [CGFloat] {
-        let js: JSRuntime = JSRuntime(frame: page.page.frame)
-        page.page.frame.setJSRuntime(js)
-        let text: String? = js.evaluate("var o = document.getElementById('c').getBoundingClientRect(), r = document.getElementById('x').getBoundingClientRect(); [o.height, r.top - o.top, r.height].join()")
-        return try #require(text).split(separator: ",").compactMap({ Double($0).map({ CGFloat($0) }) })
+        let outer: Rect = try #require(page.page.frame.boundingRect(of: page.page.node("c")))
+        let inner: Rect = try #require(page.page.frame.boundingRect(of: page.page.node("x")))
+        return [outer.bottom - outer.top, inner.top - outer.top, inner.bottom - inner.top]
     }
 
     private static func isClose(_ found: [CGFloat], _ expected: [CGFloat]) -> Bool {

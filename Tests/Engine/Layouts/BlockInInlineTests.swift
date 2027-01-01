@@ -106,45 +106,37 @@ struct BlockInInlineTests {
         let page: LayoutTestPage = makePage(#"<div id="host">a <span id="s">b <i id="i">c</i></span> d</div>"#)
         #expect(try texts("host", in: page) == [["a", "b", "c", "d"]])
 
-        try run("var d = document.createElement('div'); d.textContent = 'new'; document.getElementById('i').appendChild(d);", in: page)
+        page.apply([.add("div", ["id": "d"], into: "i"), .text("new", in: "d")])
         #expect(try texts("host", in: page) == [["a", "b", "c"], ["new"], ["d"]])
         expectIncrementalMatchesFull(page)
 
-        try run("document.getElementById('i').removeChild(d);", in: page)
+        page.apply([.remove("d")])
         #expect(try texts("host", in: page) == [["a", "b", "c", "d"]])
         expectIncrementalMatchesFull(page)
     }
 
     @Test(arguments: [
-        ("s.appendChild(fresh)", [["a", "b"], ["two"], ["c", "new", "d"]]),
-        ("s.insertBefore(fresh, s.firstChild)", [["a", "new", "b"], ["two"], ["c", "d"]]),
-        ("s.insertBefore(fresh, two)", [["a", "b", "new"], ["two"], ["c", "d"]]),
-        ("two.appendChild(fresh)", [["a", "b"], ["two", "new"], ["c", "d"]]),
-        ("host.appendChild(fresh)", [["a", "b"], ["two"], ["c", "d", "new"]]),
-        ("host.insertBefore(fresh, s)", [["a", "new", "b"], ["two"], ["c", "d"]]),
-        ("s.firstChild.data = 'B'", [["a", "B"], ["two"], ["c", "d"]]),
-        ("s.removeChild(two)", [["a", "b", "c", "d"]]),
-        ("host.removeChild(s)", [["a", "d"]]),
-        ("s.innerHTML = 'x'", [["a", "x", "d"]]),
-    ])
-    func scriptsChangeASplitElement(code: String, expected: [[String]]) throws {
+        ([.add("b", ["id": "new"], into: "s"), .text("new", in: "new")], [["a", "b"], ["two"], ["c", "new", "d"]]),
+        ([.add("b", ["id": "new"], into: "s", before: "s/first"), .text("new", in: "new")], [["a", "new", "b"], ["two"], ["c", "d"]]),
+        ([.add("b", ["id": "new"], into: "s", before: "two"), .text("new", in: "new")], [["a", "b", "new"], ["two"], ["c", "d"]]),
+        ([.add("b", ["id": "new"], into: "two"), .text("new", in: "new")], [["a", "b"], ["two", "new"], ["c", "d"]]),
+        ([.add("b", ["id": "new"], into: "host"), .text("new", in: "new")], [["a", "b"], ["two"], ["c", "d", "new"]]),
+        ([.add("b", ["id": "new"], into: "host", before: "s"), .text("new", in: "new")], [["a", "new", "b"], ["two"], ["c", "d"]]),
+        ([.data("B", of: "s/first")], [["a", "B"], ["two"], ["c", "d"]]),
+        ([.remove("two")], [["a", "b", "c", "d"]]),
+        ([.remove("s")], [["a", "d"]]),
+        ([.markup("x", in: "s")], [["a", "x", "d"]]),
+    ] as [([PageEdit], [[String]])])
+    func aSplitElementChanges(edits: [PageEdit], expected: [[String]]) throws {
         let page: LayoutTestPage = makePage(#"<div id="host">a <span id="s">b<div id="two">two</div>c</span> d</div>"#)
-        try run("""
-            var host = document.getElementById('host'), s = document.getElementById('s'), two = document.getElementById('two');
-            var fresh = document.createElement('b'); fresh.textContent = 'new';
-            \(code);
-            """, in: page)
+        page.apply(edits)
         #expect(try texts("host", in: page) == expected)
         expectIncrementalMatchesFull(page)
     }
 
     @Test func appendingAWrapperThatHoldsABlockSplitsIt() throws {
         let page: LayoutTestPage = makePage(#"<div id="host"><p>first</p></div>"#)
-        try run("""
-            var wrapper = document.createElement('x-app');
-            wrapper.innerHTML = 'text<div>block</div>';
-            document.getElementById('host').appendChild(wrapper);
-            """, in: page)
+        page.apply([.add("x-app", into: "host"), .markup("text<div>block</div>", in: "x-app")])
         #expect(try texts("host", in: page) == [["first"], ["text"], ["block"]])
         expectIncrementalMatchesFull(page)
     }
@@ -159,7 +151,7 @@ struct BlockInInlineTests {
             ("", [["a", "b", "c", "d"]]), ("out", [["a", "b", "d"], ["c"]]), ("block", [["a", "b"], ["c"], ["d"]]),
         ]
         for step in steps {
-            try run("document.getElementById('e').setAttribute('class', '\(step.name)');", in: page)
+            page.apply([.className(step.name, of: "e")])
             #expect(try texts("host", in: page) == step.expected, "class '\(step.name)'")
             expectIncrementalMatchesFull(page)
         }
@@ -187,15 +179,7 @@ struct BlockInInlineTests {
     // MARK: - Helpers
 
     private func makePage(_ body: String, extra: String = "") -> LayoutTestPage {
-        let page: LayoutTestPage = LayoutTestPage(html: body, rules: Self.rules + extra)
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        return page
-    }
-
-    private func run(_ code: String, in page: LayoutTestPage) throws {
-        page.frame.js.run(script: "change", code: code)
-        page.frame.setNeedsRender()
-        page.frame.render()
+        return LayoutTestPage(html: body, rules: Self.rules + extra)
     }
 
     private func block(_ id: String, in page: LayoutTestPage) throws -> LayoutID {

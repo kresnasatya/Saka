@@ -14,9 +14,7 @@ struct MovedInlineBlockTests {
             html: "<div><bdi><input id=i>\(positioned)</bdi></div>",
             rules: "div { display: block; text-align: center; } bdi { display: inline-block; position: relative; } b { position: absolute; }"
         )
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "test", code: "document.getElementById('i').style.cssText = '\(change)'")
-        page.frame.render()
+        page.apply([.attribute("style", of: "i", to: change)])
 
         expectAllLayoutFieldsClean(page.tree)
         expectIncrementalMatchesFull(page)

@@ -26,18 +26,14 @@ struct PointerEventsTests {
         #expect(node?.element?.attributes["id"] ?? "none" == expected)
     }
 
-    // MARK: - Scripts
+    // MARK: - Changes
 
-    @Test(arguments: [
-        ("getComputedStyle(x).pointerEvents", "auto"), ("x.style.pointerEvents = 'none'; x.style.pointerEvents + getComputedStyle(x).pointerEvents", "nonenone"),
-        ("x.parentNode.style.pointerEvents = 'NONE'; getComputedStyle(x).pointerEvents", "none"), ("x.style.pointerEvents", ""),
-        ("x.style.pointerEvents = 'none'; var r = x.getBoundingClientRect(); document.elementFromPoint(r.left + 5, r.top + 5).id", "under"),
-    ])
-    func scriptsSeeTheValue(code: String, expected: String) {
-        let page: LayoutTestPage = LayoutTestPage(html: "<html><body><div id=under><p id=x>word</p></div></body></html>", rules: Self.rules)
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "setUp", code: "var x = document.getElementById('x')")
-        #expect(page.frame.js.evaluate("(0, eval)(`\(code)`)") == expected)
-        withExtendedLifetime(page, {})
+    @Test(arguments: [("x", "auto", "auto", "x"), ("x", "none", "none", "under"), ("under", "NONE", "none", "html")])
+    func aNewValueIsFollowed(changed: String, value: String, expected: String, hit: String) throws {
+        let page: LayoutTestPage = LayoutTestPage(html: "<html><body><div id=under><p id=x>word</p></div></body></html>", rules: Self.rules + " body { pointer-events: none; } #under { pointer-events: auto; }")
+        page.apply([.style("pointer-events", of: changed, to: value)])
+        #expect(page.style("pointer-events") == expected)
+        let box: Rect = try #require(page.frame.boundingRect(of: page.node("x")))
+        #expect(page.frame.element(at: Point(x: box.left + 5, y: box.top + 5)) == page.node(hit))
     }
 }

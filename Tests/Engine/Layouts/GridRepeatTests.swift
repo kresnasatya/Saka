@@ -79,10 +79,12 @@ struct GridRepeatTests {
 
     @Test func anEmptyColumnIsFilledAndEmptiedAgain() {
         let page: GridPage = GridPage(Self.four, css: "p { height: 10px; }", box: "grid-template-columns: repeat(auto-fit, minmax(50px, 1fr)); width: 600px;")
-        page.enableScripts()
-        for (code, width) in [("$('i4').remove()", 200), ("$('grid').append(document.createElement('p'), document.createElement('p'))", 120), ("$('i1').style.gridColumn = '7'", 120), ("$('i1').style.position = 'absolute'", 150)] {
-            page.run(code)
-            #expect(page.tree.width(page.box("i2")) == CGFloat(width), "\(code)")
+        let steps: [([PageEdit], CGFloat)] = [
+            ([.remove("i4")], 200), ([.add("p", into: "grid"), .add("p", into: "grid")], 120), ([.style("grid-column", of: "i1", to: "7")], 120), ([.style("position", of: "i1", to: "absolute")], 150),
+        ]
+        for (edits, width): ([PageEdit], CGFloat) in steps {
+            page.apply(edits)
+            #expect(page.tree.width(page.box("i2")) == width, "\(edits)")
             expectAllLayoutFieldsClean(page.tree)
             expectIncrementalMatchesFull(page.page)
         }

@@ -16,7 +16,7 @@ struct FakePlatform: PlatformBackend {
     }
 
     func makeImage(pixels: [UInt32], width: Int, height: Int) -> (any BrowserImage)? {
-        Self.refuse("images")
+        return FakeImage(width: width, height: height)
     }
 
     func encode(_ image: any BrowserImage, as encoding: ImageEncoding) -> Data? {

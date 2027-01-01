@@ -135,16 +135,8 @@ struct DisplayNoneLayoutTests {
         let page: LayoutTestPage = makePage(#"<div id="box"><p>one</p><p>two</p></div>"#)
         let box: ElementRef = try #require(page.firstElement(id: "box"))
         let boxLayout: LayoutID = try #require(page.firstBlockID(in: box))
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
 
-        page.frame.js.run(script: "append", code: """
-            var p = document.createElement('p');
-            p.setAttribute('style', 'display:none');
-            p.textContent = 'gone';
-            document.getElementById('box').appendChild(p);
-        """)
-        page.frame.setNeedsRender()
-        page.frame.render()
+        page.apply([.add("p", ["id": "p", "style": "display:none"], into: "box"), .text("gone", in: "p")])
 
         #expect(page.tree.childrenIDs(of: boxLayout).count == 2)
         #expect(!layoutTexts(page).contains("gone"))

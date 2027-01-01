@@ -8,13 +8,11 @@ import Testing
 @MainActor
 struct GridUpdateTests {
     private func makePage() -> GridPage {
-        let page: GridPage = GridPage(
+        return GridPage(
             "<p id=\"a\">one</p><p id=\"b\">two two</p><div id=\"c\"><p id=\"in\">three</p></div><p id=\"d\">four</p><div id=\"e\"><p id=\"e1\">x</p><p id=\"e2\">y</p></div><p id=\"f\">last</p>",
             css: "#e { display: grid; grid-template-columns: auto auto; } #d { padding: 3px; } .wide { width: 200px; }",
             box: "grid-template-columns: auto auto 1fr; gap: 4px;"
         )
-        page.enableScripts()
-        return page
     }
 
     private func expectSettled(_ page: GridPage, sourceLocation: SourceLocation = #_sourceLocation) {
@@ -23,22 +21,22 @@ struct GridUpdateTests {
     }
 
     @Test(arguments: [
-        "$('grid').append(document.createElement('p'))", "var p = document.createElement('p'); p.textContent = 'new words here'; $('grid').insertBefore(p, $('b'))", "$('b').remove()", "$('a').remove(); $('b').remove(); $('c').remove()",
-        "$('grid').append($('a'))", "$('grid').insertBefore($('f'), $('a'))", "$('grid').append('loose text')", "$('grid').insertBefore(document.createTextNode('loose'), $('c'))", "$('grid').textContent = 'only text'", "$('grid').textContent = ''",
-        "$('a').textContent = 'one much wider than it was'", "$('f').textContent = 'a wide last item moves the first column'", "$('in').textContent = 'deep down'", "$('e2').textContent = 'inside the inner grid'", "$('in').append(document.createElement('p'))",
-        "$('b').style.width = '120px'", "$('b').style.height = '90px'", "$('in').style.paddingLeft = '30px'", "$('in').style.marginRight = '30px'", "$('d').style.margin = '11px'", "$('d').style.fontSize = '30px'", "$('a').className = 'wide'",
-        "$('grid').style.gridTemplateColumns = '50px 1fr'", "$('grid').style.gridTemplateColumns = 'none'", "$('grid').style.gap = '20px 1px'", "$('grid').style.width = '500px'", "$('grid').style.height = '400px'", "$('grid').style.direction = 'rtl'", "$('grid').style.zoom = 2",
-        "$('b').style.gridColumn = 'span 2'", "$('b').style.gridArea = '1 / 1'", "$('b').style.gridColumn = '5'", "$('f').style.gridRow = '-3'", "$('d').style.overflow = 'hidden'", "$('c').style.display = 'none'", "$('c').style.position = 'absolute'", "$('c').style.position = 'fixed'",
-        "$('grid').style.display = 'block'", "$('grid').style.display = 'none'", "$('e').style.display = 'block'", "$('c').style.display = 'grid'", "$('e').style.width = '10px'", "$('e').style.gridTemplateColumns = '99px 1fr 1fr'", "$('grid').style.position = 'relative'",
-    ])
-    func aChangeGivesTheSameAsANewLayout(code: String) {
+        [.add("p", into: "grid")], [.add("p", ["id": "new"], into: "grid", before: "b"), .text("new words here", in: "new")], [.remove("b")], [.remove("a"), .remove("b"), .remove("c")],
+        [.move("a", into: "grid")], [.move("f", into: "grid", before: "a")], [.addText("loose text", into: "grid")], [.addText("loose", into: "grid", before: "c")], [.text("only text", in: "grid")], [.empty("grid")],
+        [.text("one much wider than it was", in: "a")], [.text("a wide last item moves the first column", in: "f")], [.text("deep down", in: "in")], [.text("inside the inner grid", in: "e2")], [.add("p", into: "in")],
+        [.style("width", of: "b", to: "120px")], [.style("height", of: "b", to: "90px")], [.style("padding-left", of: "in", to: "30px")], [.style("margin-right", of: "in", to: "30px")], [.style("margin", of: "d", to: "11px")], [.style("font-size", of: "d", to: "30px")], [.className("wide", of: "a")],
+        [.style("grid-template-columns", of: "grid", to: "50px 1fr")], [.style("grid-template-columns", of: "grid", to: "none")], [.style("gap", of: "grid", to: "20px 1px")], [.style("width", of: "grid", to: "500px")], [.style("height", of: "grid", to: "400px")], [.style("direction", of: "grid", to: "rtl")], [.style("zoom", of: "grid", to: "2")],
+        [.style("grid-column", of: "b", to: "span 2")], [.style("grid-area", of: "b", to: "1 / 1")], [.style("grid-column", of: "b", to: "5")], [.style("grid-row", of: "f", to: "-3")], [.style("overflow", of: "d", to: "hidden")], [.style("display", of: "c", to: "none")], [.style("position", of: "c", to: "absolute")], [.style("position", of: "c", to: "fixed")],
+        [.style("display", of: "grid", to: "block")], [.style("display", of: "grid", to: "none")], [.style("display", of: "e", to: "block")], [.style("display", of: "c", to: "grid")], [.style("width", of: "e", to: "10px")], [.style("grid-template-columns", of: "e", to: "99px 1fr 1fr")], [.style("position", of: "grid", to: "relative")],
+    ] as [[PageEdit]])
+    func aChangeGivesTheSameAsANewLayout(edits: [PageEdit]) {
         let page: GridPage = makePage()
-        page.run(code)
+        page.apply(edits)
         expectSettled(page)
         let untouched: String = renderSignature(page.page.frame)
-        page.run("document.body.append(document.createElement('p'))")
+        page.apply([.add("p", into: "body")])
         expectSettled(page)
-        page.run("document.body.lastChild.remove()")
+        page.apply([.remove("body/last")])
         #expect(renderSignature(page.page.frame) == untouched)
     }
 
@@ -86,7 +84,7 @@ struct GridUpdateTests {
 
     @Test func aStillGridIsNotMeasuredAgain() {
         let page: GridPage = makePage()
-        page.run("$('f').textContent = 'other'")
+        page.apply([.text("other", in: "f")])
         #expect(profiler.snapshot()["layout.grid.measured"]?.count == 1)
     }
 }

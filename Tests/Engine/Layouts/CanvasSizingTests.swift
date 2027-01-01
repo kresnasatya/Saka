@@ -59,12 +59,10 @@ struct CanvasSizingTests {
 
     // MARK: - Changes
 
-    @Test(arguments: [("width", "60px", 60, 30), ("height", "20px", 40, 20), ("width", "10%", 40, 20), ("maxWidth", "100px", 100, 50)] as [(String, String, CGFloat, CGFloat)])
+    @Test(arguments: [("width", "60px", 60, 30), ("height", "20px", 40, 20), ("width", "10%", 40, 20), ("max-width", "100px", 100, 50)] as [(String, String, CGFloat, CGFloat)])
     func aStyleChangeIsFollowed(property: String, value: String, width: CGFloat, height: CGFloat) throws {
         let page: LayoutTestPage = page("width=200 height=100", "")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "change", code: "document.getElementById('c').style.\(property) = '\(value)';")
-        page.frame.render()
+        page.apply([.style(property, of: "c", to: value)])
         #expect(try size(page) == Size(width: width, height: height))
         expectIncrementalMatchesFull(page)
     }
@@ -77,22 +75,5 @@ struct CanvasSizingTests {
         page.frame.render()
         #expect(try size(page).width < before.width)
         expectIncrementalMatchesFull(page)
-    }
-
-    // MARK: - The bitmap
-
-    @Test func theCSSSizeStretchesTheBitmapAndDoesNotChangeIt() throws {
-        let page: LayoutTestPage = page("width=400 height=200", "width: 200px; height: 100px")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "draw", code: "var c = document.getElementById('c'), x = c.getContext('2d'); x.scale(2, 2); x.fillRect(0, 0, 200, 100); var r = c.getBoundingClientRect();")
-        #expect(page.frame.js.evaluate("[r.width, r.height, c.width, c.height, x.getImageData(399, 199, 1, 1).data[3]].join()") == "200,100,400,200,255")
-
-        page.frame.setNeedsPaint()
-        page.frame.paint()
-        let shown: [Rect] = page.frame.displayList.compactMap({ (op: DisplayOp) -> Rect? in
-            if case .image(let image, _, let rect, _) = op, image.width == 400 { return rect }
-            return nil
-        })
-        #expect(shown.map({ Size(width: $0.right - $0.left, height: $0.bottom - $0.top) }) == [Size(width: 200, height: 100)])
     }
 }

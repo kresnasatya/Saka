@@ -63,16 +63,13 @@ struct TextAlignTests {
     }
 
     @Test(arguments: [
-        "$('p').style.textAlign = 'right'", "$('p').style.textAlign = 'center'; document.body.style.width = '300px'", "$('o').style.textAlign = 'center'", "$('o').setAttribute('align', 'right')", "$('t').style.textAlign = 'right'",
-        "$('p').style.textAlign = 'right'; $('p').offsetWidth; $('p').style.textAlign = ''", "$('p').style.textAlign = 'right'; $('p').offsetWidth; $('i').textContent = 'much longer than before'", "$('b').style.textAlign = 'left'",
-        "$('p').style.textAlign = 'center'; $('p').offsetWidth; $('p').style.fontSize = '30px'", "$('o').style.textAlign = 'end'; $('o').offsetWidth; $('o').style.direction = 'rtl'",
-    ])
-    func aChangeGivesTheSameAsANewLayout(code: String) {
+        [[.style("text-align", of: "p", to: "right")]], [[.style("text-align", of: "p", to: "center"), .style("width", of: "body", to: "300px")]], [[.style("text-align", of: "o", to: "center")]], [[.attribute("align", of: "o", to: "right")]], [[.style("text-align", of: "t", to: "right")]],
+        [[.style("text-align", of: "p", to: "right")], [.style("text-align", of: "p", to: "")]], [[.style("text-align", of: "p", to: "right")], [.text("much longer than before", in: "i")]], [[.style("text-align", of: "b", to: "left")]],
+        [[.style("text-align", of: "p", to: "center")], [.style("font-size", of: "p", to: "30px")]], [[.style("text-align", of: "o", to: "end")], [.style("direction", of: "o", to: "rtl")]],
+    ] as [[[PageEdit]]])
+    func aChangeGivesTheSameAsANewLayout(steps: [[PageEdit]]) {
         let page: LayoutTestPage = page("<div id=o>loose <div>in</div> text</div><p id=p>some <i id=i>text</i> here<br>more</p><table id=t width=300><tr><th>a<td>b</table><button id=b style='width:200px'>go</button>")
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        page.frame.setJSRuntime(js)
-        js.run(script: "test", code: "function $(id) { return document.getElementById(id); } \(code)")
-        page.frame.render()
+        page.apply(steps)
         expectAllLayoutFieldsClean(page.tree)
         expectIncrementalMatchesFull(page)
     }
@@ -80,11 +77,9 @@ struct TextAlignTests {
     @Test(arguments: [
         ("text-align: center", "center"), ("text-align: RIGHT", "right"), ("text-align: -webkit-center", "-webkit-center"), ("text-align: nonsense", "start"), ("", "start"),
     ])
-    func scriptsReadTheValue(css: String, expected: String) {
+    func theValueIsKept(css: String, expected: String) {
         let page: LayoutTestPage = page("<p id=p style='\(css)'>a")
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        page.frame.setJSRuntime(js)
-        #expect(withExtendedLifetime(page, { js.evaluate("getComputedStyle(document.getElementById('p')).textAlign") }) == expected)
+        #expect(page.style("text-align", of: "p") == expected)
     }
 
     @Test(arguments: [("center", true), ("end", true), ("justify", false), ("nonsense", false)])

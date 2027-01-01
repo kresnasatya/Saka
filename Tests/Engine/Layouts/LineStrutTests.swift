@@ -21,13 +21,10 @@ struct LineStrutTests {
     }
 
     private static func measure(_ page: LayoutTestPage) throws -> [CGFloat] {
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        page.frame.setJSRuntime(js)
-        let text: String? = js.evaluate("""
-            var o = document.getElementById('c').getBoundingClientRect(), x = document.getElementById('x'), r = x && x.getBoundingClientRect();
-            (x ? [o.height, r.top - o.top, r.height] : [o.height]).join()
-            """)
-        return try #require(text).split(separator: ",").compactMap({ Double($0).map({ CGFloat($0) }) })
+        let outer: Rect = try #require(page.frame.boundingRect(of: page.node("c")))
+        guard let x: ElementRef = page.firstElement(id: "x") else { return [outer.bottom - outer.top] }
+        let inner: Rect = page.frame.boundingRect(of: x.id) ?? Rect(left: 0, top: 0, right: 0, bottom: 0)
+        return [outer.bottom - outer.top, inner.top - outer.top, inner.bottom - inner.top]
     }
 
     private static func isClose(_ found: [CGFloat], _ expected: [CGFloat]) -> Bool {

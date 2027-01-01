@@ -60,8 +60,7 @@ struct GridLayoutTests {
     // CSS Grid 1 §6
     @Test func textIsAnItemAndWhiteSpaceIsNot() throws {
         let page: GridPage = GridPage("", css: "", box: "grid-template-columns: 100px 100px;")
-        page.enableScripts()
-        page.run("var g = $('grid'); g.append(' \\n ', 'text', document.createElement('p'), '  ', document.createElement('p')); g.children[0].id = 'a'; g.children[1].id = 'b'; $('b').style.height = '5px'")
+        page.apply([.addText(" \n ", into: "grid"), .addText("text", into: "grid"), .add("p", ["id": "a"], into: "grid"), .addText("  ", into: "grid"), .add("p", ["id": "b", "style": "height: 5px"], into: "grid")])
         let grid: LayoutID = page.box("grid")
         #expect(page.tree.childrenIDs(of: grid).count == 3)
         #expect(page.rect("a").hasPrefix("100 0 100 "))

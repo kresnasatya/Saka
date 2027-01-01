@@ -94,7 +94,6 @@ struct GridAlignmentTests {
     ])
     func keywordsAreReadAndGivenBack(css: String, name: String, expected: String) {
         let page: GridPage = GridPage("", css: "#grid { \(css) }")
-        page.enableScripts()
-        #expect(page.page.frame.js.evaluate("getComputedStyle(document.getElementById('grid')).getPropertyValue('\(name)')") == expected)
+        #expect(page.page.style(name, of: "grid") == expected)
     }
 }

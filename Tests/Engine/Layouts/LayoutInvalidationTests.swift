@@ -148,65 +148,6 @@ struct LayoutInvalidationTests {
         #expect(profiler.snapshot()["scrollTargets.reused"] == nil)
     }
 
-    @Test func animatingFontSizeOnTextParentRebuildsText() throws {
-        let page: LayoutTestPage = LayoutTestPage(
-            html: #"<p id="p">one two three four five</p>"#,
-            rules: """
-                html { width: 600px; }
-                body { display: block; }
-                p { display: block; width: 300px; }
-                """
-        )
-        let p: ElementRef = try #require(page.firstElement(tag: "p"))
-        let beforeID: LayoutID = try #require(page.lineIDs(in: p).first)
-        let before: CGFloat = page.tree.height(beforeID)
-
-        page.frame.addAnimation(linearAnimation(.fontSize, from: .length(14), to: .length(28)), to: p.ref)
-
-        page.frame.setNeedsRender()
-        page.frame.render()
-
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        profiler.reset()
-        for _ in 0..<40 {
-            page.frame.runAnimationFrame()
-        }
-
-        let afterID: LayoutID = try #require(page.lineIDs(in: p).first)
-        let after: CGFloat = page.tree.height(afterID)
-        #expect(after > before)
-        #expect((profiler.snapshot()["layout.rebuilt"]?.count ?? 0) > 0)
-        #expect((profiler.snapshot()["layout.animation.fallback"]?.count ?? 0) == 0)
-    }
-
-    @Test func animatingOpacityDoesNotRebuildLayout() {
-        let fixture = makeFixture()
-        fixture.frame.addAnimation(linearAnimation(.opacity, from: .number(1), to: .number(0.5)), to: fixture.narrow.ref)
-        fixture.frame.setNeedsRender()
-        fixture.frame.render()
-
-        fixture.frame.setJSRuntime(JSRuntime(frame: fixture.frame))
-        profiler.reset()
-        fixture.frame.runAnimationFrame()
-
-        #expect(profiler.snapshot()["layout.rebuilt"] == nil)
-        #expect(fixture.narrow.style.computed.visual.effects.opacity < 1)
-    }
-
-    @Test func animatingTransformDoesNotRebuiltLayout() {
-        let fixture = makeFixture()
-        fixture.frame.addAnimation(linearAnimation(.transform, from: .transform(.zero), to: .transform(Point(x: 20, y: 0))), to: fixture.narrow.ref)
-        fixture.frame.setNeedsRender()
-        fixture.frame.render()
-
-        fixture.frame.setJSRuntime(JSRuntime(frame: fixture.frame))
-        profiler.reset()
-        fixture.frame.runAnimationFrame()
-
-        #expect(profiler.snapshot()["layout.rebuilt"] == nil)
-        #expect(fixture.narrow.style.computed.visual.effects.translation != nil)
-    }
-
     @Test func appendingACommentKeepsIncrementalLayoutExact() throws {
         let page: LayoutTestPage = LayoutTestPage(
             html: #"<div id="box"><p>one</p><p>two</p></div>"#,

@@ -51,12 +51,7 @@ struct GridPage {
         page.frame.render()
     }
 
-    func run(_ code: String) {
-        page.frame.js.run(script: "change", code: "function $(id) { return document.getElementById(id); } \(code)")
-        page.frame.render()
-    }
-
-    func enableScripts() {
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
+    func apply(_ edits: [PageEdit]) {
+        page.apply(edits)
     }
 }

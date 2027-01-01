@@ -113,9 +113,9 @@ struct InlineContainerTests {
     @Test(arguments: [("inline-flex", "flex"), ("inline-grid", "grid"), ("inline-table", "table"), ("inline-block", "block")])
     func aFloatKeepsItsInside(display: String, expected: String) throws {
         let page: BoxPage = page("<bdi id=x style='float:left;display:\(display)'><p>b</p></bdi>")
-        page.page.frame.setJSRuntime(JSRuntime(frame: page.page.frame))
-        #expect(page.page.frame.js.evaluate("getComputedStyle(document.getElementById('x')).display") == expected)
-        #expect(page.page.frame.js.evaluate("var e = document.getElementById('x'); e.style.float = 'none'; getComputedStyle(e).display") == display)
+        #expect(page.page.style("display") == expected)
+        page.page.apply(.style("float", of: "x", to: "none"))
+        #expect(page.page.style("display") == display)
     }
 
     @Test(arguments: ["float: left", "display: flex", "display: table"])

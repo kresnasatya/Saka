@@ -12,23 +12,20 @@ struct TableUpdateTests {
         """
 
     @Test(arguments: [
-        "$('e').textContent = 'a much longer text than before'", "$('d').textContent = ''", "$('e').textContent = 'a much longer text than before'; $('d').offsetWidth; $('e').textContent = 'x'",
-        "$('r1').remove()", "$('g').appendChild(document.createElement('tr')).innerHTML = '<td>new<td>row'", "$('g').insertBefore($('r3'), $('r1'))", "$('r1').insertBefore(document.createElement('td'), $('d')).textContent = 'first'",
-        "$('t').style.width = '400px'", "$('t').style.width = '50%'", "$('t').style.height = '300px'", "$('d').style.width = '200px'", "$('d').style.height = '90px'", "$('r2').style.height = '90px'", "$('c').style.width = '150px'",
-        "$('t').style.borderSpacing = '9px'", "$('t').style.borderCollapse = 'collapse'; $('d').style.border = '2px solid'", "$('d').style.padding = '12px'", "$('e').style.verticalAlign = 'bottom'; $('d').innerHTML = 'a<br>b<br>c'",
-        "$('r2').style.display = 'none'", "$('d').style.display = 'none'", "$('t').style.display = 'block'", "$('t').style.display = 'none'", "$('after').style.display = 'table-cell'", "$('cap').textContent = 'A longer caption for it'", "$('cap').remove()",
-        "$('k').textContent = 'the inner table grows a lot now'", "$('n').style.width = '300px'", "$('t').style.float = 'right'", "$('t').style.margin = '0 auto'", "$('t').style.tableLayout = 'fixed'; $('t').style.width = '300px'", "$('h').remove()",
-        "$('f').setAttribute('rowspan', '1')", "$('d').setAttribute('colspan', '2')", "$('d').style.fontSize = '30px'", "$('t').style.direction = 'rtl'", "$('d').innerHTML = '<div style=\"position: absolute\">off</div>on'", "document.body.style.width = '120px'", "$('d').style.order = '2'",
-    ])
-    func aChangeGivesTheSameAsANewLayout(code: String) {
+        [[.text("a much longer text than before", in: "e")]], [[.empty("d")]], [[.text("a much longer text than before", in: "e")], [.text("x", in: "e")]],
+        [[.remove("r1")]], [[.add("tr", ["id": "new"], into: "g"), .markup("<td>new<td>row", in: "new")]], [[.move("r3", into: "g", before: "r1")]], [[.add("td", ["id": "new"], into: "r1", before: "d"), .text("first", in: "new")]],
+        [[.style("width", of: "t", to: "400px")]], [[.style("width", of: "t", to: "50%")]], [[.style("height", of: "t", to: "300px")]], [[.style("width", of: "d", to: "200px")]], [[.style("height", of: "d", to: "90px")]], [[.style("height", of: "r2", to: "90px")]], [[.style("width", of: "c", to: "150px")]],
+        [[.style("border-spacing", of: "t", to: "9px")]], [[.style("border-collapse", of: "t", to: "collapse"), .style("border", of: "d", to: "2px solid")]], [[.style("padding", of: "d", to: "12px")]], [[.style("vertical-align", of: "e", to: "bottom"), .markup("a<br>b<br>c", in: "d")]],
+        [[.style("display", of: "r2", to: "none")]], [[.style("display", of: "d", to: "none")]], [[.style("display", of: "t", to: "block")]], [[.style("display", of: "t", to: "none")]], [[.style("display", of: "after", to: "table-cell")]], [[.text("A longer caption for it", in: "cap")]], [[.remove("cap")]],
+        [[.text("the inner table grows a lot now", in: "k")]], [[.style("width", of: "n", to: "300px")]], [[.style("float", of: "t", to: "right")]], [[.style("margin", of: "t", to: "0 auto")]], [[.style("table-layout", of: "t", to: "fixed"), .style("width", of: "t", to: "300px")]], [[.remove("h")]],
+        [[.attribute("rowspan", of: "f", to: "1")]], [[.attribute("colspan", of: "d", to: "2")]], [[.style("font-size", of: "d", to: "30px")]], [[.style("direction", of: "t", to: "rtl")]], [[.markup("<div style=\"position: absolute\">off</div>on", in: "d")]], [[.style("width", of: "body", to: "120px")]], [[.style("order", of: "d", to: "2")]],
+    ] as [[[PageEdit]]])
+    func aChangeGivesTheSameAsANewLayout(steps: [[PageEdit]]) {
         let page: LayoutTestPage = LayoutTestPage(html: Self.html, rules: "")
         page.frame.setStyleRules(defaultStyleSheet)
         page.frame.setNeedsRender()
         page.frame.render()
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        page.frame.setJSRuntime(js)
-        js.run(script: "test", code: "function $(id) { return document.getElementById(id); } \(code)")
-        page.frame.render()
+        page.apply(steps)
         expectAllLayoutFieldsClean(page.tree)
         expectIncrementalMatchesFull(page)
     }
@@ -39,10 +36,7 @@ struct TableUpdateTests {
         page.frame.setNeedsRender()
         page.frame.render()
         let before: Rect = page.tree.selfRect(try #require(page.firstElement(id: "a")?.ref.layoutID))
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        page.frame.setJSRuntime(js)
-        js.run(script: "test", code: "document.getElementById('e').textContent = 'z'")
-        page.frame.render()
+        page.apply([.text("z", in: "e")])
         #expect(page.tree.selfRect(try #require(page.firstElement(id: "a")?.ref.layoutID)) == before)
     }
 

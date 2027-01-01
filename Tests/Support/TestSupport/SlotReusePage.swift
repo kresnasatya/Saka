@@ -19,15 +19,12 @@ struct SlotReusePage {
                 .r { position: relative; } .a { position: absolute; top: 3px; } .i { display: inline-block; } .x { display: flex; }
                 """
         )
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        run("var list = document.getElementById('list');")
     }
 
     // MARK: - Changes
 
     func replaceRows(_ round: Int) {
-        run(Self.rows(round))
-        page.frame.runAnimationFrame()
+        page.apply([.markup(Self.rows(round), in: "list")])
     }
 
     func changeAtRandom(times: Int, seed: Int) {
@@ -42,29 +39,33 @@ struct SlotReusePage {
             let width: Int = 240 + next(5) * 90
             switch next(6) {
             case 0: page.frame.setViewport(width: CGFloat(width), height: page.frame.frameHeight); page.frame.setNeedsViewportResize()
-            case 1: run(Self.rows(next(9)))
-            case 2: run("var c = list.children[\(next(8))]; if (c) c.remove();")
-            case 3: run("var c = list.children[\(next(8))]; if (c) c.className = '\(["", "f", "a", "i", "x", "r"][next(6)])';")
-            case 4: run("var c = list.children[\(next(8))]; if (c) { c.style.fontSize = '\(10 + next(20))px'; list.appendChild(c); }")
-            default: run("var c = list.children[\(next(8))]; if (c) c.innerHTML = 'new <b>words</b> <i class=f>f</i> <input> at \(step)';")
+            case 1: page.apply(.markup(Self.rows(next(9)), in: "list"))
+            case 2: change(next(8), { [.remove($0)] })
+            case 3:
+                let name: String = ["", "f", "a", "i", "x", "r"][next(6)]
+                change(next(8), { [.className(name, of: $0)] })
+            case 4:
+                let size: Int = 10 + next(20)
+                change(next(8), { [.style("font-size", of: $0, to: "\(size)px"), .move($0, into: "list")] })
+            default: change(next(8), { [.markup("new <b>words</b> <i class=f>f</i> <input> at \(step)", in: $0)] })
             }
-            page.frame.runAnimationFrame()
             page.frame.render()
             expectNoStaleIDs("seed \(seed), step \(step)")
         }
         expectIncrementalMatchesFull(page)
     }
 
-    private func run(_ code: String) {
-        page.frame.js.run(script: "t", code: code)
+    private func change(_ row: Int, _ edits: (String) -> [PageEdit]) {
+        let rows: [NodeID] = page.frame.dom.children(of: page.node("list"))
+        guard rows.indices.contains(row), let name: String = page.frame.dom.attribute("id", of: rows[row]) else { return }
+        for edit: PageEdit in edits(name) { page.apply(edit) }
     }
 
     private static func rows(_ round: Int) -> String {
-        return """
-            var h = '';
-            for (var i = 0; i < 12; i++) h += '<p class="' + ['', 'f', 'r', 'i', 'x'][(i + \(round)) % 5] + '">row <b>' + i + '</b> some words that wrap <i class="a">abs</i> <span class="i">in</span> <input></p>';
-            list.innerHTML = h;
-            """
+        return (0..<12).map({ (row: Int) -> String in
+            let name: String = ["", "f", "r", "i", "x"][(row + round) % 5]
+            return "<p id=row\(row) class=\"\(name)\">row <b>\(row)</b> some words that wrap <i class=\"a\">abs</i> <span class=\"i\">in</span> <input></p>"
+        }).joined()
     }
 
     // MARK: - Expectations

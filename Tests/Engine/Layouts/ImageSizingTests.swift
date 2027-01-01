@@ -136,12 +136,9 @@ struct ImageSizingTests {
         expectIncrementalMatchesFull(page)
     }
 
-    @Test func scriptsCanChangeTheAttribute() throws {
+    @Test func theAttributeCanChange() throws {
         let page: LayoutTestPage = try page(#"width="80""#, "")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-
-        page.frame.js.run(script: "s", code: "document.querySelectorAll('img')[0].setAttribute('width', '40')")
-        page.frame.render()
+        page.apply([.attribute("width", of: "img", to: "40")])
 
         expect(try size(page), 40, 20)
     }

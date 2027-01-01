@@ -13,41 +13,47 @@ struct ShadowTreeLayoutTests {
     // MARK: - What is shown
 
     @Test func theShadowTreeTakesThePlaceOfTheChildren() throws {
-        let page: LayoutTestPage = Self.page(script: "root.innerHTML = '<p>one</p><p>two</p>'")
+        let page: LayoutTestPage = Self.page("<p>one</p><p>two</p>")
         #expect(Self.shownText(page) == "one two after")
         #expect(try Self.top(of: "after", in: page) - Self.top(of: "host", in: page) == 40)
         expectIncrementalMatchesFull(page)
     }
 
     @Test func anEmptyShadowTreeHidesTheChildren() throws {
-        let page: LayoutTestPage = Self.page(script: "")
+        let page: LayoutTestPage = Self.page("")
         #expect(Self.shownText(page) == "after")
         expectIncrementalMatchesFull(page)
     }
 
     @Test(arguments: [
-        ("root.append('text')", "one text after"), ("root.prepend(make('p', 'zero'))", "zero one after"), ("root.firstChild.remove()", "after"), ("root.firstChild.textContent = 'changed'", "changed after"),
-        ("root.replaceChildren(make('p', 'x'), make('p', 'y'))", "x y after"), ("root.innerHTML = 'plain'", "plain after"), ("host.append(make('p', 'more light'))", "one after"),
-        ("document.getElementById('light').textContent = 'still hidden'", "one after"), ("host.insertBefore(make('p', 'more'), host.firstChild)", "one after"),
-        ("document.body.append(host)", "after one"), ("host.remove()", "after"), ("host.after(root.firstChild)", "one after"),
-        ("var inner = make('div', ''); root.append(inner); inner.attachShadow({ mode: 'open' }).append(make('p', 'nested'))", "one nested after"),
-    ])
-    func laterChangesAreFollowed(change: String, expected: String) {
-        let page: LayoutTestPage = Self.page(script: "root.append(make('p', 'one'))")
-        page.frame.js.run(script: "change", code: change)
-        page.frame.render()
+        ([.addText("text", into: "host/shadow")], "one text after"), ([.add("p", ["id": "new"], into: "host/shadow", before: "host/shadow/first"), .text("zero", in: "new")], "zero one after"),
+        ([.remove("host/shadow/first")], "after"), ([.text("changed", in: "host/shadow/first")], "changed after"), ([.markup("<p>x</p><p>y</p>", in: "host/shadow")], "x y after"), ([.markup("plain", in: "host/shadow")], "plain after"),
+        ([.add("p", ["id": "new"], into: "host"), .text("more light", in: "new")], "one after"), ([.text("still hidden", in: "light")], "one after"), ([.add("p", ["id": "new"], into: "host", before: "host/first"), .text("more", in: "new")], "one after"),
+        ([.move("host", into: "body")], "after one"), ([.remove("host")], "after"), ([.move("host/shadow/first", into: "body", before: "after")], "one after"),
+    ] as [([PageEdit], String)])
+    func laterChangesAreFollowed(edits: [PageEdit], expected: String) {
+        let page: LayoutTestPage = Self.page("<p>one</p>")
+        page.apply(edits)
         #expect(Self.shownText(page) == expected)
         expectIncrementalMatchesFull(page)
     }
 
+    @Test func aShadowTreeInsideAnotherIsShown() {
+        let page: LayoutTestPage = Self.page("<p>one</p><div id=inner></div>")
+        page.attachShadow(to: page.node("inner"), "<p>nested</p>")
+        page.frame.render()
+        #expect(Self.shownText(page) == "one nested after")
+        expectIncrementalMatchesFull(page)
+    }
+
     @Test func theShadowTreeInheritsFromTheHost() throws {
-        let page: LayoutTestPage = Self.page(script: "host.style = 'font-size: 30px; --size: 7px'; root.innerHTML = '<p>big</p><div style=\"height: var(--size)\"></div>'")
+        let page: LayoutTestPage = Self.page("<p>big</p><div style=\"height: var(--size)\"></div>")
+        page.apply([.attribute("style", of: "host", to: "font-size: 30px; --size: 7px")])
         let root: NodeID = try Self.shadowRoot(in: page)
         let sizes: [CGFloat] = treeToList(page.ref(of: root)).filter({ $0.element != nil }).map({ $0.style.computed.text.font.size })
         #expect(sizes == [30, 30])
         #expect(try Self.top(of: "after", in: page) - Self.top(of: "host", in: page) == 27)
-        page.frame.js.run(script: "change", code: "host.style = 'font-size: 10px; --size: 9px'")
-        page.frame.render()
+        page.apply([.attribute("style", of: "host", to: "font-size: 10px; --size: 9px")])
         #expect(try Self.top(of: "after", in: page) - Self.top(of: "host", in: page) == 29)
         expectIncrementalMatchesFull(page)
     }
@@ -55,7 +61,7 @@ struct ShadowTreeLayoutTests {
     // MARK: - Pointer and keyboard
 
     @Test func aPointFindsTheNodeInside() throws {
-        let page: LayoutTestPage = Self.page(script: "root.innerHTML = '<p id=target>target</p>'")
+        let page: LayoutTestPage = Self.page("<p id=target>target</p>")
         let point: Point = page.textPoint("target", offset: 1)
         let hit: LayoutHit = try #require(page.laidOut.hitTest(page.tree.rootID, x: point.x, y: point.y))
         let node: DOMRef = page.ref(of: hit.dom)
@@ -63,7 +69,8 @@ struct ShadowTreeLayoutTests {
     }
 
     @Test func tabReachesWhatIsShown() throws {
-        let page: LayoutTestPage = Self.page(script: "root.innerHTML = '<input id=inside>'; host.append(document.createElement('input'))")
+        let page: LayoutTestPage = Self.page("<input id=inside>")
+        page.apply([.add("input", into: "host")])
         _ = page.tab.advanceTab()
         let focused: NodeID = try #require(page.frame.focus)
         #expect(page.frame.dom.element(focused)?.attributes["id"] == "inside")
@@ -71,16 +78,12 @@ struct ShadowTreeLayoutTests {
 
     // MARK: - Helpers
 
-    private static func page(script: String) -> LayoutTestPage {
+    private static func page(_ markup: String) -> LayoutTestPage {
         let page: LayoutTestPage = LayoutTestPage(html: html, rules: "")
         page.frame.setStyleRules(CSSParser(rules, origin: .userAgent).parse().rules)
         page.frame.setNeedsRender()
         page.frame.render()
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "test", code: """
-            function make(tag, text) { var element = document.createElement(tag); element.textContent = text; return element; }
-            var host = document.getElementById('host'), root = host.attachShadow({ mode: 'open' }); \(script)
-        """)
+        page.attachShadow(to: page.node("host"), markup)
         page.frame.render()
         return page
     }

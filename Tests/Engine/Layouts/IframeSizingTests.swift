@@ -23,10 +23,11 @@ struct IframeSizingTests {
 
     @Test func aNewSizeIsFollowed() throws {
         let page: LayoutTestPage = LayoutTestPage(html: "<div><iframe></iframe></div>", rules: "body, div { display: block; }")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        page.frame.js.run(script: "test", code: "var f = document.querySelector('iframe'); f.style.width = '310px'; f.style.height = '65px'; var r = f.getBoundingClientRect(); f.style.height = '0px';")
-        #expect(page.frame.js.evaluate("r.width + 'x' + r.height") == "310x65")
-        page.frame.render()
+        page.apply(.style("width", of: "iframe", to: "310px"))
+        page.apply(.style("height", of: "iframe", to: "65px"))
+        let shown: Rect = try #require(page.frame.boundingRect(of: page.node("iframe")))
+        #expect(Size(width: shown.right - shown.left, height: shown.bottom - shown.top) == Size(width: 310, height: 65))
+        page.apply([.style("height", of: "iframe", to: "0px")])
         expectIncrementalMatchesFull(page)
     }
 }

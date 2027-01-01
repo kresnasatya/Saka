@@ -92,17 +92,17 @@ struct ContentVisibilityLayoutTests {
         }
     }
 
-    @Test func whatAScriptAddsStaysHidden() throws {
+    @Test func whatIsAddedStaysHidden() throws {
         let page: LayoutTestPage = page("<div id=x class=h><p id=p>one</p></div>")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        for code: String in ["x.appendChild(document.createElement('p')).textContent = 'new'", "x.insertBefore(document.createElement('p'), p).textContent = 'new'", "p.textContent = 'changed'", "x.append('text')"] {
-            page.frame.js.run(script: "test", code: "var x = document.getElementById('x'), p = document.getElementById('p'); \(code)")
-            page.frame.render()
+        let steps: [[PageEdit]] = [
+            [.add("p", ["id": "a"], into: "x"), .text("new", in: "a")], [.add("p", ["id": "b"], into: "x", before: "p"), .text("new", in: "b")], [.text("changed", in: "p")], [.addText("text", into: "x")],
+        ]
+        for step: [PageEdit] in steps {
+            page.apply(step)
             #expect(texts(page).isEmpty)
             expectIncrementalMatchesFull(page)
         }
-        page.frame.js.run(script: "test", code: "x.className = ''")
-        page.frame.render()
+        page.apply([.className("", of: "x")])
         #expect(texts(page) == ["new", "changed", "new", "text"])
         expectIncrementalMatchesFull(page)
     }
@@ -114,10 +114,10 @@ struct ContentVisibilityLayoutTests {
 
     // MARK: - Hit testing
 
-    @Test func theBoxIsHitInsteadOfItsContents() {
+    @Test func theBoxIsHitInsteadOfItsContents() throws {
         let page: LayoutTestPage = page("<div id=x class=h style='height: 50px'><p id=p style='height: 50px'>one</p></div>")
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        #expect(page.frame.js.evaluate("var r = document.getElementById('x').getBoundingClientRect(); document.elementFromPoint(r.left + 5, r.top + 5).id") == "x")
+        let box: Rect = try #require(page.frame.boundingRect(of: page.node("x")))
+        #expect(page.frame.element(at: Point(x: box.left + 5, y: box.top + 5)) == page.node("x"))
     }
 
     private func page(_ html: String) -> LayoutTestPage {

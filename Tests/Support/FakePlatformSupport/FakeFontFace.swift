@@ -10,18 +10,35 @@ struct FakeFontProvider: FontProvider {
     }
 }
 
+// MARK: - FakeFontProportions
+
+private struct FakeFontProportions {
+    let width: CGFloat
+    let ascent: CGFloat
+    let descent: CGFloat
+    let xHeight: CGFloat
+
+    static let plain: FakeFontProportions = FakeFontProportions(width: 0.5, ascent: 0.75, descent: 0.25, xHeight: 0.5)
+    static let courierNew: FakeFontProportions = FakeFontProportions(width: 1229 / 2048, ascent: 1705 / 2048, descent: 615 / 2048, xHeight: 866 / 2048)
+}
+
 // MARK: - FakeFontFace
 
 final class FakeFontFace: FontFace {
     private let description: FontDescription
+    private let proportions: FakeFontProportions
 
     var size: CGFloat { CGFloat(description.size) }
-    var metrics: FontMetrics { FontMetrics(ascent: size * 0.75, descent: size * 0.25, leading: 0) }
-    var xHeight: CGFloat { size / 2 }
-    private var characterWidth: CGFloat { size / 2 }
+    var metrics: FontMetrics { FontMetrics(ascent: size * proportions.ascent, descent: size * proportions.descent, leading: 0) }
+    var xHeight: CGFloat { size * proportions.xHeight }
+    private var characterWidth: CGFloat { size * proportions.width }
+
+    private static let courierNames: Set<String> = ["courier new", "monospace"]
 
     init(_ description: FontDescription) {
+        let first: String? = FontFamilyName.list(description.family).first?.text.lowercased()
         self.description = description
+        self.proportions = first.map({ Self.courierNames.contains($0) }) == true ? .courierNew : .plain
     }
 
     func advance(of text: String) -> CGFloat {

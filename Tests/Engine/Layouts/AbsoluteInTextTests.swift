@@ -117,23 +117,21 @@ struct AbsoluteInTextTests {
         }
     }
 
+    private nonisolated static func note(before reference: String? = nil) -> [PageEdit] {
+        return [.add("span", ["id": "made", "class": "abs"], into: "box", before: reference), .text("made", in: "made")]
+    }
+
     @Test(arguments: [
-        "box.append(note(), ' three')", "box.append('three ', note())", "box.append(document.createElement('p'), note(), 'four')", "box.insertBefore(note(), last)", "box.insertBefore(document.createTextNode('new '), x)",
-        "x.textContent = 'a longer note'", "x.remove()", "last.remove(); box.append(note())", "box.firstChild.remove()", "box.prepend(note())", "box.insertBefore(document.createElement('p'), x)",
-    ])
-    func childrenComeAndGo(code: String) {
+        note() + [.addText(" three", into: "box")], [.addText("three ", into: "box")] + note(), [.add("p", into: "box")] + note() + [.addText("four", into: "box")], note(before: "last"), [.addText("new ", into: "box", before: "x")],
+        [.text("a longer note", in: "x")], [.remove("x")], [.remove("last")] + note(), [.remove("box/first")], note(before: "box/first"), [.add("p", into: "box", before: "x")],
+    ] as [[PageEdit]])
+    func childrenComeAndGo(edits: [PageEdit]) {
         for html: String in [
             #"one <span id="x" class="abs">note</span> two <b id="last">end</b>"#, #"<p>a</p>one <span id="x" class="abs">note</span> two<p id="last">b</p>"#, #"<p>a</p><div id="x" class="abs">note</div><p id="last">b</p>"#,
             #"<p>a</p><p id="last">b</p>text <div id="x" class="abs">note</div>"#,
         ] {
             let page: LayoutTestPage = page(#"<div id="box">\#(html)</div><p>after</p>"#)
-            page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-            page.frame.js.run(script: "test", code: """
-                var box = document.getElementById('box'), x = document.getElementById('x'), last = document.getElementById('last');
-                function note() { var made = document.createElement('span'); made.className = 'abs'; made.textContent = 'made'; return made; }
-                \(code)
-                """)
-            page.frame.render()
+            page.apply(edits)
             expectAllLayoutFieldsClean(page.tree)
             expectIncrementalMatchesFull(page)
         }

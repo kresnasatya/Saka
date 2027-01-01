@@ -59,6 +59,12 @@ struct StylePropertyScriptTests {
         #expect(value("CSS.supports('content-visibility', 'auto')") == "false")
     }
 
+    // CSS UI 4 §6.2
+    @Test func pointerEventsIsWritten() {
+        #expect(value("x.style.pointerEvents") == "")
+        #expect(value("x.style.pointerEvents = 'none'; x.style.pointerEvents + getComputedStyle(x).pointerEvents") == "nonenone")
+    }
+
     // CSS Lists 3 §3.6
     @Test func aListStyleReachesTheItems() {
         let html: String = "<ul id=x><li id=a>x</ul>"

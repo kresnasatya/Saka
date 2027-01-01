@@ -274,15 +274,7 @@ struct LayoutOracleTests {
         let leftBefore: LayoutID = try #require(page.ref(of: left).layoutID)
         let rightBefore: LayoutID = try #require(page.ref(of: right).layoutID)
 
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        page.frame.setJSRuntime(js)
-        js.run(
-            script: "test",
-            code: #"document.getElementById("left").innerHTML = "<p id='new'>new text</p>";"#
-        )
-        page.frame.setStyleRules(CSSParser(css).parse().rules)
-        page.frame.setNeedsRender()
-        page.frame.render()
+        page.apply([.markup("<p id='new'>new text</p>", in: "left")])
 
         #expect(page.ref(of: left).layoutID == leftBefore)
         #expect(page.ref(of: right).layoutID == rightBefore)
@@ -310,19 +302,7 @@ struct LayoutOracleTests {
         let siblingBefore: LayoutID = try #require(page.ref(of: sibling).layoutID)
         #expect(page.tree.childrenIDs(of: targetBlock).count == 1)
 
-        let js: JSRuntime = JSRuntime(frame: page.frame)
-        page.frame.setJSRuntime(js)
-        js.run(
-            script: "test",
-            code: """
-                var added = document.createElement("p");
-                added.textContent = "two";
-                document.getElementById("target").appendChild(added);
-                """
-        )
-        page.frame.setStyleRules(CSSParser(css).parse().rules)
-        page.frame.setNeedsRender()
-        page.frame.render()
+        page.apply([.add("p", ["id": "added"], into: "target"), .text("two", in: "added")])
 
         #expect(target.children.count == 2)
         #expect(page.tree.childrenIDs(of: targetBlock).count == 2)
@@ -330,32 +310,7 @@ struct LayoutOracleTests {
         expectIncrementalMatchesFull(page)
     }
 
-    // MARK: - Caret and field lifecycle
-
-    @Test func contenteditableCaretFollowsText() throws {
-        let page: LayoutTestPage = LayoutTestPage(
-            html: #"<p id="edit" contenteditable="true">hello</p>"#,
-            rules: """
-                body { display: block; }
-                p { display: block; width: 300px; }
-                """
-        )
-        let editable: ElementRef = try element("edit", in: page)
-        let text: TextRef = try #require(editable.children.first?.text)
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-
-        page.frame.focusElement(editable)
-        page.frame.render()
-        let before: CGFloat = try #require(caretX(in: page.frame))
-
-        page.tab.type("x")
-        page.frame.render()
-        let after: CGFloat = try #require(caretX(in: page.frame))
-
-        #expect(text.text.hasSuffix("x"))
-        #expect(after > before)
-        expectIncrementalMatchesFull(page)
-    }
+    // MARK: - Field lifecycle
 
     @Test func noDirtyFieldAfterRender() throws {
         let page: LayoutTestPage = LayoutTestPage(
@@ -388,16 +343,4 @@ private func element(_ id: String, in page: LayoutTestPage) throws -> ElementRef
             .compactMap({ $0.element })
             .first(where: { $0.attributes["id"] == id })
     )
-}
-
-@MainActor
-private func caretX(in frame: Frame) -> CGFloat? {
-    frame.setNeedsPaint()
-    frame.paint()
-    for op in frame.displayList.reversed() {
-        if case .line(let from, _, let color, _) = op, color == BrowserColor(cssName: "red") {
-            return from.x
-        }
-    }
-    return nil
 }

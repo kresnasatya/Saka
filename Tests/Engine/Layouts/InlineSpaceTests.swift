@@ -97,13 +97,11 @@ struct InlineSpaceTests {
 
     @Test func aNewSpaceMovesTheNextPiece() throws {
         let page: BoxPage = page("foo<b id=b>bar</b><img width=20>c")
-        page.page.frame.setJSRuntime(JSRuntime(frame: page.page.frame))
         for (text, expected): (String, String) in [
             (" bar", "foo@0 bar@38 #@67 c@87"), ("bar ", "foo@0 bar@29 #@67 c@87"),
             (" ", "foo@0 #@38 c@58"), ("bar", "foo@0 bar@29 #@58 c@78"),
         ] {
-            page.page.frame.js.run(script: "test", code: "document.getElementById('b').firstChild.data = '\(text)'")
-            page.page.frame.render()
+            page.page.apply([.data(text, of: "b/first")])
             page.expectSettled()
             #expect(try shown(page) == expected)
         }

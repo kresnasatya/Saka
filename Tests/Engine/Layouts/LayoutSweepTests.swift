@@ -49,29 +49,19 @@ struct LayoutSweepTests {
                 """,
             rules: Self.rules
         )
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
+        let moved: [NodeID] = page.frame.dom.children(of: page.node("donor")).reversed()
         let steps: [() -> Void] = [
             { page.frame.setViewport(width: 260, height: page.frame.frameHeight) },
             { page.frame.setViewport(width: 700, height: page.frame.frameHeight) },
-            {
-                page.frame.js.run(script: "move", code: """
-                    var donor = document.getElementById('donor');
-                    document.getElementById('box').replaceChildren(donor.children[1], donor.children[0]);
-                """)
-            },
+            { #expect(page.frame.replaceChildren(of: page.node("box"), with: moved) == .done) },
             { page.frame.setViewport(width: 300, height: page.frame.frameHeight) },
             {
-                page.frame.js.run(script: "edit", code: """
-                    var made = document.createElement('p');
-                    made.textContent = 'made with several words that wrap';
-                    document.getElementById('donor').appendChild(made);
-                    document.getElementById('tail').textContent = 'short';
-                """)
+                page.apply(.add("p", ["id": "made"], into: "donor"))
+                page.apply(.text("made with several words that wrap", in: "made"))
+                page.apply(.text("short", in: "tail"))
             },
             { page.frame.setViewport(width: 220, height: page.frame.frameHeight) },
-            {
-                page.frame.js.run(script: "clear", code: "document.getElementById('box').replaceChildren()")
-            },
+            { page.apply(.empty("box")) },
             { page.frame.setViewport(width: 640, height: page.frame.frameHeight) },
         ]
         for step in steps {

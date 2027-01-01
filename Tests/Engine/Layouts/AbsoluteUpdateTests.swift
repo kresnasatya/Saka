@@ -8,9 +8,7 @@ import Testing
 @MainActor
 struct AbsoluteUpdateTests {
     private func makePage() -> LayoutTestPage {
-        let page: LayoutTestPage = LayoutTestPage.absoluteBoxes()
-        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
-        return page
+        return LayoutTestPage.absoluteBoxes()
     }
 
     private func set(_ page: LayoutTestPage, _ id: String, _ property: String, _ value: String) throws {
@@ -47,14 +45,13 @@ struct AbsoluteUpdateTests {
     }
 
     @Test(arguments: [
-        "$('x').textContent = 'a much longer badge'", "$('d').firstChild.data = 'longer bold text '", "$('b').remove()", "$('c').prepend('new text ')", "$('a').append($('y'))", "$('b').append($('x'))", "document.body.append($('y'))",
-        "$('z').remove()", "$('y').innerHTML = '<div class=n>new</div>'", "$('e').remove(); $('c').append(document.createElement('p'))", "var n = document.createElement('div'); n.style = 'position: absolute; right: 1px; top: 25%'; n.textContent = 'n'; $('b').append(n)",
-        "$('g').prepend($('x'))", "$('a').innerHTML = '<span style=\"position: absolute; left: 3px\">only</span>'", "$('intro').remove()",
-    ])
-    func scriptsMoveThings(code: String) {
+        [.text("a much longer badge", in: "x")], [.data("longer bold text ", of: "d/first")], [.remove("b")], [.addText("new text ", into: "c", before: "c/first")], [.move("y", into: "a")], [.move("x", into: "b")], [.move("y", into: "body")],
+        [.remove("z")], [.markup("<div class=n>new</div>", in: "y")], [.remove("e"), .add("p", into: "c")], [.add("div", ["id": "n", "style": "position: absolute; right: 1px; top: 25%"], into: "b"), .text("n", in: "n")],
+        [.move("x", into: "g", before: "g/first")], [.markup("<span style=\"position: absolute; left: 3px\">only</span>", in: "a")], [.remove("intro")],
+    ] as [[PageEdit]])
+    func elementsMove(edits: [PageEdit]) {
         let page: LayoutTestPage = makePage()
-        page.frame.js.run(script: "change", code: "function $(id) { return document.getElementById(id); } \(code)")
-        page.frame.render()
+        page.apply(edits)
         expectSettled(page)
     }
 
