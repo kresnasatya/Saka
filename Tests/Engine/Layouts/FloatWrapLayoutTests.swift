@@ -244,6 +244,19 @@ struct FloatWrapLayoutTests {
         }
     }
 
+    @Test(arguments: ["float: left", ""])
+    func aNewMarginBelowAFloatIsFollowed(style: String) throws {
+        let page: LayoutTestPage = page(#"<div id="f" style="\#(style)"></div><p id="p">\#(Self.words)</p>"#, "#f { width: 100px; height: 10px; }")
+        page.apply([.style("float", of: "f", to: "left")])
+        for margin: String in ["30px", "0", "60px"] {
+            page.apply([.style("margin-bottom", of: "f", to: margin)])
+            expectAllLayoutFieldsClean(page.tree)
+            expectIncrementalMatchesFull(page)
+        }
+        let (block, lines) = try paragraph(page)
+        #expect(page.tree.x(lines[1]) == page.tree.x(block) + 100)
+    }
+
     // MARK: - Floats that move among their siblings
 
     private func movedPage(_ html: String, _ rules: String = "", _ edit: PageEdit) -> LayoutTestPage {

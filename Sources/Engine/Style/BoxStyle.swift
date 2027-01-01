@@ -28,7 +28,7 @@ struct BoxStyle: Hashable {
             boxSizing: .contentBox,
             constraints: Size.Constraints(aspectRatio: nil)
         ),
-        spacing: Spacing(margin: .zero, autoMargins: [], padding: .zero),
+        spacing: .initial,
         decoration: Decoration(
             border: Decoration.Border(sides: .initial, radii: .zero),
             outline: Decoration.Outline(width: 3, color: nil, style: .none)
@@ -86,6 +86,40 @@ extension BoxStyle {
         var margin: EdgeInsets
         var autoMargins: AutoMargins
         var padding: EdgeInsets
+        private var sharedPercentages: SharedSpacingPercentages?
+
+        static let initial: Spacing = Spacing(margin: .zero, autoMargins: [], padding: .zero)
+
+        init(margin: EdgeInsets, autoMargins: AutoMargins, padding: EdgeInsets) {
+            self.margin = margin
+            self.autoMargins = autoMargins
+            self.padding = padding
+        }
+
+        var hasPercentages: Bool { sharedPercentages != nil }
+
+        var percentages: SpacingPercentages {
+            get { return sharedPercentages?.value ?? .none }
+            set { sharedPercentages = newValue == .none ? nil : SharedSpacingPercentages(newValue) }
+        }
+
+        func used(in length: CGFloat) -> Spacing {
+            let shares: SpacingPercentages = percentages
+            let padding: EdgeInsets = padding + shares.padding.scaled(by: length / 100)
+            return Spacing(
+                margin: margin + shares.margin.scaled(by: length / 100),
+                autoMargins: autoMargins,
+                padding: EdgeInsets(top: max(0, padding.top), right: max(0, padding.right), bottom: max(0, padding.bottom), left: max(0, padding.left))
+            )
+        }
+
+        func margin(_ side: BoxSide) -> Length {
+            return Length(px: margin[side], percent: percentages.margin[side])
+        }
+
+        func padding(_ side: BoxSide) -> Length {
+            return Length(px: padding[side], percent: percentages.padding[side])
+        }
     }
 }
 

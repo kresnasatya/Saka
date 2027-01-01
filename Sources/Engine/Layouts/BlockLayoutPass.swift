@@ -87,7 +87,8 @@ extension LayoutTree {
                 inputs.append(contentsOf: fontInputs(for: owner.id, in: self.inputs))
             }
             if let el = leaf.element {
-                inputs.append(contentsOf: LayoutInputTable.embedSizeKeys(el.ref.id))
+                // CSS 2.1 §9.6: an absolutely positioned box takes no room in the line, whatever its size.
+                if !self.inputs.isAbsolute(el.id) { inputs.append(contentsOf: LayoutInputTable.embedSizeKeys(el.ref.id)) }
                 inputs.append(.style(el.ref.id, .display))
                 inputs.append(.style(el.ref.id, .float))
                 inputs.append(.style(el.ref.id, .position))
@@ -272,7 +273,8 @@ extension LayoutTree {
             inputs += Self.absoluteHeightProperties.map({ .style(domID(of: id), $0) })
             inputs += containingBoxKeys(of: id, along: [.height])
         }
-        if itemCell(id) != nil || isInlineBox(id) {
+        // CSS 2.1 §9.5: lines are shortened beside the margin box of a float.
+        if itemCell(id) != nil || isInlineBox(id) || blockFloating(id).side != .none {
             inputs += [.style(domID(of: id), .marginTop), .style(domID(of: id), .marginBottom)]
         }
         let itemProperties: [StyleProperty]
@@ -480,6 +482,7 @@ extension LayoutTree {
             return
         }
         profiler.count("layout.visited")
+        resolveOwnSpacing(of: id)
         let style: BlockStyle = profiler.measure("layout.blockStyle", { blockStyle(id) })
         let visitSpan: ProfileSpan = profiler.begin("layout.visit")
         let work: BlockWork = prepareBlock(id, style: style)
@@ -529,6 +532,7 @@ extension LayoutTree {
                 placeBlockFrame(id, style: style)
                 profiler.end(geometrySpan)
             }
+            resolveSpacing(inside: id)
             let frameMoved: Bool = geometryDirty
                 && (x(id) != oldGeometry.origin.x || y(id) != oldGeometry.origin.y)
             let widthChanged: Bool = geometryDirty && widthWasDirty

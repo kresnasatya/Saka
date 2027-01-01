@@ -49,6 +49,16 @@ struct LayoutTree: @unchecked Sendable {
         source.inputs.forget(freed)
     }
 
+    mutating func setSpacingBase(_ length: CGFloat, of node: NodeID) -> (old: BoxStyle.Spacing, new: BoxStyle.Spacing)? {
+        guard let input: LayoutInput = inputs.input(node), let style: LayoutInputStyle = input.style.resolvingPercentages(in: length) else { return nil }
+        source.inputs.nodes[Int(node.raw)] = input.restyled(style, forcedColors: input.media.forcedColors)
+        return (old: input.style.computed.box.spacing, new: style.computed.box.spacing)
+    }
+
+    mutating func startMeasuringContent() {
+        source.inputs.page.spacing.isMeasuringContent = true
+    }
+
     mutating func noteStyleChange(_ node: NodeID, _ property: StyleProperty) {
         source.inputs.styleChanges[node, default: []].insert(property)
     }

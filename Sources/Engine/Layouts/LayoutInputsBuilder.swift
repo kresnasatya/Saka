@@ -27,6 +27,7 @@ enum LayoutInputsBuilder {
         if nodes.count < count {
             nodes.append(contentsOf: repeatElement(nil, count: count - nodes.count))
         }
+        var hasPercentages: Bool = reusable?.spacing.hasPercentages ?? false
         var restyled: [NodeID] = []
         var touched: Int = 0
         for index in 0..<count {
@@ -47,11 +48,15 @@ enum LayoutInputsBuilder {
             if node.element != nil { restyled.append(id) }
             var fontOwner: NodeID = id
             if node.text != nil, let parent: NodeID = dom.flatParent(of: id), dom.contains(parent) { fontOwner = parent }
-            let style: LayoutInputStyle = LayoutInputStyle(
+            var style: LayoutInputStyle = LayoutInputStyle(
                 shared: dom[style: id].shared,
                 font: dom[style: fontOwner].computed.text.font,
                 revision: dom.styleRevision(of: id)
             )
+            if style.computed.box.spacing.hasPercentages {
+                hasPercentages = true
+                if let length: CGFloat = nodes[index]?.style.percentages?.length { style = style.resolvingPercentages(in: length) ?? style }
+            }
             if unchanged, let old: LayoutInput = nodes[index] {
                 nodes[index] = old.restyled(style, forcedColors: usesForcedColors(dom.ref(id)))
                 profiler.count("layout.inputs.style")
@@ -98,7 +103,7 @@ enum LayoutInputsBuilder {
                 imageRevision: dom.side.images.revision,
                 styleEpoch: dom.styleEpoch
             ),
-            mode: dom.mode
+            page: PageLayoutInputs(mode: dom.mode, spacing: SpacingInputs(hasPercentages: hasPercentages))
         )
     }
 

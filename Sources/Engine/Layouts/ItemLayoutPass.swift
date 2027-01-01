@@ -22,6 +22,10 @@ extension LayoutTree {
         return hasExtraNodes(id) || Self.isItem(domView(id).style.computed.layout)
     }
 
+    func isAnonymousItem(_ id: LayoutID) -> Bool {
+        return hasExtraNodes(id) && itemCell(id) != nil
+    }
+
     static func isItem(_ layout: LayoutStyle) -> Bool {
         return layout.position.kind != .absolute && layout.position.kind != .fixed
     }
@@ -227,7 +231,11 @@ extension LayoutTree {
             let margin: CGFloat = blockOutsideWidth(item, style: blockStyle(item), zoom: resolvedZoom(item))
             return embedLineWidth(element, available: ContainingSize(width: areaWidth, height: nil), zoom: resolvedZoom(item)) + margin
         }
-        let widths: IntrinsicWidths = itemWidths(item, in: id)
+        var widths: IntrinsicWidths = itemWidths(item, in: id)
+        if !hasExtraNodes(item), inputs.spacing.hasPercentages {
+            let zoom: CGFloat = resolvedZoom(item)
+            widths = widths.widened(by: blockOutsideWidth(item, style: blockStyle(item), zoom: zoom) - outsideWidth(domView(item), zoom: self.zoom(id)))
+        }
         return min(max(widths.minContent, areaWidth), widths.maxContent)
     }
 

@@ -5,6 +5,10 @@ enum LayoutInputTable {
         .display, .position, .float, .clear, .direction, .textAlign, .whiteSpace, .aspectRatio, .minWidth, .minHeight, .maxWidth, .maxHeight,
     ]
 
+    private static let spacingProperties: StylePropertySet = [
+        .marginTop, .marginRight, .marginBottom, .marginLeft, .paddingTop, .paddingRight, .paddingBottom, .paddingLeft,
+    ]
+
     static func inputs(
         for id: LayoutID,
         field: LayoutField,
@@ -14,7 +18,8 @@ enum LayoutInputTable {
         case .document:
             return documentInputs(id, field, in: tree)
         case .block:
-            return blockInputs(id, field, in: tree)
+            let keys: [FieldKey] = blockInputs(id, field, in: tree)
+            return tree.isAnonymousItem(id) && [.x, .y, .width].contains(field) ? keys.filter({ !isSpacingKey($0) }) : keys
         case .line:
             return lineInputs(id, field, in: tree)
         case .text:
@@ -155,6 +160,12 @@ enum LayoutInputTable {
         case .font, .ascent, .descent:
             return []
         }
+    }
+
+    // CSS 2.1 §9.2.1.1: an anonymous box has no margins and no padding. Saka names it after the first node inside it.
+    private static func isSpacingKey(_ key: FieldKey) -> Bool {
+        guard case .style(_, let property) = key.target else { return false }
+        return spacingProperties.contains(property)
     }
 
     private static func blockContentInputs(

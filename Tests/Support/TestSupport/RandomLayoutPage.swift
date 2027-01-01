@@ -50,6 +50,16 @@ extension RandomLayoutPage {
         ]
     )
 
+    static let percentSpacing: RandomLayoutPage = RandomLayoutPage(
+        makePage: { BoxPage.percentSpacing().page },
+        ids: ["c", "a", "p", "b", "f", "g", "g1", "g2", "x", "x1", "x2", "t", "t1", "s", "i", "end"],
+        changes: [
+            ("margin", ["0", "5%", "10% 2%", "-3%", "auto"]), ("margin-left", ["4%", "3px"]), ("margin-bottom", ["6%", "0"]), ("padding", ["0", "3%", "calc(2% + 1px)"]), ("padding-top", ["5%", "0"]), ("width", ["auto", "90px", "50%"]), ("zoom", ["1", "1", "2"]),
+            ("display", ["block", "block", "flex", "grid", "inline", "inline-block", "none"]), ("position", ["static", "static", "relative", "absolute"]), ("float", ["none", "none", "left"]), ("box-sizing", ["content-box", "border-box"]), ("align-items", ["normal", "center"]), ("color", ["red", "blue"]),
+        ],
+        tolerance: 0.000_001
+    )
+
     static let absoluteBoxes: RandomLayoutPage = RandomLayoutPage(
         makePage: { LayoutTestPage.absoluteBoxes() },
         ids: ["a", "b", "c", "d", "e", "x", "y", "z", "g", "w", "intro"],

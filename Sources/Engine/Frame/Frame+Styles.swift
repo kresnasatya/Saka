@@ -14,13 +14,22 @@ extension Frame {
         case "pointer-events": return PointerEvents.used(by: node, in: dom).rawValue
         case "width", "height": return usedSize(name, of: node) ?? StyleText.value(name, in: fields.computed) ?? ""
         case "min-width", "min-height": return minimumSize(name, of: node)
-        case "margin-top", "margin-right", "margin-bottom", "margin-left": return usedMargin(name, of: node) ?? StyleText.value(name, in: fields.computed) ?? ""
-        case "margin": return StyleText.shorthand(name, { usedMargin($0, of: node) ?? StyleText.value($0, in: fields.computed) }) ?? ""
+        case "margin-top", "margin-right", "margin-bottom", "margin-left": return usedMargin(name, of: node) ?? StyleText.value(name, in: styleInLayout(of: node)) ?? ""
+        case "margin": return StyleText.shorthand(name, { usedMargin($0, of: node) ?? StyleText.value($0, in: styleInLayout(of: node)) }) ?? ""
+        case "padding-top", "padding-right", "padding-bottom", "padding-left": return StyleText.value(name, in: styleInLayout(of: node)) ?? ""
+        case "padding": return StyleText.shorthand(name, { StyleText.value($0, in: styleInLayout(of: node)) }) ?? ""
         case "background-image":
             return fields.computed.visual.background.image.map({ "url(\"\(baseURL.resolve($0).toString())\")" }) ?? "none"
         case _ where CustomProperties.isCustom(name): return fields.customProperties.values[name] ?? ""
         default: return StyleText.value(name, in: fields.computed) ?? StyleText.shorthand(name, { StyleText.value($0, in: fields.computed) }) ?? ""
         }
+    }
+
+    // CSSOM §9: with the used margins and padding where there is a box.
+    func styleInLayout(of node: NodeID) -> ComputedStyle {
+        let computed: ComputedStyle = dom[style: node].computed
+        guard computed.box.spacing.hasPercentages, boundingRect(of: node) != nil else { return computed }
+        return document?.inputs.input(node)?.style.computed ?? computed
     }
 
     private func isInFlatTree(_ node: NodeID) -> Bool {
@@ -35,7 +44,7 @@ extension Frame {
 
     private func usedSize(_ name: String, of node: NodeID) -> String? {
         guard let tree: LayoutTree = document, let id: LayoutID = tree.primaryLayout(for: node), !tree.isText(id), !tree.isLine(id) else { return nil }
-        let box: BoxStyle = dom[style: node].computed.box
+        let box: BoxStyle = styleInLayout(of: node).box
         let edges: EdgeInsets = box.size.boxSizing == .borderBox ? box.paddingAndBorder : EdgeInsets(top: 0, right: 0, bottom: 0, left: 0)
         return StyleText.px(name == "width" ? tree.width(id) + edges.left + edges.right : tree.height(id) + edges.top + edges.bottom)
     }

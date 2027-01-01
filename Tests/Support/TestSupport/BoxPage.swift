@@ -16,6 +16,15 @@ struct BoxPage {
         )
     }
 
+    static func percentSpacing() -> BoxPage {
+        return BoxPage("""
+            <div id=a style='padding: 2%'><p id=p style='margin: 3% 5%'>one <b id=b style='padding: 0 2%; margin-left: 1%'>two</b> three</p><div id=f style='float: left; margin: 2%; padding: 1%'>float</div><p>beside</p>\
+            <div id=g style='display: grid; grid-template-columns: 1fr 2fr'><p id=g1 style='margin: 5%'>g</p><p id=g2 style='padding: 5%'>h</p></div><div id=x style='display: flex'><p id=x1 style='margin: 5%'>i</p><p id=x2 style='padding: 5%; flex: 1'>j</p></div>\
+            <div id=t style='display: table'><div style='display: table-row'><p id=t1 style='display: table-cell; padding: 4%'>k</p><p style='display: table-cell'>l</p></div></div>\
+            <div id=s style='position: absolute; right: 0; top: 5px; margin: 3%; padding: 3%'>abs</div><img id=i width=30 height=20 style='margin: 0 4%; padding: 2%'></div><p id=end>end</p>
+            """, "b { display: inline; } #c { position: relative; }")
+    }
+
     func box(_ id: String) throws -> LayoutID {
         return try #require(page.firstElement(id: id)?.ref.layoutID)
     }

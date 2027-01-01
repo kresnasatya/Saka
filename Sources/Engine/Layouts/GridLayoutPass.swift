@@ -88,6 +88,7 @@ extension LayoutTree {
 
     // CSS Grid 1 §6.6
     private func gridTrackItem(_ node: LayoutDOMView, _ tracks: Range<Int>, widths: IntrinsicWidths, zoom: CGFloat) -> GridTrackItem {
+        if let tree: LayoutTree = measuringContent { return tree.gridTrackItem(tree.domView(node.id), tracks, widths: widths, zoom: zoom) }
         let style: ComputedStyle = node.style.computed
         let ownZoom: CGFloat = zoom * (style.box.zoom ?? 1)
         let space: SizeSpace = SizeSpace(available: nil, zoom: ownZoom, edges: style.box.paddingAndBorder.scaled(by: ownZoom).horizontal)
@@ -106,6 +107,7 @@ extension LayoutTree {
         let isRightToLeft: Bool = domView(id).style.computed.text.direction == .rtl
         for (item, area): (LayoutID, GridArea) in zip(items, areas) {
             let areaWidth: CGFloat = columns.length(of: area.columns)
+            resolveSpacing(ofItem: item, against: areaWidth)
             var cell: ItemCell = itemCell(item) ?? ItemCell(origin: Point(x: 0, y: 0), width: 0, room: .area(0), height: .own)
             let alignment: ItemAlignment = itemAlignment(item).justifySelf ?? domView(id).style.computed.layout.items.alignment.justifyItems
             let fills: Bool = alignment.fills && autoMargins(of: item).horizontal == .none

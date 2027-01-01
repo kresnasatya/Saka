@@ -117,24 +117,25 @@ enum ComputedStyleParser {
             maximum: BoxStyle.Size.Limit(width: units.length(take("max-width")), height: units.length(take("max-height")))
         )
         style.box.size.constraints.aspectRatio = AspectRatio(css: take("aspect-ratio"))
-        func margin(_ name: String, _ side: AutoMargins) -> CGFloat {
-            guard let raw: String = take(name) else { return 0 }
-            if let length: CGFloat = units.px(raw) { return length }
+        func margin(_ name: String, _ side: AutoMargins) -> Length {
+            guard let raw: String = take(name) else { return .px(0) }
+            if let length: Length = units.signedLength(raw) { return length }
             if raw.lowercased() == "auto" { style.box.spacing.autoMargins.insert(side) }
-            return 0
+            return .px(0)
         }
-        style.box.spacing.margin = EdgeInsets(
-            top: margin("margin-top", .top),
-            right: margin("margin-right", .right),
-            bottom: margin("margin-bottom", .bottom),
-            left: margin("margin-left", .left)
-        )
-        style.box.spacing.padding = EdgeInsets(
-            top: max(0, units.px(take("padding-top")) ?? 0),
-            right: max(0, units.px(take("padding-right")) ?? 0),
-            bottom: max(0, units.px(take("padding-bottom")) ?? 0),
-            left: max(0, units.px(take("padding-left")) ?? 0)
-        )
+        func padding(_ name: String) -> Length {
+            return take(name).flatMap({ units.positiveLength($0) }) ?? .px(0)
+        }
+        let margins: [Length] = [margin("margin-top", .top), margin("margin-right", .right), margin("margin-bottom", .bottom), margin("margin-left", .left)]
+        let paddings: [Length] = [padding("padding-top"), padding("padding-right"), padding("padding-bottom"), padding("padding-left")]
+        func edges(_ lengths: [Length], _ part: KeyPath<Length, CGFloat>) -> EdgeInsets {
+            return EdgeInsets(top: lengths[0][keyPath: part], right: lengths[1][keyPath: part], bottom: lengths[2][keyPath: part], left: lengths[3][keyPath: part])
+        }
+        style.box.spacing.margin = edges(margins, \.px)
+        style.box.spacing.padding = edges(paddings, \.px)
+        if (margins + paddings).contains(where: { $0.percent != 0 }) {
+            style.box.spacing.percentages = SpacingPercentages(margin: edges(margins, \.percent), padding: edges(paddings, \.percent))
+        }
         style.box.zoom = zoomFactor(take("zoom"))
 
         style.box.decoration.border.sides = BoxStyle.Decoration.Border.Sides(
@@ -150,9 +151,12 @@ enum ComputedStyleParser {
 
         // CSS 2.1 §17.5.2 and §17.6.1: rows and groups of rows have no padding, and only a caption has a margin.
         if case .tablePart(let part) = style.layout.display, part != .caption {
-            style.box.spacing.margin = .zero
-            style.box.spacing.autoMargins = []
-            if part != .cell { style.box.spacing.padding = .zero }
+            let old: BoxStyle.Spacing = style.box.spacing
+            style.box.spacing = .initial
+            if part == .cell {
+                style.box.spacing.padding = old.padding
+                style.box.spacing.percentages = SpacingPercentages(margin: .zero, padding: old.percentages.padding)
+            }
         }
 
         let outlineWidth: String? = take("outline-width")

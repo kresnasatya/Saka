@@ -134,14 +134,14 @@ enum StyleText {
         case .maxWidth: return box.size.constraints.maximum.width.map(length) ?? "none"
         case .maxHeight: return box.size.constraints.maximum.height.map(length) ?? "none"
         case .aspectRatio: return box.size.constraints.aspectRatio.map({ "\(number($0.ratio)) / 1" }) ?? "auto"
-        case .marginTop: return box.spacing.autoMargins.contains(.top) ? "auto" : px(box.spacing.margin.top)
-        case .marginRight: return box.spacing.autoMargins.contains(.right) ? "auto" : px(box.spacing.margin.right)
-        case .marginBottom: return box.spacing.autoMargins.contains(.bottom) ? "auto" : px(box.spacing.margin.bottom)
-        case .marginLeft: return box.spacing.autoMargins.contains(.left) ? "auto" : px(box.spacing.margin.left)
-        case .paddingTop: return px(box.spacing.padding.top)
-        case .paddingRight: return px(box.spacing.padding.right)
-        case .paddingBottom: return px(box.spacing.padding.bottom)
-        case .paddingLeft: return px(box.spacing.padding.left)
+        case .marginTop: return box.spacing.autoMargins.contains(.top) ? "auto" : length(box.spacing.margin(.top))
+        case .marginRight: return box.spacing.autoMargins.contains(.right) ? "auto" : length(box.spacing.margin(.right))
+        case .marginBottom: return box.spacing.autoMargins.contains(.bottom) ? "auto" : length(box.spacing.margin(.bottom))
+        case .marginLeft: return box.spacing.autoMargins.contains(.left) ? "auto" : length(box.spacing.margin(.left))
+        case .paddingTop: return length(box.spacing.padding(.top))
+        case .paddingRight: return length(box.spacing.padding(.right))
+        case .paddingBottom: return length(box.spacing.padding(.bottom))
+        case .paddingLeft: return length(box.spacing.padding(.left))
         case .zoom: return number(Double(box.zoom ?? 1))
         case .outlineWidth: return px(box.decoration.outline.style == .none ? 0 : box.decoration.outline.width)
         case .outlineStyle: return text(box.decoration.outline.style)

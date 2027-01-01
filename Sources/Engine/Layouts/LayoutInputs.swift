@@ -6,7 +6,10 @@ struct LayoutInputs {
     var nodes: [LayoutInput?]
     var styleChanges: [NodeID: StylePropertySet] = [:]
     var key: LayoutInputsKey? = nil
-    var mode: DocumentMode = .standards
+    var page: PageLayoutInputs = PageLayoutInputs()
+
+    var mode: DocumentMode { page.mode }
+    var spacing: SpacingInputs { page.spacing }
 
     mutating func forget(_ freed: [NodeID]) {
         for id in freed where id.raw < nodes.count {
@@ -24,6 +27,7 @@ struct LayoutInputs {
         guard let input = input(id) else {
             preconditionFailure("layout inputs missing node \(id.raw)")
         }
+        if page.spacing.isMeasuringContent, let specified: SharedStyle = input.style.percentages?.specified { return specified.value }
         return input.style.computed
     }
 
@@ -255,8 +259,36 @@ struct LayoutInputStyle {
     var shared: SharedStyle
     var font: TextStyle.Font
     var revision: UInt64
+    private(set) var percentages: ResolvedPercentages? = nil
 
     var computed: ComputedStyle { return shared.value }
+
+    // CSS 2.1 §8.3 and §8.4
+    func resolvingPercentages(in length: CGFloat) -> LayoutInputStyle? {
+        let specified: SharedStyle = percentages?.specified ?? shared
+        guard specified.value.box.spacing.hasPercentages, percentages?.length != length else { return nil }
+        var used: ComputedStyle = specified.value
+        used.box.spacing = used.box.spacing.used(in: length)
+        var style: LayoutInputStyle = self
+        style.shared = SharedStyle(used)
+        style.percentages = ResolvedPercentages(specified: specified, length: length)
+        return style
+    }
+}
+
+struct ResolvedPercentages {
+    let specified: SharedStyle
+    let length: CGFloat
+}
+
+struct PageLayoutInputs {
+    var mode: DocumentMode = .standards
+    var spacing: SpacingInputs = SpacingInputs()
+}
+
+struct SpacingInputs {
+    var hasPercentages: Bool = false
+    var isMeasuringContent: Bool = false
 }
 
 struct LayoutInputMedia {

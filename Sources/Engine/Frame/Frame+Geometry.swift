@@ -38,7 +38,7 @@ extension Frame {
 
     func contentSize(of node: NodeID) -> Size? {
         guard let outer: Rect = boundingRect(of: node), document?.primaryLayout(for: node) != nil else { return nil }
-        let edges: EdgeInsets = dom.ref(node).style.computed.box.paddingAndBorder
+        let edges: EdgeInsets = styleInLayout(of: node).box.paddingAndBorder
         return Size(width: outer.right - outer.left - edges.horizontal, height: outer.bottom - outer.top - edges.vertical)
     }
 
