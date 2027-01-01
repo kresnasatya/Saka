@@ -434,13 +434,13 @@ final class DOMTree {
         setParent(parent, of: child)
     }
 
+    // DOM §4.2.3 "ensure pre-insert validity"
     func insert(_ child: NodeID, before reference: NodeID, in parent: NodeID) {
         guard child != reference, child != parent, node(child) != nil, node(parent) != nil,
-            !isInclusiveAncestor(child, of: parent)
+            self.parent(of: reference) == parent, !isInclusiveAncestor(child, of: parent)
         else { return }
         detach(child)
-        let index: Int? = children(of: parent).firstIndex(of: reference)
-        guard let index else { return }
+        guard let index: Int = children(of: parent).firstIndex(of: reference) else { return }
         changeChildren(of: parent) { $0.base.children.insert(child, at: index) }
         setParent(parent, of: child)
     }
