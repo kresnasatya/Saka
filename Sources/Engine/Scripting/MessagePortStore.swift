@@ -4,8 +4,6 @@
 // Saka keeps them outside the pages. A page uses only the ports it owns.
 @MainActor
 final class MessagePortStore {
-    static let shared: MessagePortStore = MessagePortStore()
-
     private var ports: [Int: Port] = [:]
     private var lastID: Int = 0
 

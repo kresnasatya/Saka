@@ -87,12 +87,12 @@ struct MessageChannelTests {
             page.inner.run(script: "test", code: "onmessage = function (event) { event.ports[0].start(); parent.ready = true; }; var own = new MessageChannel();")
             page.outer.run(script: "test", code: Self.make + "w.postMessage('port', '*', [two])")
             #expect(await ScriptedSite.wait({ page.outer.evaluate("window.ready === true") == true }))
-            #expect(MessagePortStore.shared.ports(of: inner).count == 3)
+            #expect(page.tab.messagePorts.ports(of: inner).count == 3)
             page.outer.run(script: "test", code: "f.remove(); one.postMessage('nobody')")
-            #expect(MessagePortStore.shared.ports(of: inner).isEmpty)
-            #expect(MessagePortStore.shared.ports(of: page.outer).count == 1)
+            #expect(page.tab.messagePorts.ports(of: inner).isEmpty)
+            #expect(page.tab.messagePorts.ports(of: page.outer).count == 1)
             page.outer.run(script: "test", code: "one.close()")
-            #expect(MessagePortStore.shared.ports(of: page.outer).isEmpty)
+            #expect(page.tab.messagePorts.ports(of: page.outer).isEmpty)
         }
     }
 
@@ -103,8 +103,33 @@ struct MessageChannelTests {
                 onmessage = function () { log.push('after'); }; postMessage(1);
             """)
             #expect(await ScriptedSite.wait({ page.outer.evaluate("log.length === 1") == true }))
-            #expect(MessagePortStore.shared.ports(of: page.outer).count == 1)
-            #expect(MessagePortStore.shared.ports(of: page.inner).isEmpty)
+            #expect(page.tab.messagePorts.ports(of: page.outer).count == 1)
+            #expect(page.tab.messagePorts.ports(of: page.inner).isEmpty)
+        }
+    }
+
+    // MARK: - Tabs
+
+    @Test func portsOfOneTabCannotBeFoundFromAnotherTab() async throws {
+        let site: ScriptedSite = ScriptedSite(files: ["/": IframePage.inner])
+        try await site.open { (first: BrowserTab) in
+            let second: BrowserTab = try await site.openAnotherTab(of: first)
+            first.rootFrame.js.run(script: "test", code: Self.make)
+            second.rootFrame.js.run(script: "test", code: Self.make + "one.close()")
+            #expect(first.messagePorts !== second.messagePorts)
+            #expect(first.messagePorts.ports(of: first.rootFrame.js).count == 2)
+            #expect(second.messagePorts.ports(of: first.rootFrame.js).isEmpty)
+            #expect(second.messagePorts.ports(of: second.rootFrame.js).count == 1)
+        }
+    }
+
+    @Test func closingATabClosesItsPorts() async throws {
+        try await ScriptedSite(files: ["/": IframePage.inner]).open { (tab: BrowserTab) in
+            let js: JSRuntime = tab.rootFrame.js
+            js.run(script: "test", code: Self.make)
+            #expect(tab.messagePorts.ports(of: js).count == 2)
+            try #require(tab.browser).closeTab(tab)
+            #expect(tab.messagePorts.ports(of: js).isEmpty)
         }
     }
 

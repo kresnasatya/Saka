@@ -41,6 +41,7 @@ public class BrowserTab: Identifiable {
     let renderLane: RenderLane = RenderLane()
     let styleTable: StyleTable = StyleTable()
     let fieldPattern: FieldPattern = FieldPattern()
+    let messagePorts: MessagePortStore = MessagePortStore()
     private var madeScriptGroup: (any ScriptGroup)? = nil
 
     var scriptGroup: any ScriptGroup {
@@ -403,15 +404,16 @@ public class BrowserTab: Identifiable {
     // origin is compared in the task that delivers it.
     func postMessage(_ message: WindowMessage, to windowID: Int, targetOrigin: String) {
         guard let target: Frame = framesByID[FrameID(raw: windowID)], let runtime: JSRuntime = target.js else {
-            MessagePortStore.shared.close(message.ports)
+            messagePorts.close(message.ports)
             return
         }
+        let ports: MessagePortStore = messagePorts
         let task: BrowserTask = BrowserTask(name: "postMessage", priority: .low, measure: browser?.measure) {
             guard target.js === runtime, runtime.isAttached, message.isMeant(for: target.origin, targetOrigin: targetOrigin) else {
-                MessagePortStore.shared.close(message.ports)
+                ports.close(message.ports)
                 return
             }
-            MessagePortStore.shared.receive(message.ports, by: runtime)
+            ports.receive(message.ports, by: runtime)
             runtime.dispatchMessage(message)
         }
         taskRunner.scheduleTask(task)

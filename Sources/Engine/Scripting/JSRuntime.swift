@@ -2,6 +2,7 @@ import Foundation
 
 class JSRuntime: @unchecked Sendable {
     let engine: any ScriptEngine
+    let messagePorts: MessagePortStore
     private var intervalTimes: [Int: DispatchSourceTimer] = [:]
     private weak var frame: Frame?
     private(set) var runningScripts: [NodeID?] = []
@@ -13,6 +14,7 @@ class JSRuntime: @unchecked Sendable {
         let calls: APICallLog? = calls ?? APICallLog.ifEnabled(page: page)
         let log: MissingAPILog? = (missingAPIs ?? MissingAPILog.ifEnabled(page: page))?.alsoWriting(to: calls)
         self.frame = frame
+        self.messagePorts = MainActor.assumeIsolated({ frame.tab?.messagePorts ?? MessagePortStore() })
         self.engine = profiler.measure("jsc.context", {
             MainActor.assumeIsolated({ Self.makeEngine(for: frame, watching: log?.globalWatch) })
         })
@@ -48,7 +50,7 @@ class JSRuntime: @unchecked Sendable {
     func detach() {
         frame = nil
         stopIntervals()
-        MainActor.assumeIsolated({ MessagePortStore.shared.closeAll(of: self) })
+        MainActor.assumeIsolated({ messagePorts.closeAll(of: self) })
         BlobURLStore.shared.removeAll(of: self)
         MainActor.assumeIsolated({ WorkerStore.shared.terminateAll(of: self) })
     }

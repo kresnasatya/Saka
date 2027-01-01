@@ -33,6 +33,15 @@ struct ScriptedSite: Sendable {
     }
 
     @MainActor
+    func openAnotherTab(of tab: BrowserTab) async throws -> BrowserTab {
+        let browser: Browser = try #require(tab.browser)
+        browser.newTab(url)
+        let other: BrowserTab = try #require(browser.activeTab)
+        try #require(await Self.wait({ other.isLoaded }))
+        return other
+    }
+
+    @MainActor
     static func wait(_ condition: () -> Bool) async -> Bool {
         let deadline: Date = Date().addingTimeInterval(20)
         while !condition() {
