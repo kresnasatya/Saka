@@ -1,3 +1,5 @@
+import Foundation
+
 // MARK: - StyleAnimation
 
 struct StyleAnimation {
@@ -7,9 +9,11 @@ struct StyleAnimation {
     private var progress: Progress = Progress()
 
     private struct Progress {
-        var frame: Int = 0
-        var isReversed: Bool = false
+        var start: TimeInterval?
+        var showsEnd: Bool = false
     }
+
+    var start: TimeInterval? { progress.start }
 
     init?(property: StyleProperty, range: AnimationRange, pace: AnimationPace) {
         guard range.value(at: 0) != nil else { return nil }
@@ -18,16 +22,31 @@ struct StyleAnimation {
         self.pace = pace
     }
 
-    mutating func nextValue() -> AnimatedValue? {
-        if progress.frame >= pace.timing.totalFrames {
-            guard pace.repetition != .once, pace.timing.totalFrames > 0 else { return nil }
-            progress.frame = 0
-            if pace.repetition == .alternate { progress.isReversed.toggle() }
-        }
-        progress.frame += 1
-        let part: Double = Double(progress.frame) / Double(pace.timing.totalFrames)
-        let current: AnimationRange = progress.isReversed ? range.reversed : range
-        return current.value(at: pace.timing.easing.apply(part))
+    func value(at time: TimeInterval) -> AnimatedValue? {
+        let total: Double = Double(pace.timing.totalFrames)
+        guard total > 0 else { return nil }
+        let passed: Double = frames(until: time)
+        let round: Double = pace.repetition == .once ? 0 : max(0, (passed / total).rounded(.up) - 1)
+        let part: Double = min(1, (passed - round * total) / total)
+        let isReversed: Bool = pace.repetition == .alternate && round.truncatingRemainder(dividingBy: 2) == 1
+        return (isReversed ? range.reversed : range).value(at: pace.timing.easing.apply(part))
+    }
+
+    func hasEnded(at time: TimeInterval) -> Bool {
+        return pace.repetition == .once && frames(until: time) >= Double(pace.timing.totalFrames)
+    }
+
+    mutating func advance(to time: TimeInterval) -> AnimatedValue? {
+        guard !progress.showsEnd else { return nil }
+        if progress.start == nil { progress.start = time - secondsPerFrame }
+        progress.showsEnd = hasEnded(at: time)
+        return value(at: time)
+    }
+
+    private func frames(until time: TimeInterval) -> Double {
+        let passed: Double = max(0, (time - (progress.start ?? time)) / secondsPerFrame)
+        let whole: Double = passed.rounded()
+        return abs(passed - whole) < 0.001 ? whole : passed
     }
 }
 

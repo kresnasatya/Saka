@@ -51,7 +51,7 @@ struct NodeIndexTests {
         let change: UInt64 = dom.changeRevision(of: box)
 
         _ = dom.addAnimation(Self.animation(), key: Self.key, of: box)
-        let value: AnimatedValue? = dom.advanceAnimation(Self.key, of: box)
+        let value: AnimatedValue? = dom.advanceAnimation(Self.key, of: box, to: 1)
         dom.removeAnimation(Self.key, from: box)
         dom.setAnimations([Self.key: Self.animation()], of: box)
 

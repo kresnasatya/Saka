@@ -42,6 +42,6 @@ struct AnimatedLayoutTests {
         page.frame.render()
         page.frame.setJSRuntime(JSRuntime(frame: page.frame))
         profiler.reset()
-        for _ in 0..<frames { page.frame.runAnimationFrame() }
+        for _ in 0..<frames { page.runNextFrame() }
     }
 }

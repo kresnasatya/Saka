@@ -1500,11 +1500,12 @@ class Frame {
         var needsLayoutUpdate: Bool = false
         var animationFallbacks: Int = 0
         browser?.measure.start("BrowserTab.animScan")
+        let time: TimeInterval = tab?.frameTime ?? 0
         let animated: [DOMRef] = state.runtime.animation.activeCount > 0 ? dom.animatedNodes.map({ dom.ref($0) }) : []
         for node in animated {
             for key: AnimationKey in Array(node.animations.keys) {
                 let property: StyleProperty = key.property
-                if let value: AnimatedValue = dom.advanceAnimation(key, of: node.id) {
+                if let value: AnimatedValue = dom.advanceAnimation(key, of: node.id, to: time) {
                     needsAnotherFrame = true
                     dom[style: node.id].set(value, for: property)
                     if property.affectsLayout, !isLayoutInFlight {

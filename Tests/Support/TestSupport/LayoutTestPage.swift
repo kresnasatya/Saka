@@ -18,6 +18,11 @@ struct LayoutTestPage {
         self.frame = frame
     }
 
+    func runNextFrame() {
+        tab.beginFrame()
+        frame.runAnimationFrame()
+    }
+
     func firstElement(tag: String) -> ElementRef? {
         return treeToList(frame.nodes)
             .compactMap({ $0.element })

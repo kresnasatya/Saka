@@ -74,6 +74,7 @@ public class BrowserTab: Identifiable {
     var pressedByKey: PointerTarget?
     public private(set) var cursor: CursorKind = .auto
     var presentation: TabPresentation = .empty
+    private(set) var frameTime: TimeInterval = 0
     private(set) var accessibilityTree: AccessibilityNode? = nil
     var needsAccessibility: Bool = false
 
@@ -222,7 +223,12 @@ public class BrowserTab: Identifiable {
         return true
     }
 
-    func runAnimationFrame() {
+    func beginFrame(at time: TimeInterval? = nil) {
+        frameTime = time ?? frameTime + secondsPerFrame
+    }
+
+    func runAnimationFrame(at time: TimeInterval? = nil) {
+        beginFrame(at: time)
         browser?.beginFrame()
         deliverPointerMove()
         let frames: [Frame] = allFrames.sorted(by: { $0.windowID < $1.windowID })

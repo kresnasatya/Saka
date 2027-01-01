@@ -603,8 +603,8 @@ final class DOMTree {
         return side.index.animations.add(animation, key: key, to: id)
     }
 
-    func advanceAnimation(_ key: AnimationKey, of id: NodeID) -> AnimatedValue? {
-        return side.index.animations.advance(key, of: id)
+    func advanceAnimation(_ key: AnimationKey, of id: NodeID, to time: TimeInterval) -> AnimatedValue? {
+        return side.index.animations.advance(key, of: id, to: time)
     }
 
     @discardableResult

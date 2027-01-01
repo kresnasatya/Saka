@@ -18,7 +18,7 @@ struct DetachedAnimationTests {
         page.frame.render()
         page.frame.setJSRuntime(JSRuntime(frame: page.frame))
 
-        page.frame.runAnimationFrame()
+        page.runNextFrame()
 
         #expect(shown.style.computed.visual.effects.opacity < 1)
         #expect(loose.style.computed.visual.effects.opacity == 1)

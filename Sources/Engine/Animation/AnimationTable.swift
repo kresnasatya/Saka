@@ -1,3 +1,5 @@
+import Foundation
+
 // MARK: - AnimationTable
 
 struct AnimationTable {
@@ -16,8 +18,8 @@ struct AnimationTable {
         return running[id, default: [:]].updateValue(animation, forKey: key) == nil
     }
 
-    mutating func advance(_ key: AnimationKey, of id: NodeID) -> AnimatedValue? {
-        return running[id]?[key]?.nextValue()
+    mutating func advance(_ key: AnimationKey, of id: NodeID, to time: TimeInterval) -> AnimatedValue? {
+        return running[id]?[key]?.advance(to: time)
     }
 
     mutating func remove(_ key: AnimationKey, from id: NodeID) -> StyleAnimation? {

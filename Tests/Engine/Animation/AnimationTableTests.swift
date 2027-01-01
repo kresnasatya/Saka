@@ -28,16 +28,16 @@ struct AnimationTableTests {
         let before: StyleAnimation? = table[Self.node][Self.fade]
 
         var values: [AnimatedValue?] = []
-        for _ in 0..<3 { values.append(table.advance(Self.fade, of: Self.node)) }
-        let untouched: AnimatedValue? = table.advance(Self.grow, of: Self.node)
-        let unknown: AnimatedValue? = table.advance(Self.fade, of: NodeID(raw: 9))
+        for frame: Int in 1...3 { values.append(table.advance(Self.fade, of: Self.node, to: Double(frame) * secondsPerFrame)) }
+        let untouched: AnimatedValue? = table.advance(Self.grow, of: Self.node, to: secondsPerFrame)
+        let unknown: AnimatedValue? = table.advance(Self.fade, of: NodeID(raw: 9), to: secondsPerFrame)
 
         #expect(values == [.number(0.5), .number(0), nil])
         #expect(untouched == .number(1 - 1.0 / 9))
         #expect(unknown == nil)
         #expect(table.nodes == [Self.node])
         var copy: StyleAnimation? = before
-        let first: AnimatedValue? = copy?.nextValue()
+        let first: AnimatedValue? = copy?.advance(to: secondsPerFrame)
         #expect(first == .number(0.5))
     }
 

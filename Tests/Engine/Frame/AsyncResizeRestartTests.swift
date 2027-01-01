@@ -64,7 +64,7 @@ struct AsyncResizeRestartTests {
 
         page.frame.setNeedsLayout()
         page.frame.setNeedsPaint()
-        page.tab.runAnimationFrame()
+        page.runNextFrame()
         let stillWaiting: Bool = page.frame.state.display.paint.isNeeded
         #expect(stillWaiting, "painted a layout that no longer matches the document")
         try await Self.settle(page)
@@ -277,7 +277,7 @@ struct AsyncResizeRestartTests {
         page.frame.addAnimation(linearAnimation(.width, from: .length(100), to: .length(200), frames: 2), to: box.ref)
         try Self.startPass(page, width: 400)
         for _ in 0..<3 {
-            page.frame.runAnimationFrame()
+            page.runNextFrame()
         }
         try #require(page.frame.isLayoutInFlight)
         try await Self.settle(page)
@@ -296,7 +296,7 @@ struct AsyncResizeRestartTests {
         try Self.startPass(page, width: 400)
         page.frame.addAnimation(linearAnimation(.width, from: .length(100), to: .length(200), frames: 2), to: box.ref)
         for _ in 0..<3 {
-            page.frame.runAnimationFrame()
+            page.runNextFrame()
         }
         try #require(page.frame.isLayoutInFlight)
         try await Self.settle(page)

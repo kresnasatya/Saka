@@ -274,7 +274,7 @@ public class Browser {
         let timer: Timer = Timer(timeInterval: max(0, delay), repeats: false) {
             [weak self] _ in
             Task { @MainActor in
-                self?.animationTick()
+                self?.animationTick(at: ProcessInfo.processInfo.systemUptime)
                 self?.scheduleNextFrame()
             }
         }
@@ -293,7 +293,7 @@ public class Browser {
         animationTimer = nil
     }
 
-    private func animationTick() {
+    private func animationTick(at time: TimeInterval? = nil) {
         guard needsAnimationFrame else {
             return
         }
@@ -319,7 +319,7 @@ public class Browser {
         cancelPreviewPresent()
         needsAnimationFrame = false
         frameStartTime = Date()
-        activeTab?.runAnimationFrame()
+        activeTab?.runAnimationFrame(at: time)
     }
 
     public func advanceFrame() {
