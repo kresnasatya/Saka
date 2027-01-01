@@ -23,12 +23,17 @@ struct LayoutInputs {
         return nodes[Int(id.raw)]
     }
 
+    @inline(__always)
     func style(_ id: NodeID) -> ComputedStyle {
-        guard let input = input(id) else {
+        return sharedStyle(id).value
+    }
+
+    private func sharedStyle(_ id: NodeID) -> SharedStyle {
+        guard id.raw < nodes.count, let shared: SharedStyle = nodes[Int(id.raw)]?.style.shared else {
             preconditionFailure("layout inputs missing node \(id.raw)")
         }
-        if page.spacing.isMeasuringContent, let specified: SharedStyle = input.style.percentages?.specified { return specified.value }
-        return input.style.computed
+        guard page.spacing.isMeasuringContent else { return shared }
+        return nodes[Int(id.raw)]?.style.percentages?.specified ?? shared
     }
 
     func font(_ id: NodeID) -> TextStyle.Font {
