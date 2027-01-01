@@ -195,6 +195,10 @@ final class DOMTree {
 
     var styleColumn: [StyleFields] { store.styleColumn }
 
+    func takeStyleMarks() -> [StyleMarks] {
+        return store.takeStyleMarks()
+    }
+
     func styleInput(snapshot: StyleSnapshot, cascade: StyleCascade) -> StyleInput {
         return StyleInput(snapshot: snapshot, styles: styleColumn, marks: store.takeStyleMarks(), cascade: cascade)
     }

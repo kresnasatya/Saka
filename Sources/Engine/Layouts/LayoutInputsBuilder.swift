@@ -8,87 +8,69 @@ enum LayoutInputsBuilder {
     }
 
     static func build(dom: DOMTree, previous: LayoutInputs?) -> LayoutInputs {
-        let reusable: LayoutInputs?
-        let baseline: UInt64
-        if let previous, let key: LayoutInputsKey = previous.key,
-            key.document == dom.id,
-            key.imageRevision == dom.side.images.revision
-        {
-            reusable = previous
-            baseline = key.domRevision
-        } else {
-            reusable = nil
-            baseline = 0
-        }
-        var nodes: [LayoutInput?] = reusable?.nodes ?? []
-        var styleChanges: [NodeID: StylePropertySet] = reusable?.styleChanges ?? [:]
-        let count: Int = dom.nodeCount
+        let changes: LayoutDomChanges = LayoutDomChanges.collect(dom: dom, previous: previous)
+        var columns: StyleColumns = StyleColumns(styles: dom.styleColumn, marks: dom.takeStyleMarks())
+        let inputs: LayoutInputs = apply(changes, previous: previous, styles: &columns)
+        dom.install(columns.result())
+        return inputs
+    }
+
+    static func apply(_ changes: LayoutDomChanges, previous: LayoutInputs?, styles: inout StyleColumns) -> LayoutInputs {
+        var nodes: [LayoutInput?] = changes.reusesPrevious ? previous?.nodes ?? [] : []
+        var styleChanges: [NodeID: StylePropertySet] = changes.reusesPrevious ? previous?.styleChanges ?? [:] : [:]
+        let count: Int = changes.count
         if nodes.count < count {
             nodes.append(contentsOf: repeatElement(nil, count: count - nodes.count))
         }
-        var hasPercentages: Bool = reusable?.spacing.hasPercentages ?? false
-        var restyled: [NodeID] = []
+        var hasPercentages: Bool = changes.reusesPrevious ? previous?.spacing.hasPercentages ?? false : false
+        var restyled: [Int] = []
         var touched: Int = 0
+        var cursor: Int = 0
         for index in 0..<count {
-            let id: NodeID = NodeID(raw: UInt32(index))
-            let unchanged: Bool = dom.changeRevision(of: id) <= baseline
-            if unchanged, let oldRevision: UInt64 = nodes[index]?.style.revision,
-                oldRevision == dom.styleRevision(of: id)
-            {
-                continue
+            var dom: LayoutDomNode? = nil
+            if cursor < changes.nodes.count, changes.nodes[cursor].id.index == index {
+                dom = changes.nodes[cursor]
+                cursor += 1
             }
-            guard let node: DOMNode = dom.node(id) else {
+            let old: LayoutInput? = nodes[index]
+            if dom == nil {
+                guard let old else { continue }
+                if old.style.revision == styles.revision(index) { continue }
+            } else if dom?.part == nil {
                 nodes[index] = nil
                 continue
             }
             touched += 1
-            let changes: StylePropertySet = dom[marks: id].takeLayoutChanges()
-            if !changes.isEmpty { styleChanges[id, default: []].formUnion(changes) }
-            if node.element != nil { restyled.append(id) }
-            var fontOwner: NodeID = id
-            if node.text != nil, let parent: NodeID = dom.flatParent(of: id), dom.contains(parent) { fontOwner = parent }
+            let id: NodeID = NodeID(index: index)
+            let layoutChanges: StylePropertySet = styles.takeLayoutChanges(index)
+            if !layoutChanges.isEmpty { styleChanges[id, default: []].formUnion(layoutChanges) }
+            let content: LayoutInputContent? = dom?.part?.content ?? old?.content
+            let parent: NodeID? = dom?.part?.node.parent ?? old?.node.parent
+            if content?.tag != nil { restyled.append(index) }
+            var fontOwner: Int = index
+            if content?.text != nil, let parent, parent.index < count { fontOwner = parent.index }
             var style: LayoutInputStyle = LayoutInputStyle(
-                shared: dom[style: id].shared,
-                font: dom[style: fontOwner].computed.text.font,
-                revision: dom.styleRevision(of: id)
+                shared: styles.shared(index),
+                font: styles.text(fontOwner).font,
+                revision: styles.revision(index)
             )
             if style.computed.box.spacing.hasPercentages {
                 hasPercentages = true
-                if let length: CGFloat = nodes[index]?.style.percentages?.length { style = style.resolvingPercentages(in: length) ?? style }
+                if let length: CGFloat = old?.style.percentages?.length { style = style.resolvingPercentages(in: length) ?? style }
             }
-            if unchanged, let old: LayoutInput = nodes[index] {
-                nodes[index] = old.restyled(style, forcedColors: usesForcedColors(dom.ref(id)))
+            let forcedColors: Bool = styles.usesForcedColors(index)
+            guard let part: LayoutDomPart = dom?.part else {
+                nodes[index] = old?.restyled(style, forcedColors: forcedColors)
                 profiler.count("layout.inputs.style")
                 continue
             }
             profiler.count("layout.inputs.rebuilt")
-            let element: ElementData? = node.element
-            let ref: DOMRef = dom.ref(id)
-            let elementRef: ElementRef? = ref.element
-            nodes[index] = LayoutInput(
-                node: LayoutInputNode(
-                    parent: dom.flatParent(of: id),
-                    children: renderedChildren(of: id, in: dom),
-                    isFocused: ref.isFocused,
-                    isFocusVisible: ref.isFocusVisible
-                ),
-                content: LayoutInputContent(
-                    tag: element?.tag,
-                    attributes: element?.attributes ?? [:],
-                    text: node.text?.text,
-                    isChecked: element?.isChecked ?? false
-                ),
-                style: style,
-                media: LayoutInputMedia(
-                    image: elementRef?.image,
-                    isIframe: element?.tag == "iframe",
-                    isCanvas: element?.tag == "canvas",
-                    forcedColors: usesForcedColors(ref)
-                )
-            )
+            var media: LayoutInputMedia = part.media
+            media.forcedColors = forcedColors
+            nodes[index] = LayoutInput(node: part.node, content: part.content, style: style, media: media)
         }
         for parent in restyled {
-            refreshTextFonts(of: parent, in: dom, nodes: &nodes)
+            refreshTextFonts(of: parent, styles: styles, nodes: &nodes)
         }
         if count > touched {
             profiler.count("layout.inputs.reused", by: count - touched)
@@ -96,31 +78,21 @@ enum LayoutInputsBuilder {
         return LayoutInputs(
             nodes: nodes,
             styleChanges: styleChanges,
-            key: LayoutInputsKey(
-                document: dom.id,
-                domRevision: dom.revision,
-                imageRevision: dom.side.images.revision,
-                styleEpoch: dom.styleEpoch
-            ),
-            page: PageLayoutInputs(mode: dom.mode, spacing: SpacingInputs(hasPercentages: hasPercentages))
+            key: changes.key,
+            page: PageLayoutInputs(mode: changes.mode, spacing: SpacingInputs(hasPercentages: hasPercentages))
         )
     }
 
-    private static func refreshTextFonts(of parent: NodeID, in dom: DOMTree, nodes: inout [LayoutInput?]) {
-        guard let font: TextStyle.Font = nodes[Int(parent.raw)]?.style.computed.text.font else { return }
-        for child in dom.flatChildren(of: parent) where dom.isText(child) {
-            let index: Int = Int(child.raw)
-            guard index < nodes.count, let current: LayoutInput = nodes[index], current.style.font != font
+    private static func refreshTextFonts(of parent: Int, styles: StyleColumns, nodes: inout [LayoutInput?]) {
+        guard let input: LayoutInput = nodes[parent] else { return }
+        let font: TextStyle.Font = styles.text(parent).font
+        for child in input.node.children {
+            let index: Int = child.index
+            guard index < nodes.count, let current: LayoutInput = nodes[index], current.content.text != nil, current.style.font != font
             else { continue }
             var style: LayoutInputStyle = current.style
             style.font = font
             nodes[index] = current.restyled(style, forcedColors: current.media.forcedColors)
         }
-    }
-
-    private static func renderedChildren(of id: NodeID, in dom: DOMTree) -> [NodeID] {
-        let children: [NodeID] = dom.flatChildren(of: id)
-        guard children.contains(where: { dom.isComment($0) }) else { return children }
-        return children.filter({ !dom.isComment($0) })
     }
 }

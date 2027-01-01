@@ -11,6 +11,16 @@ struct StyleColumns {
         self.marks = marks
     }
 
+    init(result: consuming StyleResult, styles: [StyleFields]) {
+        self.old = styles
+        self.styled = result.styled
+        self.marks = result.marks
+    }
+
+    consuming func result(applied: AppliedStyles = AppliedStyles()) -> StyleResult {
+        return StyleResult(styled: styled, applied: applied, marks: marks)
+    }
+
     // MARK: - Reads
 
     func computed(_ index: Int) -> ComputedStyle {
@@ -44,6 +54,11 @@ struct StyleColumns {
     func revision(_ index: Int) -> UInt64 {
         guard let slot: Int = styled.slot(of: index) else { return old[index].revision }
         return styled.fields[slot].revision
+    }
+
+    func usesForcedColors(_ index: Int) -> Bool {
+        guard let slot: Int = styled.slot(of: index) else { return old[index].unknownValue(forcedColorsAppliedKey) == "active" }
+        return styled.fields[slot].unknownValue(forcedColorsAppliedKey) == "active"
     }
 
     func dependencies(_ index: Int) -> StyleDependencies {
@@ -84,6 +99,10 @@ struct StyleColumns {
     mutating func reapplyInherited(at index: Int, parent: ComputedStyle?, in around: StyleSurroundings) -> Bool? {
         let slot: Int = slot(for: index)
         return styled.fields[slot].reapplyInherited(parent: parent, in: around, marks: &marks[index])
+    }
+
+    mutating func takeLayoutChanges(_ index: Int) -> StylePropertySet {
+        return marks[index].takeLayoutChanges()
     }
 
     mutating func markAll(_ index: Int) {
