@@ -6,4 +6,8 @@ public struct PresentedRevision: Equatable, Sendable {
         self.content = content
         self.sequence = sequence
     }
+
+    public func isOlder(than other: PresentedRevision) -> Bool {
+        return content < other.content || sequence < other.sequence
+    }
 }

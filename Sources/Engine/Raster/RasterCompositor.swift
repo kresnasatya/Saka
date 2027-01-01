@@ -3,11 +3,11 @@ import Foundation
 enum RasterCompositor {
     static func compute(
         _ inputs: RasterInput,
-        measure: MeasureTime,
+        measure: MeasureTime?,
         frame: Int
     ) -> [RasterLayer] {
-        measure.start("raster.composite.scan", category: .raster, frame: frame)
-        defer { measure.stop("raster.composite.scan") }
+        measure?.start("raster.composite.scan", category: .raster, frame: frame)
+        defer { measure?.stop("raster.composite.scan") }
         let displayList: [DisplayOp] = inputs.scene.displayList
         if !hasEffectScopes(displayList) {
             var flat: [RasterLayer] = flatLayer(displayList)

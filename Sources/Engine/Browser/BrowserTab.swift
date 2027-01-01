@@ -73,7 +73,7 @@ public class BrowserTab: Identifiable {
     var pointer: PointerState = PointerState()
     var pressedByKey: PointerTarget?
     public private(set) var cursor: CursorKind = .auto
-    var presentation: TabPresentation = .empty
+    let laneID: TabID = TabID()
     private(set) var frameTime: TimeInterval = 0
     private(set) var accessibilityTree: AccessibilityNode? = nil
     var needsAccessibility: Bool = false

@@ -1,6 +1,6 @@
 struct TabDisplayState {
     var displayList: [DisplayOp] = []
     var compositedUpdates: [NodeKey: EffectUpdate] = [:]
-    var paintRevision: UInt = 0
-    var effectRevision: UInt = 0
+    var revisions: FrameRevisions = FrameRevisions(paint: 0, effects: 0)
+    var layoutSize: Size = .zero
 }

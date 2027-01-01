@@ -5,7 +5,7 @@ class RasterScheduler: @unchecked Sendable {
         let trace: TraceContext
         let plan: @Sendable (TileStore) -> RasterPlan
         let install: @Sendable (TileStore, RasterPlan, [(any BrowserImage)?]) -> RasterOutput
-        let then: @MainActor (RasterOutput) -> Void
+        let then: @Sendable (RasterOutput) -> Void
     }
 
     private let queue: DispatchQueue = DispatchQueue(label: "browser.compositor", qos: .userInitiated)
@@ -55,7 +55,7 @@ class RasterScheduler: @unchecked Sendable {
         let lane: TraceLane? = measure?.beginStream("browser.compositor")
         defer { lane?.end() }
         let output: RasterOutput = job.install(tileStore, plan, images)
-        Task { @MainActor in job.then(output) }
+        job.then(output)
         drain()
     }
 }

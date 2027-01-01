@@ -67,7 +67,8 @@ struct ContentPresenterTests {
                 scrollbar: (frame: scrollbar, color: BrowserColor(cssName: "gray"))
             )
         )
-        presenter.enqueue(frame, viewSize: Size(width: 400, height: 300))
+        presenter.setViewSize(Size(width: 400, height: 300))
+        presenter.enqueue(frame)
         while bar.frame.isEmpty {
             try await Task.sleep(for: .milliseconds(2))
         }

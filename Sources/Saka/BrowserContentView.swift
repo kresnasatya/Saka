@@ -29,16 +29,14 @@ final class ContentLayerView: NSView {
                 scrollbarLayer: scrollbarLayer,
                 measure: browser.measure
             )
+            presenter?.setViewSize(Size(cgSize: bounds.size))
         }
+        browser.frameLane.showFrames(with: { [weak presenter] (frame: PresentedFrame) in presenter?.enqueue(frame) })
     }
 
     func detach() {
-        browser?.onPresent = nil
+        browser?.frameLane.showFrames(with: nil)
         presenter = nil
-    }
-
-    func present(_ frame: PresentedFrame) {
-        presenter?.enqueue(frame, viewSize: Size(cgSize: bounds.size))
     }
 
     func apply(_ browser: Browser) {
@@ -48,6 +46,7 @@ final class ContentLayerView: NSView {
 
     override func layout() {
         super.layout()
+        presenter?.setViewSize(Size(cgSize: bounds.size))
         presentCurrentFrame()
     }
 
@@ -55,20 +54,17 @@ final class ContentLayerView: NSView {
 
     private func presentCurrentFrame() {
         guard let browser else { return }
-        presenter?.enqueue(browser.presentedFrame, viewSize: Size(cgSize: bounds.size))
+        presenter?.enqueue(browser.presentedFrame)
     }
 }
 
 struct BrowserContentView: NSViewRepresentable {
     let browser: Browser
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
     func makeNSView(context: Context) -> ContentLayerView {
         let view = ContentLayerView()
         view.attach(browser)
         view.apply(browser)
-        context.coordinator.observe(browser: browser, view: view)
         return view
     }
 
@@ -76,17 +72,7 @@ struct BrowserContentView: NSViewRepresentable {
         view.apply(browser)
     }
 
-    static func dismantleNSView(_ view: ContentLayerView, coordinator: Coordinator) {
+    static func dismantleNSView(_ view: ContentLayerView, coordinator: ()) {
         view.detach()
-    }
-
-    @MainActor
-    final class Coordinator {
-        func observe(browser: Browser, view: ContentLayerView) {
-            browser.onPresent = { [weak view] frame in
-                guard let view else { return }
-                view.present(frame)
-            }
-        }
     }
 }

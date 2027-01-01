@@ -49,15 +49,14 @@ struct TabCloseTests {
     @Test func closingTheLastTabLeavesNothingOnScreen() throws {
         let browser: Browser = Self.browser(tabCount: 1)
         let only: BrowserTab = try #require(browser.activeTab)
-        var presented: PresentedFrame? = nil
-        browser.onPresent = { (frame: PresentedFrame) in presented = frame }
+        let shown: ShownFrames = ShownFrames(browser)
 
         browser.closeTab(only)
 
         #expect(browser.tabs.isEmpty)
         #expect(browser.activeTab == nil)
         #expect(browser.cursor == .auto)
-        #expect(presented?.content.image == nil)
+        #expect(shown.all.last?.content.image == nil && !shown.all.isEmpty)
     }
 
     @Test func closingATabTwiceClosesOnlyThatTab() throws {

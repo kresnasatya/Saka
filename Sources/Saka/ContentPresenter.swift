@@ -30,6 +30,7 @@ final class ContentPresenter: @unchecked Sendable {
     private static let uploadsPerPresent: Int = 6
     private static let pixelsPerPresent: Int = 400_000
     private let lock = NSLock()
+    private var viewSize: Size = .zero
     private var latest: (frame: PresentedFrame, viewSize: Size)?
     private var applied: (revision: PresentedRevision, size: Size)?
     private var presentationState: ContentPresentationState = ContentPresentationState()
@@ -50,8 +51,17 @@ final class ContentPresenter: @unchecked Sendable {
         self.measure = measure
     }
 
-    func enqueue(_ frame: PresentedFrame, viewSize: Size) {
+    func setViewSize(_ size: Size) {
+        lock.withLock({ viewSize = size })
+    }
+
+    func enqueue(_ frame: PresentedFrame) {
         lock.lock()
+        if let newest: PresentedRevision = latest?.frame.revision ?? applied?.revision, frame.revision.isOlder(than: newest) {
+            lock.unlock()
+            return
+        }
+        let viewSize: Size = viewSize
         if applied?.revision == frame.revision, applied?.size == viewSize {
             lock.unlock()
             return

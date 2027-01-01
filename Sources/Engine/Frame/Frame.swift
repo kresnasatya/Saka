@@ -1838,7 +1838,8 @@ class Frame {
             preferences: ColorPreferences(
                 prefersDark: tab?.prefersDark ?? false,
                 usesForcedColors: tab?.forcedColors ?? false
-            )
+            ),
+            layoutSize: paintedLayoutSize
         )
     }
 
@@ -2561,6 +2562,7 @@ class Frame {
     func setPageZoom(_ newZoom: CGFloat) {
         guard newZoom > 0, abs(newZoom - pageZoom) > 0.001 else { return }
         pageZoom = newZoom
+        if parentFrame == nil, let tab { browser?.frameLane.setZoom(newZoom, of: tab.laneID) }
         viewportGeometryPending = true
         if parentFrame == nil, let tab {
             setViewport(

@@ -141,8 +141,8 @@ frame id in `args.frame`; the metadata names it `frame`, so a reader should not
 guess.
 
 `X` is used for `composite_raster_and_draw` because the interval starts on the
-main thread and ends in the compositor's main-thread completion. Its `dur`
-therefore includes queue wait and the hop back to main; see
+thread that commits and ends on the compositor, when `FrameLane` has the result. Its `dur`
+therefore includes queue wait; see
 [Known distortions](#known-distortions).
 
 `trace.warning` kinds:
@@ -163,7 +163,7 @@ A healthy trace has zero warnings and zero clipped ends.
 | `layout` | `profile.layout`, `BrowserTab.layout`, `layout.*` |
 | `paint` | `profile.paint`, `BrowserTab.paint`, `paint.*` |
 | `raster` | `raster.*`, `tiles`, `pool` |
-| `present` | `view`, `view.*`, `present.main`, `present` |
+| `present` | `view`, `view.*`, `present.frame`, `present` |
 | `frame` | `composite_raster_and_draw`, `BrowserTab.anim*`, `BrowserTab.raf` |
 | `input` | `BrowserTab.scroll*`, `BrowserTab.hover` (explicit category) |
 | `engine` | everything else, including accessibility timers |
@@ -438,9 +438,8 @@ and `profiler.snapshot()` after it.
 | `raster.composite.scan` | compositor | one linear scan of the display list + layer merge |
 | `raster.plan.tiles`, `raster.install.tiles` | compositor | tile bookkeeping |
 | `raster.install`, `raster.bitmap` | compositor | tile install and bitmap composition |
-| `raster.installWait` | `X` | `raster.install` end → main-thread completion start |
 | `raster.strip` | worker | one span per strip; runs on a worker thread |
-| `present.main` | main | presented-frame dispatch |
+| `present.frame` | main or `browser.compositor` | `FrameLane` hands a frame to the presenter |
 | `view.apply`, `view.commit`, `view.updateSublayers` | presenter (GUI) | Core Animation work |
 | `composite_raster_and_draw` | `X` | enqueue → main-thread install completion |
 
@@ -568,7 +567,7 @@ followed at once.
 ## Known distortions
 
 - **`raster.composite` is one scan.** `raster.composite.scan` covers the linear display-list scan and layer merge; there are no `copy`/`flatten`/`layers` sub-spans.
-- **`composite_raster_and_draw` is a total, not CPU work.** It starts at enqueue and ends in the main-thread completion. Split it with `raster.queueWait`, `raster.plan`, worker raster time, `raster.install`, and `raster.installWait`; the remainder is the main-thread completion. The parts are sampled between spans, so the sum is approximate. `raster.strip` covers worker work but runs concurrently, so do not sum those spans either.
+- **`composite_raster_and_draw` is a total, not CPU work.** It starts at enqueue and ends when `FrameLane` has the result. Split it with `raster.queueWait`, `raster.plan`, worker raster time, and `raster.install`. The parts are sampled between spans, so the sum is approximate. `raster.strip` covers worker work but runs concurrently, so do not sum those spans either.
 - **`layout.visit` is a duration, not a count.** Box counts are `layout.visited`, `layout.skipped`, and `layout.rebuilt`.
 - **GUI traces before 2026-11-08 have no `profile.layout`.** They recorded the background job's `layout.*` metrics into the main thread's open window, so their `profile.paint` carries partial `layout.*` counts. Newer traces keep each thread's metrics apart, and the job writes its own `profile.layout`.
 - **Headless has no presenter.** A/B/C/D cannot answer layer churn, `view.commit`,

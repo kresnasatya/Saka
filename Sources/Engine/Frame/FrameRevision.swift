@@ -1,4 +1,4 @@
 struct FrameRevisions: Equatable {
-    let paint: UInt
-    let effects: UInt
+    var paint: UInt
+    var effects: UInt
 }

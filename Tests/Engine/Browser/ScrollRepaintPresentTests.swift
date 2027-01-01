@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite(.serialized)
 @MainActor
@@ -90,16 +91,15 @@ struct ScrollRepaintPresentTests {
         page.scroll(by: 1.9 * height)
         try #require(await page.waitUntilRepainted())
 
-        var presents: [(scroll: CGFloat, afterRepaint: Bool)] = []
-        page.browser.onPresent = { (presented: PresentedFrame) in
-            presents.append((presented.viewport.contentOffset.scroll, !frame.scrollNeedsPaint()))
-        }
+        let shown: ShownFrames = ShownFrames(page.browser)
+        let painted: Int = page.browser.presentedFrame.revision.content
         page.scroll(by: 1.55 * height)
         let target: CGFloat = frame.scroll * page.browser.pageZoom
         action()
 
         try #require(await page.waitUntilRepainted())
-        return presents.first(where: { $0.scroll == target })?.afterRepaint
+        let first: PresentedFrame? = shown.all.first(where: { $0.viewport.contentOffset.scroll == target })
+        return first.map({ $0.revision.content > painted })
     }
 
     @Test func aFlickOfAlmostOneViewportAfterARepaintShowsAtOnce() async throws {
