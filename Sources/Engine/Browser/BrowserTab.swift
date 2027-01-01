@@ -263,12 +263,21 @@ public class BrowserTab: Identifiable {
 
     private func paintAndCommit(_ frames: [Frame]) {
         updateLayoutObservers(frames)
-        if frames.contains(where: { $0.isLayoutInFlight }) {
+        show(frames)
+    }
+
+    func showInstalledLayout() {
+        show(allFrames.sorted(by: { $0.windowID < $1.windowID }))
+    }
+
+    private func show(_ frames: [Frame]) {
+        let hasPass: Bool = frames.contains(where: { $0.isLayoutInFlight })
+        if hasPass {
             let installedTreesAreCurrent: Bool = !frames.contains(where: { $0.layoutBlocksPaint })
-            guard installedTreesAreCurrent, rootFrame.needsPaint else { return }
+            guard installedTreesAreCurrent, rootFrame.needsPaint else { return commitEffects(of: frames) }
         }
         inlineCacheProbe(rootFrame, "tab-before-paint")
-        rootFrame.paint()
+        CommittedGeometry.read({ rootFrame.paint() }, when: hasPass)
         inlineCacheProbe(rootFrame, "tab-after-paint")
         for frame in frames {
             frame.clearPaintRequest()
@@ -276,6 +285,13 @@ public class BrowserTab: Identifiable {
         inlineCacheProbe(rootFrame, "tab-before-commit")
         rootFrame.commitFrame()
         inlineCacheProbe(rootFrame, "tab-after-commit")
+    }
+
+    private func commitEffects(of frames: [Frame]) {
+        let effects: [NodeKey: EffectUpdate] = frames.reduce(into: [:], { (all: inout [NodeKey: EffectUpdate], frame: Frame) in
+            all.merge(frame.takeEffects(), uniquingKeysWith: { (_: EffectUpdate, new: EffectUpdate) -> EffectUpdate in new })
+        })
+        if !effects.isEmpty { browser?.commitEffects(effects, of: self) }
     }
 
     public func linkURL(at x: CGFloat, y: CGFloat) -> WebURL? {

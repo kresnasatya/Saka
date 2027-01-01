@@ -356,14 +356,7 @@ public class Browser {
             onWillChange?()
         }
 
-        if let updates = data.display.updates, !updates.isEmpty,
-            activePresentation.render.content.usesSublayers,
-            !needsComposite, !needsRaster, !needsDraw, !compositeInFlight,
-            LayerEffectStrategy.windowCanApply(updates),
-            applyEffectFastPath(updates)
-        {
-            return
-        }
+        if let updates = data.display.updates, !updates.isEmpty, applyEffectFastPath(updates) { return }
 
         if data.display.updates == nil {
             setNeedsComposite()
@@ -374,7 +367,21 @@ public class Browser {
         scheduleRasterAndDraw()
     }
 
+    func commitEffects(_ effects: [NodeKey: EffectUpdate], of tab: BrowserTab) {
+        guard tab === activeTab, !activePresentation.display.displayList.isEmpty else { return }
+        contentRevision += 1
+        activePresentation.display.compositedUpdates = effects
+        activePresentation.display.effectRevision += 1
+        guard !applyEffectFastPath(effects) else { return }
+        setNeedsDrawOnly()
+        scheduleRasterAndDraw()
+    }
+
     private func applyEffectFastPath(_ updates: [NodeKey: EffectUpdate]) -> Bool {
+        guard activePresentation.render.content.usesSublayers,
+            !needsComposite, !needsRaster, !needsDraw, !compositeInFlight,
+            LayerEffectStrategy.windowCanApply(updates)
+        else { return false }
         let layers: [RasterLayer] = activePresentation.render.composite.layers
         let effectStrategies: [LayerEffectStrategy] = layers.map({ LayerEffectStrategy.resolve($0, updates: updates) })
         guard LayerEffectStrategy.reachesEveryNode(of: updates, in: layers, effectStrategies) else { return false }

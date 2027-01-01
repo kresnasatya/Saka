@@ -49,7 +49,7 @@ class Frame {
         state.runtime.animation = FrameAnimationState()
         snapshots = FrameSnapshots()
         transformedNodes = []
-        state.layout.tree.isDirty = true
+        state.layout.tree.note(.content)
         state.layout.targets.clear()
         textSelection = nil
         state.display.composite.updates.removeAll()
@@ -1129,7 +1129,7 @@ class Frame {
 
     var layoutBlocksPaint: Bool {
         guard let pass: BackgroundLayout.Pass = backgroundLayout.pass else { return false }
-        return !pass.movesViewportOnly || pass.isDirty
+        return pass.holdsPaint || pass.change == .content
     }
 
     func render(inBackground: Bool = true) {
@@ -1301,12 +1301,15 @@ class Frame {
         {
             state.layout.tree.isDirty = false
             state.layout.tree.forced = false
+            _ = state.layout.tree.takeChange()
         }
 
         if inBackground, state.layout.tree.isDirty, browser?.usesAsyncLayout == true {
             if !isLayoutInFlight {
                 startAsyncLayout(stylesDirty: stylesDirty, viewportStyle: viewportStyle)
             }
+            resolveHover()
+            resolveCursor()
             return
         }
 
@@ -1355,6 +1358,7 @@ class Frame {
             }
             state.layout.tree.isDirty = false
             state.layout.tree.forced = false
+            _ = state.layout.tree.takeChange()
             #if DEBUG
             if state.runtime.schedule.debugDumpDependencies, let tree: LayoutTree = dom.layout?.tree {
                 dumpDependencies(LaidOutDocument(dom: dom, tree: tree), tree.rootID)
@@ -1551,7 +1555,7 @@ class Frame {
 
         if needsLayoutUpdate {
             state.display.composite.isNeededForPaint = true
-            setNeedsLayout()
+            setNeedsLayout(after: .animation)
         }
 
         if state.runtime.schedule.needsRender {
@@ -1657,7 +1661,8 @@ class Frame {
             zoom: pageZoom,
             targetsRevision: state.layout.targets.revision
         )
-        let slot: LayoutSlot = backgroundLayout.start(key, movesViewportOnly: resolved.reused)
+        let change: LayoutChange = state.layout.tree.takeChange()
+        let slot: LayoutSlot = backgroundLayout.start(key, holdsPaint: change == .content && !resolved.reused)
         let measure: MeasureTime? = browser?.measure
         let jobFrame: Int? = measure?.frame
         tab?.renderLane.perform({ [weak self] in
@@ -1676,20 +1681,20 @@ class Frame {
             lane?.end()
             slot.put(FinishedLayout(tree: LayoutTreeHandoff(consume tree), effects: effects, removed: removed))
             Task(operation: { @MainActor in
-                guard let self, self.installLayout(from: slot) else { return }
-                self.continueAfterInstall()
+                guard let self, let change: LayoutChange = self.installLayout(from: slot) else { return }
+                self.continueAfterInstall(after: change)
             })
         })
     }
 
-    private func installLayout(from slot: LayoutSlot) -> Bool {
-        guard let pass: BackgroundLayout.Pass = backgroundLayout.finish(slot) else { return false }
+    private func installLayout(from slot: LayoutSlot) -> LayoutChange? {
+        guard let pass: BackgroundLayout.Pass = backgroundLayout.finish(slot) else { return nil }
         let finished: FinishedLayout = slot.take()
         let removed: Set<LayoutID> = finished.removed
         browser?.measure.start("layout.async.finish")
         defer { browser?.measure.stop("layout.async.finish") }
         guard let retired: LayoutTree = dom.layout?.install(finished.tree.take()) else {
-            return false
+            return nil
         }
         let job: LayoutJobKey = pass.key
         let viewportMoved: Bool = job.isStale(
@@ -1722,7 +1727,7 @@ class Frame {
         browser?.measure.counter("layout.async.scrollTargets", ["rebuilt": rebuilt ? 1 : 0])
         tab?.needsAccessibility = true
 
-        let needsRelayout: Bool = pass.isDirty || viewportMoved
+        let needsRelayout: Bool = pass.change != .none || viewportMoved
         state.layout.tree.isDirty = needsRelayout
         state.layout.tree.forced = needsRelayout
         if needsRelayout {
@@ -1730,10 +1735,11 @@ class Frame {
         }
         state.display.composite.isNeededForPaint = true
         setNeedsPaint()
-        return true
+        return pass.change
     }
 
-    private func continueAfterInstall() {
+    private func continueAfterInstall(after change: LayoutChange) {
+        if change == .animation { tab?.showInstalledLayout() }
         if state.layout.tree.isDirty {
             state.runtime.schedule.needsRender = false
             render()
@@ -1850,6 +1856,10 @@ class Frame {
             all?.merge(updates, uniquingKeysWith: { (_: EffectUpdate, new: EffectUpdate) -> EffectUpdate in new })
         }
         return all
+    }
+
+    func takeEffects() -> [NodeKey: EffectUpdate] {
+        return state.display.composite.takeEffects(of: dom.id)
     }
 
     private func refreshScrollTargetRects() {
@@ -2400,9 +2410,9 @@ class Frame {
         requestAnimationFrame()
     }
 
-    private func markDocumentDirty() {
-        backgroundLayout.noteChange()
-        state.layout.tree.isDirty = true
+    private func markDocumentDirty(after change: LayoutChange = .content) {
+        backgroundLayout.note(change)
+        state.layout.tree.note(change)
     }
 
     private var pointerReachesOtherNodes: Bool {
@@ -2496,11 +2506,11 @@ class Frame {
         }
     }
 
-    func setNeedsLayout() {
+    func setNeedsLayout(after change: LayoutChange = .content) {
         state.layout.tree.forced = true
-        markDocumentDirty()
+        markDocumentDirty(after: change)
         state.runtime.schedule.needsRender = true
-        parentFrame?.setNeedsLayout()
+        parentFrame?.setNeedsLayout(after: change)
         requestAnimationFrame()
     }
 

@@ -12,11 +12,13 @@ struct FrameCompositeState: Sendable {
     }
 
     mutating func takeUpdates(of document: DocumentID) -> [NodeKey: EffectUpdate]? {
-        defer {
-            updates.removeAll()
-            isNeededForPaint = false
-        }
-        guard !isNeeded, !isNeededForPaint else { return nil }
+        defer { isNeededForPaint = false }
+        let effects: [NodeKey: EffectUpdate] = takeEffects(of: document)
+        return isNeeded || isNeededForPaint ? nil : effects
+    }
+
+    mutating func takeEffects(of document: DocumentID) -> [NodeKey: EffectUpdate] {
+        defer { updates.removeAll() }
         return Dictionary(uniqueKeysWithValues: updates.map({ (NodeKey(document: document, node: $0.key), $0.value) }))
     }
 }
