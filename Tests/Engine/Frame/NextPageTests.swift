@@ -45,25 +45,51 @@ struct NextPageTests {
         }
     }
 
-    @Test func aLateBackgroundOfTheOldPageIsNotKept() async throws {
+    @Test func aBackgroundThatFailedIsAskedForOnlyOnce() async throws {
+        let server: LocalPageServer = try LocalPageServer(reply: .answer(status: 404, headers: [:], body: ""))
+        defer { server.stop() }
+        let pages: [String: String] = ["/": Self.page("old", background: try await server.start())]
+        try await SlowSite.open(pages) { tab, _ in
+            try #require(await Self.draw(tab, until: { server.requests.count == 1 && !tab.isLoading }))
+
+            for color: String in ["red", "green", "blue"] {
+                tab.rootFrame.js.run(script: "test", code: "document.getElementsByTagName('p')[0].style.color = '\(color)'")
+                tab.browser?.advanceFrame()
+                #expect(!tab.isLoading)
+            }
+
+            #expect(server.requests.count == 1)
+        }
+    }
+
+    @Test func aBackgroundOfTheOldPageDoesNotKeepTheTabLoading() async throws {
         let server: LocalPageServer = try LocalPageServer(reply: .held)
         defer { server.stop() }
         let address: String = try await server.start()
-        let pages: [String: String] = ["/": "<p id=p>old</p>", "/slow": Self.page("new", background: Self.image)]
-        try await SlowSite.open(pages) { tab, site in
+        try await SlowSite.open(["/": "<p id=p>old</p>", "/slow": "<p>new</p>"]) { tab, site in
             tab.load(site.address("/slow"))
             try #require(await ScriptedSite.wait({ site.wasAsked("/slow") }))
             tab.rootFrame.js.run(script: "test", code: "document.getElementById('p').style.backgroundImage = 'url(\(address))'")
-            try #require(await Self.draw(tab, until: { tab.rootFrame.state.document.resources.images.requestedBackgrounds == [address] }))
+            try #require(await Self.draw(tab, until: { tab.rootFrame.state.document.resources.images.backgroundFetches[address] != nil }))
+
             site.release()
-            try #require(await Self.draw(tab, until: { tab.url.path == "/slow" && server.requests.count == 1 }))
+
+            #expect(await ScriptedSite.wait({ tab.url.path == "/slow" && !tab.isLoading }))
+            #expect(await Self.draw(tab, until: { Self.shownText(tab).contains("new") }))
+        }
+    }
+
+    @Test func aBackgroundThatIsReadyTooLateIsNotKept() async throws {
+        try await SlowSite.open(["/": Self.page("old", background: Self.image)]) { tab, _ in
+            let frame: Frame = tab.rootFrame
+            tab.browser?.advanceFrame()
             try #require(tab.isLoading)
+            try #require(frame.state.document.resources.images.backgroundCache.isEmpty)
 
-            server.setReply(.bytes(Self.imageBytes, type: "image/png"))
+            frame.replaceDOM(HTMLParser(body: "<p>new</p>").parse())
 
-            try #require(await Self.draw(tab, until: { !tab.isLoading && Self.shownText(tab).contains("new") && tab.rootFrame.dom.side.images.backgrounds.count == 1 }))
-            #expect(tab.rootFrame.state.document.resources.images.backgroundCache.keys.allSatisfy({ $0.hasPrefix("data:") }))
-            #expect(tab.rootFrame.state.document.resources.images.backgroundCache.count == 1)
+            #expect(await ScriptedSite.wait({ !tab.isLoading }))
+            #expect(frame.state.document.resources.images.backgroundCache.isEmpty)
         }
     }
 

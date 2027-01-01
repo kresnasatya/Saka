@@ -43,7 +43,7 @@ class Frame {
         dom.layout = nil
         newDOM.setTab(tab)
         newDOM.scheduleNextRelease()
-        state.document.resources.images.requests.abortAll()
+        state.document.resources.images.abortAll()
         state.document = state.document.replaced(by: newDOM)
         state.runtime.interaction = FrameInteractionState()
         state.runtime.animation = FrameAnimationState()
@@ -653,17 +653,16 @@ class Frame {
                 for el in elements { dom.setBackgroundImage(cached, of: el.id) }
                 continue
             }
-            guard !state.document.resources.images.requestedBackgrounds.contains(key), let resolved = urlByKey[key] else {
+            guard state.document.resources.images.backgroundFetches[key] == nil, let resolved = urlByKey[key] else {
                 continue
             }
-            state.document.resources.images.requestedBackgrounds.insert(key)
             let referrer: WebURL? = effectiveReferrer(for: resolved)
             let content: RequestContent = request(for: .image)
             let timer: ResourceTimer? = ResourceTimer.make(for: resolved, initiator: "css")
             let runtime: JSRuntime? = js
             let page: DOMTree = dom
             tab.loadStarted()
-            Task { @MainActor [weak tab] in
+            state.document.resources.images.backgroundFetches[key] = Task { @MainActor [weak tab] in
                 defer { tab?.loadEnded() }
                 let image: (any BrowserImage)? = await runner.schedule(name: "bg-image", {
                     await self.decodeImage(url: resolved, content, referrer: referrer, timer: timer)?.image
@@ -795,7 +794,7 @@ class Frame {
 
     private func close() {
         cancelPageLoad()
-        state.document.resources.images.requests.abortAll()
+        state.document.resources.images.abortAll()
         js?.detach()
     }
 

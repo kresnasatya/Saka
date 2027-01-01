@@ -131,6 +131,29 @@ struct TabCloseTests {
         }
     }
 
+    @Test func aClosedTabDoesNotWaitForABackgroundImage() async throws {
+        let server: LocalPageServer = try LocalPageServer(reply: .held)
+        defer { server.stop() }
+        let address: String = try await server.start()
+        let pages: [String: String] = ["/": "<p>home</p>", "/pictured": "<p style=\"background-image: url(\(address))\">pictured</p>"]
+        try await SlowSite.open(pages) { tab, site in
+            let browser: Browser = try #require(tab.browser)
+            browser.newTab(site.address("/pictured"))
+            browser.pauseAnimationTimer()
+            weak var closed: BrowserTab? = browser.activeTab
+            weak var frame: Frame? = closed?.rootFrame
+            try #require(closed !== tab)
+            try #require(await ScriptedSite.wait({
+                browser.advanceFrame()
+                return server.requests.count == 1
+            }))
+
+            browser.closeTab(try #require(closed))
+
+            #expect(await Self.pump({ closed == nil && frame == nil }))
+        }
+    }
+
     @Test func anIframeOnItsWayRunsNoScripts() async throws {
         try await SlowSite.open(Self.pages) { tab, site in
             let browser: Browser = try #require(tab.browser)
