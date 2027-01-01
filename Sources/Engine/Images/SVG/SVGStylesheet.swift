@@ -44,6 +44,6 @@ struct SVGStylesheet {
                 previousElement: previous[element.parent]
             )
         })
-        return StyleSnapshot(nodes: nodes, root: 0, revision: 0)
+        return StyleSnapshot(nodes: nodes, root: 0, revision: 0, isQuirky: false)
     }
 }

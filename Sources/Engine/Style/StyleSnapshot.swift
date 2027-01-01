@@ -6,6 +6,7 @@ struct StyleSnapshot {
     var nodes: [StyleNode?]
     var root: Int
     var revision: UInt64
+    var isQuirky: Bool
 
     func index(of id: NodeID) -> Int? {
         return id.index < nodes.count && nodes[id.index] != nil ? id.index : nil
@@ -19,20 +20,43 @@ struct StyleSnapshot {
     }
 
     func parent(of index: Int) -> Int? {
-        return node(index).identity.parent?.index
+        return nodes[index]?.identity.parent?.index
     }
 
     func previousElement(of index: Int) -> Int? {
-        return node(index).previousElement?.index
+        return nodes[index]?.previousElement?.index
     }
 
     func children(of index: Int) -> [NodeID] {
-        return node(index).identity.children
+        guard let children: [NodeID] = nodes[index]?.identity.children else {
+            preconditionFailure("style snapshot index points at a hole")
+        }
+        return children
+    }
+
+    func isElement(_ index: Int) -> Bool {
+        return nodes[index]?.content.tag != nil
     }
 
     func host(of index: Int) -> Int? {
-        let node: StyleNode = node(index)
-        return node.content.tag == nil ? node.identity.border?.index : nil
+        return nodes[index]?.content.tag == nil ? nodes[index]?.identity.border?.index : nil
+    }
+
+    // DOM §4.8: the shadow root of a host.
+    func shadowRoot(of index: Int) -> NodeID? {
+        return nodes[index]?.content.tag != nil ? nodes[index]?.identity.border : nil
+    }
+
+    // CSS Shadow 1 §4.1: a shadow tree is shown in place of the children of its host.
+    func flatChildren(of index: Int) -> [NodeID] {
+        guard let root: NodeID = shadowRoot(of: index) else { return children(of: index) }
+        return children(of: root.index)
+    }
+
+    func flatParent(of index: Int) -> Int? {
+        guard let parent: NodeID = nodes[index]?.identity.parent else { return host(of: index) }
+        guard nodes[parent.index]?.content.tag == nil else { return parent.index }
+        return nodes[parent.index]?.identity.border?.index ?? parent.index
     }
 
     mutating func linkChildren(of index: Int) {

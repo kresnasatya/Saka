@@ -6,7 +6,12 @@ struct TreeRules {
     let userAgent: RuleIndex
     let shadows: [NodeID: RuleIndex]
 
-    func declarations(for subject: StyleSubject, _ snapshot: StyleSnapshot, _ cascade: StyleCascade) -> [[String: String]] {
+    func declarations(
+        for subject: StyleSubject,
+        _ snapshot: StyleSnapshot,
+        ancestorKeys: AncestorSelectorKeys,
+        media: MediaFeatures
+    ) -> [[String: String]] {
         var found: [(rank: Int, body: [String: String])] = []
         if let tree: NodeID = subject.tree {
             collect(from: userAgent, at: subject.index, isInner: false)
@@ -24,10 +29,10 @@ struct TreeRules {
         func collect(from rules: RuleIndex, at index: Int, isInner: Bool) {
             let candidates: [Int] = isInner
                 ? rules.hostRules
-                : rules.candidateIndices(for: snapshot, index: index, ancestorKeys: cascade.ancestorKeys)
+                : rules.candidateIndices(for: snapshot, index: index, ancestorKeys: ancestorKeys)
             for candidate: Int in candidates {
-                let (media, selector, body): RuleIndex.Rule = rules.orderedRules[candidate]
-                guard cascade.media.matches(media), selector.matches(snapshot, index) else { continue }
+                let (condition, selector, body): RuleIndex.Rule = rules.orderedRules[candidate]
+                guard media.matches(condition), selector.matches(snapshot, index) else { continue }
                 found.append((rank: Self.rank(of: selector, isInner: isInner), body: body))
             }
         }

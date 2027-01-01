@@ -77,7 +77,10 @@ struct DeepNestingStyleTests {
             ),
             scope: nil
         )
-        withStackUsed(mostOfTheStack, { applyStyle(node: page.dom.ref(root), cascade: cascade) })
+        var snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: page.dom)
+        snapshot.root = root.index
+        let pass: StylePass = StylePass(cascade: cascade, snapshot: snapshot, columns: StyleColumns(dom: page.dom))
+        withStackUsed(mostOfTheStack, { pass.run() })
 
         let insideStyle: ComputedStyle = page.dom.ref(inside).style.computed
         let afterStyle: ComputedStyle = page.dom.ref(after).style.computed
@@ -86,10 +89,10 @@ struct DeepNestingStyleTests {
         #expect(afterStyle.text.color == BrowserColor(cssName: "blue"))
         #expect(insideStyle.visual.background.color == BrowserColor(cssName: "red"))
         #expect(afterStyle.visual.background.color == BrowserColor(cssName: "yellow"))
-        #expect(!cascade.ancestorKeys.contains(.tag("html")))
-        #expect(!cascade.ancestorKeys.contains(.className("outer")))
-        #expect(cascade.appliedNodes.map(\.id) == flatOrder(page, from: root))
-        #expect(cascade.appliedNodes.allSatisfy({ !$0.marks.isDirty && !$0.marks.hasDirtyDescendant }))
+        #expect(!pass.progress.ancestorKeys.contains(.tag("html")))
+        #expect(!pass.progress.ancestorKeys.contains(.className("outer")))
+        #expect(pass.progress.applied.nodes == flatOrder(page, from: root))
+        #expect(pass.progress.applied.nodes.allSatisfy({ !page.dom[marks: $0].isDirty && !page.dom[marks: $0].hasDirtyDescendant }))
     }
 
     @MainActor

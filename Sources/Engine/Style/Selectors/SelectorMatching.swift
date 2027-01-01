@@ -9,14 +9,6 @@ func isDescendantRule(_ selector: any CSSSelector) -> Bool {
     return false
 }
 
-func precomputeHas(node: DOMRef, selectors allHasSelectors: [HasSelector]) {
-    guard !allHasSelectors.isEmpty else { return }
-
-    var snapshot: StyleSnapshot = StyleSnapshotBuilder.build(root: node)
-    fillHas(&snapshot, selectors: allHasSelectors)
-    writeBack(&snapshot, into: node)
-}
-
 func fillHas(_ snapshot: inout StyleSnapshot, selectors: [HasSelector]) {
     for index in snapshot.nodes.indices {
         snapshot.nodes[index]?.state.satisfiedHas = []
@@ -47,15 +39,5 @@ private func fillSiblingHas(_ snapshot: inout StyleSnapshot, selector: HasSelect
         if isSatisfied { snapshot.nodes[child]?.state.satisfiedHas.insert(selector.id) }
         if isSatisfied && selector.combinator == .laterSibling { continue }
         isSatisfied = selector.inner.matches(snapshot, child)
-    }
-}
-
-private func writeBack(_ snapshot: inout StyleSnapshot, into root: DOMRef) {
-    for node in shadowIncludingTree(root) {
-        guard let index: Int = snapshot.index(of: node.id) else { continue }
-        let satisfied: Set<Int> = snapshot.node(index).state.satisfiedHas
-        guard node.satisfiedHas != satisfied else { continue }
-        node.dom.setSatisfiedHas(satisfied, of: node.id)
-        StyleInvalidation.markNode(node)
     }
 }

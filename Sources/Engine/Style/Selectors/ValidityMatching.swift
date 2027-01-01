@@ -16,15 +16,6 @@ extension CSSSelector {
     }
 }
 
-func precomputeValidity(in dom: DOMTree) {
-    let found: [NodeID: Bool] = dom.shownValidity()
-    dom.forEachNode({ (id: NodeID) -> Void in
-        guard dom.flags(of: id).isValid != found[id] else { return }
-        dom.setValidity(found[id], of: id)
-        StyleInvalidation.markSubtreeAndAncestors(dom.ref(id))
-    })
-}
-
 func fillValidity(_ snapshot: inout StyleSnapshot, from dom: DOMTree) {
     let found: [NodeID: Bool] = dom.shownValidity()
     for index: Int in snapshot.nodes.indices {

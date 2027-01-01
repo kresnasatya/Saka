@@ -10,7 +10,7 @@ enum StyleSnapshotBuilder {
     static func build(dom: DOMTree) -> StyleSnapshot {
         var nodes: [StyleNode?] = Array(repeating: nil, count: dom.nodeCount)
         dom.forEachNode { id in nodes[id.index] = makeNode(id, dom: dom) }
-        var snapshot: StyleSnapshot = StyleSnapshot(nodes: nodes, root: dom.root.index, revision: dom.revision)
+        var snapshot: StyleSnapshot = StyleSnapshot(nodes: nodes, root: dom.root.index, revision: dom.revision, isQuirky: dom.isQuirky)
         for index: Int in snapshot.nodes.indices where snapshot.nodes[index] != nil { snapshot.linkChildren(of: index) }
         return snapshot
     }
@@ -35,6 +35,7 @@ enum StyleSnapshotBuilder {
             profiler.count("style.snapshot.nodes.updated", by: updated.count)
         }
         snapshot.revision = dom.revision
+        snapshot.isQuirky = dom.isQuirky
     }
 
     private static func makeNode(_ id: NodeID, dom: DOMTree) -> StyleNode? {

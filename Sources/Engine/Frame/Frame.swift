@@ -1164,8 +1164,7 @@ class Frame {
 
             browser?.measure.start("BrowserTab.style.has")
             if state.document.sheets.pending.needsHasPrecompute {
-                if state.document.sheets.index.relations.readValidity { precomputeValidity(in: dom) }
-                precomputeHas(node: nodes, selectors: allStyleRules.flatMap({ $0.1.hasSelectors }))
+                precomputeRelations()
                 state.document.sheets.pending.needsHasPrecompute = false
             }
             browser?.measure.stop("BrowserTab.style.has")
@@ -1192,25 +1191,27 @@ class Frame {
                 scope: scope,
                 table: tab?.styleTable ?? StyleTable()
             )
+            var applied: AppliedStyles = AppliedStyles()
             if scope?.isEmpty != true || stylesDirty {
                 let snapshot: StyleSnapshot = scoped.snapshot ?? cachedStyleSnapshot()
-                applyStyle(node: nodes, cascade: cascade, snapshot: snapshot)
+                applied = applyStyle(in: dom, cascade: cascade, snapshot: snapshot)
             }
-            profiler.count("style.applied", by: cascade.appliedNodes.count)
+            let appliedNodes: [DOMRef] = applied.nodes.map({ dom.ref($0) })
+            profiler.count("style.applied", by: appliedNodes.count)
             StyleDiagnostics.begin(
                 width: frameWidth,
                 viewport: viewportStyle,
                 flipped: flipped.count,
-                applied: cascade.appliedNodes.count
+                applied: appliedNodes.count
             )
             browser?.measure.stop("BrowserTab.style.apply")
 
             browser?.measure.start("BrowserTab.style.diff")
-            let animationsBefore: Int = cascade.appliedNodes.reduce(0) { $0 + $1.animations.count }
+            let animationsBefore: Int = appliedNodes.reduce(0) { $0 + $1.animations.count }
             var paintedChanged: Bool = false
             var fontChangesByTag: [String: Int] = [:]
-            for (appliedIndex, node) in cascade.appliedNodes.enumerated() {
-                let old: ComputedStyle = cascade.oldStyle(at: appliedIndex)
+            for (appliedIndex, node) in appliedNodes.enumerated() {
+                let old: ComputedStyle = applied.oldStyle(at: appliedIndex, new: node.style.computed)
                 let new: ComputedStyle = node.style.computed
                 if old.text.font.size != new.text.font.size {
                     StyleDiagnostics.fontChange(
@@ -1252,7 +1253,7 @@ class Frame {
 
             browser?.measure.start("BrowserTab.style.keyframes")
             if !state.document.sheets.keyframes.isEmpty || state.document.sheets.index.shadows.isUsed {
-                for (appliedIndex, node) in cascade.appliedNodes.enumerated() {
+                for (appliedIndex, node) in appliedNodes.enumerated() {
                     guard let animDecl = node.style.unknownValue("animation"),
                         let playback = KeyframePlayback.parse(animDecl),
                         let frames = keyframes(playback.name, for: node.id)
@@ -1264,7 +1265,7 @@ class Frame {
                             _ = dom.addAnimation(animation, key: key, of: node.id)
                             dom.set(animation.range.from, for: property, of: node.id)
                             state.display.paint.isNeeded = true
-                        } else if let current: AnimatedValue = cascade.oldStyle(at: appliedIndex).value(for: property) {
+                        } else if let current: AnimatedValue = applied.oldStyle(at: appliedIndex, new: node.style.computed).value(for: property) {
                             dom.set(current, for: property, of: node.id)
                         }
                     }
@@ -1273,11 +1274,11 @@ class Frame {
             }
             browser?.measure.stop("BrowserTab.style.keyframes")
 
-            state.runtime.animation.activeCount += cascade.appliedNodes.reduce(0) { $0 + $1.animations.count } - animationsBefore
+            state.runtime.animation.activeCount += appliedNodes.reduce(0) { $0 + $1.animations.count } - animationsBefore
 
             browser?.measure.start("BrowserTab.style.visited")
             if tab?.hasVisitedURLs == true {
-                for node in cascade.appliedNodes {
+                for node in appliedNodes {
                     guard let el = node.element, el.tag == "a",
                         let href = el.attributes["href"]
                     else {
@@ -1292,7 +1293,7 @@ class Frame {
             }
             browser?.measure.stop("BrowserTab.style.visited")
 
-            loadBackgroundImages(cascade.appliedNodes)
+            loadBackgroundImages(appliedNodes)
             emitStyleProfileCounters()
         }
 
@@ -2622,6 +2623,26 @@ class Frame {
             flipped.insert(query)
         }
         return flipped
+    }
+
+    private func precomputeRelations() {
+        let selectors: [HasSelector] = allStyleRules.flatMap({ $0.1.hasSelectors })
+        let readsValidity: Bool = state.document.sheets.index.relations.readValidity
+        guard readsValidity || !selectors.isEmpty else { return }
+        var snapshot: StyleSnapshot = StyleSnapshotBuilder.build(dom: dom)
+        let changes: RelationChanges = RelationChanges(
+            snapshot: &snapshot,
+            shownValidity: readsValidity ? dom.shownValidity() : nil,
+            selectors: selectors
+        )
+        for (id, isValid): (NodeID, Bool?) in changes.validity {
+            dom.setValidity(isValid, of: id)
+            StyleInvalidation.markSubtreeAndAncestors(dom.ref(id))
+        }
+        for (id, satisfied): (NodeID, Set<Int>) in changes.satisfiedHas {
+            dom.setSatisfiedHas(satisfied, of: id)
+            StyleInvalidation.markNode(dom.ref(id))
+        }
     }
 
     private func markRelatedNodes() {

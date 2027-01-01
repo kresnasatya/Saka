@@ -3,7 +3,7 @@ import Foundation
 // MARK: - OpenStyleNode
 
 struct OpenStyleNode {
-    let node: DOMRef
+    let index: Int
     let pushedKeys: [SelectorKey]?
     let outerTree: NodeID?
     var children: StyleChildren
@@ -12,18 +12,18 @@ struct OpenStyleNode {
 // MARK: - Helpers
 
 struct StyleChildren {
-    let nodes: [DOMRef]
+    let nodes: [NodeID]
     let force: Bool
     private var next: Int = 0
 
-    init(nodes: [DOMRef], force: Bool) {
+    init(nodes: [NodeID], force: Bool) {
         self.nodes = nodes
         self.force = force
     }
 
-    mutating func popNext() -> DOMRef? {
+    mutating func popNext() -> Int? {
         guard next < nodes.count else { return nil }
         defer { next += 1 }
-        return nodes[next]
+        return nodes[next].index
     }
 }

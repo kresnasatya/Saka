@@ -10,16 +10,22 @@ enum ListHints {
         return tag == "li" || isList(tag)
     }
 
-    static func declarations(for node: DOMRef, direction: TextDirection?) -> [String: String] {
-        guard let element: ElementRef = node.element else { return [:] }
-        let marker: ListStyle.Marker? = marker(element.attributes["type"])
-        guard isList(element.tag) else {
-            return element.tag == "li" ? marker.map({ ["list-style-type": $0.rawValue] }) ?? [:] : [:]
+    static func declarations(
+        in snapshot: StyleSnapshot,
+        at index: Int,
+        direction: TextDirection?,
+        parentDirection: TextDirection?
+    ) -> [String: String] {
+        let content: StyleContent = snapshot.node(index).content
+        guard let tag: String = content.tag else { return [:] }
+        let marker: ListStyle.Marker? = marker(content.attributes["type"])
+        guard isList(tag) else {
+            return tag == "li" ? marker.map({ ["list-style-type": $0.rawValue] }) ?? [:] : [:]
         }
-        let used: TextDirection = direction ?? node.flatParent?.style.computed.text.direction ?? .ltr
+        let used: TextDirection = direction ?? parentDirection ?? .ltr
         return [
             used == .rtl ? "padding-right" : "padding-left": "40px",
-            "list-style-type": (marker ?? (element.tag == "ol" ? .decimal : bullet(for: node))).rawValue,
+            "list-style-type": (marker ?? (tag == "ol" ? .decimal : bullet(in: snapshot, at: index))).rawValue,
         ]
     }
 
@@ -37,15 +43,15 @@ enum ListHints {
         }
     }
 
-    private static func bullet(for node: DOMRef) -> ListStyle.Marker {
+    private static func bullet(in snapshot: StyleSnapshot, at index: Int) -> ListStyle.Marker {
         var isInList: Bool = false
-        var current: DOMRef? = node.flatParent
-        while let outer: DOMRef = current {
-            if isList(outer.element?.tag) {
+        var current: Int? = snapshot.flatParent(of: index)
+        while let outer: Int = current {
+            if isList(snapshot.node(outer).content.tag) {
                 if isInList { return .square }
                 isInList = true
             }
-            current = outer.flatParent
+            current = snapshot.flatParent(of: outer)
         }
         return isInList ? .circle : .disc
     }
