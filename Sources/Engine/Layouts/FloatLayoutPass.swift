@@ -102,10 +102,7 @@ extension LayoutTree {
         let box: FloatBox? = side == .none ? nil : FloatBox(side: side, rect: marginBox(id))
         guard old != box else { return }
         self[document: rootID].floats.boxes[id] = box
-        let layer: LayoutID? = absoluteLayer(around: id)
-        markMoved(floatReaders(where: { reader in
-            branchesBefore(id, reader) && absoluteLayer(around: reader) == layer
-        }))
+        markMoved(floatReaders(after: id))
         if let box {
             markBlocksBeside(box, after: id)
         }
@@ -232,6 +229,13 @@ extension LayoutTree {
             readers.append(reader)
         }
         return readers
+    }
+
+    private func floatReaders(after float: LayoutID) -> [LayoutID] {
+        let layer: LayoutID? = absoluteLayer(around: float)
+        return floatReaders(where: { (reader: LayoutID) -> Bool in
+            branchesBefore(float, reader) && absoluteLayer(around: reader) == layer
+        })
     }
 
     private func floatReaders(inOrAfter parent: LayoutID) -> [LayoutID] {
