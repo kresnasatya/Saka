@@ -15,6 +15,10 @@ let testGroups: [(name: String, folders: [String], platform: [Target.Dependency]
     (name: "LoadingTests", folders: ["Networking"], platform: realPlatform),
     (name: "RenderingTests", folders: ["Display", "Images", "Presentation", "Raster"], platform: realPlatform),
 ]
+// Debug builds optimize Engine, because its tests take six times as long without. Its asserts stay on.
+// SAKA_PLAIN_DEBUG=1 turns this off, to step through Engine in a debugger.
+let engineFlags: [SwiftSetting] =
+    Context.environment["SAKA_PLAIN_DEBUG"] == nil ? [.unsafeFlags(["-O", "-assert-config", "Debug"], .when(configuration: .debug))] : []
 let groupedFolders: [String] = testGroups.flatMap({ $0.folders })
 // Folders of Tests/Engine outside testGroups. SwiftPM warns about files a target neither builds nor excludes.
 let ungroupedFolders: [String] = ["PlatformInterface", "Resources"]
@@ -158,9 +162,7 @@ let package = Package(
                 .process("Resources/public_suffix_list.dat"),
                 .process("Resources/html-entities.txt"),
             ],
-            swiftSettings: [
-                .swiftLanguageMode(.v5)
-            ]
+            swiftSettings: [.swiftLanguageMode(.v5)] + engineFlags
         ),
         .target(
             name: "Platform",

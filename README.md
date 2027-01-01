@@ -66,6 +66,8 @@ Rough flow: **Networking** -> **Parsing** -> **Style** -> **Layouts** -> **Displ
 
 To run this project, build with command `swift build` then use command `swift run Saka` to launch Saka browser.
 
+Debug builds optimize `Engine`, so a debugger cannot show all of its variables. To step through it, use `SAKA_PLAIN_DEBUG=1 swift build --scratch-path .build/plain`.
+
 ### SakaHeadless
 
 `SakaHeadless` runs the same engine without a window. It loads a page, plays it on a fixed 60 frames-per-second clock, then writes a trace and (optionally) a screenshot. Use it to check how a page looks, or to compare runs, because every run of the same command gives the same result.

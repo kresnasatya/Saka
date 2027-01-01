@@ -56,6 +56,8 @@ Example:
 2. Before finishing, run every domain the change touches: `scripts/test-domain.sh Networking Frame`. It builds only the targets of these domains. After a change to layout, style, or the DOM, also run `scripts/test-domain.sh Slow`.
 3. Run the whole suite (`swift test --jobs 4 --enable-swift-testing --disable-xctest`) once before a commit, not between edits.
 
+Debug builds optimize `Engine` and keep its asserts, because the tests take several times as long without. To step through `Engine` in a debugger, build with `SAKA_PLAIN_DEBUG=1` and a separate `--scratch-path`, otherwise everything is built again after each switch.
+
 Tip: when rerunning tests on unchanged code (checking a flaky test, or narrowing a failure with `--filter`), add `--skip-build` to save time. Never use it after an edit: it tests the old build.
 
 ## Commit Style
