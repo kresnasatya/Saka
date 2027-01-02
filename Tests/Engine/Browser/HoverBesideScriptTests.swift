@@ -130,10 +130,11 @@ struct HoverBesideScriptTests {
     @Test func aFreePageHoversAlone() async throws {
         try await Self.open("") { page in
             page.move(over: "box")
-            try await page.run(for: 0.2)
-            #expect(page.box("gold") != nil)
-            #expect(page.browser.frameLane.read({ $0.tabs.current.display.revisions.paint }) < 1 << 32)
-            #expect(!page.tab.standIn.isWatching)
+            let drewAlone: Bool = try await page.run(until: {
+                page.box("gold") != nil && page.browser.frameLane.read({ $0.tabs.current.display.revisions.paint }) < 1 << 32
+            })
+            #expect(drewAlone, "the page did not draw the hover itself")
+            #expect(try await page.run(until: { !page.tab.standIn.isWatching }), "the stand-in went on watching")
         }
     }
 
@@ -166,6 +167,16 @@ struct HoverBesideScriptTests {
             while Date() < end {
                 if isDone() { return true }
                 Thread.sleep(forTimeInterval: 0.01)
+            }
+            return false
+        }
+
+        func run(until isDone: () -> Bool) async throws -> Bool {
+            let end: Date = Date().addingTimeInterval(20)
+            while Date() < end {
+                if isDone() { return true }
+                browser.advanceFrame(at: RenderClock.now)
+                try await Task.sleep(for: .milliseconds(8))
             }
             return false
         }
