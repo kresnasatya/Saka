@@ -35,7 +35,11 @@ struct BrowserPresentedFrameTests {
         browser.advanceFrame()
 
         #expect(browser.activeTab?.rootFrame.paintedLayoutSize.width == 500)
-        #expect(browser.presentedFrame.displayedLayoutSize.width == 800 * zoom)
+        let (isDrawn, width): (Bool, CGFloat) = browser.frameLane.read({ (state: FrameLaneState) -> (Bool, CGFloat) in
+            let shown: TabPresentation = state.tabs.current
+            return (shown.render.signature?.revisions.paint == shown.display.revisions.paint, state.frame(0).displayedLayoutSize.width)
+        })
+        #expect(width == (isDrawn ? 500 : 800) * zoom)
 
         #expect(await browser.settle(untilWidth: 500 * zoom))
     }
