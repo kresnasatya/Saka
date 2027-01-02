@@ -99,7 +99,7 @@ extension LayoutTree {
         if width.percent > 0 { return .share(width.percent / 100) }
         guard width.px > 0 else { return .automatic }
         let ownZoom: CGFloat = zoom * (style.box.zoom ?? 1)
-        let edges: CGFloat = style.box.paddingAndBorder.scaled(by: ownZoom).horizontal
+        let edges: CGFloat = inputs.contentEdges(nodes[0]).scaled(by: ownZoom).horizontal
         return .fixed(style.box.size.boxSizing.contentSize(specified: width.px * ownZoom, paddingAndBorder: edges) + edges)
     }
 

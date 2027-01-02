@@ -196,7 +196,7 @@ extension LayoutTree {
     private func absoluteWidth(_ id: LayoutID, style: BlockStyle, space: SizeSpace) -> CGFloat? {
         if holdsReplacedElement(id) {
             let height: CGFloat = containingBox(of: id).height
-            return domView(id).element.map({ embedLineWidth($0, available: ContainingSize(width: space.available ?? 0, height: height), zoom: space.zoom) })
+            return domView(id).element.map({ embedLineWidth($0, available: ContainingSize(width: space.available ?? 0, height: height), zoom: space.zoom, .used) })
         }
         return style.box.size.content(style.box.size.width, in: space)
     }

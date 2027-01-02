@@ -91,7 +91,7 @@ extension LayoutTree {
         if let tree: LayoutTree = measuringContent { return tree.gridTrackItem(tree.domView(node.id), tracks, widths: widths, zoom: zoom) }
         let style: ComputedStyle = node.style.computed
         let ownZoom: CGFloat = zoom * (style.box.zoom ?? 1)
-        let space: SizeSpace = SizeSpace(available: nil, zoom: ownZoom, edges: style.box.paddingAndBorder.scaled(by: ownZoom).horizontal)
+        let space: SizeSpace = SizeSpace(available: nil, zoom: ownZoom, edges: inputs.contentEdges(node.id).scaled(by: ownZoom).horizontal)
         let minimum: GridTrackItem.Minimum
         if style.box.size.width?.fixed != nil {
             minimum = .size

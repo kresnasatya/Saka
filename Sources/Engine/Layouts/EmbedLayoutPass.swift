@@ -142,7 +142,7 @@ extension LayoutTree {
         layoutEmbedCommon(id)
         guard contentDirty else { return }
 
-        let pieces: [ButtonLabelPiece] = buttonLabelPieces(domView(id), zoom: zoom(id))
+        let pieces: [ButtonLabelPiece] = buttonLabelPieces(domView(id), zoom: zoom(id), .used)
         guard let element: LayoutElementView = domView(id).element else { return }
         let sizing: ReplacedSizing = ReplacedSizing(metrics: EmbedMetrics(element), containing: embedContainingSize(id), zoom: zoom(id), edges: embedEdges(id))
         setField(.width, buttonWidth(sizing, pieces), for: id)
@@ -199,7 +199,7 @@ extension LayoutTree {
         setChildrenField(children, of: id)
     }
 
-    func buttonLabelPieces(_ node: LayoutDOMView, zoom: CGFloat) -> [ButtonLabelPiece] {
+    func buttonLabelPieces(_ node: LayoutDOMView, zoom: CGFloat, _ reading: SpacingReading) -> [ButtonLabelPiece] {
         var pieces: [ButtonLabelPiece] = []
         var pending: [LayoutDOMView] = node.children.reversed()
         while let next: LayoutDOMView = pending.popLast() {
@@ -209,7 +209,7 @@ extension LayoutTree {
                 if el.tag == "br" {
                     pieces.append(ButtonLabelPiece(kind: .lineBreak, dom: next.id, width: 0, spaceAfter: 0))
                 } else if el.tag == "input" {
-                    appendButtonInput(el, zoom: zoom, to: &pieces)
+                    appendButtonInput(el, zoom: zoom, reading, to: &pieces)
                 } else {
                     pending.append(contentsOf: next.children.reversed())
                 }
@@ -232,10 +232,9 @@ extension LayoutTree {
         }
     }
 
-    private func appendButtonInput(_ el: LayoutElementView, zoom: CGFloat, to pieces: inout [ButtonLabelPiece]) {
-        let box: BoxStyle = el.style.computed.box
-        let edges: EdgeInsets = box.paddingAndBorder.scaled(by: zoom)
-        let content: CGFloat = inputUsedSize(el, containing: nil, zoom: zoom * (box.zoom ?? 1), edges: edges).width
+    private func appendButtonInput(_ el: LayoutElementView, zoom: CGFloat, _ reading: SpacingReading, to pieces: inout [ButtonLabelPiece]) {
+        let edges: EdgeInsets = inputs.edges(el.id, reading).scaled(by: zoom)
+        let content: CGFloat = inputUsedSize(el, containing: nil, zoom: zoom * (el.style.computed.box.zoom ?? 1), edges: edges).width
         let piece: ButtonLabelPiece = ButtonLabelPiece(
             kind: .input,
             dom: el.id,
@@ -453,9 +452,9 @@ extension LayoutTree {
         return sizing.usedSize(insteadOf: (width: isToggle ? line : inputWidthPx * zoom, height: line))
     }
 
-    func embedLineWidth(_ node: LayoutElementView, available: ContainingSize, zoom: CGFloat) -> CGFloat {
+    func embedLineWidth(_ node: LayoutElementView, available: ContainingSize, zoom: CGFloat, _ reading: SpacingReading) -> CGFloat {
         let metrics: EmbedMetrics = EmbedMetrics(node)
-        let edges: EdgeInsets = metrics.style.box.paddingAndBorder.scaled(by: zoom)
+        let edges: EdgeInsets = inputs.edges(node.id, reading).scaled(by: zoom)
         let ownZoom: CGFloat = zoom * (metrics.style.box.zoom ?? 1)
         switch node.tag {
         case "img", "canvas":
@@ -465,7 +464,7 @@ extension LayoutTree {
             return inputUsedSize(node, containing: available, zoom: ownZoom, edges: edges).width + edges.horizontal
         case "button":
             let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containing: available, zoom: ownZoom, edges: edges)
-            return buttonWidth(sizing, buttonLabelPieces(node.ref, zoom: ownZoom)) + edges.horizontal
+            return buttonWidth(sizing, buttonLabelPieces(node.ref, zoom: ownZoom, reading)) + edges.horizontal
         case "iframe":
             let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containing: available, zoom: ownZoom, edges: edges)
             return iframeUsedSize(sizing).width + edges.horizontal

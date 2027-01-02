@@ -2074,7 +2074,7 @@ extension LayoutTree {
         if node.attributes["type"] == "hidden" { return }
 
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom, .used)
         makeRoom(for: LinePiece(index: index, width: w, extent: embedExtent(node, in: id)), of: id, in: &placement)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -2100,7 +2100,7 @@ extension LayoutTree {
         into placement: inout InlinePlacement
     ) {
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom, .used)
         makeRoom(for: LinePiece(index: index, width: w, extent: embedExtent(node, in: id)), of: id, in: &placement)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -2131,7 +2131,7 @@ extension LayoutTree {
         into placement: inout InlinePlacement
     ) {
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom, .used)
         makeRoom(for: LinePiece(index: index, width: w, extent: embedExtent(node, in: id)), of: id, in: &placement)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -2162,7 +2162,7 @@ extension LayoutTree {
         into placement: inout InlinePlacement
     ) {
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom, .used)
         makeRoom(for: LinePiece(index: index, width: w, extent: embedExtent(node, in: id)), of: id, in: &placement)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last
@@ -2193,7 +2193,7 @@ extension LayoutTree {
         into placement: inout InlinePlacement
     ) {
         let zoom: CGFloat = zoom(id)
-        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom)
+        let w: CGFloat = embedLineWidth(node, available: containingSize(inside: id), zoom: zoom, .used)
         makeRoom(for: LinePiece(index: index, width: w, extent: embedExtent(node, in: id)), of: id, in: &placement)
         guard let lineID: LayoutID = placement.currentLine else { return }
         let previous: LayoutID? = placement.children.last

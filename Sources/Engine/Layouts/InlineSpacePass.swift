@@ -113,7 +113,7 @@ extension LayoutTree {
             case .embed(let element, let spacing):
                 guard !spacing.breaksBefore else { return width }
                 width += opened + spaceWidth(after: items[last], zoom: zoom)
-                    + embedLineWidth(element, available: ContainingSize(width: 0, height: nil), zoom: zoom)
+                    + embedLineWidth(element, available: ContainingSize(width: 0, height: nil), zoom: zoom, .used)
                 opened = 0
                 last = next
             case .box(let element, let spacing):

@@ -36,6 +36,25 @@ struct LayoutInputs {
         return nodes[Int(id.raw)]?.style.percentages?.specified ?? shared
     }
 
+    // CSS Sizing 3 §5.2.1: a percentage counts as 0 while a width is found from the content.
+    func contentSpacing(_ id: NodeID) -> BoxStyle.Spacing {
+        guard let style: LayoutInputStyle = input(id)?.style else {
+            preconditionFailure("layout inputs missing node \(id.raw)")
+        }
+        return style.percentages?.specified.value.box.spacing ?? style.computed.box.spacing
+    }
+
+    func contentEdges(_ id: NodeID) -> EdgeInsets {
+        return contentSpacing(id).padding + style(id).box.decoration.border.usedWidths
+    }
+
+    func edges(_ id: NodeID, _ reading: SpacingReading) -> EdgeInsets {
+        switch reading {
+        case .used: return style(id).box.paddingAndBorder
+        case .content: return contentEdges(id)
+        }
+    }
+
     func font(_ id: NodeID) -> TextStyle.Font {
         guard let input = input(id) else {
             preconditionFailure("layout inputs missing node \(id.raw)")

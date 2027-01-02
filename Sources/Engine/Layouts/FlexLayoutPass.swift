@@ -202,7 +202,7 @@ extension LayoutTree {
         profiler.count("layout.flex.measured")
         let widths: IntrinsicWidths
         if holdsReplacedElement(item), let element: LayoutElementView = domView(item).element {
-            let outer: CGFloat = embedLineWidth(element, available: ContainingSize(width: available, height: nil, rule: .natural), zoom: zoom)
+            let outer: CGFloat = embedLineWidth(element, available: ContainingSize(width: available, height: nil, rule: .natural), zoom: zoom, .used)
             let content: CGFloat = max(0, outer - element.style.computed.box.paddingAndBorder.scaled(by: zoom).horizontal)
             widths = IntrinsicWidths(minContent: content, maxContent: content)
         } else {
@@ -244,7 +244,7 @@ extension LayoutTree {
         case .auto, .content: return .none
         }
         let ownZoom: CGFloat = zoom * (style.box.zoom ?? 1)
-        let space: SizeSpace = SizeSpace(available: nil, zoom: ownZoom, edges: style.box.paddingAndBorder.scaled(by: ownZoom).horizontal)
+        let space: SizeSpace = SizeSpace(available: nil, zoom: ownZoom, edges: inputs.contentEdges(node.id).scaled(by: ownZoom).horizontal)
         guard let content: CGFloat = style.box.size.content(basis, in: space) else { return .none }
         let base: CGFloat = style.box.size.widthLimits(in: space).clamp(content) + outsideWidth(node, zoom: zoom)
         let hasAutomaticMinimum: Bool = style.box.size.constraints.minimum.width == nil && style.box.size.width?.fixed == nil && !style.layout.overflow.scrolls

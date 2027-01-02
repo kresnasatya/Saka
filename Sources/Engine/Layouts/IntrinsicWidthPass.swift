@@ -39,11 +39,11 @@ extension LayoutTree {
             }
             guard last > 0 else { return open[last] }
             let done: OpenWidthBox = open.removeLast()
-            let box: BoxStyle = done.node.style.computed.box
-            let outside: CGFloat = box.outerEdges.scaled(by: done.zoom).horizontal
+            let id: NodeID = done.node.id
+            let outside: CGFloat = (inputs.contentSpacing(id).margin + inputs.contentEdges(id)).scaled(by: done.zoom).horizontal
             let widths: IntrinsicWidths = limited(combinedWidths(done), of: done.node, zoom: done.zoom).widened(by: outside)
-            if inputs.isInlineBox(done.node.id) {
-                inlineBoxes[done.node.id] = widths
+            if inputs.isInlineBox(id) {
+                inlineBoxes[id] = widths
             } else {
                 open[last - 1].measured.append(widths)
             }
@@ -117,7 +117,7 @@ extension LayoutTree {
         let total: IntrinsicWidths = tableSizer(tableStructure(of: root), box.measured, of: root, zoom: box.zoom).total
         let style: BoxStyle = box.node.style.computed.box
         guard let written: CGFloat = style.size.width?.fixed else { return total }
-        let edges: CGFloat = style.paddingAndBorder.scaled(by: box.zoom).horizontal
+        let edges: CGFloat = inputs.contentEdges(root).scaled(by: box.zoom).horizontal
         let content: CGFloat = max(total.minContent, style.size.boxSizing.contentSize(specified: written * box.zoom, paddingAndBorder: edges))
         return IntrinsicWidths(minContent: content, maxContent: content)
     }
@@ -134,9 +134,8 @@ extension LayoutTree {
 
     func outsideWidth(_ node: LayoutDOMView, zoom: CGFloat) -> CGFloat {
         if let tree: LayoutTree = measuringContent { return tree.outsideWidth(tree.domView(node.id), zoom: zoom) }
-        let box: BoxStyle = node.style.computed.box
-        let ownZoom: CGFloat = zoom * (box.zoom ?? 1)
-        return box.spacing.margin.scaled(by: ownZoom).horizontal + box.paddingAndBorder.scaled(by: ownZoom).horizontal
+        let ownZoom: CGFloat = ownZoom(node, in: zoom)
+        return inputs.contentSpacing(node.id).margin.scaled(by: ownZoom).horizontal + inputs.contentEdges(node.id).scaled(by: ownZoom).horizontal
     }
 
     private func lineWidths(_ nodes: [LayoutDOMView], _ space: RunSpace) -> IntrinsicWidths {
@@ -147,11 +146,11 @@ extension LayoutTree {
 
     // CSS Sizing 3 §5.2.1: a percentage makes the smallest width of a replaced element 0.
     private func embedWidths(_ element: LayoutElementView, available: CGFloat, zoom: CGFloat) -> IntrinsicWidths? {
-        let width: CGFloat = embedLineWidth(element, available: ContainingSize(width: available, height: nil), zoom: zoom)
+        let width: CGFloat = embedLineWidth(element, available: ContainingSize(width: available, height: nil), zoom: zoom, .content)
         guard width > 0 else { return nil }
         let size: BoxStyle.Size = element.style.computed.box.size
         let shrinks: Bool = size.width.map({ $0.percent != 0 }) == true || size.constraints.maximum.width.map({ $0.percent != 0 }) == true
-        return IntrinsicWidths(minContent: shrinks ? embedLineWidth(element, available: ContainingSize(width: 0, height: nil), zoom: zoom) : width, maxContent: width)
+        return IntrinsicWidths(minContent: shrinks ? embedLineWidth(element, available: ContainingSize(width: 0, height: nil), zoom: zoom, .content) : width, maxContent: width)
     }
 
     func blockWidths(_ node: LayoutDOMView, zoom: CGFloat, available: CGFloat) -> IntrinsicWidths {
@@ -164,9 +163,8 @@ extension LayoutTree {
 
     // CSS Sizing 3 §5.2 and §5.2.1: the limits count too, but a percentage counts as 0 or as none.
     func limited(_ widths: IntrinsicWidths, of node: LayoutDOMView, zoom: CGFloat) -> IntrinsicWidths {
-        let box: BoxStyle = node.style.computed.box
-        let edges: CGFloat = box.paddingAndBorder.scaled(by: zoom).horizontal
-        return box.size.widthLimits(in: SizeSpace(available: nil, zoom: zoom, edges: edges)).clamp(widths)
+        let edges: CGFloat = inputs.contentEdges(node.id).scaled(by: zoom).horizontal
+        return node.style.computed.box.size.widthLimits(in: SizeSpace(available: nil, zoom: zoom, edges: edges)).clamp(widths)
     }
 
     private func widthsWithoutContents(_ node: LayoutDOMView, zoom: CGFloat, available: CGFloat) -> IntrinsicWidths? {
@@ -175,12 +173,12 @@ extension LayoutTree {
         if let element: LayoutElementView = node.element, LayoutInputs.replacedTags.contains(element.tag) || style.box.size.width?.fixed == nil,
             let widths: IntrinsicWidths = embedWidths(element, available: available, zoom: zoom)
         {
-            return widths.widened(by: style.box.spacing.margin.scaled(by: zoom).horizontal)
+            return widths.widened(by: inputs.contentSpacing(node.id).margin.scaled(by: zoom).horizontal)
         }
         let ownZoom: CGFloat = ownZoom(node, in: zoom)
         let outside: CGFloat = outsideWidth(node, zoom: zoom)
         if let width: CGFloat = style.box.size.width?.fixed {
-            let edges: EdgeInsets = style.box.paddingAndBorder.scaled(by: ownZoom)
+            let edges: EdgeInsets = inputs.contentEdges(node.id).scaled(by: ownZoom)
             let content: CGFloat = style.box.size.boxSizing.contentSize(
                 specified: width * ownZoom,
                 paddingAndBorder: edges.horizontal
@@ -220,7 +218,7 @@ extension LayoutTree {
                     continue
                 }
                 if element.tag == "wbr" { line.allowBreak() }
-                let edges: EdgeInsets = element.style.computed.box.outerEdges.scaled(by: zoom)
+                let edges: EdgeInsets = (inputs.contentSpacing(element.id).margin + inputs.contentEdges(element.id)).scaled(by: zoom)
                 line.addEdge(edges.left)
                 pending.append(.leave(edge: edges.right))
                 for child in node.children.reversed() { pending.append(.enter(child)) }

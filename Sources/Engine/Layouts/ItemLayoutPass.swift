@@ -229,7 +229,7 @@ extension LayoutTree {
     mutating func fittedItemWidth(_ item: LayoutID, areaWidth: CGFloat, in id: LayoutID) -> CGFloat {
         if holdsReplacedElement(item), let element: LayoutElementView = domView(item).element {
             let margin: CGFloat = blockOutsideWidth(item, style: blockStyle(item), zoom: resolvedZoom(item))
-            return embedLineWidth(element, available: ContainingSize(width: areaWidth, height: nil), zoom: resolvedZoom(item)) + margin
+            return embedLineWidth(element, available: ContainingSize(width: areaWidth, height: nil), zoom: resolvedZoom(item), .used) + margin
         }
         var widths: IntrinsicWidths = itemWidths(item, in: id)
         if !hasExtraNodes(item), inputs.spacing.hasPercentages {
