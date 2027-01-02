@@ -232,7 +232,7 @@ extension LayoutTree {
             return embedLineWidth(element, available: ContainingSize(width: areaWidth, height: nil), zoom: resolvedZoom(item), .used) + margin
         }
         var widths: IntrinsicWidths = itemWidths(item, in: id)
-        if !hasExtraNodes(item), inputs.spacing.hasPercentages {
+        if !hasExtraNodes(item), inputs.hasSpacingPercentages {
             let zoom: CGFloat = resolvedZoom(item)
             widths = widths.widened(by: blockOutsideWidth(item, style: blockStyle(item), zoom: zoom) - outsideWidth(domView(item), zoom: self.zoom(id)))
         }

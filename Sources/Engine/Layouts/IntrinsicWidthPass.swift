@@ -4,7 +4,6 @@ import Foundation
 
 extension LayoutTree {
     func intrinsicWidths(of node: LayoutDOMView, zoom: CGFloat, available: CGFloat) -> IntrinsicWidths {
-        if let tree: LayoutTree = measuringContent { return tree.intrinsicWidths(of: tree.domView(node.id), zoom: zoom, available: available) }
         if let element: LayoutElementView = node.element, let widths: IntrinsicWidths = embedWidths(element, available: available, zoom: zoom) {
             return widths
         }
@@ -12,7 +11,6 @@ extension LayoutTree {
     }
 
     func runWidths(_ nodes: [LayoutDOMView], zoom: CGFloat, available: CGFloat) -> IntrinsicWidths {
-        if let tree: LayoutTree = measuringContent { return tree.runWidths(nodes.map({ tree.domView($0.id) }), zoom: zoom, available: available) }
         return measured(OpenWidthBox(node: nodes[0], zoom: zoom, contents: [nodes]), available: available).measured[0]
     }
 
@@ -133,7 +131,6 @@ extension LayoutTree {
     }
 
     func outsideWidth(_ node: LayoutDOMView, zoom: CGFloat) -> CGFloat {
-        if let tree: LayoutTree = measuringContent { return tree.outsideWidth(tree.domView(node.id), zoom: zoom) }
         let ownZoom: CGFloat = ownZoom(node, in: zoom)
         return inputs.contentSpacing(node.id).margin.scaled(by: ownZoom).horizontal + inputs.contentEdges(node.id).scaled(by: ownZoom).horizontal
     }
@@ -154,7 +151,6 @@ extension LayoutTree {
     }
 
     func blockWidths(_ node: LayoutDOMView, zoom: CGFloat, available: CGFloat) -> IntrinsicWidths {
-        if let tree: LayoutTree = measuringContent { return tree.blockWidths(tree.domView(node.id), zoom: zoom, available: available) }
         if let widths: IntrinsicWidths = widthsWithoutContents(node, zoom: zoom, available: available) { return widths }
         let ownZoom: CGFloat = ownZoom(node, in: zoom)
         return limited(intrinsicWidths(of: node, zoom: ownZoom, available: available), of: node, zoom: ownZoom)

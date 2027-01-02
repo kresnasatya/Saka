@@ -10,7 +10,7 @@ extension LayoutTree {
 
     // CSS 2.1 §10.1: an absolute box is measured against the padding box around it, and the root element against the page.
     mutating func resolveOwnSpacing(of id: LayoutID) {
-        guard inputs.spacing.hasPercentages, !hasExtraNodes(id) else { return }
+        guard inputs.hasSpacingPercentages, !hasExtraNodes(id) else { return }
         if isOutOfFlow(id) {
             let box: Rect = containingBox(of: id)
             resolveSpacing(of: domID(of: id), against: box.right - box.left, zoom: resolvedZoom(id))
@@ -21,7 +21,7 @@ extension LayoutTree {
 
     // CSS 2.1 §8.3 and §8.4: the percentages of everything that has this block as its containing block.
     mutating func resolveSpacing(inside id: LayoutID) {
-        guard inputs.spacing.hasPercentages, !holdsReplacedElement(id) else { return }
+        guard inputs.hasSpacingPercentages, !holdsReplacedElement(id) else { return }
         if hasExtraNodes(id) {
             resolveSpacing(inFlow: self[block: id].content.extraNodes, of: id)
         } else if isTableRoot(id) {
@@ -35,7 +35,7 @@ extension LayoutTree {
 
     // CSS Grid 1 §6.2: the area of an item is its containing block.
     mutating func resolveSpacing(ofItem item: LayoutID, against areaWidth: CGFloat) {
-        guard inputs.spacing.hasPercentages, !hasExtraNodes(item) else { return }
+        guard inputs.hasSpacingPercentages, !hasExtraNodes(item) else { return }
         resolveSpacing(of: domID(of: item), against: areaWidth, zoom: resolvedZoom(item))
     }
 
@@ -93,15 +93,5 @@ extension LayoutTree {
             guard case .layout(let id, let field) = dependent.target, LayoutInputTable.inputs(for: id, field: field, in: self).contains(key) else { continue }
             markField(field, at: id)
         }
-    }
-
-    // MARK: - Widths from the content
-
-    // CSS Sizing 3 §5.2.1: a percentage counts as 0 while a width is found from the content.
-    var measuringContent: LayoutTree? {
-        guard inputs.spacing.hasPercentages, !inputs.spacing.isMeasuringContent else { return nil }
-        var tree: LayoutTree = self
-        tree.startMeasuringContent()
-        return tree
     }
 }

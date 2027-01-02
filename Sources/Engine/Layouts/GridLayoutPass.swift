@@ -88,7 +88,6 @@ extension LayoutTree {
 
     // CSS Grid 1 §6.6
     private func gridTrackItem(_ node: LayoutDOMView, _ tracks: Range<Int>, widths: IntrinsicWidths, zoom: CGFloat) -> GridTrackItem {
-        if let tree: LayoutTree = measuringContent { return tree.gridTrackItem(tree.domView(node.id), tracks, widths: widths, zoom: zoom) }
         let style: ComputedStyle = node.style.computed
         let ownZoom: CGFloat = zoom * (style.box.zoom ?? 1)
         let space: SizeSpace = SizeSpace(available: nil, zoom: ownZoom, edges: inputs.contentEdges(node.id).scaled(by: ownZoom).horizontal)

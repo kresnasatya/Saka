@@ -33,6 +33,7 @@ struct ContentWidthPercentageTests {
         "<img width=50 style='margin: 0 5%; padding: 0 10%'><p id=t>abc</p>",
         "<img width=50 style='display: block; margin: 0 5%'><p id=t>abc</p>",
         "<img width=50 style='display: block; padding: 0 10%'><p id=t>abc</p>",
+        "<p style='white-space: nowrap'><i id=t>abc</i><img style='width: 50%; padding: 0 10%'></p>",
         "<input style='padding: 0 10%'><p id=t>abc</p>",
         "<button style='padding: 0 10%'>label</button><p id=t>abc</p>",
         "<button><input style='padding: 0 10%'></button><p id=t>abc</p>",
@@ -54,6 +55,7 @@ struct ContentWidthPercentageTests {
     @Test(arguments: [
         "<div style='display: grid; grid-template-columns: auto auto'><p style='min-width: 60px; padding: 0 10%'>ab</p><p id=t>abc</p></div>",
         "<div style='display: grid; grid-template-columns: auto auto'><p style='min-width: 60px; box-sizing: border-box; padding: 0 10%'>ab</p><p id=t>abc</p></div>",
+        "<div style='display: grid; grid-template-columns: minmax(auto, 20px) auto'><p style='min-width: 60px; box-sizing: border-box; padding: 0 10%'>ab</p><p id=t>abc</p></div>",
         "<div style='display: flex'><p style='flex: 0 0 60px; padding: 0 10%'>ab</p><p id=t>abc</p></div>",
         "<div style='display: flex'><p style='flex: 0 0 60px; box-sizing: border-box; padding: 0 10%'>ab</p><p id=t>abc</p></div>",
     ])
@@ -61,12 +63,19 @@ struct ContentWidthPercentageTests {
         try Self.expectNoRoom(html)
     }
 
+    @Test func anInputMovedIntoAButton() throws {
+        let inputs: [String] = ["<input id=i style='padding: 0 10%'>", "<input id=i style='padding: 0'>"]
+        let pages: [BoxPage] = inputs.map({ BoxPage("\($0)<div id=f style='float: left'><button id=u>abc</button></div>", "") })
+        for page: BoxPage in pages { page.page.apply([.move("i", into: "u")]) }
+        try Self.expectSameWidth(pages[0], pages[1], sourceLocation: #_sourceLocation)
+    }
+
     // MARK: - Helpers
 
     private static func expectNoRoom(_ html: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
         for room: String in ["400px", "10px"] {
             let page: BoxPage = fitted(html, room: room)
-            let plain: BoxPage = fitted(html.replacingOccurrences(of: "[0-9]+%", with: "0", options: .regularExpression), room: room)
+            let plain: BoxPage = fitted(html.replacingOccurrences(of: "0 [0-9]+%", with: "0 0", options: .regularExpression), room: room)
             try expectSameWidth(page, plain, sourceLocation: sourceLocation)
             for text: String in ["abcde", "abcd"] {
                 page.page.apply([.text(text, in: "t")])

@@ -22,7 +22,7 @@ enum LayoutInputsBuilder {
         if nodes.count < count {
             nodes.append(contentsOf: repeatElement(nil, count: count - nodes.count))
         }
-        var hasPercentages: Bool = changes.reusesPrevious ? previous?.spacing.hasPercentages ?? false : false
+        var hasSpacingPercentages: Bool = changes.reusesPrevious ? previous?.hasSpacingPercentages ?? false : false
         var restyled: [Int] = []
         var touched: Int = 0
         var cursor: Int = 0
@@ -55,7 +55,7 @@ enum LayoutInputsBuilder {
                 revision: styles.revision(index)
             )
             if style.computed.box.spacing.hasPercentages {
-                hasPercentages = true
+                hasSpacingPercentages = true
                 if let length: CGFloat = old?.style.percentages?.length { style = style.resolvingPercentages(in: length) ?? style }
             }
             let forcedColors: Bool = styles.usesForcedColors(index)
@@ -79,7 +79,7 @@ enum LayoutInputsBuilder {
             nodes: nodes,
             styleChanges: styleChanges,
             key: changes.key,
-            page: PageLayoutInputs(mode: changes.mode, spacing: SpacingInputs(hasPercentages: hasPercentages))
+            page: PageLayoutInputs(mode: changes.mode, hasSpacingPercentages: hasSpacingPercentages)
         )
     }
 

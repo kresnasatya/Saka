@@ -55,10 +55,6 @@ struct LayoutTree: @unchecked Sendable {
         return (old: input.style.computed.box.spacing, new: style.computed.box.spacing)
     }
 
-    mutating func startMeasuringContent() {
-        source.inputs.page.spacing.isMeasuringContent = true
-    }
-
     mutating func noteStyleChange(_ node: NodeID, _ property: StyleProperty) {
         source.inputs.styleChanges[node, default: []].insert(property)
     }

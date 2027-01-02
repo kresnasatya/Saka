@@ -71,7 +71,6 @@ extension LayoutTree {
     }
 
     private func tableContentWidths(_ content: [LayoutDOMView], zoom: CGFloat, available: CGFloat) -> IntrinsicWidths {
-        if let tree: LayoutTree = measuringContent { return tree.tableContentWidths(content.map({ tree.domView($0.id) }), zoom: zoom, available: available) }
         guard Self.isBox(content) else { return runWidths(content, zoom: zoom, available: available) }
         let ownZoom: CGFloat = zoom * (content[0].style.computed.box.zoom ?? 1)
         return limited(intrinsicWidths(of: content[0], zoom: ownZoom, available: available), of: content[0], zoom: ownZoom)
@@ -93,7 +92,6 @@ extension LayoutTree {
     }
 
     private func writtenTableWidth(_ nodes: [NodeID], zoom: CGFloat) -> TableColumnSizer.Written {
-        if let tree: LayoutTree = measuringContent { return tree.writtenTableWidth(nodes, zoom: zoom) }
         let style: ComputedStyle = inputs.style(nodes[0])
         guard nodes.count == 1, case .tablePart = style.layout.display, let width: Length = style.box.size.width else { return .automatic }
         if width.percent > 0 { return .share(width.percent / 100) }

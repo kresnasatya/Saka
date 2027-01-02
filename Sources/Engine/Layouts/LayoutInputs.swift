@@ -9,7 +9,7 @@ struct LayoutInputs {
     var page: PageLayoutInputs = PageLayoutInputs()
 
     var mode: DocumentMode { page.mode }
-    var spacing: SpacingInputs { page.spacing }
+    var hasSpacingPercentages: Bool { page.hasSpacingPercentages }
 
     mutating func forget(_ freed: [NodeID]) {
         for id in freed where id.raw < nodes.count {
@@ -25,15 +25,10 @@ struct LayoutInputs {
 
     @inline(__always)
     func style(_ id: NodeID) -> ComputedStyle {
-        return sharedStyle(id).value
-    }
-
-    private func sharedStyle(_ id: NodeID) -> SharedStyle {
         guard id.raw < nodes.count, let shared: SharedStyle = nodes[Int(id.raw)]?.style.shared else {
             preconditionFailure("layout inputs missing node \(id.raw)")
         }
-        guard page.spacing.isMeasuringContent else { return shared }
-        return nodes[Int(id.raw)]?.style.percentages?.specified ?? shared
+        return shared.value
     }
 
     // CSS Sizing 3 §5.2.1: a percentage counts as 0 while a width is found from the content.
@@ -307,12 +302,7 @@ struct ResolvedPercentages {
 
 struct PageLayoutInputs {
     var mode: DocumentMode = .standards
-    var spacing: SpacingInputs = SpacingInputs()
-}
-
-struct SpacingInputs {
-    var hasPercentages: Bool = false
-    var isMeasuringContent: Bool = false
+    var hasSpacingPercentages: Bool = false
 }
 
 struct LayoutInputMedia {
