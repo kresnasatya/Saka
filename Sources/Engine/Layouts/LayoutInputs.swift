@@ -36,7 +36,7 @@ struct LayoutInputs {
         guard let style: LayoutInputStyle = input(id)?.style else {
             preconditionFailure("layout inputs missing node \(id.raw)")
         }
-        return style.percentages?.specified.value.box.spacing ?? style.computed.box.spacing
+        return style.percentages?.specified ?? style.computed.box.spacing
     }
 
     func contentEdges(_ id: NodeID) -> EdgeInsets {
@@ -284,10 +284,10 @@ struct LayoutInputStyle {
 
     // CSS 2.1 §8.3 and §8.4
     func resolvingPercentages(in length: CGFloat) -> LayoutInputStyle? {
-        let specified: SharedStyle = percentages?.specified ?? shared
-        guard specified.value.box.spacing.hasPercentages, percentages?.length != length else { return nil }
-        var used: ComputedStyle = specified.value
-        used.box.spacing = used.box.spacing.used(in: length)
+        let specified: BoxStyle.Spacing = percentages?.specified ?? computed.box.spacing
+        guard specified.hasPercentages, percentages?.length != length else { return nil }
+        var used: ComputedStyle = computed
+        used.box.spacing = specified.used(in: length)
         var style: LayoutInputStyle = self
         style.shared = SharedStyle(used)
         style.percentages = ResolvedPercentages(specified: specified, length: length)
@@ -296,7 +296,7 @@ struct LayoutInputStyle {
 }
 
 struct ResolvedPercentages {
-    let specified: SharedStyle
+    let specified: BoxStyle.Spacing
     let length: CGFloat
 }
 
