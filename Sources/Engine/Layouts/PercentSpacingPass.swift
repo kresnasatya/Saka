@@ -39,6 +39,18 @@ extension LayoutTree {
         resolveSpacing(of: domID(of: item), against: areaWidth, zoom: resolvedZoom(item))
     }
 
+    // CSS 2.1 §8.4: Saka lays out the label of a button in lines of its own, so the button is the containing block of everything in it.
+    mutating func resolveSpacing(inButton id: LayoutID) {
+        let zoom: CGFloat = zoom(id)
+        let length: CGFloat = zoom == 0 ? 0 : width(id) / zoom
+        var pending: [NodeID] = inputs.children(domID(of: id))
+        while let node: NodeID = pending.popLast() {
+            guard inputs.tag(node) != nil else { continue }
+            _ = setSpacingBase(length, of: node)
+            pending.append(contentsOf: inputs.children(node))
+        }
+    }
+
     // MARK: - Contents
 
     private mutating func resolveSpacing(inFlow nodes: [NodeID], of id: LayoutID) {

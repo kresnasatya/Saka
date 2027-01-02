@@ -142,10 +142,14 @@ extension LayoutTree {
         layoutEmbedCommon(id)
         guard contentDirty else { return }
 
-        let pieces: [ButtonLabelPiece] = buttonLabelPieces(domView(id), zoom: zoom(id), .used)
+        var pieces: [ButtonLabelPiece] = buttonLabelPieces(domView(id), zoom: zoom(id), .content)
         guard let element: LayoutElementView = domView(id).element else { return }
         let sizing: ReplacedSizing = ReplacedSizing(metrics: EmbedMetrics(element), containing: embedContainingSize(id), zoom: zoom(id), edges: embedEdges(id))
         setField(.width, buttonWidth(sizing, pieces), for: id)
+        if inputs.hasSpacingPercentages {
+            resolveSpacing(inButton: id)
+            pieces = buttonLabelPieces(domView(id), zoom: zoom(id), .used)
+        }
 
         setChildrenField([], of: id)
         newButtonLine(id)
@@ -464,7 +468,7 @@ extension LayoutTree {
             return inputUsedSize(node, containing: available, zoom: ownZoom, edges: edges).width + edges.horizontal
         case "button":
             let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containing: available, zoom: ownZoom, edges: edges)
-            return buttonWidth(sizing, buttonLabelPieces(node.ref, zoom: ownZoom, reading)) + edges.horizontal
+            return buttonWidth(sizing, buttonLabelPieces(node.ref, zoom: ownZoom, .content)) + edges.horizontal
         case "iframe":
             let sizing: ReplacedSizing = ReplacedSizing(metrics: metrics, containing: available, zoom: ownZoom, edges: edges)
             return iframeUsedSize(sizing).width + edges.horizontal
