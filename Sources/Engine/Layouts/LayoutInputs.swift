@@ -36,7 +36,8 @@ struct LayoutInputs {
         guard let style: LayoutInputStyle = input(id)?.style else {
             preconditionFailure("layout inputs missing node \(id.raw)")
         }
-        return style.percentages?.specified ?? style.computed.box.spacing
+        let specified: BoxStyle.Spacing = style.percentages?.specified ?? style.computed.box.spacing
+        return specified.hasPercentages ? specified.used(in: 0) : specified
     }
 
     func contentEdges(_ id: NodeID) -> EdgeInsets {

@@ -59,6 +59,9 @@ struct PercentSpacingTests {
     @Test(arguments: [
         ("<div id=f style='float: left'><div style='padding: 0 10%'>abcdefghij</div></div>", 80),
         ("<div id=f style='float: left'><b style='margin: 0 10%'>abcd</b></div>", 32),
+        ("<div id=f style='float: left'><div style='padding: 0 calc(10% - 50px)'>abcdefghij</div></div>", 80),
+        ("<div id=f style='float: left'><div style='padding: 0 calc(10% + 5px)'>abcdefghij</div></div>", 90),
+        ("<div id=f style='float: left'><div style='margin: 0 calc(10% - 10px)'>abcdefghij</div></div>", 60),
         ("<div style='display: flex'><div id=f><div style='margin: 0 10%'>abcd</div></div></div>", 32),
         ("<div style='display: grid; grid-template-columns: max-content'><div id=f style='margin-left: 10%'>abcdefghij</div></div>", 72),
     ] as [(String, CGFloat)])
