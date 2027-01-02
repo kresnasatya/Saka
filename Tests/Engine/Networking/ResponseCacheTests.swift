@@ -97,7 +97,6 @@ struct ResponseCacheTests {
         try await open(["Cache-Control": "max-age=600", "Vary": "Accept"]) { address, server in
             for destination: RequestDestination in [.image, .document, .image, .document] {
                 _ = try await address.request(content: RequestContent.get(by: .user).navigating(to: destination))
-                try await Task.sleep(nanoseconds: 100_000_000)
             }
             #expect(server.heads.count == 2)
         }
@@ -121,6 +120,5 @@ struct ResponseCacheTests {
         } else {
             _ = try await address.request(content: .get(by: initiator))
         }
-        try await Task.sleep(nanoseconds: 100_000_000)
     }
 }

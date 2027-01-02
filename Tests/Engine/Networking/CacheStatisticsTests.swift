@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite struct CacheStatisticsTests {
     private func open(_ check: (URL) async throws -> Void) async throws {
@@ -20,8 +21,8 @@ import Testing
         await cache.finishWrites()
     }
 
-    private func start(in directory: URL, memory: Int = 1_000_000) async -> ResponseCache {
-        let cache: ResponseCache = ResponseCache(memory: MemoryCache(budget: CacheBudget(maximum: memory)))
+    private func start(in directory: URL, memory: Int = 1_000_000, saveDelay: Duration = .seconds(2)) async -> ResponseCache {
+        let cache: ResponseCache = ResponseCache(memory: MemoryCache(budget: CacheBudget(maximum: memory)), statisticsSaveDelay: saveDelay)
         await cache.persist(in: directory)
         return cache
     }
@@ -116,11 +117,10 @@ import Testing
 
     @Test func theTotalsAreSavedByThemselves() async throws {
         try await open { directory in
-            let cache: ResponseCache = await start(in: directory)
+            let cache: ResponseCache = await start(in: directory, saveDelay: .milliseconds(20))
             try await store("a", in: cache)
             let file: URL = directory.appendingPathComponent("statistics.json")
-            for _ in 0..<100 where !FileManager.default.fileExists(atPath: file.path) { try await Task.sleep(nanoseconds: 100_000_000) }
-            #expect(FileManager.default.fileExists(atPath: file.path))
+            #expect(await ScriptedSite.wait({ FileManager.default.fileExists(atPath: file.path) }))
         }
     }
 }

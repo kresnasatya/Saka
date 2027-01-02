@@ -3,9 +3,14 @@ import Foundation
 // MARK: - CacheStatisticsLog
 
 struct CacheStatisticsLog {
+    let saveDelay: Duration
     private(set) var statistics: CacheStatistics = CacheStatistics(since: Date())
     private var file: URL?
     private var isSaveWaiting: Bool = false
+
+    init(saveDelay: Duration) {
+        self.saveDelay = saveDelay
+    }
 
     mutating func open(_ file: URL) {
         self.file = file

@@ -6,7 +6,6 @@ public actor ResponseCache {
     public static let shared: ResponseCache = ResponseCache(memory: MemoryCache(budget: .memory))
 
     private static let secondsBetweenSpaceChecks: UInt64 = 600
-    private static let secondsBeforeSaving: UInt64 = 2
 
     private struct Disk {
         typealias Write = (number: Int, task: Task<Void, Never>)
@@ -18,12 +17,13 @@ public actor ResponseCache {
     private var memory: MemoryCache
     private var disk: Disk?
     private var order: RequestOrder = RequestOrder()
-    private var log: CacheStatisticsLog = CacheStatisticsLog()
+    private var log: CacheStatisticsLog
 
     var statistics: CacheStatistics { log.statistics }
 
-    init(memory: MemoryCache) {
+    init(memory: MemoryCache, statisticsSaveDelay: Duration = .seconds(2)) {
         self.memory = memory
+        self.log = CacheStatisticsLog(saveDelay: statisticsSaveDelay)
     }
 
     func use(_ disk: DiskCache) {
@@ -132,8 +132,9 @@ public actor ResponseCache {
     private func count(_ tally: CacheStatistics.Tally, as event: CacheStatistics.Event) {
         log.add(tally, to: event)
         guard log.startsWaitingToSave() else { return }
+        let delay: Duration = log.saveDelay
         Task(priority: .utility, operation: { [weak self] in
-            try? await Task.sleep(nanoseconds: Self.secondsBeforeSaving * 1_000_000_000)
+            try? await Task.sleep(for: delay)
             await self?.saveStatistics()
         })
     }
