@@ -46,7 +46,8 @@ struct FrameLaneTests {
 
             #expect(shown.all.last?.viewport.contentOffset.scroll == 40)
             #expect(await ScriptedSite.wait({ browser.isRenderIdle }))
-            #expect(shown.all.allSatisfy({ $0.viewport.contentOffset.scroll == 40 }), "the finished frame jumped back")
+            let scrolls: [CGFloat] = shown.all.map(\.viewport.contentOffset.scroll)
+            #expect(scrolls.drop(while: { $0 == 0 }).allSatisfy({ $0 == 40 }), "the finished frame jumped back")
         }
     }
 

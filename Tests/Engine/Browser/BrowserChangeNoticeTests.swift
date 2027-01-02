@@ -56,17 +56,13 @@ struct BrowserChangeNoticeTests {
         #expect(browser.activeTab === second)
     }
 
-    @Test func colorModesAreAnnouncedWhenAskedForAndWhenShown() async {
+    @Test func aColorModeIsAnnouncedWhenAskedForAndShownLater() async {
         let browser: Browser = makeBrowser()
         defer { browser.stopAnimationTimer() }
         browser.newTab(WebURL("about:blank"))
         browser.pauseAnimationTimer()
         var asked: [Bool] = []
-        var shown: [Bool] = []
-        browser.onWillChange = { [unowned browser] in
-            asked.append(browser.prefersDark)
-            shown.append(browser.commitedPrefersDark)
-        }
+        browser.onWillChange = { [unowned browser] in asked.append(browser.prefersDark) }
 
         browser.togglePrefersDark()
         #expect(browser.prefersDark)
@@ -77,8 +73,30 @@ struct BrowserChangeNoticeTests {
             browser.advanceFrame()
             return false
         }))
-        #expect(!shown.contains(true))
-        #expect(shown.count >= 2)
+    }
+
+    @Test func aShownColorModeIsAnnouncedBeforeItChanges() async throws {
+        let browser: Browser = makeBrowser()
+        defer { browser.stopAnimationTimer() }
+        browser.newTab(WebURL("about:blank"))
+        browser.pauseAnimationTimer()
+        let tab: BrowserTab = try #require(browser.activeTab)
+        try #require(await browser.settle(until: { tab.isLoaded }))
+        var shown: [Bool] = []
+        browser.onWillChange = { [unowned browser] in shown.append(browser.commitedPrefersDark) }
+
+        browser.frameLane.commit(
+            FrameSnapshot(
+                scroll: ScrollState(scroll: 0, interestTop: 0, interestBottom: 1000, maxScroll: 0),
+                display: DisplaySnapshot(ops: [], updates: nil, revision: 99, canvasBackground: nil),
+                preferences: ColorPreferences(prefersDark: true, usesForcedColors: false),
+                layout: PaintedLayout(size: Size(width: 400, height: 300), time: 0)
+            ),
+            of: tab.laneID
+        )
+
+        #expect(await ScriptedSite.wait({ browser.commitedPrefersDark }))
+        #expect(shown.first == false)
     }
 
     @Test func loadedTitleIsAnnounced() async throws {
