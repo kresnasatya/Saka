@@ -16,7 +16,7 @@ struct HTTPFallbackNavigationTests {
 
         tab.open(Self.guess("127.0.0.1", port: port))
 
-        #expect(await Self.pump({ Self.pageText(tab).contains("plain site") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("plain site") }))
         #expect(tab.url?.toString() == "http://127.0.0.1:\(port)/page")
         #expect(!tab.isSecure)
         #expect(server.secureAttempts >= 1)
@@ -30,14 +30,14 @@ struct HTTPFallbackNavigationTests {
         defer { browser.stopAnimationTimer() }
         await HTTPOnlyHosts.shared.forget("127.0.0.1")
         tab.open(Self.guess("127.0.0.1", port: port))
-        #expect(await Self.pump({ Self.pageText(tab).contains("first") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("first") }))
         await HTTPOnlyHosts.shared.forget("127.0.0.1")
         let attemptsBeforeReload: Int = server.secureAttempts
 
         server.setReply(.page("<p>second</p>"))
         tab.reload()
 
-        #expect(await Self.pump({ Self.pageText(tab).contains("second") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("second") }))
         #expect(server.secureAttempts == attemptsBeforeReload)
     }
 
@@ -48,15 +48,15 @@ struct HTTPFallbackNavigationTests {
         defer { browser.stopAnimationTimer() }
         await HTTPOnlyHosts.shared.forget("127.0.0.1")
         tab.open(Self.guess("127.0.0.1", port: port))
-        #expect(await Self.pump({ Self.pageText(tab).contains("plain site") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("plain site") }))
         let attemptsBeforeSecondVisit: Int = server.secureAttempts
         tab.load(WebURL("about:blank"))
-        #expect(await Self.pump({ !Self.pageText(tab).contains("plain site") }))
+        #expect(await ScriptedSite.wait({ !Self.pageText(tab).contains("plain site") }))
 
         tab.open(Self.guess("127.0.0.1", port: port))
 
-        #expect(await Self.pump({ Self.pageText(tab).contains("plain site") }))
-        #expect(await Self.pump({ !tab.isLoading }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("plain site") }))
+        #expect(await ScriptedSite.wait({ !tab.isLoading }))
         #expect(server.secureAttempts == attemptsBeforeSecondVisit)
         #expect(tab.url?.toString() == "http://127.0.0.1:\(port)/page")
         await HTTPOnlyHosts.shared.forget("127.0.0.1")
@@ -70,14 +70,14 @@ struct HTTPFallbackNavigationTests {
         await HTTPOnlyHosts.shared.forget("127.0.0.1")
 
         tab.open(Self.guess("127.0.0.1", port: port))
-        #expect(await Self.pump({ !server.requests.isEmpty }))
-        #expect(await Self.pump({ !tab.isLoading }))
+        #expect(await ScriptedSite.wait({ !server.requests.isEmpty }))
+        #expect(await ScriptedSite.wait({ !tab.isLoading }))
         #expect(await !HTTPOnlyHosts.shared.contains("127.0.0.1"))
         let attemptsBeforeReload: Int = server.secureAttempts
 
         tab.reload()
 
-        #expect(await Self.pump({ server.secureAttempts > attemptsBeforeReload }))
+        #expect(await ScriptedSite.wait({ server.secureAttempts > attemptsBeforeReload }))
         await HTTPOnlyHosts.shared.forget("127.0.0.1")
     }
 
@@ -91,8 +91,8 @@ struct HTTPFallbackNavigationTests {
         await HTTPOnlyHosts.shared.remember("127.0.0.1")
 
         tab.open(Self.guess("127.0.0.1", port: port))
-        #expect(await Self.pump({ server.requests.count > requestsPerFetch }))
-        #expect(await Self.pump({ !tab.isLoading }))
+        #expect(await ScriptedSite.wait({ server.requests.count > requestsPerFetch }))
+        #expect(await ScriptedSite.wait({ !tab.isLoading }))
 
         #expect(server.requests.count == 2 * requestsPerFetch)
         #expect(server.secureAttempts == 0)
@@ -108,8 +108,8 @@ struct HTTPFallbackNavigationTests {
         await HSTSStore.shared.note("max-age=600", from: WebURL("https://localhost/"))
 
         tab.open(Self.guess("localhost", port: port))
-        #expect(await Self.pump({ server.secureAttempts >= 1 }))
-        #expect(await Self.pump({ !tab.isLoading }))
+        #expect(await ScriptedSite.wait({ server.secureAttempts >= 1 }))
+        #expect(await ScriptedSite.wait({ !tab.isLoading }))
         await HSTSStore.shared.note("max-age=0", from: WebURL("https://localhost/"))
 
         #expect(server.requests.isEmpty)
@@ -123,8 +123,8 @@ struct HTTPFallbackNavigationTests {
         defer { browser.stopAnimationTimer() }
 
         tab.load(WebURL("https://127.0.0.1:\(port)/page"))
-        #expect(await Self.pump({ server.secureAttempts >= 1 }))
-        #expect(await Self.pump({ !tab.isLoading }))
+        #expect(await ScriptedSite.wait({ server.secureAttempts >= 1 }))
+        #expect(await ScriptedSite.wait({ !tab.isLoading }))
 
         #expect(server.requests.isEmpty)
         #expect(tab.url?.toString() == "about:blank")
@@ -147,20 +147,11 @@ struct HTTPFallbackNavigationTests {
         browser.newTab(WebURL("about:blank"))
         browser.pauseAnimationTimer()
         let tab: BrowserTab = try #require(browser.activeTab)
-        try #require(await pump({ tab.isLoaded }))
+        try #require(await ScriptedSite.wait({ tab.isLoaded }))
         return (browser, tab, port)
     }
 
     private static func pageText(_ tab: BrowserTab) -> String {
         treeToList(tab.rootFrame.nodes).compactMap({ $0.text }).map(\.text).joined()
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
     }
 }

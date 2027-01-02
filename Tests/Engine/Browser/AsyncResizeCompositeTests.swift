@@ -17,8 +17,8 @@ struct AsyncResizeCompositeTests {
         try #require(Self.widestText(browser.drawList) > 500, "the page does not reach past 500 px at 800")
 
         browser.resize(to: Size(width: 500, height: 600), deferLayout: true)
-        #expect(await Self.pump({ !frame.isLayoutInFlight }))
-        #expect(await Self.settle(browser, untilWidth: 500 * browser.pageZoom))
+        #expect(await ScriptedSite.wait({ !frame.isLayoutInFlight }))
+        #expect(await browser.settle(untilWidth: 500 * browser.pageZoom))
 
         let widest: CGFloat = Self.widestText(browser.drawList)
         #expect(widest <= frame.paintedLayoutSize.width, "the tiles still show an older layout: text reaches \(widest) in a \(frame.paintedLayoutSize.width) px layout")
@@ -34,8 +34,8 @@ struct AsyncResizeCompositeTests {
 
         browser.resize(to: Size(width: 600, height: 600), deferLayout: true)
         browser.resize(to: Size(width: 450, height: 600), deferLayout: true)
-        #expect(await Self.pump({ !frame.isLayoutInFlight }))
-        #expect(await Self.settle(browser, untilWidth: 450 * browser.pageZoom))
+        #expect(await ScriptedSite.wait({ !frame.isLayoutInFlight }))
+        #expect(await browser.settle(untilWidth: 450 * browser.pageZoom))
 
         let widest: CGFloat = Self.widestText(browser.drawList)
         #expect(widest <= frame.paintedLayoutSize.width, "the tiles still show an older layout: text reaches \(widest) in a \(frame.paintedLayoutSize.width) px layout")
@@ -66,30 +66,9 @@ struct AsyncResizeCompositeTests {
         browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL("file://" + pagePath))
         browser.pauseAnimationTimer()
-        try #require(await pump({ browser.activeTab?.isLoaded == true }))
-        try #require(await settle(browser, untilWidth: 800 * browser.pageZoom))
+        try #require(await ScriptedSite.wait({ browser.activeTab?.isLoaded == true }))
+        try #require(await browser.settle(untilWidth: 800 * browser.pageZoom))
         try #require(browser.activeTab?.rootFrame).runAnimationFrame()
         return (browser, pagePath)
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
-    }
-
-    private static func settle(_ browser: Browser, untilWidth width: CGFloat) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while Date() < deadline {
-            browser.advanceFrame()
-            _ = await pump({ browser.isRenderIdle })
-            if browser.isRenderIdle, browser.presentedFrame.displayedLayoutSize.width == width {
-                return true
-            }
-        }
-        return false
     }
 }

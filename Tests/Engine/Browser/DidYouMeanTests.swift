@@ -15,7 +15,7 @@ struct DidYouMeanTests {
 
         tab.open(Self.searchForIntranet())
 
-        #expect(await Self.pump({ tab.didYouMean != nil }))
+        #expect(await ScriptedSite.wait({ tab.didYouMean != nil }))
         #expect(tab.didYouMean === Self.intranet)
     }
 
@@ -29,8 +29,8 @@ struct DidYouMeanTests {
 
         tab.open(Self.searchForIntranet())
 
-        #expect(await Self.pump({ await asked.hosts == ["intranet"] }))
-        #expect(await !Self.pump({ tab.didYouMean != nil }, seconds: 0.2))
+        #expect(await ScriptedSite.wait({ await asked.hosts == ["intranet"] }))
+        #expect(await !ScriptedSite.wait({ tab.didYouMean != nil }, seconds: 0.2))
     }
 
     @Test func answerForAnEarlierNavigationIsIgnored() async throws {
@@ -39,18 +39,18 @@ struct DidYouMeanTests {
         defer { browser.stopAnimationTimer() }
 
         tab.open(Self.searchForIntranet())
-        #expect(await Self.pump({ await gate.isWaiting }))
+        #expect(await ScriptedSite.wait({ await gate.isWaiting }))
         tab.load(WebURL("about:blank"))
         await gate.open(answer: true)
 
-        #expect(await !Self.pump({ tab.didYouMean != nil }, seconds: 0.2))
+        #expect(await !ScriptedSite.wait({ tab.didYouMean != nil }, seconds: 0.2))
     }
 
     @Test func nextNavigationRemovesTheOffer() async throws {
         let (browser, tab): (Browser, BrowserTab) = try Self.open(lookup: { (_: String) async -> Bool in true })
         defer { browser.stopAnimationTimer() }
         tab.open(Self.searchForIntranet())
-        #expect(await Self.pump({ tab.didYouMean != nil }))
+        #expect(await ScriptedSite.wait({ tab.didYouMean != nil }))
 
         tab.load(WebURL("about:blank"))
 
@@ -61,7 +61,7 @@ struct DidYouMeanTests {
         let (browser, tab): (Browser, BrowserTab) = try Self.open(lookup: { (_: String) async -> Bool in true })
         defer { browser.stopAnimationTimer() }
         tab.open(Self.searchForIntranet())
-        #expect(await Self.pump({ tab.didYouMean != nil }))
+        #expect(await ScriptedSite.wait({ tab.didYouMean != nil }))
 
         tab.dismissDidYouMean()
 
@@ -78,7 +78,7 @@ struct DidYouMeanTests {
 
         tab.open(TypedAddress(url: WebURL("about:blank")))
 
-        #expect(await !Self.pump({ await !asked.hosts.isEmpty }, seconds: 0.2))
+        #expect(await !ScriptedSite.wait({ await !asked.hosts.isEmpty }, seconds: 0.2))
         #expect(tab.didYouMean == nil)
     }
 
@@ -96,15 +96,6 @@ struct DidYouMeanTests {
         browser.newTab(WebURL("about:blank"))
         browser.pauseAnimationTimer()
         return (browser, try #require(browser.activeTab))
-    }
-
-    private static func pump(_ condition: () async -> Bool, seconds: TimeInterval = 10) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(seconds)
-        while await !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
     }
 }
 

@@ -47,18 +47,22 @@ struct ProfilerTests {
         #expect(profiler.snapshot()["test.merged"]?.count == 7)
     }
 
-    @Test func spanRecordsTheTimeBetweenBeginAndEnd() {
+    @Test func spanRecordsTheTimeBetweenBeginAndEnd() throws {
         let profiler: Profiler = Profiler(enabled: true)
         profiler.reset()
 
+        let before: UInt64 = DispatchTime.now().uptimeNanoseconds
         let span: ProfileSpan = profiler.begin("test.span")
-        Thread.sleep(forTimeInterval: 0.002)
+        let begun: UInt64 = DispatchTime.now().uptimeNanoseconds
+        var ending: UInt64 = begun
+        while ending == begun { ending = DispatchTime.now().uptimeNanoseconds }
         profiler.end(span)
+        let after: UInt64 = DispatchTime.now().uptimeNanoseconds
 
-        let metric: ProfileMetric? = profiler.snapshot()["test.span"]
-        #expect(metric?.count == 1)
-        #expect((metric?.nanos ?? 0) >= 2_000_000, "the span lost the time it covered")
-        #expect((metric?.nanos ?? .max) < 1_000_000_000, "the span recorded more than the time it covered")
+        let metric: ProfileMetric = try #require(profiler.snapshot()["test.span"])
+        #expect(metric.count == 1)
+        #expect(metric.nanos >= ending - begun, "the span lost the time it covered")
+        #expect(metric.nanos <= after - before, "the span recorded more than the time it covered")
     }
 
     @Test func disabledProfilerRecordsNoSpan() {

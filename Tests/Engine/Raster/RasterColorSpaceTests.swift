@@ -32,8 +32,8 @@ struct RasterColorSpaceTests {
         browser.newTab(WebURL("file://" + pagePath))
         browser.pauseAnimationTimer()
 
-        #expect(await Self.pump({ browser.activeTab?.isLoaded == true }))
-        #expect(await Self.settle(browser))
+        #expect(await ScriptedSite.wait({ browser.activeTab?.isLoaded == true }))
+        #expect(await browser.settle(until: { !browser.presentedFrame.content.placements.isEmpty }))
 
         let content: RenderedContent = browser.presentedFrame.content
         let tiles: [LayerPlacement] = content.placements.filter {
@@ -49,26 +49,5 @@ struct RasterColorSpaceTests {
         for placed in content.placements {
             #expect(placed.image.cgImage.colorSpace?.name == displayP3.name, "\(placed.key)")
         }
-    }
-
-    private static func settle(_ browser: Browser) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while Date() < deadline {
-            browser.advanceFrame()
-            _ = await pump({ browser.isRenderIdle })
-            if browser.isRenderIdle, !browser.presentedFrame.content.placements.isEmpty {
-                return true
-            }
-        }
-        return false
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
     }
 }

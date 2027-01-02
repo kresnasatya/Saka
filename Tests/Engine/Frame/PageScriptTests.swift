@@ -59,11 +59,7 @@ struct PageScriptTests {
             browser.newTab(WebURL("https://\(host)/"))
             browser.pauseAnimationTimer()
             let tab: BrowserTab = try #require(browser.activeTab)
-            let deadline: Date = Date().addingTimeInterval(10)
-            while !tab.isLoaded, Date() < deadline {
-                try? await Task.sleep(nanoseconds: 2_000_000)
-            }
-            #expect(tab.isLoaded)
+            #expect(await ScriptedSite.wait({ tab.isLoaded }))
             return tab.rootFrame.js.evaluate(code)
         }
     }

@@ -12,9 +12,7 @@ struct FrameLaneTests {
             let shown: ShownFrames = ShownFrames(browser)
             tab.rootFrame.js.run(script: "test", code: "document.getElementById('box').style = 'height: 300px; background-color: green'")
             browser.advanceFrame()
-            Self.blockMain(until: { shown.countAwayFromMain > 0 })
-
-            #expect(shown.countAwayFromMain > 0, "the frame waited for the main thread")
+            #expect(shown.mainBlock.hold(until: { shown.countAwayFromMain > 0 }), "the frame waited for the main thread")
             #expect(browser.frameLane.read({ !$0.work.isInFlight }))
         }
     }
@@ -114,11 +112,6 @@ struct FrameLaneTests {
     }
 
     // MARK: - Helpers
-
-    private static func blockMain(until isDone: () -> Bool) {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !isDone(), Date() < deadline { Thread.sleep(forTimeInterval: 0.002) }
-    }
 
     private static func snapshot(revision: UInt, time: TimeInterval = 0) -> FrameSnapshot {
         return FrameSnapshot(

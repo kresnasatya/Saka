@@ -44,14 +44,12 @@ struct MatchMediaTests {
                 c.onchange = note('c'); a.addEventListener('change', note('a')); b.addListener(note('b')); a.addListener(note('old'));
                 a.addEventListener('change', function (e) { log.push([e.type, e.media, e.isTrusted, e.target === a, e instanceof MediaQueryListEvent].join()); });
                 """)
-            #expect(await page.log(after: "") == "")
+            await page.expectLog("")
             page.tab.browser?.resize(to: Size(width: 400, height: 600))
-            await page.draw()
-            #expect(page.value("log.join(' ')") == "a:true old:true change,(max-width: 500px),true,true,true c:true")
-            #expect(await page.log(after: "") == "")
+            await page.expectLog("a:true old:true change,(max-width: 500px),true,true,true c:true")
+            await page.expectLog("", after: "")
             page.tab.browser?.resize(to: Size(width: 550, height: 600))
-            await page.draw()
-            #expect(page.value("log.join(' ')") == "a:false old:false change,(max-width: 500px),true,true,true")
+            await page.expectLog("a:false old:false change,(max-width: 500px),true,true,true")
         })
     }
 
@@ -59,7 +57,7 @@ struct MatchMediaTests {
         try await ObservedPage.open("<p>text</p>", { (page: ObservedPage) -> Void in
             page.run(Self.watch + "var a = matchMedia('(max-width: 500px)'), f = note('f'); a.addListener(f); a.addListener(null); a.removeListener(f); a.onchange = f; a.onchange = null;")
             page.tab.browser?.resize(to: Size(width: 400, height: 600))
-            #expect(await page.log(after: "") == "")
+            await page.expectLog("")
             #expect(page.value("a.matches") == "true")
         })
     }
@@ -68,8 +66,7 @@ struct MatchMediaTests {
         try await ObservedPage.open("<p>text</p>", { (page: ObservedPage) -> Void in
             page.run(Self.watch + "matchMedia('(prefers-color-scheme: dark)').onchange = note('dark');")
             page.tab.prefersDark = true
-            await page.draw()
-            #expect(page.value("log.join(' ')") == "dark:true")
+            await page.expectLog("dark:true")
         })
     }
 
@@ -81,8 +78,7 @@ struct MatchMediaTests {
                 await page.draw()
             }
             page.tab.browser?.resize(to: Size(width: 400, height: 600))
-            await page.draw()
-            #expect(page.value("log.join(' ')") == "a:true")
+            await page.expectLog("a:true")
         })
     }
 
@@ -90,8 +86,7 @@ struct MatchMediaTests {
         try await ObservedPage.open("<p>text</p>", { (page: ObservedPage) -> Void in
             page.run(Self.watch + "matchMedia('(max-width: 500px)').onchange = function () { throw new Error('x'); }; matchMedia('(max-width: 500px)').onchange = note('b');")
             page.tab.browser?.resize(to: Size(width: 400, height: 600))
-            await page.draw()
-            #expect(page.value("log.join(' ')") == "b:true")
+            await page.expectLog("b:true")
         })
     }
 
@@ -99,8 +94,7 @@ struct MatchMediaTests {
         let body: String = "<iframe id=f width=300 height=100 src=\"/inner\"></iframe>"
         try await ObservedPage.open(body, files: ["/inner": "<html><body>x</body></html>"], { (page: ObservedPage) -> Void in
             _ = await ScriptedSite.wait({ page.tab.allFrames.count == 2 && page.tab.allFrames.allSatisfy({ $0.loaded }) })
-            await page.draw()
-            #expect(page.value("var w = id('f').contentWindow; [w.matchMedia('(width: 300px)').matches, matchMedia('(width: 300px)').matches].join()") == "true,false")
+            await page.expectValue("true,false", of: "var w = id('f').contentWindow; [w.matchMedia('(width: 300px)').matches, matchMedia('(width: 300px)').matches].join()")
         })
     }
 }

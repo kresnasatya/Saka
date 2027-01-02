@@ -14,12 +14,12 @@ struct TabReloadTests {
         try "<p>first version</p>".write(toFile: path, atomically: true, encoding: .utf8)
         let (browser, tab): (Browser, BrowserTab) = try Self.open("file://" + path)
         defer { browser.stopAnimationTimer() }
-        #expect(await Self.pump({ Self.pageText(tab).contains("first version") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("first version") }))
 
         try "<p>second version</p>".write(toFile: path, atomically: true, encoding: .utf8)
         tab.reload()
 
-        #expect(await Self.pump({ Self.pageText(tab).contains("second version") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("second version") }))
         #expect(browser.activeTab === tab)
     }
 
@@ -28,12 +28,12 @@ struct TabReloadTests {
         defer { server.stop() }
         let (browser, tab): (Browser, BrowserTab) = try Self.open(try await server.start())
         defer { browser.stopAnimationTimer() }
-        #expect(await Self.pump({ Self.pageText(tab).contains("first version") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("first version") }))
 
         server.setReply(.page("<p>second version</p>"))
         tab.reload()
 
-        #expect(await Self.pump({ Self.pageText(tab).contains("second version") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("second version") }))
         #expect(server.requests.count == 2)
     }
 
@@ -43,12 +43,12 @@ struct TabReloadTests {
         let address: String = try await server.start()
         let (browser, tab): (Browser, BrowserTab) = try Self.open("view-source:" + address)
         defer { browser.stopAnimationTimer() }
-        #expect(await Self.pump({ Self.pageText(tab).contains("first version") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("first version") }))
 
         server.setReply(.page("<p>second version</p>"))
         tab.reload()
 
-        #expect(await Self.pump({ Self.pageText(tab).contains("second version") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("second version") }))
     }
 
     @Test func reloadDoesNotAddABackStep() async throws {
@@ -57,7 +57,7 @@ struct TabReloadTests {
         try "<p>page</p>".write(toFile: path, atomically: true, encoding: .utf8)
         let (browser, tab): (Browser, BrowserTab) = try Self.open("file://" + path)
         defer { browser.stopAnimationTimer() }
-        #expect(await Self.pump({ tab.isLoaded }))
+        #expect(await ScriptedSite.wait({ tab.isLoaded }))
 
         tab.reload()
         tab.reload()
@@ -71,14 +71,14 @@ struct TabReloadTests {
         defer { server.stop() }
         let (browser, tab): (Browser, BrowserTab) = try Self.open(try await server.start())
         defer { browser.stopAnimationTimer() }
-        #expect(await Self.pump({ !server.requests.isEmpty }))
-        #expect(await Self.pump({ !tab.isLoading }))
+        #expect(await ScriptedSite.wait({ !server.requests.isEmpty }))
+        #expect(await ScriptedSite.wait({ !tab.isLoading }))
         #expect(tab.url == nil)
 
         server.setReply(.page("<p>back online</p>"))
         tab.reload()
 
-        #expect(await Self.pump({ Self.pageText(tab).contains("back online") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("back online") }))
     }
 
     @Test func reloadingAFormResultSendsTheFormAgainWhenConfirmed() async throws {
@@ -88,13 +88,13 @@ struct TabReloadTests {
         let prompts: Prompts = Prompts(answer: true)
         let (browser, tab): (Browser, BrowserTab) = try Self.open("about:blank", confirm: prompts.ask)
         defer { browser.stopAnimationTimer() }
-        try #require(await Self.pump({ tab.isLoaded }))
+        try #require(await ScriptedSite.wait({ tab.isLoaded }))
         tab.load(WebURL(address), payload: "q=1")
-        #expect(await Self.pump({ Self.pageText(tab).contains("thanks") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("thanks") }))
 
         tab.reload()
 
-        #expect(await Self.pump({ server.requests.count == 2 }))
+        #expect(await ScriptedSite.wait({ server.requests.count == 2 }))
         #expect(server.requests.last == LocalPageServer.Request(method: "POST", body: "q=1"))
         #expect(prompts.titles == ["Resubmit form?"])
     }
@@ -105,15 +105,15 @@ struct TabReloadTests {
         let address: String = try await server.start()
         let (browser, tab): (Browser, BrowserTab) = try Self.open("about:blank", confirm: Prompts(answer: false).ask)
         defer { browser.stopAnimationTimer() }
-        try #require(await Self.pump({ tab.isLoaded }))
+        try #require(await ScriptedSite.wait({ tab.isLoaded }))
         tab.load(WebURL(address), payload: "q=1")
-        #expect(await Self.pump({ Self.pageText(tab).contains("thanks") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("thanks") }))
 
         tab.reload()
         tab.load(WebURL(address))
 
-        #expect(await Self.pump({ server.requests.contains(where: { $0.method == "GET" }) }))
-        #expect(await Self.pump({ !tab.isLoading }))
+        #expect(await ScriptedSite.wait({ server.requests.contains(where: { $0.method == "GET" }) }))
+        #expect(await ScriptedSite.wait({ !tab.isLoading }))
         #expect(server.requests.map(\.method) == ["POST", "GET"])
     }
 
@@ -131,15 +131,6 @@ struct TabReloadTests {
 
     private static func pageText(_ tab: BrowserTab) -> String {
         treeToList(tab.rootFrame.nodes).compactMap({ $0.text }).map(\.text).joined()
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
     }
 }
 

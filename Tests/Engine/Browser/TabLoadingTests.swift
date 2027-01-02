@@ -13,12 +13,15 @@ struct TabLoadingTests {
             "/middle": #"<iframe src="/inner"></iframe>"#,
             "/inner": "<title>inner</title>",
         ]
-        try await Self.withTab(pages: pages, slow: "/inner", { tab in
+        let (held, release): (AsyncStream<Void>, AsyncStream<Void>.Continuation) = AsyncStream.makeStream()
+        defer { release.finish() }
+        try await Self.withTab(pages: pages, held: ("/inner", held), { tab in
             #expect(tab.isLoading)
-            #expect(await Self.wait({ tab.isLoaded }))
+            #expect(await ScriptedSite.wait({ tab.isLoaded }))
             #expect(tab.isLoading, "the page is ready but its frames are not")
 
-            #expect(await Self.wait({ !tab.isLoading }))
+            release.finish()
+            #expect(await ScriptedSite.wait({ !tab.isLoading }))
             #expect(tab.allFrames.count == 3)
             #expect(tab.allFrames.allSatisfy({ $0.loaded }))
         })
@@ -26,17 +29,17 @@ struct TabLoadingTests {
 
     @Test func frameThatFailsToLoadDoesNotKeepTheTabLoading() async throws {
         let pages: [String: String] = ["/": #"<iframe src="http://127.0.0.1:1/gone"></iframe><p>x</p>"#]
-        try await Self.withTab(pages: pages, slow: nil, { tab in
-            #expect(await Self.wait({ !tab.isLoading }))
+        try await Self.withTab(pages: pages, { tab in
+            #expect(await ScriptedSite.wait({ !tab.isLoading }))
             #expect(tab.isLoaded)
             #expect(tab.allFrames.contains(where: { !$0.loaded }))
         })
     }
 
     @Test func pageThatFailsToLoadStopsLoading() async throws {
-        try await Self.withTab(pages: [:], slow: nil, address: "http://127.0.0.1:1/", { tab in
+        try await Self.withTab(pages: [:], address: "http://127.0.0.1:1/", { tab in
             #expect(tab.isLoading)
-            #expect(await Self.wait({ !tab.isLoading }))
+            #expect(await ScriptedSite.wait({ !tab.isLoading }))
             #expect(!tab.isLoaded)
         })
     }
@@ -46,11 +49,11 @@ struct TabLoadingTests {
         #"<img loading="lazy" src="http://127.0.0.1:1/a.png">"#,
     ])
     func imagesFoundWhileRenderingCountAsLoading(html: String) async throws {
-        try await Self.withTab(pages: ["/": html], slow: nil, { tab in
-            #expect(await Self.wait({ !tab.isLoading }))
+        try await Self.withTab(pages: ["/": html], { tab in
+            #expect(await ScriptedSite.wait({ !tab.isLoading }))
             tab.browser?.advanceFrame()
             #expect(tab.isLoading)
-            #expect(await Self.wait({ !tab.isLoading }))
+            #expect(await ScriptedSite.wait({ !tab.isLoading }))
         })
     }
 
@@ -65,13 +68,15 @@ struct TabLoadingTests {
 
     private static func withTab(
         pages: [String: String],
-        slow: String?,
+        held: (path: String, until: AsyncStream<Void>)? = nil,
         address: String = "https://loading-\(UUID().uuidString.lowercased()).example/",
         _ body: @MainActor (BrowserTab) async throws -> Void
     ) async throws {
         try await PageSourceOverride.with({ (_: String, path: String) in
             guard let page: String = pages[path] else { return nil }
-            if path == slow { try? await Task.sleep(nanoseconds: 200_000_000) }
+            if let held: (path: String, until: AsyncStream<Void>), path == held.path {
+                for await _ in held.until {}
+            }
             return (200, ["content-type": "text/html"], page)
         }) {
             let browser: Browser = makeBrowser()
@@ -80,14 +85,5 @@ struct TabLoadingTests {
             browser.pauseAnimationTimer()
             try await body(try #require(browser.activeTab))
         }
-    }
-
-    private static func wait(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 1_000_000)
-        }
-        return true
     }
 }

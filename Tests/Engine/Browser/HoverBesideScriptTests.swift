@@ -40,9 +40,13 @@ struct HoverBesideScriptTests {
     @Test func theCursorIsReported() async throws {
         try await Self.open("") { page in
             let seen: Cursors = Cursors()
-            page.tab.standIn.reportCursor(to: { seen.add($0) })
+            let block: MainBlock = MainBlock()
+            page.tab.standIn.reportCursor(to: { (kind: CursorKind) -> Void in
+                seen.add(kind)
+                block.lookAgain()
+            })
             page.point(over: "box")
-            #expect(page.stayBusy(until: { seen.all.contains(.pointer) }))
+            #expect(block.hold(until: { seen.all.contains(.pointer) }))
         }
     }
 
@@ -163,12 +167,7 @@ struct HoverBesideScriptTests {
         }
 
         func stayBusy(until isDone: () -> Bool) -> Bool {
-            let end: Date = Date().addingTimeInterval(5)
-            while Date() < end {
-                if isDone() { return true }
-                Thread.sleep(forTimeInterval: 0.01)
-            }
-            return false
+            return MainBlock(endedByFramesOf: browser).hold(until: isDone)
         }
 
         func run(until isDone: () -> Bool) async throws -> Bool {

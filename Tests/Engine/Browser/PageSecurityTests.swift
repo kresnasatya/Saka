@@ -12,7 +12,7 @@ struct PageSecurityTests {
         defer { server.stop() }
         let (_, tab): (Browser, BrowserTab) = try Self.open(try await server.start())
 
-        #expect(await Self.pump({ tab.isLoaded }))
+        #expect(await ScriptedSite.wait({ tab.isLoaded }))
         #expect(tab.isNotSecure)
         #expect(!tab.isSecure)
     }
@@ -23,7 +23,7 @@ struct PageSecurityTests {
         try "<p>local</p>".write(toFile: path, atomically: true, encoding: .utf8)
         let (_, tab): (Browser, BrowserTab) = try Self.open("file://" + path)
 
-        #expect(await Self.pump({ tab.isLoaded }))
+        #expect(await ScriptedSite.wait({ tab.isLoaded }))
         #expect(!tab.isSecure)
         #expect(!tab.isNotSecure)
     }
@@ -35,14 +35,5 @@ struct PageSecurityTests {
         browser.newTab(WebURL(address))
         browser.pauseAnimationTimer()
         return (browser, try #require(browser.activeTab))
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
     }
 }

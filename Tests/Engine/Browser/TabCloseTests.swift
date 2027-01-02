@@ -74,11 +74,11 @@ struct TabCloseTests {
     @Test func aClosedTabIsFreed() async throws {
         let browser: Browser = Self.browser(tabCount: 2)
         weak var closed: BrowserTab? = browser.tabs[1]
-        #expect(await Self.pump({ closed?.isLoaded == true }))
+        #expect(await ScriptedSite.wait({ closed?.isLoaded == true }))
 
         browser.closeTab(try #require(closed))
 
-        #expect(await Self.pump({ closed == nil }))
+        #expect(await ScriptedSite.wait({ closed == nil }))
     }
 
     // MARK: - A page that is still loading
@@ -126,7 +126,7 @@ struct TabCloseTests {
 
             browser.closeTab(try #require(closed))
 
-            #expect(await Self.pump({ closed == nil && frame == nil }))
+            #expect(await ScriptedSite.wait({ closed == nil && frame == nil }))
         }
     }
 
@@ -149,7 +149,7 @@ struct TabCloseTests {
 
             browser.closeTab(try #require(closed))
 
-            #expect(await Self.pump({ closed == nil && frame == nil }))
+            #expect(await ScriptedSite.wait({ closed == nil && frame == nil }))
         }
     }
 
@@ -232,14 +232,5 @@ struct TabCloseTests {
         }
         browser.pauseAnimationTimer()
         return browser
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
     }
 }

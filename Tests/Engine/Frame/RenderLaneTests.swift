@@ -38,14 +38,11 @@ struct RenderLaneTests {
         #expect(notes.all == [1])
     }
 
-    @Test func aLaneWorksAgainAfterAPause() {
+    @Test func aLaneWorksAgainAfterAPause() async throws {
         let lane: RenderLane = RenderLane()
-        for _ in 0..<2 {
-            let done: DispatchSemaphore = DispatchSemaphore(value: 0)
-            lane.perform({ done.signal() })
-            #expect(done.wait(timeout: .now() + 10) == .success)
-            Thread.sleep(forTimeInterval: 0.01)
-        }
+        #expect(Self.runsAJob(lane))
+        try await Task.sleep(for: .milliseconds(10))
+        #expect(Self.runsAJob(lane))
     }
 
     @Test func whatAJobHoldsIsFreedWhenItEnds() {
@@ -61,5 +58,13 @@ struct RenderLaneTests {
 
         #expect(done.wait(timeout: .now() + 10) == .success)
         #expect(held == nil)
+    }
+
+    // MARK: - Helpers
+
+    private static func runsAJob(_ lane: RenderLane) -> Bool {
+        let done: DispatchSemaphore = DispatchSemaphore(value: 0)
+        lane.perform({ done.signal() })
+        return done.wait(timeout: .now() + 10) == .success
     }
 }

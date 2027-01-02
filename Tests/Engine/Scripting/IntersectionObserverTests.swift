@@ -19,32 +19,30 @@ struct IntersectionObserverTests {
 
     @Test func enteringAndLeavingTheWindowIsReported() async throws {
         try await ObservedPage.open(Self.body) { page in
-            #expect(await page.log(after: Self.observe + "var o = new IntersectionObserver(show); o.observe(id('top')); o.observe(id('far'));") == "top:true:100 far:false:0")
+            await page.expectLog("top:true:100 far:false:0", after: Self.observe + "var o = new IntersectionObserver(show); o.observe(id('top')); o.observe(id('far'));")
             let far: CGFloat = try #require(page.value("id('far').getBoundingClientRect().top").flatMap({ Double($0) }))
             let height: CGFloat = page.tab.rootFrame.frameHeight
             page.run("log = []")
             page.tab.scrollTo(offset: far - height + 50)
-            await page.draw()
-            #expect(page.value("log.join(' ')") == "top:false:0 far:true:25")
+            await page.expectLog("top:false:0 far:true:25")
             page.run("log = []")
             page.tab.scrollTo(offset: far - height + 150)
-            await page.draw()
-            #expect(page.value("log.join(' ')") == "")
+            await page.expectLog("")
             page.tab.scrollTo(offset: 0)
-            await page.draw()
-            #expect(page.value("log.join(' ')") == "top:true:100 far:false:0")
+            await page.expectLog("top:true:100 far:false:0")
         }
     }
 
     @Test func eachThresholdIsReported() async throws {
         try await ObservedPage.open(Self.body) { page in
-            _ = await page.log(after: Self.observe + "var o = new IntersectionObserver(show, { threshold: [1, 0.5] }); o.observe(id('far'));")
+            await page.expectLog("far:false:0", after: Self.observe + "var o = new IntersectionObserver(show, { threshold: [1, 0.5] }); o.observe(id('far'));")
             let far: CGFloat = try #require(page.value("id('far').getBoundingClientRect().top").flatMap({ Double($0) }))
-            for visible: CGFloat in [40, 110, 120, 200, 90] {
-                page.tab.scrollTo(offset: far - page.tab.rootFrame.frameHeight + visible)
-                await page.draw()
+            let steps: [(visible: CGFloat, log: String)] = [(40, "far:true:20"), (110, "far:true:55"), (120, ""), (200, "far:true:100"), (90, "far:true:45")]
+            for step: (visible: CGFloat, log: String) in steps {
+                page.run("log = []")
+                page.tab.scrollTo(offset: far - page.tab.rootFrame.frameHeight + step.visible)
+                await page.expectLog(step.log)
             }
-            #expect(page.value("log.slice(1).join(' ')") == "far:true:20 far:true:55 far:true:100 far:true:45")
             #expect(page.value("o.thresholds.join() + Object.isFrozen(o.thresholds)") == "0.5,1true")
         }
     }
@@ -53,40 +51,38 @@ struct IntersectionObserverTests {
 
     @Test func theRootMarginMovesTheEdges() async throws {
         try await ObservedPage.open(Self.body) { page in
-            #expect(await page.log(after: """
+            await page.expectLog("-20px 10px 50% 10px toptrue20,-10,10,0", after: """
                 var o = new IntersectionObserver(function (list) { list.forEach(function (e) { log.push(e.target.id + e.isIntersecting + [e.rootBounds.top, e.rootBounds.left, e.rootBounds.right - innerWidth, e.rootBounds.bottom - 1.5 * innerHeight].join()); }); }, { rootMargin: '-20px 10px 50%' });
                 o.observe(id('top')); log.push(o.rootMargin);
-            """) == "-20px 10px 50% 10px toptrue20,-10,10,0")
+            """)
         }
     }
 
     @Test func aScrollBoxCutsWhatIsInside() async throws {
         try await ObservedPage.open(Self.boxes) { page in
-            #expect(await page.log(after: Self.observe + "new IntersectionObserver(show).observe(id('in')); new IntersectionObserver(show, { root: id('box') }).observe(id('in')); new IntersectionObserver(show, { root: id('box') }).observe(id('out')); new IntersectionObserver(show, { root: id('box'), scrollMargin: '60px' }).observe(id('in'));")
-                == "in:false:0 in:false:0 out:false:0 in:true:20")
+            await page.expectLog("in:false:0 in:false:0 out:false:0 in:true:20", after: Self.observe + "new IntersectionObserver(show).observe(id('in')); new IntersectionObserver(show, { root: id('box') }).observe(id('in')); new IntersectionObserver(show, { root: id('box') }).observe(id('out')); new IntersectionObserver(show, { root: id('box'), scrollMargin: '60px' }).observe(id('in'));")
             let box: ElementRef = try #require(treeToList(page.tab.rootFrame.nodes).compactMap({ $0.element }).first(where: { $0.attributes["id"] == "box" }))
             page.run("log = []")
             page.tab.rootFrame.dom.setScrollOffset(75, of: box.id)
             page.tab.rootFrame.setNeedsPaint()
-            await page.draw()
-            #expect(page.value("log.join(' ')") == "in:true:50 in:true:50")
+            await page.expectLog("in:true:50 in:true:50")
         }
     }
 
     @Test func anEntryHasItsRectangles() async throws {
         try await ObservedPage.open(Self.boxes) { page in
             page.tab.rootFrame.dom.setScrollOffset(75, of: try #require(treeToList(page.tab.rootFrame.nodes).compactMap({ $0.element }).first(where: { $0.attributes["id"] == "box" })).id)
-            #expect(await page.log(after: """
+            await page.expectLog("true|true|16,96,50,50|16,96,50,25|16,21,200,100|true|false|true", after: """
                 new IntersectionObserver(function (list, o) { var e = list[0]; function r(x) { return [x.x, x.y, x.width, x.height].join(); }
                   log.push([this === o, e instanceof IntersectionObserverEntry, r(e.boundingClientRect), r(e.intersectionRect), r(e.rootBounds), e.time > 0, e.isVisible, o.root === id('box')].join('|')); }, { root: id('box') }).observe(id('in'));
-            """) == "true|true|16,96,50,50|16,96,50,25|16,21,200,100|true|false|true")
+            """)
         }
     }
 
     @Test func anElementWithoutABoxDoesNotIntersect() async throws {
         try await ObservedPage.open(Self.body) { page in
-            #expect(await page.log(after: Self.observe + "id('top').style.display = 'none'; new IntersectionObserver(show).observe(id('top'));") == "top:false:0")
-            #expect(await page.log(after: "id('top').style.display = 'block'; id('top').style.height = '0';") == "top:true:100")
+            await page.expectLog("top:false:0", after: Self.observe + "id('top').style.display = 'none'; new IntersectionObserver(show).observe(id('top'));")
+            await page.expectLog("top:true:100", after: "id('top').style.display = 'block'; id('top').style.height = '0';")
         }
     }
 
@@ -96,11 +92,9 @@ struct IntersectionObserverTests {
         let inner: String = "<html><head>\(ObservedPage.style)</head><body><div id=\"x\" style=\"height: 40px\"></div><script>var log = []; new IntersectionObserver(function (list) { list.forEach(function (e) { log.push(e.isIntersecting); }); }).observe(document.getElementById('x'));</script></body></html>"
         try await ObservedPage.open("<div style=\"height: 3000px\"></div><iframe id=\"f\" src=\"/inner\"></iframe><div style=\"height: 3000px\"></div>", files: ["/inner": inner]) { page in
             try #require(await ScriptedSite.wait({ page.tab.allFrames.count >= 2 && !page.tab.isLoading }))
-            await page.draw()
-            #expect(page.value("id('f').contentWindow.log.join()") == "false")
+            await page.expectValue("false", of: "id('f').contentWindow.log.join()")
             page.tab.scrollTo(offset: 2900)
-            await page.draw()
-            #expect(page.value("id('f').contentWindow.log.join()") == "false,true")
+            await page.expectValue("false,true", of: "id('f').contentWindow.log.join()")
         }
     }
 
@@ -108,8 +102,8 @@ struct IntersectionObserverTests {
 
     @Test func observingCanBeStopped() async throws {
         try await ObservedPage.open(Self.body) { page in
-            #expect(await page.log(after: Self.observe + "var o = new IntersectionObserver(show); o.observe(id('top')); o.observe(id('top')); o.observe(id('far')); o.unobserve(id('far'));") == "top:true:100")
-            #expect(await page.log(after: "o.disconnect(); id('top').remove(); log.push(o.takeRecords().length);") == "0")
+            await page.expectLog("top:true:100", after: Self.observe + "var o = new IntersectionObserver(show); o.observe(id('top')); o.observe(id('top')); o.observe(id('far')); o.unobserve(id('far'));")
+            await page.expectLog("0", after: "o.disconnect(); id('top').remove(); log.push(o.takeRecords().length);")
         }
     }
 

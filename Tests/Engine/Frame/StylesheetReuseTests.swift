@@ -61,7 +61,7 @@ struct StylesheetReuseTests {
             defer { browser.stopAnimationTimer() }
             site.reply("/late.css", with: "p { color: purple; }")
             tab.load(site.url)
-            try #require(await Self.pump({ site.requests(for: "/late.css") == 2 }))
+            try #require(await ScriptedSite.wait({ site.requests(for: "/late.css") == 2 }))
 
             #expect(Self.hasRule(tab, color: "purple"))
             #expect(!Self.hasRule(tab, color: "olive"))
@@ -75,7 +75,7 @@ struct StylesheetReuseTests {
         browser.newTab(site.url)
         browser.pauseAnimationTimer()
         let tab: BrowserTab = try #require(browser.activeTab)
-        try #require(await pump({ tab.isLoaded }))
+        try #require(await ScriptedSite.wait({ tab.isLoaded }))
         return (browser, tab)
     }
 
@@ -83,14 +83,5 @@ struct StylesheetReuseTests {
         tab.rootFrame.state.document.sheets.rules.contains(where: { (rule: RuleIndex.Rule) -> Bool in
             rule.2["color"] == color
         })
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
     }
 }

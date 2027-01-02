@@ -60,7 +60,8 @@ struct AnimationBesideScriptTests {
 
     @Test func thePageDoesNotJumpBackAfterTheScript() async throws {
         try await Self.open(".bar { animation: 20s infinite linear grow; }") { page in
-            var widths: [CGFloat] = page.whileBusy(0.4, { Self.box("blue", in: $0).map({ $0.right - $0.left }) })
+            var widths: [CGFloat] = page.whileBusy(untilOver: 5, { Self.box("blue", in: $0).map({ $0.right - $0.left }) })
+            try #require(Set(widths).count > 5, "the width stood still: \(widths)")
             for _ in 0..<20 {
                 page.browser.advanceFrame(at: RenderClock.now)
                 try await Task.sleep(for: .milliseconds(8))
@@ -73,8 +74,8 @@ struct AnimationBesideScriptTests {
 
     @Test func anAnimationThatEndsDuringAScriptShowsItsEndAndIsFinishedByThePage() async throws {
         try await Self.open(".bar { animation: 0.3s linear grow; }", (2, true)) { page in
-            let widths: [CGFloat] = page.whileBusy(0.7, { Self.box("blue", in: $0).map({ $0.right - $0.left }) })
-            #expect(widths.last == 100)
+            let block: MainBlock = MainBlock(endedByFramesOf: page.browser)
+            #expect(block.hold(until: { Self.box("blue", in: page.browser).map({ $0.right - $0.left }) == 100 }), "the end was not shown")
             try #require(page.tab.rootFrame.dom.animatedNodes.count == 1)
 
             #expect(await ScriptedSite.wait({ page.browser.advanceFrame(at: RenderClock.now); return page.tab.rootFrame.dom.animatedNodes.isEmpty }))
@@ -120,8 +121,10 @@ struct AnimationBesideScriptTests {
 
     @Test func withTheSwitchOffNothingMoves() async throws {
         try await Self.open(".bar { animation: 20s infinite linear slide; }", (6, false)) { page in
-            let moves: [CGFloat] = page.whileBusy(0.2, { $0.presentedFrame.content.placements.compactMap(\.effect).map(\.translation.x).max() })
-            #expect(Set(moves).count == 1)
+            let place: () -> CGFloat? = { page.browser.presentedFrame.content.placements.compactMap(\.effect).map(\.translation.x).max() }
+            let before: CGFloat = try #require(place())
+            let moved: Bool = MainBlock(endedByFramesOf: page.browser).hold(for: 0.2, until: { place() != before })
+            #expect(!moved)
         }
     }
 
@@ -132,23 +135,12 @@ struct AnimationBesideScriptTests {
         let tab: BrowserTab
         let browser: Browser
 
-        func whileBusy<Value>(_ seconds: TimeInterval, _ look: (Browser) -> Value?) -> [Value] {
-            let end: Date = Date().addingTimeInterval(seconds)
-            var seen: [Value] = []
-            while Date() < end {
-                Thread.sleep(forTimeInterval: 0.01)
-                if let value: Value = look(browser) { seen.append(value) }
-            }
-            return seen
-        }
-
         func whileBusy<Value: Hashable>(untilOver count: Int, _ look: (Browser) -> Value?) -> [Value] {
-            let end: Date = Date().addingTimeInterval(5)
             var seen: [Value] = []
-            while Date() < end, Set(seen).count <= count {
-                Thread.sleep(forTimeInterval: 0.01)
+            _ = MainBlock(endedByFramesOf: browser).hold(until: {
                 if let value: Value = look(browser) { seen.append(value) }
-            }
+                return Set(seen).count > count
+            })
             return seen
         }
 

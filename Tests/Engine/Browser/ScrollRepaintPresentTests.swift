@@ -142,8 +142,8 @@ private struct ScrollTestBrowser {
         browser.pauseAnimationTimer()
 
         let tab: BrowserTab = try #require(browser.activeTab)
-        try #require(await pump({ tab.isLoaded }))
-        try #require(await settle(browser, until: { !tab.rootFrame.displayList.isEmpty }))
+        try #require(await ScriptedSite.wait({ tab.isLoaded }))
+        try #require(await browser.settle(until: { !tab.rootFrame.displayList.isEmpty }))
         return ScrollTestBrowser(browser: browser, frame: tab.rootFrame, paths: [tracePath, pagePath])
     }
 
@@ -152,7 +152,7 @@ private struct ScrollTestBrowser {
     }
 
     func waitUntil(_ condition: () -> Bool) async -> Bool {
-        return await ScrollTestBrowser.pump(condition)
+        return await ScriptedSite.wait(condition)
     }
 
     func waitUntilRepainted() async -> Bool {
@@ -164,26 +164,5 @@ private struct ScrollTestBrowser {
         for path in paths {
             try? FileManager.default.removeItem(atPath: path)
         }
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
-    }
-
-    private static func settle(_ browser: Browser, until condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while Date() < deadline {
-            browser.advanceFrame()
-            _ = await pump({ browser.isRenderIdle })
-            if browser.isRenderIdle, condition() {
-                return true
-            }
-        }
-        return false
     }
 }

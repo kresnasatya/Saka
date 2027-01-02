@@ -18,10 +18,6 @@ private final class Ran: @unchecked Sendable {
 @Suite(.serialized)
 @MainActor
 struct PageHostTests {
-    private func wait(_ condition: () -> Bool) async -> Bool {
-        return await PageHostWait.until(condition)
-    }
-
     @Test func timersThatAreDueTogetherRunInTheOrderTheyWereSet() async {
         let tab: BrowserTab = BrowserTab(tabHeight: 600, tabWidth: 800)
         let order: TimerOrder = TimerOrder()
@@ -46,7 +42,7 @@ struct PageHostTests {
         tab.perform({ ran.note("a") })
         tab.perform({ ran.note("b") })
         ran.note("now")
-        #expect(await wait({ ran.all.count == 3 }))
+        #expect(await ScriptedSite.wait({ ran.all.count == 3 }))
         #expect(ran.all == ["now", "a", "b"])
     }
 
@@ -56,7 +52,7 @@ struct PageHostTests {
         let cancelled: PageWork = tab.later(0.02, { ran.note("cancelled") })
         _ = tab.later(0.04, { ran.note("kept") })
         cancelled.cancel()
-        #expect(await wait({ ran.all == ["kept"] }))
+        #expect(await ScriptedSite.wait({ ran.all == ["kept"] }))
         try? await Task.sleep(nanoseconds: 60_000_000)
         #expect(ran.all == ["kept"])
     }
@@ -70,7 +66,7 @@ struct PageHostTests {
             return 8
         }, then: { (value: Int) -> Void in ran.note("got \(value)") })
         dropped.cancel()
-        #expect(await wait({ ran.all == ["got 7"] }))
+        #expect(await ScriptedSite.wait({ ran.all == ["got 7"] }))
         try? await Task.sleep(nanoseconds: 80_000_000)
         #expect(ran.all == ["got 7"])
     }
@@ -80,7 +76,7 @@ struct PageHostTests {
         let frame: Frame = tab.rootFrame
         let ran: Ran = Ran()
         frame.perform({ (_: Frame) -> Void in ran.note("present") })
-        #expect(await wait({ ran.all == ["present"] }))
+        #expect(await ScriptedSite.wait({ ran.all == ["present"] }))
 
         frame.perform({ (_: Frame) -> Void in ran.note("gone") })
         frame.later(0.01, { (_: Frame) -> Void in ran.note("late") })
@@ -97,18 +93,6 @@ struct PageHostTests {
         let frame: Frame = tab.rootFrame
         #expect(tab.page(frame.pageRef) === frame)
         #expect(tab.page(PageRef(frame: frame.links.id, document: DocumentID.make())) == nil)
-    }
-}
-
-private enum PageHostWait {
-    @MainActor
-    static func until(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 1_000_000)
-        }
-        return true
     }
 }
 

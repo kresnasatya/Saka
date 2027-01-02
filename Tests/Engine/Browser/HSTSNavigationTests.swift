@@ -18,7 +18,7 @@ struct HSTSNavigationTests {
         }) {
             let (_, tab): (Browser, BrowserTab) = try Self.open("http://\(host)\(path)")
 
-            #expect(await Self.pump({ tab.isLoaded }))
+            #expect(await ScriptedSite.wait({ tab.isLoaded }))
             #expect(tab.url?.toString() == "https://\(host)\(path)")
             #expect(tab.isSecure)
             #expect(!tab.isNotSecure)
@@ -36,7 +36,7 @@ struct HSTSNavigationTests {
         }) {
             let (_, tab): (Browser, BrowserTab) = try Self.open("http://\(host)\(path)")
 
-            #expect(await Self.pump({ tab.isLoaded }))
+            #expect(await ScriptedSite.wait({ tab.isLoaded }))
             #expect(tab.url?.toString() == "http://\(host)\(path)")
             #expect(!tab.isSecure)
             #expect(tab.isNotSecure)
@@ -50,14 +50,5 @@ struct HSTSNavigationTests {
         browser.newTab(WebURL(address))
         browser.pauseAnimationTimer()
         return (browser, try #require(browser.activeTab))
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
     }
 }

@@ -15,7 +15,7 @@ struct ResizeLayoutStartTests {
         browser.resize(to: Size(width: 500, height: 600), deferLayout: true)
 
         #expect(frame.isLayoutInFlight, "the pass waited for the animation tick")
-        #expect(await Self.pump({ !frame.isLayoutInFlight }))
+        #expect(await ScriptedSite.wait({ !frame.isLayoutInFlight }))
         #expect(frame.installedLayoutSize.width == 500)
     }
 
@@ -33,7 +33,7 @@ struct ResizeLayoutStartTests {
 
         browser.resize(to: Size(width: 500, height: 600), deferLayout: true)
         browser.resize(to: Size(width: 450, height: 600), deferLayout: true)
-        #expect(await Self.pump({ !frame.isLayoutInFlight }))
+        #expect(await ScriptedSite.wait({ !frame.isLayoutInFlight }))
         #expect(frame.installedLayoutSize.width == 450)
 
         browser.stopAnimationTimer()
@@ -56,7 +56,7 @@ struct ResizeLayoutStartTests {
         browser.resize(to: Size(width: 500, height: 600), deferLayout: true)
         #expect(frame.paintedLayoutSize.width == 800, "a synchronous layout ran inside the resize event")
 
-        #expect(await Self.pump({
+        #expect(await ScriptedSite.wait({
             browser.advanceFrame()
             return frame.paintedLayoutSize.width == 500
         }))
@@ -78,29 +78,8 @@ struct ResizeLayoutStartTests {
         browser.resize(to: Size(width: 800, height: 600))
         browser.newTab(WebURL("file://" + pagePath))
         browser.pauseAnimationTimer()
-        try #require(await pump({ browser.activeTab?.isLoaded == true }))
-        try #require(await settle(browser, untilWidth: 800 * browser.pageZoom))
+        try #require(await ScriptedSite.wait({ browser.activeTab?.isLoaded == true }))
+        try #require(await browser.settle(untilWidth: 800 * browser.pageZoom))
         return (browser, pagePath)
-    }
-
-    private static func settle(_ browser: Browser, untilWidth width: CGFloat) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while Date() < deadline {
-            browser.advanceFrame()
-            _ = await pump({ browser.isRenderIdle })
-            if browser.isRenderIdle, browser.presentedFrame.displayedLayoutSize.width == width {
-                return true
-            }
-        }
-        return false
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
     }
 }

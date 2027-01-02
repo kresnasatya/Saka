@@ -234,7 +234,7 @@ struct HoverCursorTests {
         browser.onWillChange = { [unowned browser] in
             if replaced.last != browser.cursor { replaced.append(browser.cursor) }
         }
-        #expect(await Self.pump({ browser.activeTab?.isLoaded == true }))
+        #expect(await ScriptedSite.wait({ browser.activeTab?.isLoaded == true }))
         browser.advanceFrame()
         let tab: BrowserTab = try #require(browser.activeTab)
         let zoom: CGFloat = browser.pageZoom
@@ -291,14 +291,5 @@ struct HoverCursorTests {
 
     private static func center(_ rect: Rect) -> Point {
         return Point(x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2)
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
     }
 }

@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Engine
+@testable import TestSupport
 
 @Suite(.serialized)
 struct WorkerRuntimeTests {
@@ -207,7 +208,7 @@ struct WorkerRuntimeTests {
             worker.stop()
             #expect(await log.waitForEnd())
         }
-        #expect(await Log.wait({ gone == nil }))
+        #expect(await ScriptedSite.wait({ gone == nil }))
     }
 
     // MARK: - Helpers
@@ -266,26 +267,17 @@ private final class Log: @unchecked Sendable {
     }
 
     func wait(for count: Int) async -> Bool {
-        return await Self.wait({ data.count >= count })
+        return await ScriptedSite.wait({ data.count >= count })
     }
 
     func waitForErrors() async -> Bool {
-        return await Self.wait({ !errors.isEmpty })
+        return await ScriptedSite.wait({ !errors.isEmpty })
     }
 
     func waitForEnd() async -> Bool {
-        return await Self.wait({
+        return await ScriptedSite.wait({
             guard case .ended? = all.last else { return false }
             return true
         })
-    }
-
-    static func wait(_ condition: () -> Bool) async -> Bool {
-        let deadline: ContinuousClock.Instant = ContinuousClock.now + .seconds(10)
-        while !condition() {
-            guard ContinuousClock.now < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 1_000_000)
-        }
-        return true
     }
 }

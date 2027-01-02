@@ -30,15 +30,7 @@ struct ScrollbarTestPage {
     }
 
     func settle(until condition: () -> Bool = { true }) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while Date() < deadline {
-            browser.advanceFrame()
-            if browser.isRenderIdle, condition() {
-                return true
-            }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return false
+        return await browser.settle(until: condition)
     }
 
     func close() {

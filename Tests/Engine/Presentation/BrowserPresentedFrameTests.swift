@@ -28,8 +28,8 @@ struct BrowserPresentedFrameTests {
         browser.pauseAnimationTimer()
         let zoom: CGFloat = browser.pageZoom
 
-        #expect(await Self.pump({ browser.activeTab?.isLoaded == true }))
-        #expect(await Self.settle(browser, untilWidth: 800 * zoom))
+        #expect(await ScriptedSite.wait({ browser.activeTab?.isLoaded == true }))
+        #expect(await browser.settle(untilWidth: 800 * zoom))
 
         browser.resize(to: Size(width: 500, height: 600))
         browser.advanceFrame()
@@ -37,27 +37,6 @@ struct BrowserPresentedFrameTests {
         #expect(browser.activeTab?.rootFrame.paintedLayoutSize.width == 500)
         #expect(browser.presentedFrame.displayedLayoutSize.width == 800 * zoom)
 
-        #expect(await Self.settle(browser, untilWidth: 500 * zoom))
-    }
-
-    private static func settle(_ browser: Browser, untilWidth width: CGFloat) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while Date() < deadline {
-            browser.advanceFrame()
-            _ = await pump({ browser.isRenderIdle })
-            if browser.isRenderIdle, browser.presentedFrame.displayedLayoutSize.width == width {
-                return true
-            }
-        }
-        return false
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
+        #expect(await browser.settle(untilWidth: 500 * zoom))
     }
 }

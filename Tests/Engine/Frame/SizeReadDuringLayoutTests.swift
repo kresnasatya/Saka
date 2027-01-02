@@ -87,18 +87,23 @@ struct SizeReadDuringLayoutTests {
 
     @Test func aQuestionIsAnsweredWhenEveryPoolThreadIsTaken() throws {
         let busy: DispatchSemaphore = DispatchSemaphore(value: 0)
-        let count: Int = ProcessInfo.processInfo.activeProcessorCount * 2
-        for _ in 0..<count {
-            Task.detached(priority: .userInitiated, operation: { Self.block(on: busy) })
+        let started: DispatchSemaphore = DispatchSemaphore(value: 0)
+        let threads: Int = ProcessInfo.processInfo.activeProcessorCount
+        for _ in 0..<threads * 2 {
+            Task.detached(priority: .userInitiated, operation: {
+                started.signal()
+                Self.block(on: busy)
+            })
         }
-        defer { for _ in 0..<count { busy.signal() } }
-        Thread.sleep(forTimeInterval: 0.02)
+        defer { for _ in 0..<threads * 2 { busy.signal() } }
+        let limit: DispatchTime = .now() + Self.longestBlock / 2
+        for _ in 0..<threads { try #require(started.wait(timeout: limit) == .success, "the pool was not filled") }
 
         let (page, browser): (LayoutTestPage, Browser) = try Self.pageDuringAPass()
-        let started: Date = Date()
+        let asked: Date = Date()
         _ = try Self.height(of: "box", in: page)
 
-        #expect(Date().timeIntervalSince(started) < Self.longestBlock / 2, "the pass waited for a thread of the pool")
+        #expect(Date().timeIntervalSince(asked) < Self.longestBlock / 4, "the pass waited for a thread of the pool")
         #expect(browser.usesAsyncLayout)
     }
 
@@ -125,7 +130,7 @@ struct SizeReadDuringLayoutTests {
     // MARK: - Helpers
 
     private static let paragraphCount: Int = 200
-    private nonisolated static let longestBlock: TimeInterval = 4
+    private nonisolated static let longestBlock: TimeInterval = 20
 
     private static let html: String = (0..<paragraphCount).map({ "<p>Paragraph \($0) has words that wrap when the viewport is narrow.</p>" }).joined()
         + "<div id=box>box</div>"

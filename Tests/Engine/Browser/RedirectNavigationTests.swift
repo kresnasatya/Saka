@@ -18,7 +18,7 @@ struct RedirectNavigationTests {
 
         tab.load(WebURL("http://[::1]:\(port)/page"))
 
-        #expect(await Self.pump({ Self.pageText(tab).contains("canonical") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("canonical") }))
         #expect(tab.url?.toString() == "http://127.0.0.1:\(port)/page")
     }
 
@@ -29,13 +29,13 @@ struct RedirectNavigationTests {
         defer { browser.stopAnimationTimer() }
         server.setReply(.canonicalHost("127.0.0.1:\(port)", page: "<p>canonical</p>"))
         tab.load(WebURL("http://[::1]:\(port)/page"))
-        #expect(await Self.pump({ Self.pageText(tab).contains("canonical") }))
+        #expect(await ScriptedSite.wait({ Self.pageText(tab).contains("canonical") }))
         let requestsBeforeReload: Int = server.requests.count
 
         tab.reload()
 
-        #expect(await Self.pump({ server.requests.count > requestsBeforeReload }))
-        #expect(await Self.pump({ !tab.isLoading }))
+        #expect(await ScriptedSite.wait({ server.requests.count > requestsBeforeReload }))
+        #expect(await ScriptedSite.wait({ !tab.isLoading }))
         #expect(server.requests.count == requestsBeforeReload + 1)
     }
 
@@ -53,14 +53,5 @@ struct RedirectNavigationTests {
 
     private static func pageText(_ tab: BrowserTab) -> String {
         treeToList(tab.rootFrame.nodes).compactMap({ $0.text }).map(\.text).joined()
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
     }
 }

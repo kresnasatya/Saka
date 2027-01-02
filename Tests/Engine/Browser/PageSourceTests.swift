@@ -31,7 +31,7 @@ struct PageSourceTests {
             browser.newTab(WebURL("https://\(host)\(pagePath)"))
             browser.pauseAnimationTimer()
             let tab: BrowserTab = try #require(browser.activeTab)
-            return await Self.pump({ tab.isLoaded })
+            return await ScriptedSite.wait({ tab.isLoaded })
         }
 
         #expect(loaded)
@@ -56,14 +56,5 @@ struct PageSourceTests {
         }
 
         #expect(answers == ["fake", "server", "server", "file"])
-    }
-
-    private static func pump(_ condition: () -> Bool) async -> Bool {
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !condition() {
-            guard Date() < deadline else { return false }
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        return true
     }
 }

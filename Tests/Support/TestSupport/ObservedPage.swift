@@ -1,3 +1,5 @@
+import Testing
+
 @testable import Engine
 
 // MARK: - ObservedPage
@@ -35,9 +37,17 @@ struct ObservedPage {
         }
     }
 
-    func log(after code: String) async -> String? {
-        run("log = []; " + code)
+    func expectLog(_ expected: String, after code: String? = nil, sourceLocation: SourceLocation = #_sourceLocation) async {
+        if let code: String { run("log = []; " + code) }
+        await expectValue(expected, of: "log.join(' ')", sourceLocation: sourceLocation)
+    }
+
+    func expectValue(_ expected: String, of code: String, sourceLocation: SourceLocation = #_sourceLocation) async {
+        _ = await ScriptedSite.wait({
+            tab.browser?.advanceFrame()
+            return value(code) == expected
+        })
         await draw()
-        return value("log.join(' ')")
+        #expect(value(code) == expected, sourceLocation: sourceLocation)
     }
 }

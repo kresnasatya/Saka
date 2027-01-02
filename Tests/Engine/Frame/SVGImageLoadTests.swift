@@ -40,11 +40,7 @@ import Testing
             browser.newTab(WebURL("https://svg.example\(path)"))
             browser.pauseAnimationTimer()
             let tab: BrowserTab = try #require(browser.activeTab)
-            let deadline: Date = Date().addingTimeInterval(10)
-            while !tab.isLoaded, Date() < deadline {
-                try await Task.sleep(nanoseconds: 1_000_000)
-            }
-            try #require(tab.isLoaded)
+            try #require(await ScriptedSite.wait({ tab.isLoaded }))
             let frame: Frame = try #require(tab.allFrames.first)
             return treeToList(frame.nodes).compactMap({ $0.element }).first(where: { $0.tag == "img" })?.image
         }

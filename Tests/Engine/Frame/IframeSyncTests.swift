@@ -142,11 +142,7 @@ struct IframeSyncTests {
             browser.newTab(WebURL("https://\(host)/"))
             browser.pauseAnimationTimer()
             let tab: BrowserTab = try #require(browser.activeTab)
-            let deadline: Date = Date().addingTimeInterval(10)
-            while !tab.isLoaded, Date() < deadline {
-                try? await Task.sleep(nanoseconds: 2_000_000)
-            }
-            try #require(tab.isLoaded)
+            try #require(await ScriptedSite.wait({ tab.isLoaded }))
             try await body(tab)
         }
     }

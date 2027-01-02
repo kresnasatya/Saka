@@ -15,19 +15,28 @@ private final class Ticks: @unchecked Sendable {
 struct RenderClockTests {
     @Test func itTicksAtTheRateOfTheDisplayUntilItIsStopped() async throws {
         let ticks: Ticks = Ticks()
-        let clock: RenderClock = RenderClock(onTick: { ticks.add($0) })
+        let (heard, hear): (AsyncStream<TimeInterval>, AsyncStream<TimeInterval>.Continuation) = AsyncStream.makeStream()
+        let clock: RenderClock = RenderClock(onTick: { (time: TimeInterval) in
+            ticks.add(time)
+            hear.yield(time)
+        })
         #expect(!clock.isRunning)
+        let begun: TimeInterval = RenderClock.now
         clock.start()
         clock.start()
-        try await Task.sleep(for: .milliseconds(500))
+        var seen: [TimeInterval] = []
+        for await time: TimeInterval in heard.prefix(30) { seen.append(time) }
         clock.stop()
-        let seen: [TimeInterval] = ticks.all
+        let count: Int = ticks.all.count
         #expect(!clock.isRunning)
-        #expect(seen.count > 5 && seen.count <= 32, "two timers run, or none: \(seen.count)")
+        try #require(seen.count == 30, "the clock does not tick")
         #expect(seen == seen.sorted())
+        #expect(seen[29] - begun > 25 * secondsPerFrame, "two timers run")
+        let shortest: TimeInterval = try #require(zip(seen.dropFirst(), seen).map({ $0 - $1 }).min())
+        #expect(shortest < 2 * secondsPerFrame, "the clock is too slow")
 
         try await Task.sleep(for: .milliseconds(100))
-        #expect(ticks.all.count <= seen.count + 1)
+        #expect(ticks.all.count <= count + 1)
     }
 
     @Test func aClockThatIsGoneStopsTicking() async throws {

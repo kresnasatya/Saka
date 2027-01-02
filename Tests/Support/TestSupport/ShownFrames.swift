@@ -5,6 +5,7 @@ import Foundation
 // MARK: - ShownFrames
 
 final class ShownFrames: @unchecked Sendable {
+    let mainBlock: MainBlock = MainBlock()
     private let lock: NSLock = NSLock()
     private var frames: [(frame: PresentedFrame, onMain: Bool)] = []
 
@@ -13,6 +14,7 @@ final class ShownFrames: @unchecked Sendable {
         browser.frameLane.showFrames(with: { [weak self] (frame: PresentedFrame) in
             guard let self else { return }
             self.lock.withLock({ self.frames.append((frame, Thread.isMainThread)) })
+            self.mainBlock.lookAgain()
         })
     }
 

@@ -72,12 +72,11 @@ struct BrowserChangeNoticeTests {
         #expect(browser.prefersDark)
         #expect(asked == [false])
 
-        let deadline: Date = Date().addingTimeInterval(10)
-        while !browser.commitedPrefersDark, Date() < deadline {
+        #expect(await ScriptedSite.wait({
+            if browser.commitedPrefersDark { return true }
             browser.advanceFrame()
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        #expect(browser.commitedPrefersDark)
+            return false
+        }))
         #expect(!shown.contains(true))
         #expect(shown.count >= 2)
     }
@@ -91,19 +90,14 @@ struct BrowserChangeNoticeTests {
         browser.newTab(WebURL("file://" + path))
         browser.pauseAnimationTimer()
         let tab: BrowserTab = try #require(browser.activeTab)
-        let deadline: Date = Date().addingTimeInterval(10)
-        while tab.title != "Hello", Date() < deadline {
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        #expect(tab.title == "Hello")
+        #expect(await ScriptedSite.wait({ tab.title == "Hello" }))
         var notices: Int = 0
         browser.onWillChange = { notices += 1 }
 
-        while notices == 0, Date() < deadline {
+        #expect(await ScriptedSite.wait({
             browser.advanceFrame()
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-        #expect(notices > 0)
+            return notices > 0
+        }))
     }
 
     @Test func aTitleSetByAScriptIsAnnouncedBeforeItChanges() throws {
