@@ -37,14 +37,7 @@ final class TabContent: Identifiable, PageHost {
     var scrollPaint: ScrollPaintState = ScrollPaintState()
     let messagePorts: MessagePortStore = MessagePortStore()
     let workers: WorkerStore = WorkerStore()
-    private var madeScriptGroup: (any ScriptGroup)? = nil
-
-    var scriptGroup: any ScriptGroup {
-        if let madeScriptGroup { return madeScriptGroup }
-        let group: any ScriptGroup = PlatformServices.backend.makeScriptGroup()
-        madeScriptGroup = group
-        return group
-    }
+    lazy var scriptGroup: any ScriptGroup = PlatformServices.backend.makeScriptGroup()
     var settings: TabSettings? = nil
     var emit: (@Sendable (TabUpdate) -> Void)? = nil
     var lastFacts: TabFacts? = nil

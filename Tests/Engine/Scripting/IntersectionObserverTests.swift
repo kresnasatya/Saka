@@ -112,10 +112,8 @@ struct IntersectionObserverTests {
         ("new IntersectionObserver(show, { rootMargin: '1px 2px 3px 4px 5px' })", "SyntaxError"), ("new IntersectionObserver(show, { rootMargin: '1em' })", "SyntaxError"), ("new IntersectionObserver(show, { threshold: 1.1 })", "RangeError"),
         ("new IntersectionObserver(show, { threshold: 'x' })", "TypeError"), ("new IntersectionObserver(show).observe({})", "TypeError"), ("new IntersectionObserverEntry()", "TypeError"), ("IntersectionObserver.prototype.observe.call({}, document.body)", "TypeError"),
     ])
-    func wrongUseThrows(code: String, expected: String) async throws {
-        try await ObservedPage.open(Self.body) { page in
-            #expect(page.value("function show() {} nameOf(function () { \(code); })") == expected)
-        }
+    func wrongUseThrows(code: String, expected: String) {
+        #expect(ObservedPage.value("function show() {} nameOf(function () { \(code); })", in: Self.body) == expected)
     }
 
     @Test func theOptionsAreShown() async throws {

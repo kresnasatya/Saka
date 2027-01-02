@@ -20,6 +20,14 @@ struct ObservedPage {
         }
     }
 
+    static func value(_ code: String, in body: String = "<p>text</p>") -> String? {
+        let page: LayoutTestPage = LayoutTestPage(html: "<html><body>\(body)</body></html>", rules: "")
+        page.frame.setJSRuntime(JSRuntime(frame: page.frame))
+        let observed: ObservedPage = ObservedPage(tab: page.tab)
+        observed.run(IframePage.errorName)
+        return observed.value(code)
+    }
+
     func run(_ code: String) {
         tab.rootFrame.js.run(script: "test", code: code)
     }

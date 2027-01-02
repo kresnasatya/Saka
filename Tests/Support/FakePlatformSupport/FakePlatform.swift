@@ -28,7 +28,7 @@ struct FakePlatform: PlatformBackend {
     }
 
     func makeScriptGroup() -> any ScriptGroup {
-        Self.refuse("a script engine")
+        return FakeScriptGroup()
     }
 
     func makePageEngine(in group: any ScriptGroup, watching watch: GlobalWatch?) -> any ScriptEngine {
@@ -52,3 +52,7 @@ struct FakePlatform: PlatformBackend {
         fatalError("Tests on the fake platform cannot use \(service). Move the test to a target with RealPlatformSupport, or write it without.")
     }
 }
+
+// MARK: - FakeScriptGroup
+
+private final class FakeScriptGroup: ScriptGroup {}

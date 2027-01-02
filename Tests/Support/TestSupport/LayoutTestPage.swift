@@ -4,12 +4,15 @@ import Foundation
 
 @MainActor
 struct LayoutTestPage {
+    private static let scriptGroup: any ScriptGroup = PlatformServices.backend.makeScriptGroup()
+
     let tab: BrowserTab
     let frame: Frame
 
     init(html: String, rules: String) {
         let tab: BrowserTab = BrowserTab(tabHeight: 600, tabWidth: 800)
         let frame: Frame = tab.rootFrame
+        frame.tab?.scriptGroup = Self.scriptGroup
         frame.replaceDOM(HTMLParser(body: html).parse())
         frame.setStyleRules(CSSParser(rules).parse().rules)
         frame.setNeedsRender()

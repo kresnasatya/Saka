@@ -76,9 +76,7 @@ struct ResizeObserverTests {
         "new ResizeObserver()", "new ResizeObserver({})", "ResizeObserver(function () {})", "new ResizeObserver(function () {}).observe()", "new ResizeObserver(function () {}).observe({})", "new ResizeObserver(function () {}).observe(document)",
         "new ResizeObserver(function () {}).observe(document.body, { box: 'x' })", "new ResizeObserverEntry()", "new ResizeObserverSize()", "ResizeObserver.prototype.observe.call({}, document.body)",
     ])
-    func wrongUseIsATypeError(code: String) async throws {
-        try await ObservedPage.open(Self.body) { page in
-            #expect(page.value("nameOf(function () { \(code); })") == "TypeError")
-        }
+    func wrongUseIsATypeError(code: String) {
+        #expect(ObservedPage.value("nameOf(function () { \(code); })", in: Self.body) == "TypeError")
     }
 }

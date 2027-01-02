@@ -19,10 +19,8 @@ struct MatchMediaTests {
         ("try { MediaQueryList.prototype.matches; } catch (e) { e.name }", "TypeError"), ("matchMedia(null).media", "null"),
         ("var e = new MediaQueryListEvent('change', { media: 'x', matches: 1 }); [e.type, e.media, e.matches, e instanceof Event, new MediaQueryListEvent('a').media === ''].join()", "change,x,true,true,true"),
     ])
-    func aScriptCanAsk(code: String, expected: String) async throws {
-        try await ObservedPage.open("<p>text</p>", { (page: ObservedPage) -> Void in
-            #expect(page.value(code) == expected)
-        })
+    func aScriptCanAsk(code: String, expected: String) {
+        #expect(ObservedPage.value(code) == expected)
     }
 
     // CSSOM §4.2 "serialize a media query"
@@ -31,10 +29,8 @@ struct MatchMediaTests {
         ("print,screen", "print, screen"), ("&", "not all"), ("screen, (, print", "screen, not all"), ("", ""), ("not all and (hover)", "not all and (hover)"),
         ("(width>=600px)", "(width >= 600px)"), ("(100px<width<=200px)", "(100px < width <= 200px)"), ("/* a */ screen", "screen"), ("not (hover)", "not (hover)"),
     ])
-    func theTextIsTidy(query: String, expected: String) async throws {
-        try await ObservedPage.open("<p>text</p>", { (page: ObservedPage) -> Void in
-            #expect(page.value("matchMedia('\(query)').media") == expected)
-        })
+    func theTextIsTidy(query: String, expected: String) {
+        #expect(ObservedPage.value("matchMedia('\(query)').media") == expected)
     }
 
     @Test func aChangeIsReportedOnceAndInOrder() async throws {
