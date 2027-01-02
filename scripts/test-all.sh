@@ -23,22 +23,29 @@ targets=$(
   } | awk '!seen[$0]++'
 )
 
+# Runs a target in one process for each pattern, and one more for everything that matches none of them,
+# so a new suite is never left out.
+split() {
+  target=$1
+  shift
+  number=1
+  others=""
+  for tests in "$@"; do
+    echo "$target-$number $target --filter ^$target[.]($tests)"
+    others="${others:+$others|}$tests"
+    number=$((number + 1))
+  done
+  echo "$target-rest $target --skip ^$target[.]($others)"
+}
+
 # One line for each process: its name, its target, and which tests it runs.
-# The last part of a split target skips what the others run, so a new suite is never left out.
 parts() {
   for target in $targets; do
     case "$target" in
-      SlowTests)
-        echo "SlowTests-spacing SlowTests --filter ^SlowTests[.]RandomSpacingTests/"
-        echo "SlowTests-rest SlowTests --skip ^SlowTests[.]RandomSpacingTests/"
-        ;;
-      ScriptingTests)
-        echo "ScriptingTests-A-M ScriptingTests --filter ^ScriptingTests[.][A-M]"
-        echo "ScriptingTests-rest ScriptingTests --skip ^ScriptingTests[.][A-M]"
-        ;;
-      *)
-        echo "$target $target"
-        ;;
+      SlowTests) split SlowTests RandomSpacingTests/percentagesWithSeedsUpTo30 RandomSpacingTests/percentagesWithSeedsFrom31 ;;
+      ScriptingTests) split ScriptingTests '[A-I]' '[J-R]' ;;
+      PageTests) split PageTests '[A-H]' ;;
+      *) echo "$target $target" ;;
     esac
   done
 }

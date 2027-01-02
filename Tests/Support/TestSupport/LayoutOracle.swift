@@ -61,12 +61,8 @@ func expectAllLayoutFieldsClean(
     sourceLocation: SourceLocation = #_sourceLocation
 ) {
     for id in treeToList(document, document.rootID) {
-        for field in LayoutField.allCases where document.isUsed(field, at: id) {
-            #expect(
-                !document.isDirty(field, at: id),
-                "\(layoutKindName(document.kind(id))).\(field.name) is still dirty",
-                sourceLocation: sourceLocation
-            )
+        for field in LayoutField.allCases where document.isUsed(field, at: id) && document.isDirty(field, at: id) {
+            Issue.record("\(layoutKindName(document.kind(id))).\(field.name) is still dirty", sourceLocation: sourceLocation)
         }
     }
 }
