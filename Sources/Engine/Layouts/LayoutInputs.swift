@@ -296,9 +296,14 @@ struct LayoutInputStyle {
     }
 }
 
-struct ResolvedPercentages {
+final class ResolvedPercentages {
     let specified: BoxStyle.Spacing
     let length: CGFloat
+
+    init(specified: BoxStyle.Spacing, length: CGFloat) {
+        self.specified = specified
+        self.length = length
+    }
 }
 
 struct PageLayoutInputs {
