@@ -15,10 +15,19 @@ enum RuntimeScripts {
     static let logs: [String] = ["api-call-log", "rejection-log", "missing-api-log", "api-call-log-start"]
 
     static let workerSource: String = joined(shared + worker)
-    private static let plainPageSource: String = joined(shared + page)
+    private static let lock: NSLock = NSLock()
+    private nonisolated(unsafe) static var pageSources: [Set<RuntimeLog>: String] = [:]
 
     static func pageSource(logs: Set<RuntimeLog>) -> String {
-        if logs.isEmpty { return plainPageSource }
+        return lock.withLock({
+            if let known: String = pageSources[logs] { return known }
+            let source: String = makePageSource(logs: logs)
+            pageSources[logs] = source
+            return source
+        })
+    }
+
+    private static func makePageSource(logs: Set<RuntimeLog>) -> String {
         var after: [String] = []
         if logs.contains(.rejections) { after.append("rejection-log") }
         if logs.contains(.missingAPIs) { after.append("missing-api-log") }
