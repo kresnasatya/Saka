@@ -54,7 +54,7 @@ Example:
 
 1. While working on a fix or feature, run only the suite you are changing, and build only its test target: `swift test --jobs 4 --enable-swift-testing --disable-xctest --test-product LoadingTests --filter CookieJarTests`. `testGroups` in `Package.swift` lists the folders of each target. Without `--test-product`, every test target is built.
 2. Before finishing, run every domain the change touches: `scripts/test-domain.sh Networking Frame`. It builds only the targets of these domains. After a change to layout, style, or the DOM, also run `scripts/test-domain.sh Slow`.
-3. Run the whole suite (`swift test --jobs 4 --enable-swift-testing --disable-xctest`) once before a commit, not between edits.
+3. Run the whole suite (`scripts/test-all.sh`) once before a commit, not between edits. It builds every test target, then runs them at the same time. `JOBS=4 scripts/test-all.sh` runs fewer at a time, for a busy machine.
 
 Debug builds optimize `Engine` and keep its asserts, because the tests take several times as long without. To step through `Engine` in a debugger, build with `SAKA_PLAIN_DEBUG=1` and a separate `--scratch-path`, otherwise everything is built again after each switch.
 
